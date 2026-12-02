@@ -272,6 +272,15 @@ measures.
 - **Enough real cases to judge a reviewer.** An option that measures the harness must say where
   its cases come from and show there are enough to keep a tuning set apart from a test set. The
   operator asked what open question 1 meant (operator, 2026-12-02).
+- **The system learns from its own outcomes.** Cases come from each project's trace and PRs, and
+  what is learned flows back to the factory and the kit (operator, 2026-12-02).
+- **The trace is never lost.** One central, append-only place shared by every project and every
+  factory instance on a project (operator, 2026-12-02).
+- **Bounded effort.** At most 5 retries, then stop and raise the issue (operator, 2026-12-02).
+- **Every commit says how it was verified,** in a commit trailer and in the trace (operator,
+  2026-12-02).
+- **The kit's own code can be mutation-tested,** even at the cost of leaving POSIX sh (operator,
+  2026-12-02).
 
 ### Comparison against the kit
 
@@ -313,14 +322,39 @@ measures.
    - **[inference]** The cases would come from the 89 fix PRs traced back with git blame to the
      PR that introduced each bug, plus clean merged PRs as the control. How many of the 89 trace
      back cleanly is untested.
+   - **Operator's answer:** the cases come from each project's trace and its PRs, and what the
+     replay learns flows back to the factory and the kit so they improve themselves (operator,
+     2026-12-02). **[inference]** Feeding learning back into the chain meets ADR-0024's rule
+     that the chain never reads its own history (shared invariant §4); today only `/retro`
+     reads the trace, after the fact. A loop that goes further needs a new decision record.
 2. **Does the replay judge with a model?** Sashiko's judge and S-14's one-sentence answer key are
    both LLM-matched; the judge then needs its own validation (D-02/S-26).
+   - **Operator's answer:** yes, a model judge, itself validated (operator, 2026-12-02).
 3. **How many repeat trials can the kit afford?** pass^k needs several runs per case (S-33); each
    review costs real tokens. Not tried: no cost per review read from the trace yet.
+   - **Operator's answer:** at most 5 retries, then stop and raise the issue (operator,
+     2026-12-02). **[inference]** Two readings need settling in phase 5: up to 5 trials per
+     replay case (pass^k with k ≤ 5), or a cap of 5 retries on a failing run, which would
+     change today's stop on the third identical failure (`REPEATED-FAILURE.md`).
 4. **Mutation on POSIX sh:** no tool read here covers it. Node validators only, or a sh mutator?
+   - **Operator's answer:** migrate the kit to Rust so mutator (which covers Rust, S-4) applies
+     (operator, 2026-12-02). **[inference]** This reverses the kit's base design: its core is
+     `sh` and `git` only because it runs before a consumer has chosen a toolchain (AGENTS.md,
+     ADR-0001). It is larger than D-05 and goes to phase 4 as an option, with the cost of the
+     rewrite and of that reversal.
 5. **Where does the verification stamp live** — a commit trailer, the trace, or both?
+   - **Operator's answer:** both (operator, 2026-12-02).
 6. **How much does the root manual cost per session, and is its prefix cache-stable?** Not tried:
    the trace's usage events would answer it once their holes are counted.
+   - **Operator's answer:** agreed; measure it from the usage events once their holes are
+     counted (operator, 2026-12-02).
+7. **Where does the trace live so it is never lost?** Raised by the operator (2026-12-02): one
+   central place every project pushes its trace to, to which several factory instances working
+   on one project can append. **[inference]** ADR-0024 keeps the trace local and append-only:
+   "Private data stays local. Nothing the kit ships pushes it anywhere", and nothing leaves the
+   machine unless the operator exports it. A central store reverses that, so it needs its own
+   decision record, and it raises questions phase 5 has to answer: what leaves the machine,
+   who can read it, and how two writers append without collision.
 
 ## 6. Red flags and unread sources
 
