@@ -19,4 +19,14 @@ Given as comments on the phase 3 explainer, 2026-12-02, before any option was sh
 4. **A retry cap.** "It should allow max 5 retries before it stops and raise the issue."
 5. **The stamp in both places.** The verification stamp goes in a commit trailer and in the trace.
 
+Refined the same day, after the session flagged three conflicts with recorded decisions
+(decisions.md, 2026-12-02):
+
+- Ideas 1 and 2 become one: "we should have a central place where we would have the all
+  different traces from the diffrent projects (scoped by user and project id) that we can run
+  /retro and lean from that and improve factory and agentic-sdlc". The chain still never reads
+  its own history; `/retro` over the central store is the learning loop.
+- Ideas 2 and 3 go ahead as reversals of ADR-0024 (the local trace) and ADR-0001 (the sh-and-git
+  core).
+
 More ideas from the operator: _(waiting)_

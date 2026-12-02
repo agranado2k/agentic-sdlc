@@ -327,6 +327,9 @@ measures.
      2026-12-02). **[inference]** Feeding learning back into the chain meets ADR-0024's rule
      that the chain never reads its own history (shared invariant §4); today only `/retro`
      reads the trace, after the fact. A loop that goes further needs a new decision record.
+   - **Settled** (operator, 2026-12-02): the chain keeps never reading its own history; learning
+     comes from `/retro` run over a central store of every project's trace, and its findings
+     improve the factory and the kit as tickets.
 2. **Does the replay judge with a model?** Sashiko's judge and S-14's one-sentence answer key are
    both LLM-matched; the judge then needs its own validation (D-02/S-26).
    - **Operator's answer:** yes, a model judge, itself validated (operator, 2026-12-02).
@@ -342,6 +345,8 @@ measures.
      `sh` and `git` only because it runs before a consumer has chosen a toolchain (AGENTS.md,
      ADR-0001). It is larger than D-05 and goes to phase 4 as an option, with the cost of the
      rewrite and of that reversal.
+   - **Settled** (operator, 2026-12-02): reverse it; the kit moves to Rust. Whether that is a
+     D-05 PRD or a discovery of its own is a phase 5 question.
 5. **Where does the verification stamp live** — a commit trailer, the trace, or both?
    - **Operator's answer:** both (operator, 2026-12-02).
 6. **How much does the root manual cost per session, and is its prefix cache-stable?** Not tried:
@@ -355,6 +360,9 @@ measures.
    machine unless the operator exports it. A central store reverses that, so it needs its own
    decision record, and it raises questions phase 5 has to answer: what leaves the machine,
    who can read it, and how two writers append without collision.
+   - **Settled** (operator, 2026-12-02): reverse ADR-0024; one central store, scoped by user and
+     project id, that `/retro` runs over. What leaves the machine, access and concurrent appends
+     remain for phase 5.
 
 ## 6. Red flags and unread sources
 
