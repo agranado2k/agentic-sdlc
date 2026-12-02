@@ -363,6 +363,12 @@ measures.
    - **Settled** (operator, 2026-12-02): reverse ADR-0024; one central store, scoped by user and
      project id, that `/retro` runs over. What leaves the machine, access and concurrent appends
      remain for phase 5.
+   - **Settled further** (operator, 2026-12-02): nothing stays on the local machine but a
+     temporary send buffer; only the project's owner reads its traces; every developer on a
+     project pushes to that project's trace; events carry a stream and instance id, and the kit
+     and factory versions that wrote them. **[inference]** Still open for phase 5: how the
+     commands that read the trace today (risk rule, landing script, ruling recorder, lane) read
+     it from the service, and what each does when the service is unreachable.
 
 ## 6. Red flags and unread sources
 
