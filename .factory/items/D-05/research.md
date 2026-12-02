@@ -267,6 +267,12 @@ measures.
   is an opinion (operator, 2026-11-27) — the same call D-02 made. Phase 3 adds the criteria the
   operator's questions reveal.
 
+### Operator's criteria
+
+- **Enough real cases to judge a reviewer.** An option that measures the harness must say where
+  its cases come from and show there are enough to keep a tuning set apart from a test set. The
+  operator asked what open question 1 meant (operator, 2026-12-02).
+
 ### Comparison against the kit
 
 | Practice | School | Kit today [inference] | Verdict | Sources |
@@ -298,6 +304,15 @@ measures.
 
 1. **Which PRs seed the replay?** K1's reverts and fixes are few; S-14 also uses a size-matched
    clean control and maintainer-rejected changes. Is that enough to tune without overfitting?
+   Counted on 2026-12-02 from the forge and the trace:
+   - 533 merged PRs. 89 have a `fix` title, and 1 a `revert` title. Neither of the two `revert`
+     commits on main undoes a bug: one holds a release bump, the other removes a probe file.
+   - 0 PRs were closed without merging, so there are no maintainer rejections to use.
+   - The trace holds 8 `merge.land` events and 0 `merge.outcome` events, so K1's recorder has
+     nothing to give yet.
+   - **[inference]** The cases would come from the 89 fix PRs traced back with git blame to the
+     PR that introduced each bug, plus clean merged PRs as the control. How many of the 89 trace
+     back cleanly is untested.
 2. **Does the replay judge with a model?** Sashiko's judge and S-14's one-sentence answer key are
    both LLM-matched; the judge then needs its own validation (D-02/S-26).
 3. **How many repeat trials can the kit afford?** pass^k needs several runs per case (S-33); each
