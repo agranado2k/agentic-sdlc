@@ -23,3 +23,5 @@
   - Session's note **[inference]**: free-text fields such as an event's `reason` can carry private data that an id map won't catch. Phase 5 settles whether they are dropped or reduced to closed tokens.
   - Session's note **[inference]**: the id map is the one thing besides the send buffer that stays local, and it holds private data, not trace events.
 - 2026-12-03 **The service authenticates every installation** (operator agreed with the session). Each installation sends under its own identity, and the service refuses events from an unknown or revoked one. That is where the project, stream and instance ids are enforced.
+- 2026-12-04 **Free-text fields are kept** (operator): an event's `reason` and similar fields are sent, after the id map has replaced every private value it knows. Session's note **[inference]**: a private detail the map doesn't hold, such as a name typed into a reason, is sent as written.
+- 2026-12-04 **The id map stays local under `.trace/`** (operator agreed with the session). It holds private values, not trace events, so it is consistent with "no trace on the local machine".
