@@ -25,7 +25,7 @@ Phase 3 added the operator's own gaps (research.md §4, "Operator's criteria"): 
 
 ## Outcome
 
-A change to the kit's harness (a skill, a guard, a lens, the dispatcher) is accepted on measured evidence. The review replay restores past landed PRs whose outcome is known to the reviewed commit, runs `/review-pr` on them up to 5 times each, and reports recall and cost per review on a fixed test set (the newest third of cases), judged by a model checked against the operator's labels. Every commit carries a stamp of how it was verified, "none" included. New gates are watched in observe mode before they enforce. CRAP and mutation scores cover the diff, and acceptance tests are held in agnesse's format. Every project's trace reaches one central, append-only service that only the owners read, so `/retro` learns across projects. The kit ships as one Rust program that installs and updates itself with the person's yes, so its own code is measured too.
+A change to the kit's harness (a skill, a guard, a lens, the dispatcher) is accepted on measured evidence. The review replay restores past landed PRs whose outcome is known to the reviewed commit, runs `/review-pr` on them up to 5 times each, and reports recall and cost per review on a fixed test set (the newest third of cases), judged by a model checked against the operator's labels. Every commit carries a stamp of how it was verified, "none" included. New gates are watched in observe mode before they enforce. CRAP and mutation scores cover the diff. Every project's trace reaches one central, append-only service that only the owners read, so `/retro` learns across projects. The kit ships as one Rust program that installs and updates itself with the person's yes, so its own code is measured too.
 
 ## Scope
 
@@ -34,11 +34,10 @@ In:
 - **The Rust program and its distribution:** ready-built programs with checksums, `install.sh`, a daily nudge, `agentic-sdlc update` with migrations as code, `cargo install` for a chosen version, and every tool ported behind its unchanged suite. Supersedes ADR-0001.
 - **Gate rollout modes and the stamp:** off, observe and enforce, a two-block escape, the stamp in a commit trailer and the trace, a commit gate, and `root-guard.sh` on the modes, which settles D-02's fail-open question (S-14, S-36, S-38).
 - **Evidence on the diff:** crapper and mutator (S-2, S-4), the Node validators first, the whole kit after the port, and an optional gate for consumers.
-- **Acceptance tests in agnesse's format** (S-3), held as ADR-0046 requires.
 - **Run reliability and cost:** reconciling a side effect before a retry, a skill content hash per spawn, counting missing usage, per-run budgets, and a completion gate when an agent stops (S-15, S-19, S-23, D-02/S-17).
 - **The central trace:** kit and factory versions, stream and instance ids, anonymisation through a local id map, an authenticated append-only service built kit-only and moved out later, a send buffer, narrow questions with an expiring local copy of answers, and cross-project `/retro`. Supersedes ADR-0024 and amends ADR-0045.
 
-Out: which model runs which tier (D-04); the review process itself beyond measuring it (D-03); per-turn supervisor mods (rejected in D-02); a consumer reading its own or another project's history; held tests beyond acceptance tests, and property and differential test tiers (raised as inbox item IN-~0636).
+Out: which model runs which tier (D-04); the review process itself beyond measuring it (D-03); per-turn supervisor mods (rejected in D-02); a consumer reading its own or another project's history; held tests beyond acceptance tests, and property and differential test tiers (raised as inbox item IN-02); acceptance tests in agnesse's format (S-3), dropped after a spike on 2026-12-04 (see decisions.md).
 
 Later: formal proof (Lean, Rocq) as an optional top rung for a consumer (S-8 to S-13); decision models for fixed-choice gates (D-02/S-8); incident-backed diff triggers once incidents exist (S-14); the topology record D-02 recommended and no PRD took; signing the released programs beyond checksums.
 
@@ -53,14 +52,13 @@ Later: formal proof (Lean, Rocq) as an optional top rung for a consumer (S-8 to 
 
 ## PRDs
 
-1. **Review replay.** Measure `/review-pr` (Axis 1 lenses and the verifier) on past PRs with known outcomes: cases from git history, answer keys, up to 5 trials per case, the judge and its 20-label check, recall and cost on the fixed test set. Depends on nothing. First.
+1. **Review replay.** Measure `/review-pr` (Axis 1 lenses and the verifier) on past PRs with known outcomes: cases from git history, answer keys, up to 5 trials per case, the judge and its 20-label check, recall and cost on the fixed test set. Depends on nothing. First. Written as **PRD-16** (draft, 2026-12-04).
 2. **The Rust program and its distribution.** One program carrying the kit, with ready-built files and checksums, `install.sh`, the nudge, `update` with migrations, and `cargo install`; its first port is the trace writer. Supersedes ADR-0001. Depends on 1.
-3. **Port the remaining tools.** Each sh tool is ported behind its unchanged suite and its sh version deleted in the same release, ending with CRAP and mutation on the whole kit. It runs in parallel with 4 to 11, and a PRD that changes an sh tool ports it first. May split once 2 shows the pace. Depends on 2.
+3. **Port the remaining tools.** Each sh tool is ported behind its unchanged suite and its sh version deleted in the same release, ending with CRAP and mutation on the whole kit. It runs in parallel with 4 to 10, and a PRD that changes an sh tool ports it first. May split once 2 shows the pace. Depends on 2.
 4. **Gate modes and the stamp.** Off, observe and enforce with the two-block escape, the stamp in the trailer and the trace, the commit gate, and `root-guard.sh` on the modes. Depends on 1, and on 2 for the ports it touches.
 5. **Evidence on the diff: CRAP and mutation.** crapper and mutator on the changed code in observe mode, the Node validators first, and an optional consumer gate. Depends on 4.
-6. **Acceptance tests in agnesse's format.** Held as ADR-0046 requires. Depends on 5.
-7. **Run reliability and cost.** Reconcile before a retry, a skill content hash per spawn, the missing-usage count, per-run budgets, and the completion gate. Depends on 1. Runs in parallel with the others.
-8. **Trace identity and anonymisation.** Versions, stream and instance ids on every event, and the local id map, shipped as a shared-layer release. Depends on 2, because the trace writer is in Rust by then.
-9. **Central trace service and client.** The kit-only service with authenticated appends, the send buffer, and the local store switched off. Supersedes ADR-0024. Depends on 8.
-10. **Narrow questions.** The risk rule, landing script, ruling recorder and lane ask the service, with an expiring local copy of answers. Amends ADR-0045. Depends on 9.
-11. **Cross-project retro.** `/retro` over the central store, for the owners only. Depends on 9.
+6. **Run reliability and cost.** Reconcile before a retry, a skill content hash per spawn, the missing-usage count, per-run budgets, and the completion gate. Depends on 1. Runs in parallel with the others.
+7. **Trace identity and anonymisation.** Versions, stream and instance ids on every event, and the local id map, shipped as a shared-layer release. Depends on 2, because the trace writer is in Rust by then.
+8. **Central trace service and client.** The kit-only service with authenticated appends, the send buffer, and the local store switched off. Supersedes ADR-0024. Depends on 7.
+9. **Narrow questions.** The risk rule, landing script, ruling recorder and lane ask the service, with an expiring local copy of answers. Amends ADR-0045. Depends on 8.
+10. **Cross-project retro.** `/retro` over the central store, for the owners only. Depends on 8.
