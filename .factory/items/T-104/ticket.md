@@ -1,0 +1,37 @@
+---
+id: T-104
+type: ticket
+title: The replay reports recall at three stages, pass^k and false alarms
+parent: PRD-16
+stage: ready
+created: 2026-12-04
+updated: 2026-12-04
+deps: [T-103]
+priority: 3
+stages:
+  - {stage: ready, at: 2026-12-04T21:38Z}
+---
+
+# T-104 · The replay reports recall at three stages, pass^k and false alarms
+
+Part of PRD-16 (The review replay: measure /review-pr on past PRs with known outcomes): give the operator a kit-only review replay that reports recall and cost of /review-pr on past PRs with known outcomes.
+
+## Behaviour
+
+- The replay gains `report`: with a valid judge it prints, for the fixed test set, recall at three stages (the kit review's findings; those the verifier confirmed; those plus the verifier's own findings), pass^k for each k from 1 to the trials run, and the false-alarm rate on controls (the share of control trials raising a CRITICAL or HIGH finding).
+- With an invalid or unchecked judge, the recall lines are replaced by `judge: invalid` or `judge: unchecked`.
+
+## Acceptance
+
+- Suite, at the `report` seam on hand-written run directories: a stub run finding the defect in 3 of 5 trials with every finding confirmed prints raw recall 0.6, pass^1 0.6 and pass^5 0; a verifier dispute lowers stage 2 only; a verifier finding raises stage 3 only; one control with a HIGH finding in 1 of 5 trials prints a false-alarm rate of 0.2; an invalid judge prints no recall.
+
+Blocked by: T-103
+Covers: R18, R19, R20
+Test-tier: R18 suite
+Test-tier: R19 suite
+Test-tier: R20 suite
+Tier: implementer
+Confidence: high
+Label: ready-for-agent
+Risk: low
+Risk-confidence: high
