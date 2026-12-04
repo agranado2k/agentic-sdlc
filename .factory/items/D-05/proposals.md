@@ -133,4 +133,9 @@ Combine **2, then 1, then 3**, and raise **4** as a discovery of its own. **[inf
 - 4 apart: it changes every file the kit ships, so it needs its own survey of the rewrite's
   cost and the bootstrap question.
 
-**The operator's choice:** _(waiting)_
+**The operator's choice** (2026-12-04): **2, then 3, then 1, then 4, all inside D-05.** This
+overrides the session's recommendation on two points:
+- 3 comes before 1, so the gates by mode build on the replay before the central trace is built.
+- The Rust rewrite is a D-05 PRD, last in the order, not a discovery of its own.
+
+No option lost outright: all four are in, ordered.
