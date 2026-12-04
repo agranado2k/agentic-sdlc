@@ -3,11 +3,15 @@ id: PRD-16
 type: prd
 title: "The review replay: measure /review-pr on past PRs with known outcomes"
 parent: D-05
-stage: draft
+stage: approved
 created: 2026-12-04
 updated: 2026-12-04
 stages:
   - {stage: draft, at: 2026-12-04T21:03Z}
+  - {stage: review, at: 2026-12-04T21:11Z}
+  - {stage: approved, at: 2026-12-04T21:11Z}
+approved_by: "agranado"
+approved_at: 2026-12-04T21:11Z
 ---
 
 # PRD-16 · The review replay: measure /review-pr on past PRs with known outcomes
