@@ -1,0 +1,41 @@
+---
+id: T-112
+type: ticket
+title: "Port the trace writer: trace.sh emit forwards to agentic-sdlc trace emit"
+parent: PRD-17
+stage: ready
+created: 2026-12-05
+updated: 2026-12-05
+deps: [T-107, T-108]
+priority: 3
+stages:
+  - {stage: ready, at: 2026-12-05T20:51Z}
+---
+
+# T-112 · Port the trace writer: trace.sh emit forwards to agentic-sdlc trace emit
+
+Part of PRD-17 (The kit ships as one Rust program that installs and updates itself): one `agentic-sdlc` program per release carries the kit, installs and updates itself on a person's yes, and runs its first ported tool, the trace writer.
+
+## Behaviour
+
+- `agentic-sdlc trace emit` writes the event line the sh writer writes, with the same exit status, for every argument form the trace's suite drives.
+- `sh scripts/trace.sh emit …` forwards its arguments to the program; every other trace subcommand stays in sh.
+- With the program absent, `trace.sh emit` prints one line naming the install command and exits non-zero, writing no event.
+- The sh writer's body is removed in the same release. This is the major shared-layer release from which consumers must install the program (operator, 2026-12-05): `VERSION` bumped, `UPDATING.md` entry, pinned transcripts re-captured, the release tagged.
+
+## Acceptance
+
+- The trace's existing suites pass with no file under the suite directory changed in the porting diff.
+- A new case runs `trace.sh emit` with the program absent: the one-line message, a non-zero exit, no event written.
+- The self-host suite is green with the release's tag.
+
+Blocked by: T-107, T-108
+Covers: R21, R22, R23
+Test-tier: R21 suite
+Test-tier: R22 suite
+Test-tier: R23 suite
+Tier: implementer
+Confidence: medium
+Label: none
+Risk: high shared-layer
+Risk-confidence: high

@@ -1,0 +1,48 @@
+---
+id: T-134
+type: ticket
+title: The commit gate records each commit's Verified-by stamp, observing a missing or unknown one
+parent: PRD-19
+stage: ready
+created: 2026-12-05
+updated: 2026-12-05
+deps: [T-133, T-117]
+priority: 3
+stages:
+  - {stage: ready, at: 2026-12-05T20:59Z}
+---
+
+# T-134 · The commit gate records each commit's Verified-by stamp, observing a missing or unknown one
+
+Part of PRD-19 (Gate modes and the verification stamp): Give every kit gate a mode, `off`, `observe` or `enforce`, set in a policy read from the base branch, with a two-block escape in `enforce`, and stamp every commit with how it was verified, in a `Verified-by:` trailer and a trace event held by a new commit gate, so that the operator can watch a new gate before it blocks and see, per commit, what checked it (D-05, operator, 2026-12-02 and 2026-12-04).
+
+## Behaviour
+
+- A new `commit-msg` hook, the commit gate, written in the program from the start with a one-line sh forward, wired by the same hooks path as the existing hooks.
+- It reads the commit message's `Verified-by:` trailer, whose words come from the closed list `suite`, `acceptance`, `review`, `verifier`, `manual`, `none`. `Verified-by` joins the vocabulary checker's fields, in the vocabulary policy and in the checker's shipped defaults, and the gate checks the words through the checker.
+- On every commit it judges it records one `commit.stamp` naming the tree being committed and the stamp's words, or `missing`. In `off` the gate does not run and records nothing, `commit.stamp` included (UC1 1a).
+- A missing stamp, or a word outside the list, is a would-block case with the reason `missing` or `unknown`, handed to the gate's mode switch: recorded in `observe`, refused in `enforce`. `none` passes in every mode.
+- It judges every commit, whether or not an agent-harness marker is set; unlike the pre-commit hook's worktree rule it is not an agent-only tripwire.
+- The shipped gates policy sets the commit gate to `observe`.
+- This is a shared-layer release: `VERSION` bumped, an `UPDATING.md` entry telling a consumer to take the new hook and the gates policy line, pinned transcripts re-captured, the release tagged. A fresh bootstrap carries the hook as it carries the existing ones.
+
+## Acceptance
+
+- Suite, at the commit-gate seam, on a fixture repository with the gates policy at its base: with `observe`, a commit with no stamp exits 0 and the trace holds exactly one `gate.observe` and one `commit.stamp` for it; with `off`, it exits 0 and the trace holds neither event; with `enforce`, a missing stamp and an unknown word are each refused with one `gate.block`, and `none` passes.
+- The same cases pass with and without an agent-harness marker set.
+- The vocabulary checker refuses `Verified-by: tested` naming the field, and accepts each of the six words.
+- The demo: a commit in this repository with no stamp lands and `commit.stamp missing` is in the trace.
+
+Blocked by: T-133, T-117
+Covers: R10, R11, R12, R14, R15, R24
+Test-tier: R10 suite
+Test-tier: R11 suite
+Test-tier: R12 suite
+Test-tier: R14 suite
+Test-tier: R15 suite
+Test-tier: R24 suite
+Tier: implementer
+Confidence: high
+Label: none
+Risk: high shared-layer
+Risk-confidence: high

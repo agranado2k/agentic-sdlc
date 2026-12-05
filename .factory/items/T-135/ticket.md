@@ -1,0 +1,38 @@
+---
+id: T-135
+type: ticket
+title: agentic-sdlc suite runs every test script and records the tree it ran on
+parent: PRD-19
+stage: ready
+created: 2026-12-05
+updated: 2026-12-05
+deps: [T-133]
+priority: 3
+stages:
+  - {stage: ready, at: 2026-12-05T20:59Z}
+---
+
+# T-135 · agentic-sdlc suite runs every test script and records the tree it ran on
+
+Part of PRD-19 (Gate modes and the verification stamp): Give every kit gate a mode, `off`, `observe` or `enforce`, set in a policy read from the base branch, with a two-block escape in `enforce`, and stamp every commit with how it was verified, in a `Verified-by:` trailer and a trace event held by a new commit gate, so that the operator can watch a new gate before it blocks and see, per commit, what checked it (D-05, operator, 2026-12-02 and 2026-12-04).
+
+## Behaviour
+
+- `agentic-sdlc suite` runs every script in the test directory with sh, prints each script's result, and exits non-zero when any fails.
+- It records one `suite.run` naming the tree it ran on and the outcome `pass` or `fail`.
+- When the working tree matches the index, the tree is the index's tree, the one a commit made now would carry.
+- When the working tree differs from the index, the tree named is the working tree's content (tracked changes and untracked files git does not ignore), built without touching the index, so a later suite claim is backed only for the tree the suite saw.
+
+## Acceptance
+
+- Suite, at the suite-runner seam, on a fixture repository with passing and failing fixture test scripts: one `suite.run outcome=pass` naming the index tree on a clean tree; `outcome=fail` and a non-zero exit when one script fails; on a dirty working tree the named tree equals the tree of the working tree's content and differs from the index's, and the index is unchanged afterwards.
+
+Blocked by: T-133
+Covers: R21, R22
+Test-tier: R21 suite
+Test-tier: R22 suite
+Tier: implementer
+Confidence: high
+Label: ready-for-agent
+Risk: high invisible
+Risk-confidence: medium
