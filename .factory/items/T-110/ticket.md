@@ -1,0 +1,38 @@
+---
+id: T-110
+type: ticket
+title: agentic-sdlc update replaces the program on a yes, checking its checksum
+parent: PRD-17
+stage: ready
+created: 2026-12-05
+updated: 2026-12-05
+deps: [T-106, T-109]
+priority: 3
+stages:
+  - {stage: ready, at: 2026-12-05T20:51Z}
+---
+
+# T-110 · agentic-sdlc update replaces the program on a yes, checking its checksum
+
+Part of PRD-17 (The kit ships as one Rust program that installs and updates itself): one `agentic-sdlc` program per release carries the kit, installs and updates itself on a person's yes, and runs its first ported tool, the trace writer.
+
+## Behaviour
+
+- `agentic-sdlc update` prints the releases between the project's version and the newest, their notes and the migrations each carries, and changes nothing before the developer answers `yes`.
+- On `yes` it downloads the new program, checks it against `SHA256SUMS`, and replaces itself only when it matches; a mismatch replaces nothing and changes nothing else.
+- A project older than the first release that ships the program: it names the last release whose `UPDATING.md` recipe applies by hand, and stops.
+
+## Acceptance
+
+- Against a fake local feed of releases N to N+2: the listing; nothing changed on any answer but `yes`; a bad checksum leaves the program unchanged; a good one replaces it; a project before the first program release gets the named recipe and a stop.
+
+Blocked by: T-106, T-109
+Covers: R16, R17, R20
+Test-tier: R16 suite
+Test-tier: R17 suite
+Test-tier: R20 suite
+Tier: implementer
+Confidence: high
+Label: none
+Risk: high security
+Risk-confidence: high

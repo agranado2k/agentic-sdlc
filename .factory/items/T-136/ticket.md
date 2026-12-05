@@ -1,0 +1,37 @@
+---
+id: T-136
+type: ticket
+title: The commit gate refuses a suite claim with no passing suite run for the commit's tree
+parent: PRD-19
+stage: ready
+created: 2026-12-05
+updated: 2026-12-05
+deps: [T-134, T-135]
+priority: 3
+stages:
+  - {stage: ready, at: 2026-12-05T20:59Z}
+---
+
+# T-136 · The commit gate refuses a suite claim with no passing suite run for the commit's tree
+
+Part of PRD-19 (Gate modes and the verification stamp): Give every kit gate a mode, `off`, `observe` or `enforce`, set in a policy read from the base branch, with a two-block escape in `enforce`, and stamp every commit with how it was verified, in a `Verified-by:` trailer and a trace event held by a new commit gate, so that the operator can watch a new gate before it blocks and see, per commit, what checked it (D-05, operator, 2026-12-02 and 2026-12-04).
+
+## Behaviour
+
+- When a commit's stamp claims `suite`, the commit gate looks in the trace for a `suite.run outcome=pass` naming the tree being committed.
+- With none, the claim is a would-block case with the reason `unbacked`, handed to the mode switch: recorded in `observe`, refused in `enforce`.
+- A `suite.run outcome=fail` for the tree, or a pass for a different tree, does not back the claim.
+- The other stamp words are recorded as claimed and not checked.
+
+## Acceptance
+
+- Suite, at the commit-gate seam, with the gate in `enforce`: `Verified-by: suite` with no suite run for the tree is refused with one `gate.block` reason `unbacked`; after `agentic-sdlc suite` passes on that tree the same commit passes with no block; a failing run, or a passing run on a dirty working tree that differs from the committed tree, does not back it; in `observe` the unbacked claim passes with one `gate.observe`.
+
+Blocked by: T-134, T-135
+Covers: R13
+Test-tier: R13 suite
+Tier: implementer
+Confidence: high
+Label: ready-for-agent
+Risk: high invisible
+Risk-confidence: medium

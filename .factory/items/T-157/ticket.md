@@ -1,0 +1,44 @@
+---
+id: T-157
+type: ticket
+title: agentic-sdlc evidence crap scores each changed function and records one evidence event
+parent: PRD-20
+stage: ready
+created: 2026-12-05
+updated: 2026-12-05
+deps: [T-156, T-112, T-119]
+priority: 3
+stages:
+  - {stage: ready, at: 2026-12-05T20:59Z}
+---
+
+# T-157 · agentic-sdlc evidence crap scores each changed function and records one evidence event
+
+Part of PRD-20 (Evidence on the diff: CRAP and mutation): Score every pull request's changed code with crapper (CRAP per function) and mutator (surviving mutants), as two gates on PRD-19's modes that start in `observe`, with the scores in the PR's check table and the trace, and give each project a way to install the two tools for its own languages on a person's `yes`, so that a change is judged by evidence about its tests, not only by the tests passing (D-05, operator, 2026-12-04 and 2026-12-05).
+
+## Behaviour
+
+- First, the evidence area gets its living spec, keeping the PRD's numbers R1 to R17, and the glossary gains the evidence policy, the evidence run and its outcomes (`pass`, `over` or `survived`, `unavailable`, `capped`).
+- A new evidence policy, a judging policy read at the base through the policy reader like every other, ships filled with the CRAP threshold 30, the mutant limit 50, the time limit 10 minutes and one pinned version per tool and language, as the spike settled them.
+- `agentic-sdlc evidence crap --base <ref>` runs crapper with `--changed` against the base, coverage produced as the spike settled, and prints one line per changed function: the function and its CRAP score.
+- The tool's machine-readable result is read into closed fields (function, score, line); no free text from the tool is printed or recorded.
+- Each run records one `evidence.crap` trace event keyed by the head commit and the base, with each function's score and the run's outcome. The two kinds `evidence.crap` and `evidence.mutation` join the trace's closed kind table in this change.
+- With crapper not on `PATH`, the run prints the install command, records the outcome `unavailable`, and is never a pass.
+- The new kinds change the trace, a shared-layer file: this ticket takes the kit's release (`VERSION` bumped, `UPDATING.md` entry, pinned transcripts re-captured, the release tagged).
+
+## Acceptance
+
+- Suite, with a stub `crapper` on `PATH` over a fixture diff: one line per changed function, one `evidence.crap` event naming the head and the base, scores 30 and 31 both printed as given; with the stub absent, the install command printed and one event with the outcome `unavailable`; a stub printing free text beside its result leaks none of it.
+- The policy reader reads the evidence policy at the base and fails closed on an unreadable one.
+- The trace's suites pass with the two kinds accepted, and the self-host suite is green with the release's tag.
+
+Blocked by: T-156, T-112, T-119
+Covers: R1, R3, R7
+Test-tier: R1 suite
+Test-tier: R3 suite
+Test-tier: R7 suite
+Tier: planner
+Confidence: medium
+Label: none
+Risk: high shared-layer
+Risk-confidence: high
