@@ -3,13 +3,14 @@ id: T-156
 type: ticket
 title: Settle how crapper and mutator are installed and pinned, and how crapper reads the validators' coverage
 parent: PRD-20
-stage: ready
+stage: build
 created: 2026-12-05
 updated: 2026-12-05
 deps: []
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+  - {stage: build, at: 2026-12-05T21:12Z}
 ---
 
 # T-156 · Settle how crapper and mutator are installed and pinned, and how crapper reads the validators' coverage
