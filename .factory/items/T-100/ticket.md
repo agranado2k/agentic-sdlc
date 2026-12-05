@@ -43,6 +43,14 @@ Test-tier: R5 suite
 Test-tier: R6 suite
 Test-tier: R7 suite
 Test-tier: R25 suite
+Accept-test: R1 tests/replay.test.sh::replay/R1: a fix landing inside the fix window makes a defect case of the PR it blames
+Accept-test: R2 tests/replay.test.sh::replay/R2: the answer key names the repaired lines and the repairing PR
+Accept-test: R3 tests/replay.test.sh::replay/R3: an old PR no later fix or revert touched is a control case
+Accept-test: R4 tests/replay.test.sh::replay/R4: a fix whose lines blame to two PRs is set aside, naming it
+Accept-test: R5 tests/replay.test.sh::replay/R5: with no frozen split, the newest third by merge date is the test set
+Accept-test: R6 tests/replay.test.sh::replay/R6: a frozen split takes new cases into tuning, and only --refreeze moves the test set
+Accept-test: R7 tests/replay.test.sh::replay/R7: a second run on an unchanged history writes nothing
+Accept-test: R25 tests/replay.test.sh::replay/R25: bootstrap strips the replay, and no file a consumer receives names it
 Tier: implementer
 Confidence: high
 Label: ready-for-agent
