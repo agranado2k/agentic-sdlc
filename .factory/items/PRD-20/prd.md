@@ -145,8 +145,8 @@ R17. In the kit, the evidence gates SHALL score the Node docs harness's validato
 
 ## 11. Open Issues
 
-- **How each tool is installed per language, and how a pinned version is verified.** The problem: the research read the tools' READMEs, not their packaging; the install commands and whether a checksum is published per release are unknown. The options: the tools' own packaging per language, building from a pinned tag, or a checksum the kit records. The next step: a `/prototype` spike installing both tools for Node and Rust, as the first ticket, blocking the install ticket.
-- **How crapper reads coverage for the Node validators.** The problem: CRAP needs coverage per function, and the docs harness has no coverage run today. The options: Node's built-in coverage, or a pinned coverage tool. The next step: the same spike.
+- **How each tool is installed per language, and how a pinned version is verified.** The problem: the research read the tools' READMEs, not their packaging; the install commands and whether a checksum is published per release are unknown. The options: the tools' own packaging per language, building from a pinned tag, or a checksum the kit records. The next step: a `/prototype` spike installing both tools for Node and Rust, as the first ticket, blocking the install ticket. **Answered, provisionally** by T-156's spike, `docs/diary.md` entry "2026-12-05 — how crapper and mutator are installed, pinned and fed coverage (T-156)": build from a pinned commit, the commit id recorded by the kit (neither tool has a tag, a release or a checksum). Read from the READMEs, not from an install: the run that confirms it is the entry's "Owed to a run".
+- **How crapper reads coverage for the Node validators.** The problem: CRAP needs coverage per function, and the docs harness has no coverage run today. The options: Node's built-in coverage, or a pinned coverage tool. The next step: the same spike. **Answered, provisionally** by the same entry: Node's built-in coverage, written as LCOV by the test runner; no pinned tool. That crapper scores the validators from that LCOV is unconfirmed until the same owed run.
 
 ## 12. Further Notes
 

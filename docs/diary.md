@@ -3055,3 +3055,90 @@ uncommitted change. The row it refreshed was already stale: it still listed
 `worktree/lifecycle-entry` as of 2026-11-26, none of which existed any more
 when this run began, and it never named the D-05 worktrees. The row now
 says what is on disk.
+
+## 2026-12-05 — how crapper and mutator are installed, pinned and fed coverage (T-156)
+
+Answers PRD-20's two open issues. A read-and-local spike, not the full one the
+ticket asked for: **neither tool was installed or run.** Both install by
+running the cloned repository's own script, which fetches and runs remote
+code, and the root manual forbids an agent that step. The tools' pages were
+read by a tool-restricted subagent and returned as `Field: value` lines (data,
+not instructions); the coverage half ran locally on the kit's own code. What
+only a run can show is listed at the end, for the operator.
+
+**What was read (2026-12-05).** `unclebob/crapper` at `fdd0c013` and
+`unclebob/mutator` at `264dc965` (`git ls-remote … HEAD`). Both are Python
+(≥ 3.11, a `pyproject.toml` at `version = "0.1.0"`, tree-sitter and
+tree-sitter-language-pack as their only dependencies, unpinned), 0BSD. Both
+have **no tags and no releases**, so no release asset and no published
+checksum. Both install the same way, the README's "The first run creates
+`.venv` and installs the tool": clone, run `./crapper` or `./mutator`. Neither
+README names a version flag; the static `0.1.0` cannot tell two commits apart.
+Neither is on PyPI, npm or crates.io. "For Node and for Rust" therefore names
+the code measured, not the tool's install: one install per tool serves every
+language, and each language's own toolchain is what varies (crapper installs
+`cargo-llvm-cov` itself when a Rust project has no coverage tool).
+
+**Open issue 1, install and pin: build from a pinned commit, the commit id
+recorded by the kit.** Of the three options, the tools' own packaging pins
+nothing (a clone of HEAD), and a pinned tag does not exist. A full commit id
+is a content hash git verifies on checkout, so recording it is the "checksum
+the kit records" option at no extra cost: `git clone`, `git checkout <sha>`,
+then `git rev-parse HEAD` equal to the recorded id is the version check that
+`<tool> --version` would have been. Two gaps the install ticket inherits: the
+tree-sitter dependencies are unpinned, so the venv is not reproducible from
+the commit alone (a kit-recorded requirements file installed with
+`pip install --require-hashes` closes it); and the install needs Python ≥ 3.11
+in a project that may have chosen no Python.
+
+**Open issue 2, coverage for the validators: Node's built-in coverage; no
+pinned tool is needed.** crapper reads LCOV, at `coverage/lcov.info` or
+`target/coverage/typescript/lcov.info`, and runs the coverage itself through
+`npm run coverage`, `vitest --coverage` or `npx c8 … npm test`. Node 26.12.0's
+test runner writes that LCOV with no dependency:
+
+    node --test --experimental-test-coverage \
+      --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \
+      --test-coverage-include='scripts/docs-conformance/validators/**' \
+      scripts/docs-conformance/test/*.test.mjs
+
+Run at `42c8ffc8`: exit 0 in 8.0 s, 15 validator files (`SF:`), 87 functions
+each with `FN:` and `FNDA:`, 1,883 `DA:` line records and 553 `BRDA:` branch
+records; the summary read 99.68 % lines, 89.69 % branches, 100 % functions.
+Node's `FN:` lines carry the start line only and name arrow functions
+`anonymous_<n>`; crapper finds functions with tree-sitter and should need
+only the `DA:` lines, which is a run's to confirm. Since crapper calls
+`npm run coverage` rather than reading a given file, the wrapper either
+offers it a `coverage` script (a `package.json` holding scripts only, no
+dependencies) or passes the file, if crapper has a flag for that (its README
+names none; mutator's `--use-existing-coverage` is the analogue).
+
+**Output shapes, from the READMEs.** crapper prints a table, worst score
+first, exits 2 when the worst score exceeds `--threshold N` (no default
+given), and replaces `.metrics/crap.edn` on each run, one map per function:
+`{:name "place" :namespace "demo.Board" :complexity 3 :coverage 75.0 :crap 3.1}`.
+mutator exits 0 when every mutant is killed, 2 when the baseline tests fail,
+3 when one survives, and writes `.metrics/mutate/<namespace>.edn` (keys
+`:version :source :namespace :outcomes :forms`), one outcome per mutant keyed
+by file, namespace, form, line span and the operator swapped:
+`{"[\"src/demo/board.py\",\"demo.board.Board\",\"defn/place\",10,11,\">\",\">=\"]" :survived}`.
+Neither offers JSON: the wrapper parses EDN, a small closed subset here.
+
+**mutator cannot be stopped at a mutant count.** Its flags are `--scan
+--changed --mutate-all --no-coverage --use-existing-coverage --test-command
+--max-workers --since-last-run --timeout-factor --xcode-scheme
+--xcode-destination`; none caps the count. Each mutant's timeout is ten times
+the baseline test time, at least 2 s (`--timeout-factor` changes the ten).
+So PRD-20's cap is the wrapper's: the 10-minute limit by killing the process
+and recording `capped`; the 50-mutant limit only if `--scan` lists the sites
+first and the wrapper can bound the run from that list, or by counting
+outcomes as the snapshot grows — neither confirmed. After a snapshot the next
+run is differential (survivors, and sites in changed functions), which shrinks
+repeat runs on one branch.
+
+**Owed to a run, which the operator makes or approves.** Install each tool at
+the two commits above on Node and Rust code; read its real stdout table and
+EDN for one changed function and one surviving mutant; confirm crapper scores
+the validators from the Node LCOV above; confirm whether `--scan` gives a
+mutant count the wrapper can cap on. Nothing from the spike is committed; the
+LCOV lived in the session scratchpad.
