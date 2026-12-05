@@ -61,4 +61,4 @@ Later: formal proof (Lean, Rocq) as an optional top rung for a consumer (S-8 to 
 7. **Trace identity and anonymisation.** Versions, stream and instance ids on every event, and the local id map, shipped as a shared-layer release. Depends on 2, because the trace writer is in Rust by then. Written as **PRD-22** (draft, 2026-12-05).
 8. **Central trace service and client.** The kit-only service with authenticated appends, the send buffer, and the local store switched off. Supersedes ADR-0024. Depends on 7. Written as **PRD-23** (draft, 2026-12-05).
 9. **Narrow questions.** The risk rule, landing script, ruling recorder and lane ask the service, with an expiring local copy of answers. Amends ADR-0045. Depends on 8. Written as **PRD-24** (draft, 2026-12-05).
-10. **Cross-project retro.** `/retro` over the central store, for the owners only. Depends on 8.
+10. **Cross-project retro.** `/retro` over the central store, for the owners only. Depends on 8. Written as **PRD-25** (draft, 2026-12-05).
