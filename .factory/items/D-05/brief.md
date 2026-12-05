@@ -58,7 +58,7 @@ Later: formal proof (Lean, Rocq) as an optional top rung for a consumer (S-8 to 
 4. **Gate modes and the stamp.** Off, observe and enforce with the two-block escape, the stamp in the trailer and the trace, the commit gate, and `root-guard.sh` on the modes. Depends on 1, and on 2 for the ports it touches. Written as **PRD-19** (draft, 2026-12-05).
 5. **Evidence on the diff: CRAP and mutation.** crapper and mutator on the changed code in observe mode, the Node validators first, and an optional consumer gate. Depends on 4. Written as **PRD-20** (draft, 2026-12-05).
 6. **Run reliability and cost.** Reconcile before a retry, a skill content hash per spawn, the missing-usage count, per-run budgets, and the completion gate. Depends on 1. Runs in parallel with the others. Written as **PRD-21** (draft, 2026-12-05).
-7. **Trace identity and anonymisation.** Versions, stream and instance ids on every event, and the local id map, shipped as a shared-layer release. Depends on 2, because the trace writer is in Rust by then.
+7. **Trace identity and anonymisation.** Versions, stream and instance ids on every event, and the local id map, shipped as a shared-layer release. Depends on 2, because the trace writer is in Rust by then. Written as **PRD-22** (draft, 2026-12-05).
 8. **Central trace service and client.** The kit-only service with authenticated appends, the send buffer, and the local store switched off. Supersedes ADR-0024. Depends on 7.
 9. **Narrow questions.** The risk rule, landing script, ruling recorder and lane ask the service, with an expiring local copy of answers. Amends ADR-0045. Depends on 8.
 10. **Cross-project retro.** `/retro` over the central store, for the owners only. Depends on 8.
