@@ -110,6 +110,7 @@ R10. WHEN a wave that ports the resolver, a dispatcher or the broker lands, the 
 
 ## 7. Implementation Decisions
 
+- **Each wave reaches consumers as it lands.** Consumers have the program from PRD-17's first release, and upgrade it with the kit after every merge (operator, 2026-12-05), so a wave's release is an ordinary shared-layer release, never held kit-only.
 - **One PRD, waves as tickets.** The operator chose one PRD for the whole port, cut into tickets in waves, over one PRD per group (operator, 2026-12-04). `/to-tickets` cuts this PRD wave by wave: the first cut covers the inventory and the guards-and-gates wave, and each later cut is run when the wave before it has landed, so the pace PRD-17 shows can reshape the later waves.
 - **Wave order.** (1) guards and gates: the pairing guard, the acceptance guard, the vocabulary checker, the coverage check, the check-table check, the stamp reader, the policy reader, the failure signature, the guards library; (2) the trace's readers; (3) the risk rule, the ruling recorder, the landing script and the lane's policy reading; (4) the tier resolver, the agent and skill dispatchers, the broker, the budget library and the lens slicer; (5) the git hooks, the adapter's hooks, the worktree cleanup, the task contract, the catalogue check, the docs gate's sh wrapper and its POSIX fallback, and bootstrap last.
 - **The forward is the command line.** Callers never change: every `sh scripts/<tool>.sh` stays a valid command, now a forward. A later decision may retire the forwards; this PRD keeps them.
@@ -142,11 +143,7 @@ Prior art: every suite under `tests/`; `tests/self-host.test.sh` (the kit keeps 
 - Changing a policy file's format: *later*, reopened when a policy needs more than assignments.
 - Making CRAP or mutation a gate: D-05 PRD 5 decides that for the diff; whole-kit scores here are measurement only.
 
-## 11. Open Issues
-
-- **Whether ported tools reach consumers one release at a time.** The problem: each wave that ports a shared-layer tool is a release consumers must take with the program installed; PRD-17's open issue on when consumers must install the program decides whether these releases reach consumers as they land or are held kit-only. The options: follow PRD-17's answer as it stands. The next step: PRD-17's first ticket, a question to the operator; this PRD's first wave waits on it.
-
-## 12. Further Notes
+## 11. Further Notes
 
 - Depends on PRD-17 (D-05 PRD 2): the program, its release and its migration code. Runs in parallel with D-05 PRDs 4 to 10; a PRD that changes an sh tool ports it first (D-05 decisions.md, Q10).
 - The tools and their sizes, as of 2026-12-04: about 30 sh tools and hooks, some 24,000 lines; the largest are the trace (3,594 lines, its writer ported by PRD-17), bootstrap (1,646), the skill dispatcher (1,581), the agent dispatcher (1,380), the landing script (1,319), the adapter's hook library (1,286) and the vocabulary checker (1,218).

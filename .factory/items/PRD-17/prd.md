@@ -64,6 +64,7 @@ Actor: a developer running any kit command. Goal: knowing a newer release exists
 Extensions:
 2a. The release feed cannot be reached: the program prints nothing and the command runs as normal.
 2b. The project's shared layer is newer than the program: the program prints one warning naming both versions.
+1a. A pull request has just been merged in the project: the program checks the release feed then, whatever the day, and on a newer release offers `agentic-sdlc update`, which still changes nothing before a `yes`.
 
 *Accept:* with an injectable clock and a fake feed, the nudge prints once per day and never offline, the command's own output and exit status are unchanged either way, and a project at a newer shared layer than the program prints the warning.
 
@@ -138,6 +139,7 @@ R20. IF the project is older than the first release that ships the program, THEN
 R21. WHEN `sh scripts/trace.sh emit` runs, it SHALL forward its arguments to `agentic-sdlc trace emit`, which SHALL write the same event and exit with the same status the sh writer did. [UC5 2, 3]
 R22. IF the program is not installed, THEN `sh scripts/trace.sh emit` SHALL print one line naming the install command and exit non-zero, writing no event. [UC5 2a]
 R23. The trace's existing suite SHALL pass unchanged against the forwarding `trace.sh`. [UC5 Accept]
+R24. WHEN a merge lands on the project's default branch, the program SHALL check the release feed and, if a newer release exists, offer `agentic-sdlc update`, changing nothing before a `yes`. [UC2 1a]
 
 ## 7. Implementation Decisions
 
@@ -148,6 +150,7 @@ R23. The trace's existing suite SHALL pass unchanged against the forwarding `tra
 - **Migrations start with the program.** Each release from the first that ships the program carries its migration as code in the program; `UPDATING.md`'s older recipes stay as they are, applied by hand for earlier versions. A migration's check for an edited shared-layer file compares against the files the old release's program carries.
 - **The kit never fetches code without a person's yes.** `install.sh` and `update` each ask before any download; an agent following the setup page stops at that question for its human (the kit's trust boundary). The release feed check of the nudge downloads release metadata only, never code.
 - **The setup entry page stays frozen.** The install steps go into the kit's agent bootstrap page, read at the release tag; the frozen entry page and its ceiling, held by the setup suite, do not grow.
+- **Consumers install the program from the first release that ships it** (operator, 2026-12-05). That release, which forwards `trace.sh emit` to the program, is a major shared-layer release, and consumers take it with the program; there is no sh fallback and no kit-only period, so the trace never has two live writers. From then on the program is upgraded with the kit: after every merge in the project, the landing script and a shipped post-merge hook run the release check and offer `agentic-sdlc update`, with the person's `yes` as always.
 - **Suites stay sh.** Every behaviour is asserted by an sh suite under `tests/` driving the built program, as the kit's suite rule requires; Rust unit tests run with `cargo test` in a new CI job beside them.
 
 ## 8. Testing Decisions
@@ -177,13 +180,9 @@ Prior art: `tests/kit-demo.sh` (a bootstrapped throwaway project), `tests/setup-
 - Package managers (Homebrew, AUR, apt): *later*, reopened once the ready-built files have run through two releases.
 - A per-project version pin: *never* in D-05 (operator, 2026-12-04, Q9).
 
-## 11. Open Issues
-
-- **When consumers must install the program.** The problem: from the release that forwards `trace.sh emit` to the program, every consumer must have the program installed, which makes that release a breaking one for them. The options: (a) that release is a major shared-layer release and consumers must install from it; (b) the forward stays kit-only, and consumers' `trace.sh` keeps its sh writer until enough tools are ported to justify one breaking release, which means two live writers for a while; (c) the forward falls back to the sh writer when the program is absent, which keeps two writers permanently. The next step: a question to the operator, asked as this PRD's first ticket, before the trace port and the release tickets are cut.
-
-## 12. Further Notes
+## 11. Further Notes
 
 - Depends on PRD-16 (D-05 PRD 1, the review replay), so the port can be judged by it; D-05 PRD 3 and every trace PRD depend on this one (D-05 brief.md `## PRDs`, item 2).
 - Prior art: `bootstrap.sh`'s kit-only list (what the program must not carry to consumers), the setup pages and their suite, `trace.sh`'s writer and its suite, the landing script's release tagging.
 - The release workflow is new: the kit has no release workflow today, only its CI, guards and rules workflows.
-- Ids: the area `distribution` has no living spec, and no PRD not yet `done` uses `Area: distribution`, so the ids are plain `R1` to `R23`. The first ticket that covers one creates `docs/specs/distribution.md`, keeping these numbers.
+- Ids: the area `distribution` has no living spec, and no PRD not yet `done` uses `Area: distribution`, so the ids are plain `R1` to `R24`. The first ticket that covers one creates `docs/specs/distribution.md`, keeping these numbers.

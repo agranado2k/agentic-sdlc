@@ -121,6 +121,7 @@ R20. `gate report` SHALL end with `ready: enforce` only when every listed case i
 R21. WHEN `agentic-sdlc suite` runs, it SHALL run every script in `tests/` and record one `suite.run` event naming the tree it ran on and the outcome `pass` or `fail`. [UC2 2a]
 R22. IF the working tree differs from the index when `agentic-sdlc suite` runs, THEN the `suite.run` event SHALL name the working tree's content, so that a claim is backed only for the tree the suite saw. [UC2 2a]
 R23. WHEN this PRD changes the root guard or a git hook, that tool SHALL first be ported to the Rust program with its existing suites passing unchanged. [UC3 1]
+R24. The commit gate SHALL judge every commit, whether or not an agent-harness marker is set. [UC1 2]
 
 ## 7. Implementation Decisions
 
@@ -130,6 +131,8 @@ R23. WHEN this PRD changes the root guard or a git hook, that tool SHALL first b
 - **The escape counts on the branch, from the trace.** The count is the trace's `gate.block` events for the gate and branch since the last pass or escape. A worker in another clone does not share the count; that is accepted, since each escape still reaches the trace.
 - **The stamp's words are vocabulary.** `Verified-by` joins the vocabulary checker's fields, so its list lives in the vocabulary policy and the checker refuses a word outside it.
 - **`suite` is the only claim checked against the trace**, through a new `suite.run` event. The trace records no suite run today (`tdd.cycle` names a test, not a tree), so this PRD adds the suite runner that records one, keyed by the tree the suite ran on. The other words are recorded as claimed; checking them is a later PRD's job, if the replay shows a need.
+- **The commit gate judges every commit**, the operator's own included, whether or not an agent-harness marker is set (operator, 2026-12-05); unlike the pre-commit hook's worktree rule, it is not an agent-only tripwire.
+- **The ports ship to consumers as they land.** Consumers have the program from PRD-17's first release and upgrade it with the kit after every merge (operator, 2026-12-05), so this PRD's ports are not held kit-only.
 - **The lane's hold joins its existing order.** `gate-escape` is one more hold token, read like `escape` (ADR-0049), after it.
 - **Ports come first.** The root guard and the pre-commit and commit-msg hooks are ported to the program before their modes are added (D-05 decisions.md, Q10); the new commit-msg hook is written in Rust from the start, with an sh forward.
 
@@ -159,14 +162,9 @@ R23. WHEN this PRD changes the root guard or a git hook, that tool SHALL first b
 - Promoting a gate automatically. *Never*: promotion is the operator's act.
 - Held tests beyond acceptance tests, property and differential tiers: IN-02. *Later*, from the inbox.
 
-## 11. Open Issues
-
-- **When the Rust program is required.** This PRD ports the root guard and the git hooks first, so it inherits PRD-17's open issue on when a consumer must install the program. Options: block this PRD on PRD-17's answer, or ship the commit gate kit-only until it is settled. Next step: PRD-17's planner ticket answers it; this PRD's port tickets are blocked on it.
-- **Whether the commit gate runs for the operator's own commits.** Options: every commit, or an agent's commits only (an agent-harness marker set), as the pre-commit hook does today. Next step: a question to the operator when this PRD is cut into tickets.
-
-## 12. Further Notes
+## 11. Further Notes
 
 - Depends on PRD-16 (D-05 PRD 1): `gate report`'s rulings are the check of Q8, and the replay judges a promotion where it can. Depends on PRD-17 (D-05 PRD 2) for the program, and follows PRD-18's port rule for the tools it touches.
 - Evidence: S-14 (a new gate starts in observe; two blocks, then let through; every commit stamped, `none` included), S-36 (warn and audit before enforce), D-05 research.md §4 (gate modes: adopt; the stamp: adapt; the root guard's fail-open question: settle per guard through observe).
 - Settles, once its observe log has run, D-02's open question on the root guard failing open.
-- Ids: the area `gates` has no living spec, and no PRD not yet `done` uses `Area: gates`, so the ids are plain `R1` to `R23`. The first ticket that covers one creates `docs/specs/gates.md`, keeping these numbers.
+- Ids: the area `gates` has no living spec, and no PRD not yet `done` uses `Area: gates`, so the ids are plain `R1` to `R24`. The first ticket that covers one creates `docs/specs/gates.md`, keeping these numbers.
