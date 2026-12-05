@@ -3,11 +3,15 @@ id: PRD-20
 type: prd
 title: "Evidence on the diff: CRAP and mutation"
 parent: D-05
-stage: draft
+stage: approved
 created: 2026-12-05
 updated: 2026-12-05
 stages:
   - {stage: draft, at: 2026-12-05T16:21Z}
+  - {stage: review, at: 2026-12-05T16:51Z}
+  - {stage: approved, at: 2026-12-05T16:51Z}
+approved_by: "agranado"
+approved_at: 2026-12-05T16:51Z
 ---
 
 # PRD-20 · Evidence on the diff: CRAP and mutation

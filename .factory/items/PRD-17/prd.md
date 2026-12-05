@@ -3,11 +3,15 @@ id: PRD-17
 type: prd
 title: The kit ships as one Rust program that installs and updates itself
 parent: D-05
-stage: draft
+stage: approved
 created: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-05
 stages:
   - {stage: draft, at: 2026-12-04T21:45Z}
+  - {stage: review, at: 2026-12-05T16:51Z}
+  - {stage: approved, at: 2026-12-05T16:51Z}
+approved_by: "agranado"
+approved_at: 2026-12-05T16:51Z
 ---
 
 # PRD-17 · The kit ships as one Rust program that installs and updates itself

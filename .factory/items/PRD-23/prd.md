@@ -3,11 +3,15 @@ id: PRD-23
 type: prd
 title: Central trace service and client
 parent: D-05
-stage: draft
+stage: approved
 created: 2026-12-05
 updated: 2026-12-05
 stages:
   - {stage: draft, at: 2026-12-05T16:41Z}
+  - {stage: review, at: 2026-12-05T16:51Z}
+  - {stage: approved, at: 2026-12-05T16:51Z}
+approved_by: "agranado"
+approved_at: 2026-12-05T16:51Z
 ---
 
 # PRD-23 · Central trace service and client

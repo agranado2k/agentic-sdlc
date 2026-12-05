@@ -9,6 +9,8 @@ updated: 2026-12-04
 stages:
   - {stage: exploring, at: 2026-11-16T10:31Z}
   - {stage: shaped, at: 2026-12-04T20:40Z}
+closed_by: "agranado"
+closed_at: 2026-12-04T20:43Z
 ---
 
 ## Problem

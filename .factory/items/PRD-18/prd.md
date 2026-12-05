@@ -3,11 +3,15 @@ id: PRD-18
 type: prd
 title: Port the remaining kit tools to the Rust program, wave by wave
 parent: D-05
-stage: draft
+stage: approved
 created: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-05
 stages:
   - {stage: draft, at: 2026-12-04T21:53Z}
+  - {stage: review, at: 2026-12-05T16:51Z}
+  - {stage: approved, at: 2026-12-05T16:51Z}
+approved_by: "agranado"
+approved_at: 2026-12-05T16:51Z
 ---
 
 # PRD-18 · Port the remaining kit tools to the Rust program, wave by wave

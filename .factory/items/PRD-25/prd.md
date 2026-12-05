@@ -3,11 +3,15 @@ id: PRD-25
 type: prd
 title: Cross-project retro over the central trace
 parent: D-05
-stage: draft
+stage: approved
 created: 2026-12-05
 updated: 2026-12-05
 stages:
   - {stage: draft, at: 2026-12-05T16:48Z}
+  - {stage: review, at: 2026-12-05T16:52Z}
+  - {stage: approved, at: 2026-12-05T16:52Z}
+approved_by: "agranado"
+approved_at: 2026-12-05T16:52Z
 ---
 
 # PRD-25 · Cross-project retro over the central trace
