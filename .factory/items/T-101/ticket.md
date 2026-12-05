@@ -3,13 +3,14 @@ id: T-101
 type: ticket
 title: Settle where a dispatched reviewer's token usage comes from
 parent: PRD-16
-stage: ready
+stage: build
 created: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-05
 deps: []
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-04T21:38Z}
+  - {stage: build, at: 2026-12-05T21:12Z}
 ---
 
 # T-101 · Settle where a dispatched reviewer's token usage comes from
