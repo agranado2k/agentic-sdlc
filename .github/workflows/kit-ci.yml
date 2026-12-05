@@ -733,6 +733,17 @@ jobs:
       - name: Shell parse suite
         run: sh tests/shell-parse.test.sh
 
+  program:
+    name: The agentic-sdlc program carries the kit and bootstraps a project
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # cargo is on the runner. The suite builds the program from this tree and
+      # FAILS, never skips, when it cannot.
+      - name: Program suite
+        run: sh tests/program.test.sh
+
   adopt-demo:
     name: Existing-repo adoption arm
     runs-on: ubuntu-latest

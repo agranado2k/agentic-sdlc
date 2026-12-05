@@ -34,6 +34,8 @@ Part of PRD-17 (The kit ships as one Rust program that installs and updates itse
 Covers: R3, R5
 Test-tier: R3 suite
 Test-tier: R5 suite
+Accept-test: R3 tests/program.test.sh::R3 version-prints-the-shared-layer-version
+Accept-test: R5 tests/program.test.sh::R5 bootstrap-matches-sh-bootstrap-file-for-file
 Tier: planner
 Confidence: medium
 Label: none

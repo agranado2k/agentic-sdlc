@@ -1148,6 +1148,7 @@ sh tests/ci-timeouts.test.sh                           # every kit CI job and pa
 sh tests/ruleset-drift.test.sh                         # the default branch's rules drift from their snapshot, named by field, through a stub forge CLI
 sh tests/factory-no-mirror.test.sh                      # no factory ticket created on or after the stop date carries a GitHub issue line
 sh tests/shell-parse.test.sh                            # every tracked shell file parses under bash 3.2 (macOS's /bin/sh) and dash
+sh tests/program.test.sh                                # the agentic-sdlc program prints VERSION's version and bootstraps the same project as sh bootstrap.sh
 ```
 
 `bootstrap.sh` is edited by several kit tickets at once. Each one's changes live
