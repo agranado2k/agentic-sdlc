@@ -763,6 +763,15 @@ jobs:
       - name: Program suite
         run: sh tests/program.test.sh
 
+  program-compare:
+    name: The program suite's comparator and the consumer's ignore file
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Program comparator suite
+        run: sh tests/program-compare.test.sh
+
   cargo-test:
     name: The agentic-sdlc program's unit tests
     runs-on: ubuntu-latest
