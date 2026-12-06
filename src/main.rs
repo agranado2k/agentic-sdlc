@@ -1,0 +1,114 @@
+//! agentic-sdlc — the kit as one program (ADR-0050).
+//!
+//! `version` prints the shared layer's version the program was built from.
+//! `bootstrap` writes the kit files the program carries into the current git
+//! repository and runs their own `bootstrap.sh` there: bootstrap is not
+//! ported, so it has one live implementation.
+
+mod archive;
+#[cfg(test)]
+mod tests;
+
+use archive::Entry;
+use std::fs;
+use std::os::unix::fs::{symlink, PermissionsExt};
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitCode};
+
+const VERSION: &str = env!("AGENTIC_SDLC_VERSION");
+static KIT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/kit.bin"));
+
+const USAGE: &str = "usage: agentic-sdlc version
+       agentic-sdlc bootstrap [bootstrap.sh's options] [\"My Project\" [\"One line.\"]]";
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match args.first().map(String::as_str) {
+        Some("version") if args.len() == 1 => {
+            println!("agentic-sdlc {VERSION}");
+            ExitCode::SUCCESS
+        }
+        Some("bootstrap") => bootstrap(&args[1..]).unwrap_or_else(|why| {
+            eprintln!("agentic-sdlc bootstrap: {why}");
+            ExitCode::FAILURE
+        }),
+        _ => {
+            eprintln!("{USAGE}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+/// Write the carried kit into the repository the caller stands in, then hand
+/// over to its `bootstrap.sh` with the caller's arguments and streams. The
+/// exit status is bootstrap's own.
+fn bootstrap(args: &[String]) -> Result<ExitCode, String> {
+    refuse_adopt(args)?;
+    let root = project_root()?;
+    let entries = archive::decode(KIT)?;
+    let taken = collisions(&root, &entries);
+    if !taken.is_empty() {
+        return Err(format!(
+            "refusing to overwrite what is already in {}: {} — bootstrap a new, empty repository",
+            root.display(),
+            taken.join(", ")
+        ));
+    }
+    for entry in &entries {
+        unpack(&root, entry).map_err(|e| format!("cannot write {}: {e}", entry.path()))?;
+    }
+    let status = Command::new("sh")
+        .arg("bootstrap.sh")
+        .args(args)
+        .current_dir(&root)
+        .status()
+        .map_err(|e| format!("cannot run sh bootstrap.sh: {e}"))?;
+    Ok(status.code().map_or(ExitCode::FAILURE, |c| ExitCode::from(c as u8)))
+}
+
+/// The adopt arm runs a kit clone's bootstrap from inside another repository;
+/// writing the kit into that repository first would be wrong, so it is
+/// refused before anything is written.
+fn refuse_adopt(args: &[String]) -> Result<(), String> {
+    if args.iter().any(|a| a == "--adopt") {
+        return Err("--adopt is not supported by the program yet: clone the kit at its release tag \
+                    and run sh <clone>/bootstrap.sh --adopt from inside your repository"
+            .into());
+    }
+    Ok(())
+}
+
+fn project_root() -> Result<PathBuf, String> {
+    let out = Command::new("git")
+        .args(["rev-parse", "--show-toplevel"])
+        .output()
+        .map_err(|e| format!("cannot run git: {e}"))?;
+    if !out.status.success() {
+        return Err("not inside a git repository. Run `git init` first — bootstrap wires a git hook".into());
+    }
+    Ok(PathBuf::from(String::from_utf8_lossy(&out.stdout).trim_end()))
+}
+
+/// The kit paths something already occupies under `root`, in archive order.
+fn collisions(root: &Path, entries: &[Entry]) -> Vec<String> {
+    entries
+        .iter()
+        .map(Entry::path)
+        .filter(|p| fs::symlink_metadata(root.join(p)).is_ok())
+        .map(str::to_string)
+        .collect()
+}
+
+fn unpack(root: &Path, entry: &Entry) -> std::io::Result<()> {
+    let dest = root.join(entry.path());
+    if let Some(parent) = dest.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    match entry {
+        Entry::File { mode, data, .. } => {
+            fs::write(&dest, data)?;
+            fs::set_permissions(&dest, fs::Permissions::from_mode(*mode))
+        }
+        Entry::Link { target, .. } => symlink(target, &dest),
+    }
+}

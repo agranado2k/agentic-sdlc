@@ -752,6 +752,37 @@ jobs:
       - name: Shell parse suite
         run: sh tests/shell-parse.test.sh
 
+  program:
+    name: The agentic-sdlc program carries the kit and bootstraps a project
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # cargo is on the runner. The suite builds the program from this tree and
+      # FAILS, never skips, when it cannot.
+      - name: Program suite
+        run: sh tests/program.test.sh
+
+  program-compare:
+    name: The program suite's comparator and the consumer's ignore file
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Program comparator suite
+        run: sh tests/program-compare.test.sh
+
+  cargo-test:
+    name: The agentic-sdlc program's unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # cargo is on the runner. The behaviours are the sh suites'; these are
+      # the program's own unit tests (ADR-0050 clause 7).
+      - name: cargo test
+        run: cargo test --locked
+
   adopt-demo:
     name: Existing-repo adoption arm
     runs-on: ubuntu-latest

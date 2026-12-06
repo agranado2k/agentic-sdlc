@@ -1150,7 +1150,21 @@ sh tests/ci-timeouts.test.sh                           # every kit CI job and pa
 sh tests/ruleset-drift.test.sh                         # the default branch's rules drift from their snapshot, named by field, through a stub forge CLI
 sh tests/factory-no-mirror.test.sh                      # no factory ticket created on or after the stop date carries a GitHub issue line
 sh tests/shell-parse.test.sh                            # every tracked shell file parses under bash 3.2 (macOS's /bin/sh) and dash
+sh tests/program.test.sh                                # the agentic-sdlc program prints VERSION's version and bootstraps the same project as sh bootstrap.sh
+sh tests/program-compare.test.sh                        # the program suite's comparator fails on each difference it names, and a consumer's .gitignore names no target
 ```
+
+The suites drive the kit's one Rust program too. `agentic-sdlc` is built by
+cargo from the root `Cargo.toml` and carries the kit's files for VERSION's
+shared-layer version: `agentic-sdlc version` prints that version, and
+`agentic-sdlc bootstrap` writes the kit into a new, empty git repository and
+runs its own `bootstrap.sh` there — the same project, file for file, as
+`sh bootstrap.sh` builds, which `tests/program.test.sh` holds. The kit's code
+was POSIX sh and git by rule; ADR-0050 retired that rule, and code now moves
+into the program one tool at a time, each behind its unchanged sh suite. A
+consumer project still runs on `sh` and `git` alone: the program's sources are
+kit-only, and bootstrap strips them. Building it needs a Rust toolchain;
+`cargo test` runs its unit tests, in their own CI job.
 
 `bootstrap.sh` is edited by several kit tickets at once. Each one's changes live
 between a `K<n> BEGIN` / `K<n> END` banner — keep yours inside one, and do not

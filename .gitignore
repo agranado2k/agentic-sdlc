@@ -24,4 +24,7 @@ worktree/
 # frozen split and its runs: written under .replay/ at the root checkout, like
 # the retrospective's reports above, and never pushed.
 .replay/
+# Cargo's build directory for the kit's own program (the kit's ADR-0050), whose
+# sources bootstrap.sh strips: a consumer builds no Rust, so names no target.
+/target/
 # <<< kit-only
