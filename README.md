@@ -1153,6 +1153,7 @@ sh tests/shell-parse.test.sh                            # every tracked shell fi
 sh tests/program.test.sh                                # the agentic-sdlc program prints VERSION's version and bootstraps the same project as sh bootstrap.sh
 sh tests/program-compare.test.sh                        # the program suite's comparator fails on each difference it names, and a consumer's .gitignore names no target
 sh tests/release.test.sh                                # a version tag's release workflow builds four platforms with SHA256SUMS, and cargo install at a tag carries that tag
+sh tests/release-runtime.test.sh                        # the built program, copied alone and run with no PATH, reports its version: no toolchain, no runtime
 ```
 
 The suites drive the kit's one Rust program too. `agentic-sdlc` is built by
