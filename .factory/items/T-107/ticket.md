@@ -39,3 +39,5 @@ Confidence: high
 Label: none
 Risk: high irreversible
 Risk-confidence: medium
+Accept-test: R1 tests/release.test.sh::R1 release-workflow-publishes-four-platforms-with-sha256sums
+Accept-test: R4 tests/release.test.sh::R4 cargo-install-at-a-tag-carries-that-tag
