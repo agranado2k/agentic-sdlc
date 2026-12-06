@@ -1096,6 +1096,7 @@ sh tests/risk.test.sh                                  # the risk rule judges a 
 sh tests/ruling.test.sh                                # the ruling recorder records the operator's keep or change on an outward item
 sh tests/factory-config.test.sh                        # a value the factory defines is read from its manifest, at the base too
 sh tests/outcome-recorder.test.sh                      # a revert, or a fix inside the fix window, is recorded against the PR
+sh tests/replay.test.sh                                # the review replay builds its defect and control cases from git history
 sh tests/worktree-cleanup.test.sh                      # the pruning rule
 sh tests/exclusions.test.sh                            # EXCLUSIONS.md has not gone stale
 sh tests/agents-tiers.test.sh                          # the capability-tier resolver

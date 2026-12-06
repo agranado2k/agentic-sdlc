@@ -18,3 +18,10 @@ worktree/
 # (reasons, comment bodies, costs), so it is local for the same reason the
 # trace is, and never pushed.
 .retro/
+
+# >>> kit-only — bootstrap.sh deletes this block, markers included, so no
+# consumer's ignore file names a kit-only tool. The review replay's cases, its
+# frozen split and its runs: written under .replay/ at the root checkout, like
+# the retrospective's reports above, and never pushed.
+.replay/
+# <<< kit-only
