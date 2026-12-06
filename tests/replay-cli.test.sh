@@ -66,6 +66,42 @@ cases cases --bogus
 expect_status 2 "an unknown flag to cases exits 2"
 [ ! -e "$R/.replay" ] && pass "and none of them wrote .replay/" || fail "a caller error wrote $(ls -R "$R/.replay" | tr '\n' ' ')"
 
+banner "outside a git repository, cases exits 2 and writes nothing"
+NOGIT=$(mktemp -d "$SCRATCH/nogit.XXXXXX")
+t_exec sh -c 'cd "$1" && GIT_CEILING_DIRECTORIES=$2 && export GIT_CEILING_DIRECTORIES && shift 2 && sh "$@"' _ "$NOGIT" "$SCRATCH" "$REPLAY" cases
+expect_status 2 "cases in a directory git does not know exits 2"
+expect_err_has "not inside a git repository" "and says why"
+[ -z "$(ls -A "$NOGIT")" ] && pass "and writes nothing there" || fail "it wrote: $(ls -A "$NOGIT" | tr '\n' ' ')"
+
+banner "the fix window is the trace policy's, 30 days when it is unusable"
+# A copy of the replay in a kit tree of its own, so its trace policy is the
+# test's: the fixture's fix #3 lands 2 days after its culprit #2.
+mkdir -p "$SCRATCH/kit/scripts"
+cp "$REPLAY" "$SCRATCH/kit/scripts/replay.kit.sh"
+# window <value> — run the copy's cases with that TRACE_FIX_WINDOW_DAYS, on a
+# fresh .replay/; sets KIND2, #2's case kind or `none`.
+window() {
+	printf 'TRACE_FIX_WINDOW_DAYS=%s\n' "$1" >"$SCRATCH/kit/scripts/trace.kit.config.sh"
+	rm -rf "$R/.replay"
+	t_exec sh -c 'cd "$1" && shift && sh "$@"' _ "$R" "$SCRATCH/kit/scripts/replay.kit.sh" cases
+	KIND2=$(grep -lx 'pr: 2' "$R"/.replay/cases/* 2>/dev/null | head -1)
+	KIND2=$([ -n "$KIND2" ] && sed -n 's/^kind: //p' "$KIND2")
+	KIND2=${KIND2:-none}
+}
+window 1
+expect_status 0 "a 1-day window runs"
+[ "$KIND2" = none ] && pass "and a fix 2 days after #2, outside it, makes no case of #2" ||
+	fail "with a 1-day window #2 is a $KIND2 case"
+window abc
+expect_status 0 "an unusable window runs"
+expect_err_has "the 30-day fix window holds" "and warns that 30 days holds"
+[ "$KIND2" = defect ] && pass "and with 30 days the fix 2 days after #2 makes #2 a defect case" ||
+	fail "with the fallback window #2 is a $KIND2 case"
+window 0
+expect_err_has "the 30-day fix window holds" "a 0-day window is unusable too, and warns"
+[ "$KIND2" = defect ] && pass "and falls back to 30 days" || fail "with a 0-day window #2 is a $KIND2 case"
+rm -rf "$R/.replay"
+
 banner "a case file and the split are replaced atomically, never rewritten in place"
 cases cases
 expect_status 0 "cases exits 0 on the fixture"
