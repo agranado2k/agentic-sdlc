@@ -1097,6 +1097,7 @@ sh tests/ruling.test.sh                                # the ruling recorder rec
 sh tests/factory-config.test.sh                        # a value the factory defines is read from its manifest, at the base too
 sh tests/outcome-recorder.test.sh                      # a revert, or a fix inside the fix window, is recorded against the PR
 sh tests/replay.test.sh                                # the review replay builds its defect and control cases from git history
+sh tests/replay-cli.test.sh                            # the replay's caller errors exit 2, and its files are replaced atomically
 sh tests/worktree-cleanup.test.sh                      # the pruning rule
 sh tests/exclusions.test.sh                            # EXCLUSIONS.md has not gone stale
 sh tests/agents-tiers.test.sh                          # the capability-tier resolver

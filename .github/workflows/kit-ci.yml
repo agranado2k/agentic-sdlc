@@ -401,6 +401,15 @@ jobs:
       # and runs scripts/replay.kit.sh cases against them.
       - name: Replay suite
         run: sh tests/replay.test.sh
+  replay-cli:
+    name: The review replay's command line and atomic writes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      # NO NETWORK: one fixture repository of merge commits, built locally.
+      - name: Replay command-line suite
+        run: sh tests/replay-cli.test.sh
   fixture-builders:
     name: The harness's fixture builders
     runs-on: ubuntu-latest
