@@ -1153,6 +1153,7 @@ sh tests/shell-parse.test.sh                            # every tracked shell fi
 sh tests/program.test.sh                                # the agentic-sdlc program prints VERSION's version and bootstraps the same project as sh bootstrap.sh
 sh tests/program-compare.test.sh                        # the program suite's comparator fails on each difference it names, and a consumer's .gitignore names no target
 sh tests/install.test.sh                                # install.sh asks before it downloads, checks SHA256SUMS, installs and bootstraps, against a fake local release
+sh tests/install-edges.test.sh                          # install.sh installs nothing on a SHA256SUMS with no line for the file, a failed release query or a missing file
 ```
 
 The suites drive the kit's one Rust program too. `agentic-sdlc` is built by

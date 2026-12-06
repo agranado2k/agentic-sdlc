@@ -783,6 +783,15 @@ jobs:
       - name: Install suite
         run: sh tests/install.test.sh
 
+  install-edges:
+    name: install.sh refuses an unlisted file, a failed release query and a missing file
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install edges suite
+        run: sh tests/install-edges.test.sh
+
   cargo-test:
     name: The agentic-sdlc program's unit tests
     runs-on: ubuntu-latest
