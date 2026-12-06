@@ -3142,3 +3142,32 @@ EDN for one changed function and one surviving mutant; confirm crapper scores
 the validators from the Node LCOV above; confirm whether `--scan` gives a
 mutant count the wrapper can cap on. Nothing from the spike is committed; the
 LCOV lived in the session scratchpad.
+
+## 2026-12-06 — the review replay's cases on the kit's own history (T-100)
+
+PRD-16's first open issue asked whether the kit's history holds enough defect
+cases for a fixed test set of 30. T-100's demo answers it: no, not with the
+case rule PRD-16 settled. `sh scripts/replay.kit.sh cases` at origin/main
+`3367ddb6` (2026-12-06, 30-day fix window, 12 s) read 530 PR merges, 90 of
+them `fix` or `revert` landings, and wrote:
+
+| | defect | control | total |
+| --- | --- | --- | --- |
+| all cases | 21 | 320 | 341 |
+| fixed test set (newest third) | 1 | 113 | 114 |
+
+64 of the 90 repairing landings were set aside, their repaired lines blaming
+to two PRs or more. The window is not the bottleneck: the same history read
+with a 90-day window gives 22 defect cases, and with a 365-day one 22 (a
+throwaway clone, its `main` at the same commit; controls shrink with a wider
+window because a control must be older than it). The test set holds 1 defect
+because the newest third by merge date is mostly controls: a control is any
+PR older than 30 days, so they outnumber defects 15 to 1, and the split is
+over both kinds together.
+
+So the options PRD-16 §11 named narrow to two: hand-built cases, or a case
+rule that keeps a set-aside fix — split the answer key per PR it blames to,
+or keep the PR that wrote most of the repaired lines — and a split taken per
+kind (the newest third of defects and of controls). Either is a decision for
+the operator before T-102 is cut further; the split is frozen in `.replay/`
+at the root checkout, so `--refreeze` is how a changed rule takes effect.
