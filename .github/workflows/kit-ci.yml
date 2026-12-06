@@ -772,6 +772,17 @@ jobs:
       - name: Program comparator suite
         run: sh tests/program-compare.test.sh
 
+  install:
+    name: install.sh installs the program on a yes, checking its checksum
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # cargo is on the runner. The suite builds the program from this tree and
+      # serves it from a fake local release; no case reaches the network.
+      - name: Install suite
+        run: sh tests/install.test.sh
+
   cargo-test:
     name: The agentic-sdlc program's unit tests
     runs-on: ubuntu-latest
