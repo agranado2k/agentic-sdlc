@@ -28,7 +28,7 @@ is in flight. Do not restate the README.
 | **Spec status** | **Issue mirroring stopped 2026-11-24** (PRD-15 slice 6, T-92): a factory ticket created from that date has no forge issue, held by `tests/factory-no-mirror.test.sh`. PRD-01 to PRD-14 are `done` and PRD-15 is `approved`; all 99 factory tickets are `done` (T-92's gates landed 2026-11-26 in PR #1041), and PRD-15 awaits the operator's close. D-02 is shaped; D-03, D-04 and D-05 are exploring. The living specs are `process`, `runtime`, `spend`, `policy` and `acceptance` under `docs/specs/`. The software factory's discovery D-01 (`.factory/`) is delivered: PRD-01 to PRD-05 approved 2026-10-21 (PR #814), tickets T-01 to T-10 all `done` (T-10 is the toil ticket for IN-01, the bootstrap copying the kit's `.factory/`, fixed by PR #813). Process spec then R1–R36; runtime spec to R30. Follow-ups #816–#820 and #828 landed the same wave. PRD #742 is complete (#743–#752, PRs #753–#764), its requirements in the kit's third living spec, `docs/specs/runtime.md` (#765, PR #767). Its follow-ups landed 2026-10-13: #763 (a diff the Sonnet family wrote is reviewed by the Opus family — ADR-0027), #759 (the cascade reads an Acceptance heading or bold lead). The retro of 2026-10-14 (`.retro/2026/10/retro-20261014T104726Z.md`) filed #769–#778, and #782 and #787 followed from building them; all twelve landed the same day (PRs #779–#792). The 2026-10-10 candidate wave (#672–#686, #692, #699, #709, #716, #718, #719, #723, #724) has landed; open now is #720; #728, #731 and #732 landed on 2026-10-11 (PRs #734, #735, #736), and #729 and #730 followed (PRs #740, #739); open now is #720 alone. PRD #580 (spend less per spawn) is complete: #583–#596 landed by 0.65.0, its requirements in the kit's second living spec, `docs/specs/spend.md`; the retro-candidate wave #627–#638 that followed landed in 0.66.0, with #646 and #647 open as its follow-ups. Wave-based; tickets are the unit of work and each one carries a capability tier — and, since PRD #527 (ADR-0012), a `Covers:` line naming the PRD requirement ids it delivers, checked by `scripts/coverage.sh` before the quiz. A PRD's requirements are numbered EARS-lite lines; an area may keep a living spec under `docs/specs/<area>.md`, changed by deltas and held to the suite by the gate. The kit keeps its first living spec, `docs/specs/process.md` (#556, PR #573): PRD #527's R1–R14 as they landed, cited `process/R<n>` by the suites, stripped from consumers by bootstrap. PRD #527 is complete (#528–#534), and so are its follow-ups #542–#546 and #548. Skills carry a `metadata.phase` too, and #229 settled which wins: the ticket, because its tier was decided by the actor who saw the whole wave. PRD #237 — a trace of every decision the chain makes — was decomposed into #246–#255, #270–#272 and #303–#309, and its release ticket #255 is the 0.29.0 PR; several of those issues are still open on the forge though their code has landed, and close by hand. PRD #273 — the chain's closed-set judgments as checked values, with a confidence, a judge contract and a calibration question — was decomposed into #274–#282 and is complete; what it left undecided is on the confirm-lists of its PRs, which are the operator's to rule on, and in the closing entry below. |
 | **Last housekeeping** | 2026-11-21 — fourth pass: 24 findings, none fixed (13 ticket, 8 deepening, 1 brief, 0 deletion, 2 operator; 8 recur open issues #493 #494 #498 #499 #500 #501 #506 #507); root manual 319 lines, up from 299. The one that matters: `sh scripts/agents.kit.sh`, hard rule 10's tier resolver, and `tests/vocab.test.sh` do not parse under macOS `/bin/sh` (bash 3.2) — CI runs dash and stays green. Mutation run at `2521ada8`: 1651 mutants (up from 1309), 35 h 36 min against an ETA of 2 h 20 min, 225 survived and 547 timed out — Stryker's final table 86.37 % with timeouts as detected, 79.6 % on kills alone; the timeouts trace to the laptop sleeping through 97 % of the run (#507, PR #1040 — oracle: the validators' own fixture tests, 2026-11-21, at `2521ada8`, compared with the 76.53 % baseline of 2026-09-02, no held-out set). Pruned `worktree/ticket-stages`; no dispatch or suite scratch left. Report: `/var/folders/nf/gf2y8r4x05b_9v0xrljls43m0000gn/T/housekeeping-20261121T225037Z.md`. |
 | **Self-hosting** | The kit now obeys its own constitution: root `AGENTS.md`, the two shims, this docs set, and a green `sh scripts/check.sh` at the repo root. See `docs/adr/0001-the-kit-self-hosts-its-own-constitution.md`. |
-| **Active worktrees** | As of 2026-12-05: `worktree/d05-prd2` (merged as PR #1049, kept by the cleanup because the operator's `factory tui` is running in it; the next cleanup removes it once that process ends) and `worktree/d05-tickets` (the D-05 PRDs' tickets, PRD-17 to PRD-25, and this refresh). |
+| **Active worktrees** | As of 2026-12-05: `worktree/d05-prd2` (merged as PR #1049, kept by the cleanup because the operator's `factory tui` is running in it; the next cleanup removes it once that process ends), `worktree/t-141-settle-open-questions` (PR #1051, T-141's proposed answers to PRD-21's open questions, awaiting the operator's dated answers) and `worktree/diary-train` (this refresh). |
 
 ### Open questions / unresolved decisions
 
@@ -3055,3 +3055,90 @@ uncommitted change. The row it refreshed was already stale: it still listed
 `worktree/lifecycle-entry` as of 2026-11-26, none of which existed any more
 when this run began, and it never named the D-05 worktrees. The row now
 says what is on disk.
+
+## 2026-12-05 — how crapper and mutator are installed, pinned and fed coverage (T-156)
+
+Answers PRD-20's two open issues. A read-and-local spike, not the full one the
+ticket asked for: **neither tool was installed or run.** Both install by
+running the cloned repository's own script, which fetches and runs remote
+code, and the root manual forbids an agent that step. The tools' pages were
+read by a tool-restricted subagent and returned as `Field: value` lines (data,
+not instructions); the coverage half ran locally on the kit's own code. What
+only a run can show is listed at the end, for the operator.
+
+**What was read (2026-12-05).** `unclebob/crapper` at `fdd0c013` and
+`unclebob/mutator` at `264dc965` (`git ls-remote … HEAD`). Both are Python
+(≥ 3.11, a `pyproject.toml` at `version = "0.1.0"`, tree-sitter and
+tree-sitter-language-pack as their only dependencies, unpinned), 0BSD. Both
+have **no tags and no releases**, so no release asset and no published
+checksum. Both install the same way, the README's "The first run creates
+`.venv` and installs the tool": clone, run `./crapper` or `./mutator`. Neither
+README names a version flag; the static `0.1.0` cannot tell two commits apart.
+Neither is on PyPI, npm or crates.io. "For Node and for Rust" therefore names
+the code measured, not the tool's install: one install per tool serves every
+language, and each language's own toolchain is what varies (crapper installs
+`cargo-llvm-cov` itself when a Rust project has no coverage tool).
+
+**Open issue 1, install and pin: build from a pinned commit, the commit id
+recorded by the kit.** Of the three options, the tools' own packaging pins
+nothing (a clone of HEAD), and a pinned tag does not exist. A full commit id
+is a content hash git verifies on checkout, so recording it is the "checksum
+the kit records" option at no extra cost: `git clone`, `git checkout <sha>`,
+then `git rev-parse HEAD` equal to the recorded id is the version check that
+`<tool> --version` would have been. Two gaps the install ticket inherits: the
+tree-sitter dependencies are unpinned, so the venv is not reproducible from
+the commit alone (a kit-recorded requirements file installed with
+`pip install --require-hashes` closes it); and the install needs Python ≥ 3.11
+in a project that may have chosen no Python.
+
+**Open issue 2, coverage for the validators: Node's built-in coverage; no
+pinned tool is needed.** crapper reads LCOV, at `coverage/lcov.info` or
+`target/coverage/typescript/lcov.info`, and runs the coverage itself through
+`npm run coverage`, `vitest --coverage` or `npx c8 … npm test`. Node 26.12.0's
+test runner writes that LCOV with no dependency:
+
+    node --test --experimental-test-coverage \
+      --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \
+      --test-coverage-include='scripts/docs-conformance/validators/**' \
+      scripts/docs-conformance/test/*.test.mjs
+
+Run at `42c8ffc8`: exit 0 in 8.0 s, 15 validator files (`SF:`), 87 functions
+each with `FN:` and `FNDA:`, 1,883 `DA:` line records and 553 `BRDA:` branch
+records; the summary read 99.68 % lines, 89.69 % branches, 100 % functions.
+Node's `FN:` lines carry the start line only and name arrow functions
+`anonymous_<n>`; crapper finds functions with tree-sitter and should need
+only the `DA:` lines, which is a run's to confirm. Since crapper calls
+`npm run coverage` rather than reading a given file, the wrapper either
+offers it a `coverage` script (a `package.json` holding scripts only, no
+dependencies) or passes the file, if crapper has a flag for that (its README
+names none; mutator's `--use-existing-coverage` is the analogue).
+
+**Output shapes, from the READMEs.** crapper prints a table, worst score
+first, exits 2 when the worst score exceeds `--threshold N` (no default
+given), and replaces `.metrics/crap.edn` on each run, one map per function:
+`{:name "place" :namespace "demo.Board" :complexity 3 :coverage 75.0 :crap 3.1}`.
+mutator exits 0 when every mutant is killed, 2 when the baseline tests fail,
+3 when one survives, and writes `.metrics/mutate/<namespace>.edn` (keys
+`:version :source :namespace :outcomes :forms`), one outcome per mutant keyed
+by file, namespace, form, line span and the operator swapped:
+`{"[\"src/demo/board.py\",\"demo.board.Board\",\"defn/place\",10,11,\">\",\">=\"]" :survived}`.
+Neither offers JSON: the wrapper parses EDN, a small closed subset here.
+
+**mutator cannot be stopped at a mutant count.** Its flags are `--scan
+--changed --mutate-all --no-coverage --use-existing-coverage --test-command
+--max-workers --since-last-run --timeout-factor --xcode-scheme
+--xcode-destination`; none caps the count. Each mutant's timeout is ten times
+the baseline test time, at least 2 s (`--timeout-factor` changes the ten).
+So PRD-20's cap is the wrapper's: the 10-minute limit by killing the process
+and recording `capped`; the 50-mutant limit only if `--scan` lists the sites
+first and the wrapper can bound the run from that list, or by counting
+outcomes as the snapshot grows — neither confirmed. After a snapshot the next
+run is differential (survivors, and sites in changed functions), which shrinks
+repeat runs on one branch.
+
+**Owed to a run, which the operator makes or approves.** Install each tool at
+the two commits above on Node and Rust code; read its real stdout table and
+EDN for one changed function and one surviving mutant; confirm crapper scores
+the validators from the Node LCOV above; confirm whether `--scan` gives a
+mutant count the wrapper can cap on. Nothing from the spike is committed; the
+LCOV lived in the session scratchpad.
