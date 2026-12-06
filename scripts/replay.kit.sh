@@ -139,9 +139,16 @@ cmd_cases() {
 		END { flush() }' "$tmp/log" | awk -F '\t' '!seen[$6]++' >"$tmp/landings"
 
 	# map: <commit> <pr> for every commit a landing brought, the merge included.
+	# Every git read below goes to a scratch file first and a failure stops the
+	# run before any case file is touched: a lost read would silently move a
+	# PR between defect, control and set-aside.
 	while IFS=$tab read -r _m _p1 _p2 _ct _cd _pr _t; do
 		printf '%s\t%s\n' "$_m" "$_pr"
-		[ -n "$_p2" ] && git rev-list "$_p2" "^$_p1" | sed "s/\$/$tab$_pr/"
+		if [ -n "$_p2" ]; then
+			git rev-list "$_p2" "^$_p1" >"$tmp/revs" ||
+				die "cases: git could not read the history of PR #$_pr (rev-list) — no case file was touched"
+			sed "s/\$/$tab$_pr/" "$tmp/revs"
+		fi
 	done <"$tmp/landings" >"$tmp/map"
 
 	# hits: <fix pr> <culprit pr, or - for no landing's> <path> <line> per line
@@ -150,15 +157,20 @@ cmd_cases() {
 	: >"$tmp/hits"
 	awk -F '\t' '$7 ~ /^(fix|revert)(\([^)]*\))?!?:/' "$tmp/landings" >"$tmp/fixes"
 	while IFS=$tab read -r _m _p1 _p2 _ct _cd _pr _t; do
-		git -c core.quotePath=false diff -U0 --no-color --no-ext-diff --no-renames --src-prefix=a/ --dst-prefix=b/ "$_p1" "$_m" | awk '
+		git -c core.quotePath=false diff -U0 --no-color --no-ext-diff --no-renames --src-prefix=a/ --dst-prefix=b/ "$_p1" "$_m" >"$tmp/diff" ||
+			die "cases: git could not read the history of fix #$_pr (diff) — no case file was touched"
+		awk '
 			/^diff --git / { hdr = 1; f = ""; next }
 			hdr && /^--- / { f = substr($0, 5); sub(/\t$/, "", f); if (f == "/dev/null") f = ""; else sub(/^a\//, "", f); next }
-			/^@@ -/ { hdr = 0; if (f == "") next; n = split($2, r, ","); st = substr(r[1], 2) + 0; c = n > 1 ? r[2] + 0 : 1; if (c > 0) print f "\t" st "\t" c }' |
-			while IFS=$tab read -r _f _st _n; do
-				git blame --line-porcelain -L "$_st,+$_n" "$_p1" -- "$_f" 2>/dev/null | awk '
-					/^[0-9a-f]+ [0-9]+ [0-9]+( [0-9]+)?$/ && length($1) == 40 { c = $1; o = $2; next }
-					/^filename / { print c "\t" o "\t" substr($0, 10) }'
-			done >"$tmp/blame"
+			/^@@ -/ { hdr = 0; if (f == "") next; n = split($2, r, ","); st = substr(r[1], 2) + 0; c = n > 1 ? r[2] + 0 : 1; if (c > 0) print f "\t" st "\t" c }' "$tmp/diff" >"$tmp/hunks"
+		: >"$tmp/blame"
+		while IFS=$tab read -r _f _st _n; do
+			git blame --line-porcelain -L "$_st,+$_n" "$_p1" -- "$_f" >"$tmp/porcelain" ||
+				die "cases: git could not read the history of fix #$_pr (blame of $_f) — no case file was touched"
+			awk '
+				/^[0-9a-f]+ [0-9]+ [0-9]+( [0-9]+)?$/ && length($1) == 40 { c = $1; o = $2; next }
+				/^filename / { print c "\t" o "\t" substr($0, 10) }' "$tmp/porcelain" >>"$tmp/blame"
+		done <"$tmp/hunks"
 		awk -F '\t' -v fx="$_pr" 'FILENAME == ARGV[1] { pr[$1] = $2; next } { print fx "\t" (($1 in pr) ? pr[$1] : "-") "\t" $3 "\t" $2 }' \
 			"$tmp/map" "$tmp/blame" >>"$tmp/hits"
 	done <"$tmp/fixes"

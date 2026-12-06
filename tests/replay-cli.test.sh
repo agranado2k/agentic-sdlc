@@ -109,6 +109,26 @@ _after=$(ls "$R/.replay/cases" | sort | tr '\n' ' ')
 [ -n "$_before" ] && [ "$_before" = "$_after" ] && pass "and every existing case file is kept ($_after)" ||
 	fail "the case files were '$_before' before and are '$_after' after"
 
+banner "a per-fix git read that fails touches no case file"
+# A git that refuses any command carrying the word in $STUB_FAIL, and runs
+# every other as the real one.
+mkdir -p "$SCRATCH/bin2"
+{
+	echo '#!/bin/sh'
+	echo 'for _a in "$@"; do [ "$_a" = "$STUB_FAIL" ] && { echo "fatal: the stub refuses $STUB_FAIL" >&2; exit 128; }; done'
+	echo "exec $(command -v git) \"\$@\""
+} >"$SCRATCH/bin2/git"
+chmod +x "$SCRATCH/bin2/git"
+for _cmd in diff blame rev-list; do
+	_before=$(ls "$R/.replay/cases" | sort | tr '\n' ' ')
+	t_exec sh -c 'cd "$1" && PATH="$2:$PATH" && STUB_FAIL=$3 && export STUB_FAIL && shift 3 && sh "$@"' _ "$R" "$SCRATCH/bin2" "$_cmd" "$REPLAY" cases
+	expect_status 2 "a failed git $_cmd exits 2"
+	expect_err_has "history" "and says the history could not be read"
+	_after=$(ls "$R/.replay/cases" | sort | tr '\n' ' ')
+	[ -n "$_before" ] && [ "$_before" = "$_after" ] && pass "and every existing case file is kept" ||
+		fail "the case files were '$_before' before and are '$_after' after a failed git $_cmd"
+done
+
 banner "a file that cannot be written fails the run, never reads as unchanged"
 if [ "$(id -u)" = 0 ]; then
 	skip "running as root: a read-only directory refuses no write"
