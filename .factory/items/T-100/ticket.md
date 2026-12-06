@@ -3,7 +3,7 @@ id: T-100
 type: ticket
 title: The replay builds its cases from git history
 parent: PRD-16
-stage: review
+stage: done
 created: 2026-12-04
 updated: 2026-12-06
 deps: []
@@ -12,12 +12,23 @@ stages:
   - {stage: ready, at: 2026-12-04T21:38Z}
   - {stage: build, at: 2026-12-06T00:13Z}
   - {stage: review, at: 2026-12-06T00:56Z}
+  - {stage: qa, at: 2026-12-06T02:35Z}
+  - {stage: done, at: 2026-12-06T02:36Z}
 links:
   pr: "#1057"
 tests:
   commit: "c6d8b47bf1b8ba339d91ab3b55f2a0aee59c0e85"
   by: "agranado"
   at: 2026-12-06T00:03Z
+review:
+  outcome: approved
+  commit: "6ee9cac"
+  by: "agranado"
+  at: 2026-12-06T02:35Z
+qa:
+  outcome: pass
+  by: "agranado"
+  at: 2026-12-06T02:36Z
 ---
 
 # T-100 · The replay builds its cases from git history
