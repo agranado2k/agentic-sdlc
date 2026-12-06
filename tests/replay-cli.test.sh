@@ -4,7 +4,12 @@
 # this suite never edits and never duplicates:
 #
 # - a caller error — no subcommand, an unknown one, an unknown flag — exits 2
-#   and writes nothing under `.replay/`.
+#   and writes nothing under `.replay/`;
+# - a case file and the split are written atomically: the new content goes to
+#   a file beside the destination and is renamed over it, so a reader that
+#   holds the old file (modelled here by a hard link, which an in-place
+#   rewrite would truncate and refill) still sees it whole, and no temporary
+#   file is left behind.
 #
 # Usage: sh tests/replay-cli.test.sh
 
@@ -60,5 +65,31 @@ expect_err_has "usage:" "and prints the usage"
 cases cases --bogus
 expect_status 2 "an unknown flag to cases exits 2"
 [ ! -e "$R/.replay" ] && pass "and none of them wrote .replay/" || fail "a caller error wrote $(ls -R "$R/.replay" | tr '\n' ' ')"
+
+banner "a case file and the split are replaced atomically, never rewritten in place"
+cases cases
+expect_status 0 "cases exits 0 on the fixture"
+CASE=$(grep -lx 'pr: 2' "$R"/.replay/cases/* 2>/dev/null | head -1)
+if [ -z "$CASE" ] || [ ! -f "$R/.replay/split" ]; then
+	fail "the first run wrote no case for #2 or no split"
+else
+	printf 'stale\n' >"$CASE"
+	ln "$CASE" "$SCRATCH/held-case"
+	printf 'test 999\n' >"$R/.replay/split"
+	ln "$R/.replay/split" "$SCRATCH/held-split"
+	cases cases --refreeze
+	expect_status 0 "a second run, refreezing, exits 0"
+	grep -qx 'kind: defect' "$CASE" && pass "the stale case file is rewritten with #2's case" ||
+		fail "the case file for #2 now reads: $(tr '\n' ' ' <"$CASE")"
+	[ "$(cat "$SCRATCH/held-case")" = stale ] &&
+		pass "a reader holding the old case file still sees it whole — the new one was renamed over it" ||
+		fail "the old case file was rewritten in place: a holder now reads '$(tr '\n' ' ' <"$SCRATCH/held-case")'"
+	grep -q '^test 999$' "$R/.replay/split" && fail "the split was not rewritten" || pass "the stale split is rewritten"
+	[ "$(cat "$SCRATCH/held-split")" = 'test 999' ] &&
+		pass "a reader holding the old split still sees it whole" ||
+		fail "the old split was rewritten in place: a holder now reads '$(tr '\n' ' ' <"$SCRATCH/held-split")'"
+	_left=$(find "$R/.replay" -name '*.new')
+	[ -z "$_left" ] && pass "no temporary file is left beside a destination" || fail "left behind: $_left"
+fi
 
 t_done "replay-cli"

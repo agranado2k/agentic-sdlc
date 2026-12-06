@@ -88,12 +88,19 @@ default_ref() {
 	echo HEAD
 }
 
-# sync_file <new> <dest> — copy <new> over <dest> only when they differ;
-# prints `1` when it wrote, nothing otherwise.
+# sync_file <new> <dest> — replace <dest> with <new> only when they differ,
+# atomically: copy to `<dest>.new` beside it, then rename over it, so no
+# reader ever sees <dest> half-written. Prints `1` when it wrote, nothing
+# otherwise; a failed copy leaves <dest> as it was and no `.new` behind.
 sync_file() {
 	cmp -s "$1" "$2" 2>/dev/null && return 0
 	mkdir -p "$(dirname "$2")"
-	cp "$1" "$2" && echo 1
+	if cp "$1" "$2.new" && mv -f "$2.new" "$2"; then
+		echo 1
+	else
+		rm -f "$2.new"
+		return 1
+	fi
 }
 
 cmd_cases() {
