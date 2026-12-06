@@ -44,8 +44,9 @@
 # writes nothing.
 #
 # Exit 0 done, 2 a caller error, a history git could not read (no case file
-# touched) or a file under `.replay/` that could not be written. The replay records no trace event: its own
-# files are its record (PRD-16 §7).
+# touched) or a file under `.replay/` that could not be written.
+#
+# The replay records no trace event: its own files are its record (PRD-16 §7).
 
 set -u
 
