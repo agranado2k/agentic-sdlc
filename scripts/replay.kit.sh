@@ -43,7 +43,8 @@
 # only when its content changed, so a second run on an unchanged history
 # writes nothing.
 #
-# Exit 0 done, 2 a caller error. The replay records no trace event: its own
+# Exit 0 done, 2 a caller error, a history git could not read (no case file
+# touched) or a file under `.replay/` that could not be written. The replay records no trace event: its own
 # files are its record (PRD-16 §7).
 
 set -u
@@ -122,8 +123,12 @@ cmd_cases() {
 	trap 'rm -rf "$tmp"' EXIT INT TERM
 
 	# landings: <merge> <first parent> <second parent> <ct> <utc date> <pr> <title>
+	# Read to a file first: a history git could not read is a failed run, never
+	# an empty one, which would delete every case file below.
 	TZ=UTC git log --first-parent --merges --date=format-local:%Y-%m-%dT%H:%M:%SZ \
-		--format='%x01%H%x09%P%x09%ct%x09%cd%n%B' "$ref" -- 2>/dev/null | awk -F '\t' '
+		--format='%x01%H%x09%P%x09%ct%x09%cd%n%B' "$ref" -- >"$tmp/log" ||
+		die "cases: git could not read the history of $ref — no case file was touched"
+	awk -F '\t' '
 		function flush() { if (sha != "" && pr != "") print sha "\t" p1 "\t" p2 "\t" ct "\t" cd "\t" pr "\t" title; sha = "" }
 		/^\001/ { flush(); sha = substr($1, 2); split($2, ps, " "); p1 = ps[1]; p2 = ps[2]; ct = $3; cd = $4; ln = 0; pr = ""; title = ""; next }
 		{
@@ -131,7 +136,7 @@ cmd_cases() {
 			if (ln == 1) { if (match($0, /^Merge pull request #[0-9]+ /)) pr = substr($0, 21, RLENGTH - 21); next }
 			if (title == "" && $0 !~ /^[ \t]*$/) { title = $0; gsub(/\t/, " ", title); sub(/^[ ]+/, "", title) }
 		}
-		END { flush() }' | awk -F '\t' '!seen[$6]++' >"$tmp/landings"
+		END { flush() }' "$tmp/log" | awk -F '\t' '!seen[$6]++' >"$tmp/landings"
 
 	# map: <commit> <pr> for every commit a landing brought, the merge included.
 	while IFS=$tab read -r _m _p1 _p2 _ct _cd _pr _t; do
@@ -209,13 +214,16 @@ cmd_cases() {
 		}' "$tmp/landings" "$tmp/verdicts" "$tmp/keys"
 
 	# Write what changed, remove a case history no longer makes.
-	written=0
+	# A write or removal that fails is counted, never read as "unchanged".
+	written=0 failed=0
 	for _f in "$tmp"/cases/pr-*; do
 		[ -f "$_f" ] || continue
-		[ -n "$(sync_file "$_f" "$out/cases/${_f##*/}")" ] && written=$((written + 1))
+		_w=$(sync_file "$_f" "$out/cases/${_f##*/}") || failed=$((failed + 1))
+		[ -n "$_w" ] && written=$((written + 1))
 	done
 	for _f in "$out"/cases/pr-*; do
-		[ -f "$_f" ] && [ ! -f "$tmp/cases/${_f##*/}" ] && rm -f "$_f" && written=$((written + 1))
+		[ -f "$_f" ] && [ ! -f "$tmp/cases/${_f##*/}" ] || continue
+		if rm -f "$_f" && [ ! -e "$_f" ]; then written=$((written + 1)); else failed=$((failed + 1)); fi
 	done
 
 	# The cases in merge order: <pr> <kind>.
@@ -233,7 +241,10 @@ cmd_cases() {
 		cp "$out/split" "$tmp/split"
 		cut -f1 "$tmp/order" | awk 'FILENAME == ARGV[1] { have[$2] = 1; next } !($1 in have) { print "tuning " $1 }' "$out/split" - >>"$tmp/split"
 	fi
-	[ -f "$tmp/split" ] && [ -n "$(sync_file "$tmp/split" "$out/split")" ] && written=$((written + 1))
+	if [ -f "$tmp/split" ]; then
+		_w=$(sync_file "$tmp/split" "$out/split") || failed=$((failed + 1))
+		[ -n "$_w" ] && written=$((written + 1))
+	fi
 
 	awk -F '\t' -v split_file="$out/split" '
 		BEGIN { while ((getline l < split_file) > 0) { split(l, a, " "); set[a[2]] = a[1] } }
@@ -243,6 +254,7 @@ cmd_cases() {
 			printf "test set: %d defect, %d control\n", t["defect"], t["control"]
 		}' "$tmp/order"
 	echo "written: $written file(s) under $out"
+	[ "$failed" -eq 0 ] || die "cases: $failed file(s) under $out could not be written"
 }
 
 case ${1:-} in

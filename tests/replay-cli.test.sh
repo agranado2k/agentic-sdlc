@@ -96,4 +96,31 @@ else
 	[ -z "$_left" ] && pass "no temporary file is left beside a destination" || fail "left behind: $_left"
 fi
 
+banner "a history that cannot be read touches no case file"
+# A git that refuses `log` and runs every other command as the real one.
+mkdir -p "$SCRATCH/bin"
+printf '#!/bin/sh\n[ "$1" = log ] && { echo "fatal: the stub refuses log" >&2; exit 128; }\nexec %s "$@"\n' "$(command -v git)" >"$SCRATCH/bin/git"
+chmod +x "$SCRATCH/bin/git"
+_before=$(ls "$R/.replay/cases" | sort | tr '\n' ' ')
+t_exec sh -c 'cd "$1" && PATH="$2:$PATH" && shift 2 && sh "$@"' _ "$R" "$SCRATCH/bin" "$REPLAY" cases
+expect_status 2 "a failed history read exits 2"
+expect_err_has "history" "and says the history could not be read"
+_after=$(ls "$R/.replay/cases" | sort | tr '\n' ' ')
+[ -n "$_before" ] && [ "$_before" = "$_after" ] && pass "and every existing case file is kept ($_after)" ||
+	fail "the case files were '$_before' before and are '$_after' after"
+
+banner "a file that cannot be written fails the run, never reads as unchanged"
+if [ "$(id -u)" = 0 ]; then
+	skip "running as root: a read-only directory refuses no write"
+else
+	printf 'stale\n' >"$CASE"
+	chmod 555 "$R/.replay/cases"
+	cases cases
+	chmod 755 "$R/.replay/cases"
+	expect_status 2 "a case file that cannot be written exits 2"
+	expect_err_has "could not be written" "and names the failure on stderr"
+	[ "$(cat "$CASE")" = stale ] && pass "and the case file is left as it was" ||
+		fail "the case file now reads '$(tr '\n' ' ' <"$CASE")'"
+fi
+
 t_done "replay-cli"
