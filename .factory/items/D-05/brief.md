@@ -33,7 +33,7 @@ A change to the kit's harness (a skill, a guard, a lens, the dispatcher) is acce
 
 In:
 - **The review replay** on the repo's history (89 fix PRs and clean controls), recall and cost on the fixed test set, and a validated judge (S-14, S-7, S-53).
-- **The Rust program and its distribution:** ready-built programs with checksums, `install.sh`, a daily nudge, `agentic-sdlc update` with migrations as code, `cargo install` for a chosen version, and every tool ported behind its unchanged suite. Supersedes ADR-0001.
+- **The Rust program and its distribution:** ready-built programs with checksums, `install.sh`, a daily nudge, `agentic-sdlc update` with migrations as code, `cargo install` for a chosen version, and every tool ported behind its unchanged suite. Retires the sh-and-git rule, which had no record of its own: its first record is ADR-0050 (ADR-0001, named here before, is the self-hosting record).
 - **Gate rollout modes and the stamp:** off, observe and enforce, a two-block escape, the stamp in a commit trailer and the trace, a commit gate, and `root-guard.sh` on the modes, which settles D-02's fail-open question (S-14, S-36, S-38).
 - **Evidence on the diff:** crapper and mutator (S-2, S-4), the Node validators first, the whole kit after the port, and an optional gate for consumers.
 - **Run reliability and cost:** reconciling a side effect before a retry, a skill content hash per spawn, counting missing usage, per-run budgets, and a completion gate when an agent stops (S-15, S-19, S-23, D-02/S-17).
@@ -55,7 +55,7 @@ Later: formal proof (Lean, Rocq) as an optional top rung for a consumer (S-8 to 
 ## PRDs
 
 1. **Review replay.** Measure `/review-pr` (Axis 1 lenses and the verifier) on past PRs with known outcomes: cases from git history, answer keys, up to 5 trials per case, the judge and its 20-label check, recall and cost on the fixed test set. Depends on nothing. First. Written as **PRD-16** (draft, 2026-12-04).
-2. **The Rust program and its distribution.** One program carrying the kit, with ready-built files and checksums, `install.sh`, the nudge, `update` with migrations, and `cargo install`; its first port is the trace writer. Supersedes ADR-0001. Depends on 1. Written as **PRD-17** (draft, 2026-12-04).
+2. **The Rust program and its distribution.** One program carrying the kit, with ready-built files and checksums, `install.sh`, the nudge, `update` with migrations, and `cargo install`; its first port is the trace writer. Retires the sh-and-git rule, which had no record of its own: its first record is ADR-0050 (ADR-0001, named here before, is the self-hosting record). Depends on 1. Written as **PRD-17** (draft, 2026-12-04).
 3. **Port the remaining tools.** Each sh tool is ported behind its unchanged suite and its sh version deleted in the same release, ending with CRAP and mutation on the whole kit. It runs in parallel with 4 to 10, and a PRD that changes an sh tool ports it first. May split once 2 shows the pace. Depends on 2. Written as **PRD-18** (draft, 2026-12-04).
 4. **Gate modes and the stamp.** Off, observe and enforce with the two-block escape, the stamp in the trailer and the trace, the commit gate, and `root-guard.sh` on the modes. Depends on 1, and on 2 for the ports it touches. Written as **PRD-19** (draft, 2026-12-05).
 5. **Evidence on the diff: CRAP and mutation.** crapper and mutator on the changed code in observe mode, the Node validators first, and an optional consumer gate. Depends on 4. Written as **PRD-20** (draft, 2026-12-05).
