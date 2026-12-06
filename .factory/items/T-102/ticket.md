@@ -6,7 +6,7 @@ parent: PRD-16
 stage: ready
 created: 2026-12-04
 updated: 2026-12-04
-deps: [T-100, T-101]
+deps: [T-100, T-101, T-183]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-04T21:38Z}
@@ -29,7 +29,7 @@ Part of PRD-16 (The review replay: measure /review-pr on past PRs with known out
 
 - Suite, at the `run` seam with stub reviewer and verifier commands chosen through the same policy indirection the agent dispatcher's suite uses: the worktree is created and removed, 3 trials store 6 reports, `--trials 0` and `--trials 6` exit 2, `--dry-run` spawns nothing and prints the count, three identical stub failures stop the run naming the signature, and a forge stub records no call, and `--set tuning` runs only the tuning cases.
 
-Blocked by: T-100, T-101
+Blocked by: T-100, T-101, T-183
 Covers: R8, R9, R10, R11, R12, R13
 Test-tier: R8 suite
 Test-tier: R9 suite
