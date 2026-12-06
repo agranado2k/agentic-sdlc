@@ -33,6 +33,8 @@ Blocked by: T-100
 Covers: R4, R5
 Test-tier: R4 suite
 Test-tier: R5 suite
+Accept-test: R4 tests/replay.test.sh::replay/R4: a fix whose lines blame to two PRs makes a defect case of each, its key naming both
+Accept-test: R5 tests/replay.test.sh::replay/R5: with no frozen split, the newest third of the defects and of the controls, each by merge date, is the test set
 Tier: implementer
 Confidence: medium
 Label: none
