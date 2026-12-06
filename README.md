@@ -1152,6 +1152,7 @@ sh tests/factory-no-mirror.test.sh                      # no factory ticket crea
 sh tests/shell-parse.test.sh                            # every tracked shell file parses under bash 3.2 (macOS's /bin/sh) and dash
 sh tests/program.test.sh                                # the agentic-sdlc program prints VERSION's version and bootstraps the same project as sh bootstrap.sh
 sh tests/program-compare.test.sh                        # the program suite's comparator fails on each difference it names, and a consumer's .gitignore names no target
+sh tests/nudge.test.sh                                  # the agentic-sdlc program nudges once a day and after each merge on a newer release, warns on a newer shared layer, and is silent offline
 ```
 
 The suites drive the kit's one Rust program too. `agentic-sdlc` is built by

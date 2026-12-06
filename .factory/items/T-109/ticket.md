@@ -36,6 +36,12 @@ Test-tier: R13 suite
 Test-tier: R14 suite
 Test-tier: R15 suite
 Test-tier: R24 suite
+Accept-test: R12 tests/nudge.test.sh::R12 nudges-once-on-a-newer-release-naming-both-versions
+Accept-test: R13 tests/nudge.test.sh::R13 checks-the-feed-at-most-once-a-calendar-day
+Accept-test: R14 tests/nudge.test.sh::R14 an-unreachable-feed-prints-nothing-and-changes-nothing
+Accept-test: R15 tests/nudge.test.sh::R15 warns-once-when-the-project-shared-layer-is-newer
+Accept-test: R24 tests/nudge.test.sh::R24 after-a-merge-on-the-default-branch-the-hook-offers-update
+Accept-test: R24 tests/land.test.sh::R24 the-landing-script-offers-update-after-a-landing
 Tier: implementer
 Confidence: high
 Label: ready-for-agent

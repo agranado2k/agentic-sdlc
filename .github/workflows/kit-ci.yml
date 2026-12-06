@@ -772,6 +772,17 @@ jobs:
       - name: Program comparator suite
         run: sh tests/program-compare.test.sh
 
+  nudge:
+    name: The agentic-sdlc program nudges once a day, and after each merge, on a newer release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # cargo is on the runner. The suite builds the program from this tree and
+      # FAILS, never skips, when it cannot; every feed is a local file.
+      - name: Nudge suite
+        run: sh tests/nudge.test.sh
+
   cargo-test:
     name: The agentic-sdlc program's unit tests
     runs-on: ubuntu-latest
