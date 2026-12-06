@@ -10,6 +10,10 @@ deps: [T-100]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-06T01:48Z}
+tests:
+  commit: "b1743e7fce389c4940bdb8aba7ca8df21f116013"
+  by: "agranado"
+  at: 2026-12-06T19:17Z
 ---
 
 # T-183 · The replay splits defects and controls separately and keeps a multi-PR fix as a defect
