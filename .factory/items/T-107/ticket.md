@@ -5,11 +5,15 @@ title: A release tag publishes the program for four platforms with SHA256SUMS
 parent: PRD-17
 stage: ready
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-06
 deps: [T-106]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:51Z}
+tests:
+  commit: "ca96b91bd0091c4c32e97213d92c0d48cdd8ccc7"
+  by: "agranado"
+  at: 2026-12-06T19:18Z
 ---
 
 # T-107 · A release tag publishes the program for four platforms with SHA256SUMS
@@ -39,3 +43,5 @@ Confidence: high
 Label: none
 Risk: high irreversible
 Risk-confidence: medium
+Accept-test: R1 tests/release.test.sh::R1 release-workflow-publishes-four-platforms-with-sha256sums
+Accept-test: R4 tests/release.test.sh::R4 cargo-install-at-a-tag-carries-that-tag
