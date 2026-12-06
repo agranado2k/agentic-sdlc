@@ -26,7 +26,10 @@ fn main() {
     let version = shared_layer_version(&version_file).expect("build.rs: VERSION names no shared-layer version");
     println!("cargo:rustc-env=AGENTIC_SDLC_VERSION={version}");
 
-    let listed = git(root, &["ls-files", "-co", "--exclude-standard", "-z"]);
+    // `cargo install --git` builds in a checkout where cargo has written
+    // `.cargo-ok`, its own marker, untracked and named by no ignore rule: not
+    // the kit's, so excluded (an exclude names untracked files only).
+    let listed = git(root, &["ls-files", "-co", "--exclude-standard", "--exclude=/.cargo-ok", "-z"]);
     let mut entries = Vec::new();
     let mut watched = BTreeSet::new();
     for path in listed.split('\0').filter(|p| !p.is_empty()) {
