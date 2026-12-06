@@ -3,9 +3,9 @@ id: T-101
 type: ticket
 title: Settle where a dispatched reviewer's token usage comes from
 parent: PRD-16
-stage: review
+stage: done
 created: 2026-12-04
-updated: 2026-12-05
+updated: 2026-12-06
 deps: []
 priority: 3
 links:
@@ -14,6 +14,17 @@ stages:
   - {stage: ready, at: 2026-12-04T21:38Z}
   - {stage: build, at: 2026-12-05T21:12Z}
   - {stage: review, at: 2026-12-05T21:16Z}
+  - {stage: qa, at: 2026-12-06T02:36Z}
+  - {stage: done, at: 2026-12-06T02:36Z}
+review:
+  outcome: approved
+  commit: "6ee9cac"
+  by: "agranado"
+  at: 2026-12-06T02:36Z
+qa:
+  outcome: pass
+  by: "agranado"
+  at: 2026-12-06T02:36Z
 ---
 
 # T-101 · Settle where a dispatched reviewer's token usage comes from
