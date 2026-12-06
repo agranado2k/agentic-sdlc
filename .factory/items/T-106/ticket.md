@@ -5,11 +5,15 @@ title: The agentic-sdlc program carries the kit and bootstraps a project
 parent: PRD-17
 stage: ready
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-06
 deps: []
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:51Z}
+tests:
+  commit: "384711e29351f5c785504f5b68c7fc93669c73e6"
+  by: "agranado"
+  at: 2026-12-06T00:03Z
 ---
 
 # T-106 · The agentic-sdlc program carries the kit and bootstraps a project
@@ -34,6 +38,8 @@ Part of PRD-17 (The kit ships as one Rust program that installs and updates itse
 Covers: R3, R5
 Test-tier: R3 suite
 Test-tier: R5 suite
+Accept-test: R3 tests/program.test.sh::R3 version-prints-the-shared-layer-version
+Accept-test: R5 tests/program.test.sh::R5 bootstrap-matches-sh-bootstrap-file-for-file
 Tier: planner
 Confidence: medium
 Label: none
