@@ -14,3 +14,8 @@ strips it, so no consumer inherits a spec whose tests it does not have.
 
 R3. The program SHALL carry the kit's files for the version it reports, and SHALL report that version with `agentic-sdlc version`. [UC4 2]
 R5. WHEN the operator runs `agentic-sdlc bootstrap`, the program SHALL unpack the kit files it carries and run their own `bootstrap.sh`, producing the same project, file for file, that running that `bootstrap.sh` from a clone of the same tag produces. [UC1 5]
+R12. WHEN a kit command runs and the program has not checked the release feed that calendar day, the program SHALL check it and, if a newer release exists, print one nudge line on stderr naming both versions and the update command. [UC2 2]
+R13. The program SHALL check the release feed at most once per calendar day. [UC2 3]
+R14. IF the release feed cannot be reached, THEN the program SHALL print nothing about releases, and the command's output and exit status SHALL be unchanged. [UC2 2a]
+R15. IF the project's shared-layer version is newer than the program's, THEN the program SHALL print one warning naming both versions. [UC2 2b]
+R24. WHEN a merge lands on the project's default branch, the program SHALL check the release feed and, if a newer release exists, offer `agentic-sdlc update`, changing nothing before a `yes`. [UC2 1a]

@@ -37,6 +37,15 @@ SKIPPED=0
 LC_ALL=C
 export LC_ALL
 
+# The agentic-sdlc program's release nudge is OFF in every suite, at source time
+# for the same reason: a suite that runs the program, the landing script or a
+# bootstrapped project's post-merge hook without naming a feed would otherwise
+# ask the real forge (distribution/R12, R24). A suite that tests the nudge
+# names its own local feed on the command itself; tests/nudge-off.test.sh
+# holds this line.
+AGENTIC_SDLC_FEED=off
+export AGENTIC_SDLC_FEED
+
 # The trace's identity and policy are scrubbed at the same moment, for the
 # same reason. A kit session's hooks export TRACE_SESSION to every tool call,
 # so a suite run inside one inherited it: the trace suite's emits carried a

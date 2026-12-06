@@ -782,6 +782,8 @@ jobs:
       # FAILS, never skips, when it cannot; every feed is a local file.
       - name: Nudge suite
         run: sh tests/nudge.test.sh
+      - name: Nudge-off suite
+        run: sh tests/nudge-off.test.sh
 
   cargo-test:
     name: The agentic-sdlc program's unit tests

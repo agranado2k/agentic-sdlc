@@ -82,3 +82,23 @@ fn the_adopt_arm_is_refused_before_anything_is_written() {
     assert!(refuse_adopt(&["--no-dogfood".into(), "--adopt".into()]).is_err());
     assert!(refuse_adopt(&["--no-dogfood".into(), "Demo".into()]).is_ok());
 }
+
+// distribution/R12: the feed's tag is read from the latest-release answer, spaced or not.
+#[test]
+fn the_latest_tag_is_read_from_the_feed_answer() {
+    assert_eq!(nudge::latest_tag(r#"{"tag_name":"v1.2.3","name":"x"}"#).as_deref(), Some("v1.2.3"));
+    assert_eq!(nudge::latest_tag("{\n  \"tag_name\": \"v0.9.0\",\n}").as_deref(), Some("v0.9.0"));
+    assert_eq!(nudge::latest_tag(r#"{"name":"v1"}"#), None);
+}
+
+// distribution/R12: a release is newer by its numbers, never by its spelling.
+#[test]
+fn versions_compare_by_number() {
+    let v = |s| nudge::parse_version(s).unwrap();
+    assert_eq!(nudge::compare(&v("v0.10.0"), &v("0.9.9")), std::cmp::Ordering::Greater);
+    assert_eq!(nudge::compare(&v("1.0"), &v("1.0.0")), std::cmp::Ordering::Equal);
+    assert_eq!(nudge::compare(&v("0.0.1"), &v("0.142.0")), std::cmp::Ordering::Less);
+    for bad in ["1.0.0-rc1", "", "v", "1..2", "x.y"] {
+        assert_eq!(nudge::parse_version(bad), None, "{bad} is no version");
+    }
+}

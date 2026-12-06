@@ -1153,6 +1153,7 @@ sh tests/shell-parse.test.sh                            # every tracked shell fi
 sh tests/program.test.sh                                # the agentic-sdlc program prints VERSION's version and bootstraps the same project as sh bootstrap.sh
 sh tests/program-compare.test.sh                        # the program suite's comparator fails on each difference it names, and a consumer's .gitignore names no target
 sh tests/nudge.test.sh                                  # the agentic-sdlc program nudges once a day and after each merge on a newer release, warns on a newer shared layer, and is silent offline
+sh tests/nudge-off.test.sh                              # the release nudge is off in every suite (AGENTIC_SDLC_FEED=off), and its default feed fetches release metadata only
 ```
 
 The suites drive the kit's one Rust program too. `agentic-sdlc` is built by
