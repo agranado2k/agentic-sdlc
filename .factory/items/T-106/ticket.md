@@ -3,7 +3,7 @@ id: T-106
 type: ticket
 title: The agentic-sdlc program carries the kit and bootstraps a project
 parent: PRD-17
-stage: build
+stage: review
 created: 2026-12-05
 updated: 2026-12-06
 deps: []
@@ -11,6 +11,9 @@ priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:51Z}
   - {stage: build, at: 2026-12-06T00:15Z}
+  - {stage: review, at: 2026-12-06T00:39Z}
+links:
+  pr: "#1056"
 tests:
   commit: "384711e29351f5c785504f5b68c7fc93669c73e6"
   by: "agranado"
