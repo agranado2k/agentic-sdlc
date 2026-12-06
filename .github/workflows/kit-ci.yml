@@ -391,6 +391,25 @@ jobs:
       - uses: actions/checkout@v4
       - name: Mutation-wrapper suite
         run: sh tests/mutation-kit.test.sh
+  replay:
+    name: The review replay builds its cases from git history
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      # NO NETWORK: the suite builds its fixture repositories of merge commits
+      # and runs scripts/replay.kit.sh cases against them.
+      - name: Replay suite
+        run: sh tests/replay.test.sh
+  replay-cli:
+    name: The review replay's command line and atomic writes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      # NO NETWORK: one fixture repository of merge commits, built locally.
+      - name: Replay command-line suite
+        run: sh tests/replay-cli.test.sh
   fixture-builders:
     name: The harness's fixture builders
     runs-on: ubuntu-latest
@@ -732,6 +751,37 @@ jobs:
       - uses: actions/checkout@v4
       - name: Shell parse suite
         run: sh tests/shell-parse.test.sh
+
+  program:
+    name: The agentic-sdlc program carries the kit and bootstraps a project
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # cargo is on the runner. The suite builds the program from this tree and
+      # FAILS, never skips, when it cannot.
+      - name: Program suite
+        run: sh tests/program.test.sh
+
+  program-compare:
+    name: The program suite's comparator and the consumer's ignore file
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Program comparator suite
+        run: sh tests/program-compare.test.sh
+
+  cargo-test:
+    name: The agentic-sdlc program's unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # cargo is on the runner. The behaviours are the sh suites'; these are
+      # the program's own unit tests (ADR-0050 clause 7).
+      - name: cargo test
+        run: cargo test --locked
 
   adopt-demo:
     name: Existing-repo adoption arm

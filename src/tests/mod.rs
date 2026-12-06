@@ -1,0 +1,84 @@
+// The program's unit tests. The behaviours themselves are held from the
+// outside by tests/program.test.sh, which drives the built program; these pin
+// the pieces it is made of.
+
+use super::*;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+fn scratch() -> PathBuf {
+    static N: AtomicUsize = AtomicUsize::new(0);
+    let dir = std::env::temp_dir().join(format!(
+        "agentic-sdlc-unit-{}-{}",
+        std::process::id(),
+        N.fetch_add(1, Ordering::Relaxed)
+    ));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+// distribution/R3: the version the program reports is VERSION's shared-layer version.
+#[test]
+fn version_is_the_shared_layer_version() {
+    let text = fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/VERSION")).unwrap();
+    let want = text.lines().find_map(|l| l.strip_prefix("shared-layer:")).unwrap().trim();
+    assert_eq!(VERSION, want);
+}
+
+// distribution/R3: the program carries the kit — its bootstrap.sh and VERSION among it.
+#[test]
+fn the_carried_kit_holds_bootstrap_and_version() {
+    let entries = archive::decode(KIT).unwrap();
+    for want in ["bootstrap.sh", "VERSION"] {
+        assert!(entries.iter().any(|e| e.path() == want), "the carried kit lacks {want}");
+    }
+}
+
+// distribution/R5: what is unpacked is what was packed — bytes, permission bits, symlink targets.
+#[test]
+fn an_archive_unpacks_to_the_files_it_was_packed_from() {
+    let entries = vec![
+        Entry::File { path: "a/plain.md".into(), mode: 0o644, data: b"one\n".to_vec() },
+        Entry::File { path: "a/run.sh".into(), mode: 0o755, data: b"#!/bin/sh\n".to_vec() },
+        Entry::Link { path: "b/link".into(), target: "../a/plain.md".into() },
+    ];
+    let decoded = archive::decode(&archive::encode(&entries)).unwrap();
+    assert_eq!(decoded, entries);
+
+    let root = scratch();
+    for entry in &decoded {
+        unpack(&root, entry).unwrap();
+    }
+    assert_eq!(fs::read(root.join("a/plain.md")).unwrap(), b"one\n");
+    let mode = |p: &str| fs::metadata(root.join(p)).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode("a/plain.md"), 0o644);
+    assert_eq!(mode("a/run.sh"), 0o755);
+    assert_eq!(fs::read_link(root.join("b/link")).unwrap(), Path::new("../a/plain.md"));
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn a_truncated_archive_is_refused() {
+    let bytes = archive::encode(&[Entry::File { path: "f".into(), mode: 0o644, data: b"abc".to_vec() }]);
+    assert!(archive::decode(&bytes[..bytes.len() - 1]).is_err());
+    assert!(archive::decode(b"not a kit").is_err());
+}
+
+// distribution/R5: bootstrap writes into a new, empty repository and refuses to overwrite.
+#[test]
+fn collisions_name_every_kit_path_already_present() {
+    let root = scratch();
+    fs::write(root.join("README.md"), "mine\n").unwrap();
+    let entries = vec![
+        Entry::File { path: "README.md".into(), mode: 0o644, data: vec![] },
+        Entry::File { path: "AGENTS.md".into(), mode: 0o644, data: vec![] },
+    ];
+    assert_eq!(collisions(&root, &entries), vec!["README.md".to_string()]);
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn the_adopt_arm_is_refused_before_anything_is_written() {
+    assert!(refuse_adopt(&["--no-dogfood".into(), "--adopt".into()]).is_err());
+    assert!(refuse_adopt(&["--no-dogfood".into(), "Demo".into()]).is_ok());
+}

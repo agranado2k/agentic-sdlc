@@ -1,0 +1,183 @@
+#!/bin/sh
+# tests/program.test.sh — the `agentic-sdlc` program carries the kit and
+# bootstraps a project (PRD-17, T-106).
+#
+# The kit ships one Rust program per release. This suite drives the BUILT
+# program from the outside, the way a person runs it, and holds two claims:
+#
+# - R3: `agentic-sdlc version` prints the shared layer's version, the
+#   `shared-layer:` value of VERSION in the tree it was built from;
+# - R5: `agentic-sdlc bootstrap` produces the same project, file for file, as
+#   `sh bootstrap.sh` run from a copy of that same tree — same paths, same
+#   bytes, same symlink targets, same executable bits.
+#
+# The program is built here, from this tree, with cargo: `cargo build --release
+# --bin agentic-sdlc` against the Cargo manifest at the repository's root, the
+# binary read from the target directory cargo reports. With no cargo, no
+# manifest, or a build that fails, every test FAILS naming why — a program
+# this suite cannot build is a program it cannot vouch for, so it never skips.
+#
+# Kit-only: bootstrap.sh's KIT_ONLY list deletes it, like every suite.
+#
+# Usage: sh tests/program.test.sh
+
+set -u
+
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+. "$ROOT/tests/lib.sh"
+cd "$ROOT" || exit 2
+t_init
+
+# The bootstrap answers both arms are given, so neither asks on a terminal.
+BOOT_ARGS='--no-dogfood --no-agents --no-trace'
+NAME='Demo Project'
+DESC='A throwaway project built by the program suite.'
+
+# --- the program --------------------------------------------------------------
+# build_program — set BIN to the built program, or fail once naming why and
+# leave BIN empty. Called once; both tests read BIN.
+BIN=''
+BUILD_WHY=''
+build_program() {
+	if ! command -v cargo >/dev/null 2>&1; then
+		BUILD_WHY='the agentic-sdlc program is absent: cargo is not on PATH, so this suite cannot build it'
+		return 1
+	fi
+	if [ ! -f "$ROOT/Cargo.toml" ]; then
+		BUILD_WHY='the agentic-sdlc program is absent: no Cargo.toml at the repository root to build it from'
+		return 1
+	fi
+	if ! cargo build --release --quiet --bin agentic-sdlc --manifest-path "$ROOT/Cargo.toml" \
+		>"$SCRATCH/build.log" 2>&1; then
+		BUILD_WHY="the agentic-sdlc program did not build: $(tail -5 "$SCRATCH/build.log" | tr '\n' ' ')"
+		return 1
+	fi
+	_bp_target=$(cargo metadata --no-deps --format-version 1 --manifest-path "$ROOT/Cargo.toml" 2>/dev/null |
+		sed -n 's/.*"target_directory":"\([^"]*\)".*/\1/p' | head -1)
+	if [ -z "$_bp_target" ] || [ ! -x "$_bp_target/release/agentic-sdlc" ]; then
+		BUILD_WHY="the build succeeded but no executable agentic-sdlc is at '${_bp_target:-?}/release/agentic-sdlc'"
+		return 1
+	fi
+	BIN="$_bp_target/release/agentic-sdlc"
+}
+
+banner "Build the agentic-sdlc program from this tree"
+if build_program; then
+	pass "built $BIN"
+else
+	fail "$BUILD_WHY"
+fi
+
+# --- R3 -----------------------------------------------------------------------
+banner "R3 version-prints-the-shared-layer-version"
+want=$(sed -n 's/^shared-layer:[[:space:]]*\([0-9][0-9.]*[0-9]\)[[:space:]]*$/\1/p' "$ROOT/VERSION" | head -1)
+[ -n "$want" ] && pass "VERSION names shared-layer $want" ||
+	fail "VERSION names no shared-layer version — R3 has nothing to compare against"
+if [ -z "$BIN" ]; then
+	fail "R3: agentic-sdlc version cannot run — $BUILD_WHY"
+else
+	expect_exit 0 "R3: agentic-sdlc version exits 0" -- "$BIN" version
+	# The version is a whole token on stdout: `0.126.1` or `agentic-sdlc 0.126.1`
+	# reads, `0.126.10` does not.
+	if [ -n "$want" ] && printf '%s\n' "$T_OUT" | tr -s ' \t' '\n\n' | grep -qxF "$want"; then
+		pass "R3: agentic-sdlc version prints $want, VERSION's shared-layer version"
+	else
+		fail "R3: agentic-sdlc version does not print $want, VERSION's shared-layer version"
+		[ -n "$T_OUT" ] && printf '%s\n' "$T_OUT" | sed 's/^/        > /'
+	fi
+fi
+
+# --- the comparator -----------------------------------------------------------
+# tree_list <dir> — every file and symlink under <dir>, .git excluded, one
+# relative path per line, sorted.
+tree_list() {
+	(cd "$1" && find . -path ./.git -prune -o \( -type f -o -type l \) -print) | sed 's|^\./||' | sort
+}
+
+# tree_diff <a> <b> — one line per difference between two trees, file for file:
+# a path in one only, a symlink target, a content, an executable bit. Prints
+# nothing when they are identical.
+tree_diff() {
+	tree_list "$1" >"$SCRATCH/list.a"
+	tree_list "$2" >"$SCRATCH/list.b"
+	comm -23 "$SCRATCH/list.a" "$SCRATCH/list.b" | sed 's/^/only-in-sh-arm: /'
+	comm -13 "$SCRATCH/list.a" "$SCRATCH/list.b" | sed 's/^/only-in-program-arm: /'
+	comm -12 "$SCRATCH/list.a" "$SCRATCH/list.b" | while IFS= read -r _td_p; do
+		_td_a="$1/$_td_p"
+		_td_b="$2/$_td_p"
+		if [ -L "$_td_a" ] || [ -L "$_td_b" ]; then
+			{ [ -L "$_td_a" ] && [ -L "$_td_b" ] &&
+				[ "$(readlink "$_td_a")" = "$(readlink "$_td_b")" ]; } ||
+				echo "symlink-differs: $_td_p"
+			continue
+		fi
+		cmp -s "$_td_a" "$_td_b" || echo "content-differs: $_td_p"
+		_td_xa=0 _td_xb=0
+		[ -x "$_td_a" ] && _td_xa=1
+		[ -x "$_td_b" ] && _td_xb=1
+		[ "$_td_xa" = "$_td_xb" ] || echo "mode-differs: $_td_p"
+	done
+}
+
+# The comparator is not vacuous: two trees differing by one byte, one extra
+# file and one executable bit are reported, each, and identical trees are not.
+mkdir -p "$SCRATCH/cmp/a/d" "$SCRATCH/cmp/b/d"
+printf 'one\n' >"$SCRATCH/cmp/a/d/f"
+printf 'one\n' >"$SCRATCH/cmp/b/d/f"
+printf '#!/bin/sh\n' >"$SCRATCH/cmp/a/x"
+printf '#!/bin/sh\n' >"$SCRATCH/cmp/b/x"
+chmod +x "$SCRATCH/cmp/a/x" "$SCRATCH/cmp/b/x"
+[ -z "$(tree_diff "$SCRATCH/cmp/a" "$SCRATCH/cmp/b")" ] &&
+	pass "the comparator reports nothing for identical trees" ||
+	fail "the comparator reports a difference between identical trees"
+printf 'two\n' >"$SCRATCH/cmp/b/d/f"
+printf 'extra\n' >"$SCRATCH/cmp/b/extra"
+chmod -x "$SCRATCH/cmp/b/x"
+cmp_out=$(tree_diff "$SCRATCH/cmp/a" "$SCRATCH/cmp/b")
+for want_line in 'content-differs: d/f' 'only-in-program-arm: extra' 'mode-differs: x'; do
+	printf '%s\n' "$cmp_out" | grep -qxF "$want_line" &&
+		pass "the comparator reports '$want_line'" ||
+		fail "the comparator misses '$want_line' — a file-for-file claim it cannot fail is no claim"
+done
+
+# --- R5 -----------------------------------------------------------------------
+banner "R5 bootstrap-matches-sh-bootstrap-file-for-file"
+if [ -z "$BIN" ]; then
+	fail "R5: agentic-sdlc bootstrap cannot run — $BUILD_WHY"
+else
+	# The sh arm: the kit demo's fixture — a copy of this tree as git hands it
+	# over, a fresh repository, everything staged, then its own bootstrap.sh.
+	# Both projects share a directory name, so nothing that reads it differs.
+	SH_ARM="$SCRATCH/sh-arm/demo-project"
+	t_kit_tree "$ROOT" "$SH_ARM"
+	t_git_identity "$SH_ARM" "Program Suite" "program@example.invalid"
+	git -C "$SH_ARM" add -A >/dev/null
+	# shellcheck disable=SC2086 # BOOT_ARGS is three words on purpose
+	(cd "$SH_ARM" && sh bootstrap.sh $BOOT_ARGS "$NAME" "$DESC" </dev/null >"$SCRATCH/sh-arm.log" 2>&1)
+	sh_rc=$?
+	[ "$sh_rc" = 0 ] && pass "R5: sh bootstrap.sh builds the sh arm's project" ||
+		{ fail "R5: sh bootstrap.sh exited $sh_rc on the sh arm"; sed 's/^/        | /' "$SCRATCH/sh-arm.log"; }
+
+	# The program arm: a fresh, empty repository, the program run inside it with
+	# the same answers. What it carries is all it has: the tree is not beside it.
+	BIN_ARM="$SCRATCH/program-arm/demo-project"
+	mkdir -p "$BIN_ARM"
+	t_git_identity "$BIN_ARM" "Program Suite" "program@example.invalid"
+	# shellcheck disable=SC2086
+	(cd "$BIN_ARM" && "$BIN" bootstrap $BOOT_ARGS "$NAME" "$DESC" </dev/null >"$SCRATCH/program-arm.log" 2>&1)
+	bin_rc=$?
+	[ "$bin_rc" = 0 ] && pass "R5: agentic-sdlc bootstrap builds the program arm's project" ||
+		{ fail "R5: agentic-sdlc bootstrap exited $bin_rc on the program arm"; sed 's/^/        | /' "$SCRATCH/program-arm.log"; }
+
+	[ -n "$(tree_list "$SH_ARM")" ] && pass "R5: the sh arm's project is not empty" ||
+		fail "R5: the sh arm's project is empty — the comparison would be vacuous"
+	diffs=$(tree_diff "$SH_ARM" "$BIN_ARM")
+	if [ -z "$diffs" ]; then
+		pass "R5: agentic-sdlc bootstrap and sh bootstrap.sh build identical projects, file for file"
+	else
+		fail "R5: agentic-sdlc bootstrap's project differs from sh bootstrap.sh's ($(printf '%s\n' "$diffs" | grep -c .) difference(s))"
+		printf '%s\n' "$diffs" | head -40 | sed 's/^/        > /'
+	fi
+fi
+
+t_done "the agentic-sdlc program"

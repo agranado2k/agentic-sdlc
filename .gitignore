@@ -18,3 +18,13 @@ worktree/
 # (reasons, comment bodies, costs), so it is local for the same reason the
 # trace is, and never pushed.
 .retro/
+
+# >>> kit-only — bootstrap.sh deletes this block, markers included, so no
+# consumer's ignore file names a kit-only tool. The review replay's cases, its
+# frozen split and its runs: written under .replay/ at the root checkout, like
+# the retrospective's reports above, and never pushed.
+.replay/
+# Cargo's build directory for the kit's own program (the kit's ADR-0050), whose
+# sources bootstrap.sh strips: a consumer builds no Rust, so names no target.
+/target/
+# <<< kit-only
