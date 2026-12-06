@@ -84,7 +84,11 @@ else
 	[ "$(cat "$SCRATCH/held-case")" = stale ] &&
 		pass "a reader holding the old case file still sees it whole — the new one was renamed over it" ||
 		fail "the old case file was rewritten in place: a holder now reads '$(tr '\n' ' ' <"$SCRATCH/held-case")'"
-	grep -q '^test 999$' "$R/.replay/split" && fail "the split was not rewritten" || pass "the stale split is rewritten"
+	if [ -f "$R/.replay/split" ] && ! grep -q '^test 999$' "$R/.replay/split"; then
+		pass "the stale split is rewritten"
+	else
+		fail "the split is missing or still reads the stale 'test 999'"
+	fi
 	[ "$(cat "$SCRATCH/held-split")" = 'test 999' ] &&
 		pass "a reader holding the old split still sees it whole" ||
 		fail "the old split was rewritten in place: a holder now reads '$(tr '\n' ' ' <"$SCRATCH/held-split")'"
