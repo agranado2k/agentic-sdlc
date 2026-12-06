@@ -5,11 +5,15 @@ title: install.sh installs the program on a person's yes, checking its checksum
 parent: PRD-17
 stage: ready
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-06
 deps: [T-106]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:51Z}
+tests:
+  commit: "6cca947e31dc14a97dfe48168b6dad8782dfabaa"
+  by: "agranado"
+  at: 2026-12-06T19:18Z
 ---
 
 # T-108 · install.sh installs the program on a person's yes, checking its checksum
@@ -38,6 +42,12 @@ Test-tier: R8 suite
 Test-tier: R9 suite
 Test-tier: R10 suite
 Test-tier: R11 suite
+Accept-test: R6 tests/install.test.sh::R6 install-sh-says-what-and-where-before-a-yes
+Accept-test: R7 tests/install.test.sh::R7 install-sh-any-answer-but-yes-downloads-nothing
+Accept-test: R8 tests/install.test.sh::R8 install-sh-refuses-an-unsupported-platform
+Accept-test: R9 tests/install.test.sh::R9 install-sh-refuses-a-checksum-mismatch
+Accept-test: R10 tests/install.test.sh::R10 install-sh-installs-and-bootstraps-on-a-yes
+Accept-test: R11 tests/install.test.sh::R11 install-sh-prints-the-path-line-off-path
 Tier: implementer
 Confidence: high
 Label: none
