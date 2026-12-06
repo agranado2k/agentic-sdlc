@@ -18,3 +18,7 @@ worktree/
 # (reasons, comment bodies, costs), so it is local for the same reason the
 # trace is, and never pushed.
 .retro/
+
+# Cargo's build directory for the kit's own program (the kit's ADR-0050). A
+# project that builds no Rust never has one, and the line costs it nothing.
+/target/

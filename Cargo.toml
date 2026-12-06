@@ -1,0 +1,19 @@
+# The agentic-sdlc program (ADR-0050): one binary that carries the kit's files
+# for its version. Its version is not written here — build.rs reads it from
+# VERSION's shared-layer line, so the program and the kit it carries never
+# disagree. Kit-only: bootstrap.sh strips this file and the sources with it.
+[package]
+name = "agentic-sdlc"
+edition = "2021"
+license = "MIT"
+publish = false
+build = "build.rs"
+# tests/ holds the kit's sh suites, not Rust integration tests: the program's
+# own unit tests live in src/tests/.
+autotests = false
+autobenches = false
+autoexamples = false
+
+[[bin]]
+name = "agentic-sdlc"
+path = "src/main.rs"

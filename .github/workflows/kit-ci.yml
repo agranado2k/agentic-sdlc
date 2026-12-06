@@ -744,6 +744,17 @@ jobs:
       - name: Program suite
         run: sh tests/program.test.sh
 
+  cargo-test:
+    name: The agentic-sdlc program's unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # cargo is on the runner. The behaviours are the sh suites'; these are
+      # the program's own unit tests (ADR-0050 clause 7).
+      - name: cargo test
+        run: cargo test --locked
+
   adopt-demo:
     name: Existing-repo adoption arm
     runs-on: ubuntu-latest
