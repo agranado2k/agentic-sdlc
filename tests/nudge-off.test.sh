@@ -39,16 +39,11 @@ expect_out_is off "and exports it, so the programs a suite runs see it too"
 
 # --- the program --------------------------------------------------------------
 banner "Build the agentic-sdlc program from this tree"
-BIN=''
-if ! command -v cargo >/dev/null 2>&1; then
-	fail "cargo is not on PATH, so this suite cannot build the program"
-elif ! cargo build --release --quiet --bin agentic-sdlc --manifest-path "$ROOT/Cargo.toml" >"$SCRATCH/build.log" 2>&1; then
-	fail "the agentic-sdlc program did not build: $(tail -5 "$SCRATCH/build.log" | tr '\n' ' ')"
+if BIN=$(t_build_program "$ROOT" "$SCRATCH/build.log"); then
+	pass "built $BIN"
 else
-	_target=$(cargo metadata --no-deps --format-version 1 --manifest-path "$ROOT/Cargo.toml" 2>/dev/null |
-		sed -n 's/.*"target_directory":"\([^"]*\)".*/\1/p' | head -1)
-	[ -x "$_target/release/agentic-sdlc" ] && BIN="$_target/release/agentic-sdlc" && pass "built $BIN" ||
-		fail "no executable agentic-sdlc at '${_target:-?}/release/agentic-sdlc'"
+	fail "$BIN"
+	BIN=''
 fi
 MINE=$(sed -n 's/^shared-layer:[[:space:]]*\([0-9][0-9.]*[0-9]\)[[:space:]]*$/\1/p' "$ROOT/VERSION" | head -1)
 
