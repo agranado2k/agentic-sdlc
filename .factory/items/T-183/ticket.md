@@ -5,7 +5,7 @@ title: The replay splits defects and controls separately and keeps a multi-PR fi
 parent: PRD-16
 stage: ready
 created: 2026-12-06
-updated: 2026-12-06
+updated: 2026-12-11
 deps: [T-100]
 priority: 3
 stages:
@@ -14,6 +14,15 @@ tests:
   commit: "b1743e7fce389c4940bdb8aba7ca8df21f116013"
   by: "agranado"
   at: 2026-12-06T19:17Z
+review:
+  outcome: approved
+  commit: "2e853197a448684d6d9b0f3063a6fb6420f24a2c"
+  by: "agranado"
+  at: 2026-12-11T16:05Z
+qa:
+  outcome: pass
+  by: "agranado"
+  at: 2026-12-11T16:05Z
 ---
 
 # T-183 · The replay splits defects and controls separately and keeps a multi-PR fix as a defect
