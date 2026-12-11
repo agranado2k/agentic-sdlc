@@ -11,8 +11,8 @@
 # - the release is a scratch directory holding the four platform files,
 #   `agentic-sdlc-<platform>` for linux-x86_64, linux-aarch64, macos-x86_64 and
 #   macos-aarch64, and one `SHA256SUMS` covering them. The host's own platform
-#   file is the program built from this tree (tests/program.test.sh's
-#   build_program, reused), so the install that follows a yes really
+#   file is the program built from this tree (tests/lib.sh's
+#   t_build_program), so the install that follows a yes really
 #   bootstraps; the other three are stand-ins;
 # - `curl` on PATH is a stub (tests/lib.sh's t_install_stubs, like `wget` and
 #   `uname`) that serves that directory. A URL holding
@@ -53,32 +53,29 @@ NAME='Demo Project'
 DESC='A throwaway project built by the install suite.'
 BASE_PATH=$PATH
 
-# --- the program and the comparator, read from the program suite --------------
-# build_program, tree_list and tree_diff are REUSED from tests/program.test.sh,
-# never copied (the same read tests/program-compare.test.sh makes).
-banner "The program suite's builder and comparator, read from tests/program.test.sh"
-sed -n '/^build_program() {$/,/^}$/p; /^tree_list() {$/,/^}$/p; /^tree_diff() {$/,/^}$/p' \
+# --- the program and the comparator --------------------------------------------
+# The program is built by tests/lib.sh's t_build_program; tree_list and
+# tree_diff are REUSED from tests/program.test.sh, never copied (the same read
+# tests/program-compare.test.sh makes).
+banner "The program, built by t_build_program, and the program suite's comparator"
+sed -n '/^tree_list() {$/,/^}$/p; /^tree_diff() {$/,/^}$/p' \
 	"$ROOT/tests/program.test.sh" >"$SCRATCH/reused.sh"
 HAVE_REUSED=0
-if grep -q '^build_program() {$' "$SCRATCH/reused.sh" &&
-	grep -q '^tree_list() {$' "$SCRATCH/reused.sh" &&
+if grep -q '^tree_list() {$' "$SCRATCH/reused.sh" &&
 	grep -q '^tree_diff() {$' "$SCRATCH/reused.sh"; then
 	# shellcheck disable=SC1091 # written above
 	. "$SCRATCH/reused.sh"
 	HAVE_REUSED=1
-	pass "build_program, tree_list and tree_diff are read from the program suite"
+	pass "tree_list and tree_diff are read from the program suite"
 else
-	fail "tests/program.test.sh defines no build_program, tree_list or tree_diff at column 0"
+	fail "tests/program.test.sh defines no tree_list or tree_diff at column 0"
 fi
 
-BIN=''
-BUILD_WHY='the program suite could not be read'
-if [ "$HAVE_REUSED" = 1 ]; then
-	if build_program; then
-		pass "built $BIN"
-	else
-		fail "$BUILD_WHY"
-	fi
+if BIN=$(t_build_program "$ROOT" "$SCRATCH/build.log"); then
+	pass "built $BIN"
+else
+	fail "$BIN"
+	BIN=''
 fi
 
 if [ -f "$INSTALL" ]; then
