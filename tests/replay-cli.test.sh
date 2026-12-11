@@ -204,6 +204,7 @@ cat >"$RSTUB" <<EOF
 #!/bin/sh
 cat >/dev/null
 env >"$SCRATCH/env.\$1"
+{ pwd -P; git rev-parse --show-toplevel; git rev-parse --path-format=absolute --git-common-dir; } >"$SCRATCH/where.\$1" 2>&1
 if [ -e "$SCRATCH/bad" ]; then echo 'no report here'; exit 0; fi
 sha=\$(git rev-parse HEAD)
 body="REVIEWED: \$sha\\\\nVERDICT: no findings — stub \$1\\\\n\\\\n## Axis 1 — Standards\\\\n\\\\n#### CRITICAL\\\\n— none found.\\\\n\\\\n#### HIGH\\\\n— none found.\\\\n\\\\n#### MEDIUM\\\\n— none found.\\\\n\\\\n#### LOW\\\\n— none found.\\\\n\\\\n## Axis 2 — Behavior (for a human)\\\\n\\\\n✅ SPECIFIED    the page.\\\\n"
@@ -339,6 +340,20 @@ else
 	grep -q '^PATH=' "$SCRATCH/env.reviewer" 2>/dev/null && [ "${_home:-0}" -ge 1 ] &&
 		pass "and the worker still has the PATH and HOME its agent CLI runs on" ||
 		fail "the worker's environment lacks PATH or HOME: $(cut -d= -f1 "$SCRATCH/env.reviewer" 2>/dev/null | tr '\n' ' ')"
+	# --restricted confines a worker's reads to its working directory, so that
+	# directory must be the case's own linked worktree — never the root
+	# checkout, whose .replay/ holds every answer key.
+	_rootp=$(cd "$R" && pwd -P)
+	_bad=''
+	for _role in reviewer verifier; do
+		_cwd=$(sed -n 1p "$SCRATCH/where.$_role" 2>/dev/null)
+		_top=$(sed -n 2p "$SCRATCH/where.$_role" 2>/dev/null)
+		_common=$(sed -n 3p "$SCRATCH/where.$_role" 2>/dev/null)
+		[ -n "$_cwd" ] && [ "$_cwd" = "$_top" ] && [ "$_cwd" != "$_rootp" ] && [ "$_common" = "$_rootp/.git" ] ||
+			_bad="$_bad $_role(cwd=$_cwd top=$_top common=$_common)"
+	done
+	[ -z "$_bad" ] && pass "and each worker runs from the case's own linked worktree, never the root checkout" ||
+		fail "a worker ran outside its case's linked worktree:$_bad"
 fi
 
 banner "run refuses, spawning nothing, an agent harness with no confined replay template"
