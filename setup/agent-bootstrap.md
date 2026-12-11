@@ -168,6 +168,24 @@ repository's rules, with their own admin token out of the agents' reach: the
 branch rules then guard against agents too, not only against careless
 humans. It is theirs to follow; you change no account, token or rule.
 
+## Another route for a new project: the program
+
+The kit also ships as one program, `agentic-sdlc`, and this clone's
+`install.sh` installs it. Run from a new, empty git repository — not this
+clone — `sh <this clone>/install.sh "$DOGFOOD_FLAG" "$TRACE_FLAG"
+"$PROJECT_NAME" "$PROJECT_DESC"` prints the platform, the release, the file it
+would download and the install directory, then reads one answer from its
+standard input and downloads nothing unless that answer is exactly `yes`. On a
+yes it checks the file against the release's `SHA256SUMS`, installs it into
+`~/.local/bin` and runs `agentic-sdlc bootstrap` with those arguments, in
+place of steps 1 and 2.
+
+**That question is your human's, never yours.** Run it once with no answer
+(`</dev/null`): it stops at the question having downloaded nothing. Show your
+human what it printed and stop there. Only on their own `yes` run it again
+with that answer on its standard input; anything else, and you take the
+numbered steps above instead.
+
 ## The existing-repository arm
 
 Everything above assumed an empty future. Here the repo already exists —
