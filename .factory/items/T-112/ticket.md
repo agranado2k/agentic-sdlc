@@ -34,6 +34,10 @@ Covers: R21, R22, R23
 Test-tier: R21 suite
 Test-tier: R22 suite
 Test-tier: R23 suite
+Accept-test: R21 tests/trace-program.test.sh::R21 trace-sh-emit-forwards-every-argument-form-to-the-program-and-only-emit
+Accept-test: R21 tests/trace-program.test.sh::R21 the-program-trace-emit-writes-the-sh-writers-event-and-status
+Accept-test: R22 tests/trace-program.test.sh::R22 trace-sh-emit-with-the-program-absent-names-the-install-command
+Accept-test: R23 tests/trace-program.test.sh::R23 the-existing-trace-suites-pass-against-the-forwarding-trace-sh
 Tier: implementer
 Confidence: medium
 Label: none

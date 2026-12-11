@@ -795,6 +795,18 @@ jobs:
       - name: Nudge-off suite
         run: sh tests/nudge-off.test.sh
 
+  trace-program:
+    name: trace.sh emit forwards to the agentic-sdlc program, which writes the sh writer's event
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      # cargo and node are on the runner. The suite builds the program from this
+      # tree, FAILS, never skips, when it cannot, and runs the trace's existing
+      # suites against the forwarding trace.sh; the release feed is off.
+      - name: Trace program suite
+        run: sh tests/trace-program.test.sh
+
   release:
     name: A version tag publishes the program, and cargo install at a tag carries that tag
     runs-on: ubuntu-latest
