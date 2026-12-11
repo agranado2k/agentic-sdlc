@@ -4,13 +4,17 @@ type: ticket
 title: Refuse a claim-branch push with no trace run for its ticket
 parent: agentic-sdlc
 class: toil
-stage: proposed
+stage: build
 created: 2026-12-11
 updated: 2026-12-11
 deps: []
 priority: 3
 stages:
   - {stage: proposed, at: 2026-12-11T22:56Z}
+  - {stage: ready, at: 2026-12-11T23:18Z}
+  - {stage: build, at: 2026-12-11T23:18Z}
+approved_by: "agranado"
+approved_at: 2026-12-11T23:18Z
 ---
 
 # T-184 · Refuse a claim-branch push with no trace run for its ticket
