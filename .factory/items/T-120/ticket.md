@@ -5,8 +5,8 @@ title: Port risk.sh and ruling.sh to the program
 parent: PRD-18
 stage: ready
 created: 2026-12-05
-updated: 2026-12-05
-deps: [T-115, T-116, T-117, T-118, T-119]
+updated: 2026-12-11
+deps: [T-114, T-185]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
@@ -22,15 +22,15 @@ Part of PRD-18 (Port the remaining kit tools to the Rust program, wave by wave):
 - `agentic-sdlc ruling` records rulings as the ruling recorder did, with `--unruled` and `--defaults`, the same `by` attribution from the agent-harness marker, and the same exits 2 and 4.
 - The kit wrappers that point these two at the kit's policy keep working unchanged.
 - Each tool's sh file becomes the forward with the same command line, its sh body is removed, and the inventory lists it `rust`.
-- The port ships as a shared-layer release: a minor bump of `VERSION` with its history note, an `UPDATING.md` entry, the release's migration carried in the program, the pinned transcripts re-captured, and the tag on the merge commit.
+- This moves the shared layer and lands unreleased (ADR-0053): its fragment, `.unreleased/T-120.md`, names each listed path it moves; wave A's release ticket, T-186, bumps `VERSION`, writes the `UPDATING.md` entry, carries the migration in the program, re-captures the pinned transcripts and is tagged.
 
 ## Acceptance
 
 - Every existing suite that drives these tools passes with no file under the suite directory changed in the porting diff, which the PR's check table states.
 - The kill-switch cases, the trip marker among them, pass against the forward.
-- The inventory suite passes with these tools listed `rust`, and the self-host suite is green with the release's tag.
+- The inventory suite passes with these tools listed `rust`, and the self-host suite is green, reporting each shared-layer file it moves `unreleased:` under its fragment.
 
-Blocked by: T-115, T-116, T-117, T-118, T-119
+Blocked by: T-114, T-185
 Covers: R1, R2, R3
 Test-tier: R1 suite
 Test-tier: R2 suite

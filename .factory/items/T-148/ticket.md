@@ -5,7 +5,7 @@ title: A run-budget gate records a run over its token or time budget, and refuse
 parent: PRD-21
 stage: ready
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-11
 deps: [T-136, T-138, T-139, T-140, T-128]
 priority: 3
 stages:
@@ -23,6 +23,7 @@ Part of PRD-21 (Run reliability and cost): Make the kit's agent runs safe to ret
 - A run whose usage is missing is judged with the reason `unknown`, never as under budget.
 - In `observe` the call goes through and one `gate.observe` is recorded for the run; in `enforce` the call is refused, a `gate.block` recorded, and PRD-19's escape applies.
 - The shipped gates policy starts the gate in `observe`.
+- This moves the shared layer and lands unreleased (ADR-0053): its fragment, `.unreleased/T-148.md`, names each listed path it moves; wave D's release ticket, T-189, bumps `VERSION`, writes the `UPDATING.md` entry, carries the migration in the program, re-captures the pinned transcripts and is tagged.
 
 ## Acceptance
 

@@ -5,8 +5,8 @@ title: Port root-guard.sh and the pre-commit and pre-push git hooks to the progr
 parent: PRD-18
 stage: ready
 created: 2026-12-05
-updated: 2026-12-05
-deps: [T-115, T-116, T-117, T-118, T-119, T-120, T-121, T-122, T-123, T-124, T-125, T-126]
+updated: 2026-12-11
+deps: [T-114, T-185]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
@@ -22,15 +22,15 @@ Part of PRD-18 (Port the remaining kit tools to the Rust program, wave by wave):
 - `agentic-sdlc root-guard` reads the agent harness's hook input and refuses the same edits, commands and held files with the same messages and exits; the harness settings keep calling the same command.
 - The pre-commit and pre-push hooks become forwards in place: the same refusals, the same held-file tripwire, the same bypass variables, and the docs gate still run before a push.
 - Each tool's sh file becomes the forward with the same command line, its sh body is removed, and the inventory lists it `rust`.
-- The port ships as a shared-layer release: a minor bump of `VERSION` with its history note, an `UPDATING.md` entry, the release's migration carried in the program, the pinned transcripts re-captured, and the tag on the merge commit.
+- This moves the shared layer and lands unreleased (ADR-0053): its fragment, `.unreleased/T-127.md`, names each listed path it moves; wave A's release ticket, T-186, bumps `VERSION`, writes the `UPDATING.md` entry, carries the migration in the program, re-captures the pinned transcripts and is tagged.
 
 ## Acceptance
 
 - Every existing suite that drives these tools passes with no file under the suite directory changed in the porting diff, which the PR's check table states.
 - The root guard's and the acceptance tripwires' suites pass unchanged.
-- The inventory suite passes with these tools listed `rust`, and the self-host suite is green with the release's tag.
+- The inventory suite passes with these tools listed `rust`, and the self-host suite is green, reporting each shared-layer file it moves `unreleased:` under its fragment.
 
-Blocked by: T-115, T-116, T-117, T-118, T-119, T-120, T-121, T-122, T-123, T-124, T-125, T-126
+Blocked by: T-114, T-185
 Covers: R1, R2, R3
 Test-tier: R1 suite
 Test-tier: R2 suite

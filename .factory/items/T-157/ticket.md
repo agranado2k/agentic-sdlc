@@ -5,7 +5,7 @@ title: agentic-sdlc evidence crap scores each changed function and records one e
 parent: PRD-20
 stage: ready
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-11
 deps: [T-156, T-112, T-119]
 priority: 3
 stages:
@@ -24,13 +24,13 @@ Part of PRD-20 (Evidence on the diff: CRAP and mutation): Score every pull reque
 - The tool's machine-readable result is read into closed fields (function, score, line); no free text from the tool is printed or recorded.
 - Each run records one `evidence.crap` trace event keyed by the head commit and the base, with each function's score and the run's outcome. The two kinds `evidence.crap` and `evidence.mutation` join the trace's closed kind table in this change.
 - With crapper not on `PATH`, the run prints the install command, records the outcome `unavailable`, and is never a pass.
-- The new kinds change the trace, a shared-layer file: this ticket takes the kit's release (`VERSION` bumped, `UPDATING.md` entry, pinned transcripts re-captured, the release tagged).
+- The new kinds change the trace, a shared-layer file. This moves the shared layer and lands unreleased (ADR-0053): its fragment, `.unreleased/T-157.md`, names each listed path it moves; wave B's release ticket, T-187, bumps `VERSION`, writes the `UPDATING.md` entry, carries the migration in the program, re-captures the pinned transcripts and is tagged.
 
 ## Acceptance
 
 - Suite, with a stub `crapper` on `PATH` over a fixture diff: one line per changed function, one `evidence.crap` event naming the head and the base, scores 30 and 31 both printed as given; with the stub absent, the install command printed and one event with the outcome `unavailable`; a stub printing free text beside its result leaks none of it.
 - The policy reader reads the evidence policy at the base and fails closed on an unreadable one.
-- The trace's suites pass with the two kinds accepted, and the self-host suite is green with the release's tag.
+- The trace's suites pass with the two kinds accepted, and the self-host suite is green, reporting each shared-layer file it moves `unreleased:` under its fragment.
 
 Blocked by: T-156, T-112, T-119
 Covers: R1, R3, R7

@@ -5,7 +5,7 @@ title: Port stamp.sh and policy.sh to the program
 parent: PRD-18
 stage: ready
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-11
 deps: [T-115]
 priority: 3
 stages:
@@ -22,13 +22,13 @@ Part of PRD-18 (Port the remaining kit tools to the Rust program, wave by wave):
 - `agentic-sdlc policy` is the policy reader: `read`, `touched`, `thresholds` and `value`, reading the judging files as the base branch has them, with the same `fail-closed <reason> <path>` line and exit 3, and never a working-tree fallback.
 - Every sh tool still calling the policy reader keeps working through its forward.
 - Each tool's sh file becomes the forward with the same command line, its sh body is removed, and the inventory lists it `rust`.
-- The port ships as a shared-layer release: a minor bump of `VERSION` with its history note, an `UPDATING.md` entry, the release's migration carried in the program, the pinned transcripts re-captured, and the tag on the merge commit.
+- This moves the shared layer and lands unreleased (ADR-0053): its fragment, `.unreleased/T-116.md`, names each listed path it moves; wave B's release ticket, T-187, bumps `VERSION`, writes the `UPDATING.md` entry, carries the migration in the program, re-captures the pinned transcripts and is tagged.
 
 ## Acceptance
 
 - Every existing suite that drives these tools passes with no file under the suite directory changed in the porting diff, which the PR's check table states.
 - The base-read cases of the policy reader's suite pass against the forward, including each fail-closed case.
-- The inventory suite passes with these tools listed `rust`, and the self-host suite is green with the release's tag.
+- The inventory suite passes with these tools listed `rust`, and the self-host suite is green, reporting each shared-layer file it moves `unreleased:` under its fragment.
 
 Blocked by: T-115
 Covers: R1, R2, R3

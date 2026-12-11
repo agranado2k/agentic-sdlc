@@ -5,8 +5,8 @@ title: The port inventory lists every sh tool the kit ships, its wave and its st
 parent: PRD-18
 stage: ready
 created: 2026-12-05
-updated: 2026-12-05
-deps: [T-111, T-112]
+updated: 2026-12-11
+deps: [T-112]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
@@ -33,7 +33,7 @@ Part of PRD-18 (Port the remaining kit tools to the Rust program, wave by wave):
 - The self-host suite passes, with the inventory absent from a bootstrapped project.
 - The living spec and the glossary terms exist, and the docs gate passes.
 
-Blocked by: T-111, T-112
+Blocked by: T-112
 Covers: R7, R8
 Test-tier: R7 suite
 Test-tier: R8 suite

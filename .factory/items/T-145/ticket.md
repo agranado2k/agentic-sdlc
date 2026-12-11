@@ -5,7 +5,7 @@ title: A run gets at most 5 retries, then stops with retry-budget and files one 
 parent: PRD-21
 stage: ready
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-11
 deps: [T-141, T-144, T-112, T-119]
 priority: 3
 stages:
@@ -22,14 +22,14 @@ Part of PRD-21 (Run reliability and cost): Make the kit's agent runs safe to ret
 - Each retry is recorded in the trace for its run, so a resumed session keeps the count. A run gets at most 5 retries in all (the **retry budget**, a hard bound, not a gate with modes).
 - The sixth request is refused: the run ends with the outcome `retry-budget`, and one item naming the run and its five retries is filed where draft 1's answer says, never a second for the same run.
 - The stop on the third identical failure keeps its behaviour and ends a run first when it comes first.
-- The trace's vocabulary gains the retry record and the `retry-budget` run outcome. This changes the shared layer, so it is a release: `VERSION` bumped, an `UPDATING.md` entry, the pinned transcripts re-captured, the release tagged. The glossary gains **retry budget**.
+- The trace's vocabulary gains the retry record and the `retry-budget` run outcome. This moves the shared layer and lands unreleased (ADR-0053): its fragment, `.unreleased/T-145.md`, names each listed path it moves; wave D's release ticket, T-189, bumps `VERSION`, writes the `UPDATING.md` entry, carries the migration in the program, re-captures the pinned transcripts and is tagged.
 
 ## Acceptance
 
 - In a fixture run with five recorded retries, a sixth is refused, the run ends `retry-budget`, and exactly one item is filed; a second refusal in the same run files nothing more.
 - A resumed session in the same run counts the retries already recorded.
 - Three identical failures in a row stop the run as today, and the repeated-failure suites pass unchanged.
-- The trace's existing suites pass, run after the trace's ports have landed; the self-host suite is green with the release's tag.
+- The trace's existing suites pass, run after the trace's ports have landed; the self-host suite is green, reporting each shared-layer file it moves `unreleased:` under its fragment.
 
 Blocked by: T-141, T-144, T-112, T-119
 Covers: R5, R6, R7, R8, R21

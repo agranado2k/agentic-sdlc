@@ -5,7 +5,7 @@ title: An enforced gate lets the third consecutive attempt on a branch through w
 parent: PRD-19
 stage: ready
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-11
 deps: [T-133]
 priority: 3
 stages:
@@ -22,6 +22,7 @@ Part of PRD-19 (Gate modes and the verification stamp): Give every kit gate a mo
 - When the gate has blocked twice in a row on the branch, the third attempt passes and records one `gate.escape` naming the gate, the branch and both blocks.
 - A pass between two blocks restarts the count at zero, so a fixed change passes on its merits and no escape is recorded.
 - The count is per clone's trace: a worker in another clone does not share it, which is accepted.
+- This moves the shared layer and lands unreleased (ADR-0053): its fragment, `.unreleased/T-137.md`, names each listed path it moves; wave A's release ticket, T-186, bumps `VERSION`, writes the `UPDATING.md` entry, carries the migration in the program, re-captures the pinned transcripts and is tagged.
 
 ## Acceptance
 

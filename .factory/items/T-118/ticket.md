@@ -5,8 +5,8 @@ title: Port acceptance-guard.sh, tdd-pairing-guard.sh, tdd-pairing-guard-ci.sh a
 parent: PRD-18
 stage: ready
 created: 2026-12-05
-updated: 2026-12-05
-deps: [T-115, T-116, T-117]
+updated: 2026-12-11
+deps: [T-115, T-117]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
@@ -22,15 +22,15 @@ Part of PRD-18 (Port the remaining kit tools to the Rust program, wave by wave):
 - The pairing guard, its CI wrapper and the behaviour-delta check run in the program with the same arguments and verdicts, reading the guards' policy through the policy-file parser.
 - This closes wave 1. The guards library stays in sh for the lens slicer, its last sh caller, as the inventory records.
 - Each tool's sh file becomes the forward with the same command line, its sh body is removed, and the inventory lists it `rust`.
-- The port ships as a shared-layer release: a minor bump of `VERSION` with its history note, an `UPDATING.md` entry, the release's migration carried in the program, the pinned transcripts re-captured, and the tag on the merge commit.
+- This moves the shared layer and lands unreleased (ADR-0053): its fragment, `.unreleased/T-118.md`, names each listed path it moves; wave C's release ticket, T-188, bumps `VERSION`, writes the `UPDATING.md` entry, carries the migration in the program, re-captures the pinned transcripts and is tagged.
 
 ## Acceptance
 
 - Every existing suite that drives these tools passes with no file under the suite directory changed in the porting diff, which the PR's check table states.
 - The guards demo passes unchanged.
-- The inventory suite passes with these tools listed `rust`, and the self-host suite is green with the release's tag.
+- The inventory suite passes with these tools listed `rust`, and the self-host suite is green, reporting each shared-layer file it moves `unreleased:` under its fragment.
 
-Blocked by: T-115, T-116, T-117
+Blocked by: T-115, T-117
 Covers: R1, R2, R3
 Test-tier: R1 suite
 Test-tier: R2 suite

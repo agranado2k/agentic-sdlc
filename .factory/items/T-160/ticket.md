@@ -5,7 +5,7 @@ title: The PR's check table carries crap and mutation rows that the check-table 
 parent: PRD-20
 stage: ready
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-11
 deps: [T-157, T-159, T-115]
 priority: 3
 stages:
@@ -21,13 +21,13 @@ Part of PRD-20 (Evidence on the diff: CRAP and mutation): Score every pull reque
 - The check-table reader accepts a row whose requirement cell is `crap` or `mutation`, at most one of each; such a row is never reported as an extra row, and a ticket's coverage is judged on its requirement rows exactly as before.
 - An evidence row's result is a token of the result vocabulary, and `unavailable` and `capped` are never written as `pass`; its evidence cell names the evidence event it reports. A malformed evidence row is refused by row number, like any other.
 - `/implement`, when it opens a PR, runs both evidence gates on the head against the base and writes their latest results for that head into the `crap` and `mutation` rows.
-- The reader is a shared-layer file: this ticket takes the kit's release (`VERSION` bumped, `UPDATING.md` entry, pinned transcripts re-captured, the release tagged).
+- The reader is a shared-layer file. This moves the shared layer and lands unreleased (ADR-0053): its fragment, `.unreleased/T-160.md`, names each listed path it moves; wave E's release ticket, T-190, bumps `VERSION`, writes the `UPDATING.md` entry, carries the migration in the program, re-captures the pinned transcripts and is tagged.
 
 ## Acceptance
 
 - The check-table reader's suite: a table with both rows passes for a ticket whose requirement rows pass; a duplicated or malformed evidence row is refused; a `capped` result written as `pass` is refused; no cell text reaches the output.
 - `/implement`'s check-table step names both rows and where their results come from, and the docs gate passes.
-- The self-host suite is green with the release's tag.
+- The self-host suite is green, reporting each shared-layer file it moves `unreleased:` under its fragment.
 
 Blocked by: T-157, T-159, T-115
 Covers: R10, R11

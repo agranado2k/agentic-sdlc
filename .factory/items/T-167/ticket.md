@@ -5,7 +5,7 @@ title: Nothing is lost through an outage or a refusal, and trace delivery report
 parent: PRD-23
 stage: ready
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-11
 deps: [T-166]
 priority: 3
 stages:
@@ -22,7 +22,7 @@ Part of PRD-23 (Central trace service and client): Send every project's anonymis
 - A lost confirmation makes the sender send the events again; the service stores nothing new and confirms them.
 - `agentic-sdlc trace delivery` prints the pending count, the delivered count, the lost count and the age of the oldest undelivered event, and `refused` when the last send was refused.
 - The lost count is the number of gaps in the sequence numbers the server has confirmed for the installation.
-- This ships to consumers as a shared-layer release: `VERSION` bumped, an `UPDATING.md` entry, pinned transcripts re-captured, the release tagged.
+- This moves the shared layer and lands unreleased (ADR-0053): its fragment, `.unreleased/T-167.md`, names each listed path it moves; wave F's release ticket, T-191, bumps `VERSION`, writes the `UPDATING.md` entry, carries the migration in the program, re-captures the pinned transcripts and is tagged.
 
 ## Acceptance
 
@@ -30,7 +30,7 @@ Part of PRD-23 (Central trace service and client): Send every project's anonymis
 - A dropped confirmation resends without a duplicate in the store.
 - A revoked token leaves the events in the outbox and `trace delivery` reports `refused`.
 - A fixture with a sequence gap left on purpose is counted lost.
-- The self-host suite is green with the release's tag.
+- The self-host suite is green, reporting each shared-layer file it moves `unreleased:` under its fragment.
 
 Blocked by: T-166
 Covers: R12, R13, R14
