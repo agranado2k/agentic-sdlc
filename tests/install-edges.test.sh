@@ -57,6 +57,11 @@ run_case() {
 		_ "$CASE/repo" "$CASE/home" "$CASE/tmp" "${CASE_PATH:-$STUBS:$PATH}" "$LOG" "$2" "$TAG" "${3:-0}" "$INSTALL" "$CASE/answer"
 }
 
+# sha256_of <file> — the file's SHA-256, hex, with whichever tool the machine has.
+sha256_of() {
+	{ sha256sum "$1" 2>/dev/null || shasum -a 256 "$1"; } | cut -d' ' -f1
+}
+
 # installed_nothing <label> — non-zero, no program, no download left behind.
 installed_nothing() {
 	[ "$T_STATUS" != 0 ] && pass "$1 — install.sh exits non-zero ($T_STATUS)" ||
@@ -117,7 +122,7 @@ done
 LISTED="$SCRATCH/release-listed"
 mkdir -p "$LISTED"
 cp "$REL/agentic-sdlc-linux-x86_64" "$LISTED/"
-sum=$(cd "$LISTED" && { sha256sum agentic-sdlc-linux-x86_64 2>/dev/null || shasum -a 256 agentic-sdlc-linux-x86_64; } | cut -d' ' -f1)
+sum=$(sha256_of "$LISTED/agentic-sdlc-linux-x86_64")
 printf '%s  agentic-sdlc-linux-x86_64\n' "$sum" >"$LISTED/SHA256SUMS"
 CASE_PATH="$STUBS:$NOSUM_BIN" run_case nosumtool "$LISTED"
 installed_nothing "no checksum tool"
@@ -128,7 +133,7 @@ banner "A SHA256SUMS whose hex is upper-case"
 UPPER="$SCRATCH/release-upper"
 mkdir -p "$UPPER"
 printf '#!/bin/sh\necho "program $*" >>"$STUB_LOG"\nexit 0\n' >"$UPPER/agentic-sdlc-linux-x86_64"
-sum=$(cd "$UPPER" && { sha256sum agentic-sdlc-linux-x86_64 2>/dev/null || shasum -a 256 agentic-sdlc-linux-x86_64; } | cut -d' ' -f1)
+sum=$(sha256_of "$UPPER/agentic-sdlc-linux-x86_64")
 printf '%s  agentic-sdlc-linux-x86_64\n' "$(printf '%s' "$sum" | tr 'a-f' 'A-F')" >"$UPPER/SHA256SUMS"
 grep -q '[A-F]' "$UPPER/SHA256SUMS" || fail "upper-case hex — the fixture's SHA256SUMS holds no upper-case digit"
 run_case upper "$UPPER"
@@ -142,7 +147,7 @@ banner "bootstrap fails after the install"
 FAILING="$SCRATCH/release-failing"
 mkdir -p "$FAILING"
 printf '#!/bin/sh\necho "program $*" >>"$STUB_LOG"\nexit 7\n' >"$FAILING/agentic-sdlc-linux-x86_64"
-sum=$(cd "$FAILING" && { sha256sum agentic-sdlc-linux-x86_64 2>/dev/null || shasum -a 256 agentic-sdlc-linux-x86_64; } | cut -d' ' -f1)
+sum=$(sha256_of "$FAILING/agentic-sdlc-linux-x86_64")
 printf '%s  agentic-sdlc-linux-x86_64\n' "$sum" >"$FAILING/SHA256SUMS"
 run_case failing "$FAILING"
 [ -x "$CASE/home/.local/bin/agentic-sdlc" ] && pass "failing bootstrap — the program was installed" ||
