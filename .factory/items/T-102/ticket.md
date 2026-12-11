@@ -5,11 +5,15 @@ title: The replay runs the review and the verifier on each case, posting nothing
 parent: PRD-16
 stage: ready
 created: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-11
 deps: [T-100, T-101, T-183]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-04T21:38Z}
+tests:
+  commit: "cc78ef07b184e3f2936855935ac45329cedc87c0"
+  by: "agranado"
+  at: 2026-12-11T19:19Z
 ---
 
 # T-102 · The replay runs the review and the verifier on each case, posting nothing
