@@ -2,17 +2,23 @@
 # tests/install-edges.test.sh — install.sh's refusals the approved suite does
 # not reach (T-108; tests/install.test.sh holds R6 to R11).
 #
-# Each case answers `yes` and must still install nothing:
+# Each case answers `yes`. The refusals must still install nothing:
 #
 # - a SHA256SUMS that carries no line for the platform's file — an unlisted
 #   file is unchecked, never trusted;
 # - a newest-release query that fails (offline) — no release, no question;
-# - a file the release does not hold (a 404) — no partial download kept.
+# - a file the release does not hold (a 404) — no partial download kept;
+# - a release that holds no SHA256SUMS — a file with nothing to check it
+#   against is never installed.
+#
+# And one install that succeeds hands back bootstrap's own exit: a program
+# whose bootstrap fails makes install.sh fail with the same status.
 #
 # `curl`, `wget` and `uname` on PATH are tests/lib.sh's t_install_stubs, the
 # ones tests/install.test.sh runs on — curl serving a scratch directory, or
 # failing every URL under STUB_OFFLINE=1; no case reaches the network, and none
-# needs the program built: every case stops before the install.
+# needs the program built: the refusals stop before the install, and the one
+# install runs a stand-in program that only logs its arguments and exits 7.
 #
 # Kit-only: bootstrap.sh's KIT_ONLY list deletes it, like every suite.
 #
@@ -83,5 +89,28 @@ run_case missing "$EMPTY"
 installed_nothing "missing file"
 expect_said 'could not download agentic-sdlc-linux-x86_64' \
 	"missing file — install.sh refuses the file it could not download"
+
+banner "The release holds no SHA256SUMS"
+NOSUMS="$SCRATCH/release-nosums"
+mkdir -p "$NOSUMS"
+cp "$REL/agentic-sdlc-linux-x86_64" "$NOSUMS/"
+run_case nosums "$NOSUMS"
+installed_nothing "no SHA256SUMS"
+expect_said 'could not download SHA256SUMS' \
+	"no SHA256SUMS — install.sh refuses the file it has nothing to check against"
+
+banner "bootstrap fails after the install"
+FAILING="$SCRATCH/release-failing"
+mkdir -p "$FAILING"
+printf '#!/bin/sh\necho "program $*" >>"$STUB_LOG"\nexit 7\n' >"$FAILING/agentic-sdlc-linux-x86_64"
+sum=$(cd "$FAILING" && { sha256sum agentic-sdlc-linux-x86_64 2>/dev/null || shasum -a 256 agentic-sdlc-linux-x86_64; } | cut -d' ' -f1)
+printf '%s  agentic-sdlc-linux-x86_64\n' "$sum" >"$FAILING/SHA256SUMS"
+run_case failing "$FAILING"
+[ -x "$CASE/home/.local/bin/agentic-sdlc" ] && pass "failing bootstrap — the program was installed" ||
+	fail "failing bootstrap — no program installed"
+grep -qx 'program bootstrap --no-dogfood' "$LOG" && pass "failing bootstrap — the program ran bootstrap with install.sh's arguments" ||
+	fail "failing bootstrap — the program never ran 'bootstrap --no-dogfood'"
+[ "$T_STATUS" = 7 ] && pass "failing bootstrap — install.sh exits with bootstrap's status (7)" ||
+	fail "failing bootstrap — install.sh exits $T_STATUS, not bootstrap's 7"
 
 t_done "install.sh's edges"
