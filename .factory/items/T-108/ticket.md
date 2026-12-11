@@ -3,13 +3,17 @@ id: T-108
 type: ticket
 title: install.sh installs the program on a person's yes, checking its checksum
 parent: PRD-17
-stage: ready
+stage: review
 created: 2026-12-05
 updated: 2026-12-11
 deps: [T-106]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:51Z}
+  - {stage: build, at: 2026-12-06T19:20Z}
+  - {stage: review, at: 2026-12-06T20:23Z}
+links:
+  pr: "#1062"
 tests:
   commit: "1270c3fd9cc0dd2090a261069371967b1db03398"
   by: "agranado"

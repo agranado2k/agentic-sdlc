@@ -1253,6 +1253,122 @@ t_stub_gh() {
 	chmod +x "$1/gh"
 }
 
+# t_install_stubs <dir> — writes <dir>/uname, <dir>/wget and <dir>/curl, the
+# no-network stand-ins install.sh's suites put first on PATH (T-108). Each
+# reads the environment of the call, never of the write:
+#
+# - `uname`: `-s` and `-m` (and `-sm`, `-ms`, `-p`, no argument) answer
+#   STUB_UNAME_S and STUB_UNAME_M when set, and the real uname otherwise;
+# - `wget`: logs `wget <args>` to STUB_LOG and always fails, so install.sh
+#   downloads with curl;
+# - `curl`: logs `curl <url>` to STUB_LOG, then serves the fake release in
+#   STUB_RELEASE. A URL holding `releases/download/<STUB_TAG>/<file>` or
+#   `releases/latest/download/<file>` gets the file (`-o <path>`, `-O`, or
+#   stdout) and logs `fetched <file>`, or a 404 (exit 22) logging `missing
+#   <url>`; any other URL holding `releases/latest` is the newest-release query,
+#   answered the three ways GitHub does — the API's JSON `"tag_name"`, a `-I`
+#   head's `location:` header, a `-w '%{url_effective}'` tag URL; every other
+#   URL fails (exit 6) and logs `unmapped <url>`. STUB_OFFLINE=1 fails every
+#   URL (exit 6) before any of that.
+t_install_stubs() {
+	mkdir -p "$1"
+	_tis_uname=$(command -v uname)
+	cat >"$1/uname" <<EOF
+#!/bin/sh
+# the platform probe, stubbed: STUB_UNAME_S / STUB_UNAME_M, else the real one.
+if [ "\$#" = 1 ]; then
+	case "\$1" in
+	-s) [ -n "\${STUB_UNAME_S:-}" ] && { echo "\$STUB_UNAME_S"; exit 0; } ;;
+	-m | -p) [ -n "\${STUB_UNAME_M:-}" ] && { echo "\$STUB_UNAME_M"; exit 0; } ;;
+	-sm) [ -n "\${STUB_UNAME_S:-}" ] && { echo "\$STUB_UNAME_S \$STUB_UNAME_M"; exit 0; } ;;
+	-ms) [ -n "\${STUB_UNAME_S:-}" ] && { echo "\$STUB_UNAME_M \$STUB_UNAME_S"; exit 0; } ;;
+	esac
+elif [ "\$#" = 0 ] && [ -n "\${STUB_UNAME_S:-}" ]; then
+	echo "\$STUB_UNAME_S"
+	exit 0
+fi
+exec "$_tis_uname" "\$@"
+EOF
+
+	cat >"$1/wget" <<'EOF'
+#!/bin/sh
+# no network: wget is stubbed off.
+echo "wget $*" >>"$STUB_LOG"
+echo "wget: stubbed off by tests/lib.sh" >&2
+exit 1
+EOF
+
+	cat >"$1/curl" <<'EOF'
+#!/bin/sh
+# no network: curl serves the fake release in STUB_RELEASE, tag STUB_TAG,
+# logging to STUB_LOG; STUB_OFFLINE=1 fails every URL.
+url='' out='' remote=0 head=0 wout='' odir=''
+while [ "$#" -gt 0 ]; do
+	case "$1" in
+	-o | --output) out=$2; shift 2; continue ;;
+	-O | --remote-name) remote=1 ;;
+	-I | --head) head=1 ;;
+	-w | --write-out) wout=$2; shift 2; continue ;;
+	--output-dir) odir=$2; shift 2; continue ;;
+	-H | --header | -A | --user-agent | -m | --max-time | --connect-timeout | --retry | --retry-delay | --retry-max-time | --proto | --proto-redir | -u | --user | -e | --referer | -X | --request | -d | --data | -r | --range | -K | --config | --tlsv1.2 | --tlsv1.3)
+		case "$1" in --tlsv1.*) ;; *) shift ;; esac ;;
+	*://*) url=$1 ;;
+	--*) ;;
+	-*)
+		case "$1" in *I*) head=1 ;; esac
+		case "$1" in *O*) remote=1 ;; esac
+		case "$1" in
+		*o) out=$2; shift ;;
+		*w) wout=$2; shift ;;
+		*H | *A | *m | *u | *e | *X | *d | *r | *K) shift ;;
+		esac ;;
+	esac
+	shift
+done
+echo "curl $url" >>"$STUB_LOG"
+if [ "${STUB_OFFLINE:-0}" = 1 ]; then
+	echo "curl: (6) Could not resolve host (offline, stubbed by tests/lib.sh)" >&2
+	exit 6
+fi
+name=${url##*/}
+name=${name%%\?*}
+serve() {
+	if [ -n "$out" ] && [ "$out" != - ]; then
+		cat "$1" >"$out"
+	elif [ "$remote" = 1 ]; then
+		cat "$1" >"${odir:-.}/$name"
+	else
+		cat "$1"
+	fi
+}
+case "$url" in
+*/releases/download/"$STUB_TAG"/* | */releases/latest/download/*)
+	if [ -f "$STUB_RELEASE/$name" ]; then
+		echo "fetched $name" >>"$STUB_LOG"
+		serve "$STUB_RELEASE/$name"
+		exit 0
+	fi
+	echo "missing $url" >>"$STUB_LOG"
+	echo "curl: (22) The requested URL returned error: 404" >&2
+	exit 22 ;;
+*releases/latest*)
+	tagurl="https://github.com/agranado2k/agentic-sdlc/releases/tag/$STUB_TAG"
+	if [ "$head" = 1 ]; then
+		printf 'HTTP/2 302\r\nlocation: %s\r\n\r\n' "$tagurl"
+	elif [ -n "$wout" ]; then
+		case "$wout" in *url_effective*) printf '%s' "$tagurl" ;; esac
+	else
+		printf '{\n  "url": "https://api.github.com/repos/agranado2k/agentic-sdlc/releases/1",\n  "tag_name": "%s",\n  "name": "%s",\n  "draft": false,\n  "prerelease": false\n}\n' "$STUB_TAG" "$STUB_TAG" >"${out:-/dev/stdout}"
+	fi
+	exit 0 ;;
+esac
+echo "unmapped $url" >>"$STUB_LOG"
+echo "curl: (6) Could not resolve host (stubbed by tests/lib.sh)" >&2
+exit 6
+EOF
+	chmod +x "$1/uname" "$1/wget" "$1/curl"
+}
+
 # t_check_run <check file> <function> <arg>... — one call of a check lifted
 # out of a skill's fence (t_fence, holds), run where a consumer runs it: from
 # $PROJECT/$WHERE (a project of the suite's own, holding scripts/vocab.sh and

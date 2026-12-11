@@ -807,6 +807,26 @@ jobs:
       - name: Release runtime suite
         run: sh tests/release-runtime.test.sh
 
+  install:
+    name: install.sh installs the program on a yes, checking its checksum
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # cargo is on the runner. The suite builds the program from this tree and
+      # serves it from a fake local release; no case reaches the network.
+      - name: Install suite
+        run: sh tests/install.test.sh
+
+  install-edges:
+    name: install.sh refuses an unlisted file, a failed release query and a missing file
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install edges suite
+        run: sh tests/install-edges.test.sh
+
   cargo-test:
     name: The agentic-sdlc program's unit tests
     runs-on: ubuntu-latest
