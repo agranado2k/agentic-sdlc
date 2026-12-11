@@ -333,6 +333,13 @@ range. The two escape hatches differ on purpose: locally it is
 the `tdd-exempt` label, an override visible to whoever reviews the PR. So a
 local bypass only *defers* the failure.
 
+**The trace-run guard** is the hook's own, with no CI half: the trace is local
+to the clone that recorded it. While the trace is configured, `.githooks/pre-push`
+refuses a push of a claim branch, `<type>/t-<digits>-<slug>`, unless the trace
+holds a `ticket.start` for `ticket:T-<digits>` recorded inside a run — so a
+build that skipped its run, after a context compaction say, is caught at the
+push rather than remembered. Its loud bypass is `PUSH_WITHOUT_TRACE=1`.
+
 **`scripts/behavior-delta.sh`** lists — never judges — the branch's changes to
 your contract artifacts: the places where behavior is externalized and therefore
 machine-visible. It also checks something no branch-level view can see: a commit
@@ -1086,6 +1093,7 @@ sh tests/guards-demo.sh                                # K3: the guards, end to 
 sh tests/docs-demo.sh                                  # K4: the docs set + the UPDATING.md recipe
 sh tests/adapters-demo.sh                              # K5: the adapters tree, and that it stays dormant
 sh tests/tdd-pairing-guard.test.sh                     # the pairing rule
+sh tests/push-trace-guard.test.sh                     # a claim-branch push needs a trace run for its ticket
 sh tests/tdd-pairing-guard-ci.test.sh
 sh tests/behavior-delta.test.sh
 sh tests/lens-slice.test.sh                            # each review lens reads only its slice
