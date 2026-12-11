@@ -5,7 +5,7 @@ title: install.sh installs the program on a person's yes, checking its checksum
 parent: PRD-17
 stage: review
 created: 2026-12-05
-updated: 2026-12-06
+updated: 2026-12-11
 deps: [T-106]
 priority: 3
 stages:
@@ -15,9 +15,9 @@ stages:
 links:
   pr: "#1062"
 tests:
-  commit: "6cca947e31dc14a97dfe48168b6dad8782dfabaa"
+  commit: "fd540ed5"
   by: "agranado"
-  at: 2026-12-06T19:18Z
+  at: 2026-12-11T16:05Z
 ---
 
 # T-108 · install.sh installs the program on a person's yes, checking its checksum
