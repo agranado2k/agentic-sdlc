@@ -60,21 +60,13 @@ out=$(runs_bare "$STAND/wrong-version" "$WANT")
 	fail "a program reporting another version is not caught"
 
 banner "distribution/R2 the-program-runs-with-no-toolchain-or-runtime"
-if ! command -v cargo >/dev/null 2>&1; then
-	fail "R2: cargo is not on PATH, so this suite cannot build the program"
-elif ! cargo build --release --quiet --bin agentic-sdlc --manifest-path "$ROOT/Cargo.toml" >"$SCRATCH/build.log" 2>&1; then
-	fail "R2: the program did not build: $(tail -5 "$SCRATCH/build.log" | tr '\n' ' ')"
+if ! prog=$(t_build_program "$ROOT" "$SCRATCH/build.log"); then
+	fail "R2: $prog"
+elif out=$(runs_bare "$prog" "$WANT"); then
+	pass "R2: the program, copied alone and run with no PATH, reports $WANT"
 else
-	target=$(cargo metadata --no-deps --format-version 1 --manifest-path "$ROOT/Cargo.toml" 2>/dev/null |
-		sed -n 's/.*"target_directory":"\([^"]*\)".*/\1/p' | head -1)
-	if [ -z "$target" ] || [ ! -x "$target/release/agentic-sdlc" ]; then
-		fail "R2: the build left no executable agentic-sdlc under '${target:-?}/release'"
-	elif out=$(runs_bare "$target/release/agentic-sdlc" "$WANT"); then
-		pass "R2: the program, copied alone and run with no PATH, reports $WANT"
-	else
-		fail "R2: the program does not run on its own"
-		printf '%s\n' "$out" | sed 's/^/        > /'
-	fi
+	fail "R2: the program does not run on its own"
+	printf '%s\n' "$out" | sed 's/^/        > /'
 fi
 
 t_done "the program runs with no toolchain and no runtime"
