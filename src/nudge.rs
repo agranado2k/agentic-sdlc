@@ -18,7 +18,7 @@ use std::cmp::Ordering;
 use std::env;
 use std::fs;
 use std::io::Read;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 pub const DEFAULT_FEED: &str = "https://api.github.com/repos/agranado2k/agentic-sdlc/releases/latest";
@@ -191,7 +191,11 @@ fn project_shared_layer() -> Option<Vec<u64>> {
     if !out.status.success() {
         return None;
     }
-    let root = PathBuf::from(String::from_utf8_lossy(&out.stdout).trim_end());
+    shared_layer_at(Path::new(String::from_utf8_lossy(&out.stdout).trim_end()))
+}
+
+/// The `shared-layer:` version of the VERSION file at `root`.
+pub fn shared_layer_at(root: &Path) -> Option<Vec<u64>> {
     let text = fs::read_to_string(root.join("VERSION")).ok()?;
     text.lines().find_map(|l| l.strip_prefix("shared-layer:")).and_then(|v| parse_version(v.trim()))
 }
