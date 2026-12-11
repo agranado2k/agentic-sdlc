@@ -1,6 +1,6 @@
 #!/bin/sh
 # tests/install-edges.test.sh — install.sh's refusals the approved suite does
-# not reach (T-108; tests/install.test.sh holds R6 to R11 and is not edited).
+# not reach (T-108; tests/install.test.sh holds R6 to R11).
 #
 # Each case answers `yes` and must still install nothing:
 #
@@ -9,8 +9,9 @@
 # - a newest-release query that fails (offline) — no release, no question;
 # - a file the release does not hold (a 404) — no partial download kept.
 #
-# `curl` on PATH is a stub serving a scratch directory, `wget` and `uname` are
-# stubbed as in tests/install.test.sh; no case reaches the network, and none
+# `curl`, `wget` and `uname` on PATH are tests/lib.sh's t_install_stubs, the
+# ones tests/install.test.sh runs on — curl serving a scratch directory, or
+# failing every URL under STUB_OFFLINE=1; no case reaches the network, and none
 # needs the program built: every case stops before the install.
 #
 # Kit-only: bootstrap.sh's KIT_ONLY list deletes it, like every suite.
@@ -27,45 +28,9 @@ t_init
 INSTALL="$ROOT/install.sh"
 TAG=v9.9.9
 STUBS="$SCRATCH/stubs"
-mkdir -p "$STUBS"
-
-cat >"$STUBS/uname" <<'EOF'
-#!/bin/sh
-case "$1" in -s) echo Linux ;; -m) echo x86_64 ;; *) echo Linux ;; esac
-EOF
-cat >"$STUBS/wget" <<'EOF'
-#!/bin/sh
-exit 1
-EOF
-# curl: STUB_OFFLINE=1 fails every URL; otherwise the API answers STUB_TAG and
-# a releases/download URL serves STUB_RELEASE/<file>, 404 when it is absent.
-cat >"$STUBS/curl" <<'EOF'
-#!/bin/sh
-url='' out=''
-while [ "$#" -gt 0 ]; do
-	case "$1" in
-	-o) out=$2; shift ;;
-	-H | --proto) shift ;;
-	*://*) url=$1 ;;
-	esac
-	shift
-done
-echo "curl $url" >>"$STUB_LOG"
-[ "${STUB_OFFLINE:-0}" = 1 ] && { echo "curl: (6) offline" >&2; exit 6; }
-case "$url" in
-*/releases/download/*)
-	name=${url##*/}
-	[ -f "$STUB_RELEASE/$name" ] || { echo "curl: (22) 404" >&2; exit 22; }
-	echo "fetched $name" >>"$STUB_LOG"
-	cat "$STUB_RELEASE/$name" >"$out"
-	exit 0 ;;
-*releases/latest*)
-	printf '{\n  "tag_name": "%s"\n}\n' "$STUB_TAG"
-	exit 0 ;;
-esac
-exit 6
-EOF
-chmod +x "$STUBS/uname" "$STUBS/wget" "$STUBS/curl"
+# uname (answering Linux x86_64 here), wget and curl: tests/lib.sh's
+# t_install_stubs, the stand-ins tests/install.test.sh runs on.
+t_install_stubs "$STUBS"
 
 # run_case <name> <release-dir> [offline] — install.sh answered yes, from an
 # empty repository, HOME and TMPDIR under the case.
@@ -76,7 +41,7 @@ run_case() {
 	LOG="$CASE/stub.log"
 	: >"$LOG"
 	printf 'yes\n' >"$CASE/answer"
-	t_exec sh -c 'cd "$1" && HOME="$2" TMPDIR="$3" PATH="$4" STUB_LOG="$5" STUB_RELEASE="$6" STUB_TAG="$7" STUB_OFFLINE="$8" sh "$9" --no-dogfood <"${10}"' \
+	t_exec sh -c 'cd "$1" && HOME="$2" TMPDIR="$3" PATH="$4" STUB_LOG="$5" STUB_RELEASE="$6" STUB_TAG="$7" STUB_OFFLINE="$8" STUB_UNAME_S=Linux STUB_UNAME_M=x86_64 sh "$9" --no-dogfood <"${10}"' \
 		_ "$CASE/repo" "$CASE/home" "$CASE/tmp" "$STUBS:$PATH" "$LOG" "$2" "$TAG" "${3:-0}" "$INSTALL" "$CASE/answer"
 }
 

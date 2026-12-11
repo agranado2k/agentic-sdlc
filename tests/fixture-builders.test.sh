@@ -528,4 +528,33 @@ done
 [ -z "$_anon" ] && pass "every mktemp under tests/ carries a template rooted in a variable" ||
 	fail "these call mktemp with no variable-rooted template:$_anon"
 
+# ---------------------------------------------------------------------------
+banner "t_install_stubs — uname, wget and curl with no network (T-108)"
+# ---------------------------------------------------------------------------
+IST="$SCRATCH/install-stubs"
+t_install_stubs "$IST/bin"
+mkdir -p "$IST/rel"
+printf 'payload\n' >"$IST/rel/file-a"
+: >"$IST/log"
+_ist() { STUB_LOG="$IST/log" STUB_RELEASE="$IST/rel" STUB_TAG=v1.2.3 "$@"; }
+[ "$(STUB_UNAME_S=Plan9 STUB_UNAME_M=mips "$IST/bin/uname" -s) $(STUB_UNAME_M=mips "$IST/bin/uname" -m)" = "Plan9 mips" ] &&
+	pass "uname answers STUB_UNAME_S and STUB_UNAME_M" || fail "uname ignored STUB_UNAME_S / STUB_UNAME_M"
+[ "$("$IST/bin/uname" -s)" = "$(uname -s)" ] && pass "uname with nothing set is the real one" ||
+	fail "uname with nothing set is not the real one"
+_ist "$IST/bin/wget" https://example.invalid/x 2>/dev/null && fail "wget succeeded" || pass "wget always fails"
+_ist "$IST/bin/curl" -fsSL -o "$IST/got" https://github.com/o/r/releases/download/v1.2.3/file-a &&
+	cmp -s "$IST/got" "$IST/rel/file-a" && grep -qx 'fetched file-a' "$IST/log" &&
+	pass "curl serves a release file at STUB_TAG and logs it fetched" || fail "curl did not serve file-a"
+_ist "$IST/bin/curl" -fsSL -o "$IST/none" https://github.com/o/r/releases/download/v1.2.3/absent 2>/dev/null
+[ "$?" = 22 ] && pass "curl answers a file the release lacks with a 404, exit 22" || fail "curl did not 404 an absent file"
+_ist "$IST/bin/curl" -fsSL https://api.github.com/repos/o/r/releases/latest | grep -q '"tag_name": "v1.2.3"' &&
+	pass "curl answers the newest-release query with STUB_TAG" || fail "curl did not answer the newest-release query"
+: >"$IST/log"
+STUB_OFFLINE=1 _ist "$IST/bin/curl" -fsSL -o "$IST/off" https://github.com/o/r/releases/download/v1.2.3/file-a 2>/dev/null
+[ "$?" = 6 ] && ! grep -q '^fetched ' "$IST/log" && pass "STUB_OFFLINE=1 fails every URL, exit 6, nothing fetched" ||
+	fail "STUB_OFFLINE=1 still served a file"
+_ist "$IST/bin/curl" -fsSL https://example.invalid/elsewhere 2>/dev/null
+[ "$?" = 6 ] && grep -q '^unmapped ' "$IST/log" && pass "curl fails and logs an unmapped URL" ||
+	fail "curl served a URL outside the release"
+
 t_done "fixture builders"

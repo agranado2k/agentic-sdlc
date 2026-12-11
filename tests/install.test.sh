@@ -14,7 +14,8 @@
 #   file is the program built from this tree (tests/program.test.sh's
 #   build_program, reused), so the install that follows a yes really
 #   bootstraps; the other three are stand-ins;
-# - `curl` on PATH is a stub that serves that directory. A URL holding
+# - `curl` on PATH is a stub (tests/lib.sh's t_install_stubs, like `wget` and
+#   `uname`) that serves that directory. A URL holding
 #   `releases/download/<tag>/<file>` or `releases/latest/download/<file>` gets
 #   the file (`-o <path>`, `-O`, or stdout) and logs `fetched <file>`; any other
 #   URL holding `releases/latest` is the newest-release query and answers it the
@@ -139,100 +140,9 @@ RELEASE="$SCRATCH/release"
 make_release "$RELEASE"
 
 # --- the stubs ---------------------------------------------------------------------
+# uname, wget and curl, the no-network stand-ins: tests/lib.sh's t_install_stubs.
 STUBS="$SCRATCH/stubs"
-mkdir -p "$STUBS"
-REAL_UNAME=$(command -v uname)
-
-cat >"$STUBS/uname" <<EOF
-#!/bin/sh
-# the platform probe, stubbed: STUB_UNAME_S / STUB_UNAME_M, else the real one.
-if [ "\$#" = 1 ]; then
-	case "\$1" in
-	-s) [ -n "\${STUB_UNAME_S:-}" ] && { echo "\$STUB_UNAME_S"; exit 0; } ;;
-	-m | -p) [ -n "\${STUB_UNAME_M:-}" ] && { echo "\$STUB_UNAME_M"; exit 0; } ;;
-	-sm) [ -n "\${STUB_UNAME_S:-}" ] && { echo "\$STUB_UNAME_S \$STUB_UNAME_M"; exit 0; } ;;
-	-ms) [ -n "\${STUB_UNAME_S:-}" ] && { echo "\$STUB_UNAME_M \$STUB_UNAME_S"; exit 0; } ;;
-	esac
-elif [ "\$#" = 0 ] && [ -n "\${STUB_UNAME_S:-}" ]; then
-	echo "\$STUB_UNAME_S"
-	exit 0
-fi
-exec "$REAL_UNAME" "\$@"
-EOF
-
-cat >"$STUBS/wget" <<'EOF'
-#!/bin/sh
-# no network: wget is stubbed off.
-echo "wget $*" >>"$STUB_LOG"
-echo "wget: stubbed off by tests/install.test.sh" >&2
-exit 1
-EOF
-
-cat >"$STUBS/curl" <<'EOF'
-#!/bin/sh
-# no network: curl serves the fake release in STUB_RELEASE, tag STUB_TAG,
-# logging to STUB_LOG.
-url='' out='' remote=0 head=0 wout='' odir=''
-while [ "$#" -gt 0 ]; do
-	case "$1" in
-	-o | --output) out=$2; shift 2; continue ;;
-	-O | --remote-name) remote=1 ;;
-	-I | --head) head=1 ;;
-	-w | --write-out) wout=$2; shift 2; continue ;;
-	--output-dir) odir=$2; shift 2; continue ;;
-	-H | --header | -A | --user-agent | -m | --max-time | --connect-timeout | --retry | --retry-delay | --retry-max-time | --proto | --proto-redir | -u | --user | -e | --referer | -X | --request | -d | --data | -r | --range | -K | --config | --tlsv1.2 | --tlsv1.3)
-		case "$1" in --tlsv1.*) ;; *) shift ;; esac ;;
-	*://*) url=$1 ;;
-	--*) ;;
-	-*)
-		case "$1" in *I*) head=1 ;; esac
-		case "$1" in *O*) remote=1 ;; esac
-		case "$1" in
-		*o) out=$2; shift ;;
-		*w) wout=$2; shift ;;
-		*H | *A | *m | *u | *e | *X | *d | *r | *K) shift ;;
-		esac ;;
-	esac
-	shift
-done
-echo "curl $url" >>"$STUB_LOG"
-name=${url##*/}
-name=${name%%\?*}
-serve() {
-	if [ -n "$out" ] && [ "$out" != - ]; then
-		cat "$1" >"$out"
-	elif [ "$remote" = 1 ]; then
-		cat "$1" >"${odir:-.}/$name"
-	else
-		cat "$1"
-	fi
-}
-case "$url" in
-*/releases/download/"$STUB_TAG"/* | */releases/latest/download/*)
-	if [ -f "$STUB_RELEASE/$name" ]; then
-		echo "fetched $name" >>"$STUB_LOG"
-		serve "$STUB_RELEASE/$name"
-		exit 0
-	fi
-	echo "missing $url" >>"$STUB_LOG"
-	echo "curl: (22) The requested URL returned error: 404" >&2
-	exit 22 ;;
-*releases/latest*)
-	tagurl="https://github.com/agranado2k/agentic-sdlc/releases/tag/$STUB_TAG"
-	if [ "$head" = 1 ]; then
-		printf 'HTTP/2 302\r\nlocation: %s\r\n\r\n' "$tagurl"
-	elif [ -n "$wout" ]; then
-		case "$wout" in *url_effective*) printf '%s' "$tagurl" ;; esac
-	else
-		printf '{\n  "url": "https://api.github.com/repos/agranado2k/agentic-sdlc/releases/1",\n  "tag_name": "%s",\n  "name": "%s",\n  "draft": false,\n  "prerelease": false\n}\n' "$STUB_TAG" "$STUB_TAG" >"${out:-/dev/stdout}"
-	fi
-	exit 0 ;;
-esac
-echo "unmapped $url" >>"$STUB_LOG"
-echo "curl: (6) Could not resolve host (stubbed by tests/install.test.sh)" >&2
-exit 6
-EOF
-chmod +x "$STUBS/uname" "$STUBS/wget" "$STUBS/curl"
+t_install_stubs "$STUBS"
 
 # --- one install run -------------------------------------------------------------
 # new_case <name> — a fresh case directory: home, tmp, a git repository named
