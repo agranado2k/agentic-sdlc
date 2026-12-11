@@ -5,7 +5,7 @@ title: The program nudges once a day, and after each merge, when a newer release
 parent: PRD-17
 stage: review
 created: 2026-12-05
-updated: 2026-12-06
+updated: 2026-12-11
 deps: [T-106]
 priority: 3
 stages:
@@ -15,9 +15,9 @@ stages:
 links:
   pr: "#1064"
 tests:
-  commit: "f9580fcc87048bd93eb02c5e0f391a96365c3e5f"
+  commit: "58a87320cc8d9e3f7f3ffc8bd615b90357ac8ed0"
   by: "agranado"
-  at: 2026-12-06T19:18Z
+  at: 2026-12-11T19:19Z
 ---
 
 # T-109 · The program nudges once a day, and after each merge, when a newer release exists
