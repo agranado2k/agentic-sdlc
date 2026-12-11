@@ -17,6 +17,7 @@
 use std::cmp::Ordering;
 use std::env;
 use std::fs;
+use std::io::Read;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
@@ -104,23 +105,54 @@ fn is_day(s: &str) -> bool {
     s.len() == 10 && s.bytes().enumerate().all(|(i, b)| if i == 4 || i == 7 { b == b'-' } else { b.is_ascii_digit() })
 }
 
+/// The most a feed's answer may hold, in bytes — one cap for both arms.
+pub const FEED_CAP: usize = 1 << 20;
+
 /// The feed's answer: a local file for a `file://` URL, curl for http(s) —
 /// bounded in time and size, its errors silenced. Any other scheme is no feed.
-fn fetch(url: &str) -> Option<String> {
+pub fn fetch(url: &str) -> Option<String> {
     if let Some(path) = url.strip_prefix("file://") {
-        return fs::read_to_string(path).ok();
+        return read_capped(path);
     }
     if !(url.starts_with("https://") || url.starts_with("http://")) {
         return None;
     }
     let out = Command::new("curl")
-        .args(["-fsSL", "--proto", "=http,https", "--max-redirs", "3", "--connect-timeout", "3", "--max-time", "5"])
-        .args(["--max-filesize", "1048576", "-H", "Accept: application/vnd.github+json", url])
+        .args(curl_args(url))
         .stdin(Stdio::null())
         .stderr(Stdio::null())
         .output()
         .ok()?;
     out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+/// curl's arguments for a feed: http(s) only, on the request and on each of
+/// at most three redirects, bounded in time and in size.
+pub fn curl_args(url: &str) -> Vec<String> {
+    let cap = FEED_CAP.to_string();
+    let args = ["-fsSL", "--proto", "=http,https", "--proto-redir", "=http,https", "--max-redirs", "3"];
+    let bounds = ["--connect-timeout", "3", "--max-time", "5", "--max-filesize", &cap];
+    let rest = ["-H", "Accept: application/vnd.github+json", url];
+    args.iter().chain(&bounds).chain(&rest).map(|a| a.to_string()).collect()
+}
+
+/// A `file://` feed: a regular file of at most `FEED_CAP` bytes, else none —
+/// the curl arm's `--max-filesize` refusal, kept for the local arm. The file
+/// is checked regular before it is opened, so a FIFO never blocks the open.
+fn read_capped(path: &str) -> Option<String> {
+    if !fs::metadata(path).ok()?.is_file() {
+        return None;
+    }
+    let file = fs::File::open(path).ok()?;
+    if !file.metadata().ok()?.is_file() {
+        return None;
+    }
+    let mut buf = Vec::new();
+    file.take(FEED_CAP as u64 + 1).read_to_end(&mut buf).ok()?;
+    if buf.len() > FEED_CAP {
+        return None;
+    }
+    String::from_utf8(buf).ok()
 }
 
 /// The `tag_name` string of a latest-release answer.

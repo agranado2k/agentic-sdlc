@@ -102,3 +102,33 @@ fn versions_compare_by_number() {
         assert_eq!(nudge::parse_version(bad), None, "{bad} is no version");
     }
 }
+
+// distribution/R12: a file:// feed is held to the curl path's 1 MiB cap — an
+// answer over it is no answer — and a feed that is not a regular file is none.
+#[test]
+fn a_file_feed_is_capped_like_the_curl_feed() {
+    let dir = scratch();
+    let body = r#"{"tag_name":"v9.9.9"}"#;
+    let at_cap = dir.join("at-cap.json");
+    fs::write(&at_cap, format!("{body}{}", " ".repeat(nudge::FEED_CAP - body.len()))).unwrap();
+    let url = |p: &std::path::Path| format!("file://{}", p.display());
+    assert_eq!(nudge::fetch(&url(&at_cap)).as_deref().and_then(nudge::latest_tag).as_deref(), Some("v9.9.9"));
+    let over = dir.join("over.json");
+    fs::write(&over, format!("{body}{}", " ".repeat(nudge::FEED_CAP - body.len() + 1))).unwrap();
+    assert_eq!(nudge::fetch(&url(&over)), None, "an answer over 1 MiB is refused, as curl's --max-filesize refuses it");
+    assert_eq!(nudge::fetch(&url(&dir)), None, "a directory is no feed");
+    #[cfg(unix)]
+    assert_eq!(nudge::fetch("file:///dev/null"), None, "a device is no feed");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+// distribution/R12: curl is held to http(s) on the request and on every redirect.
+#[test]
+fn the_curl_feed_pins_redirect_protocols() {
+    let args = nudge::curl_args("https://example.invalid/latest");
+    let after = |flag: &str| args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).map(String::as_str);
+    assert_eq!(after("--proto"), Some("=http,https"));
+    assert_eq!(after("--proto-redir"), Some("=http,https"));
+    assert_eq!(after("--max-filesize"), Some("1048576"));
+    assert_eq!(args.last().map(String::as_str), Some("https://example.invalid/latest"));
+}
