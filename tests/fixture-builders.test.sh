@@ -542,17 +542,58 @@ _ist() { STUB_LOG="$IST/log" STUB_RELEASE="$IST/rel" STUB_TAG=v1.2.3 "$@"; }
 [ "$("$IST/bin/uname" -s)" = "$(uname -s)" ] && pass "uname with nothing set is the real one" ||
 	fail "uname with nothing set is not the real one"
 _ist "$IST/bin/wget" https://example.invalid/x 2>/dev/null && fail "wget succeeded" || pass "wget always fails"
+# Every uname form install.sh or a suite may ask: -m and -p are the machine,
+# -sm and -ms both print the OS then the machine — the real uname's fixed
+# order, whatever order the flags come in — and no argument is the OS.
+_isu() { STUB_UNAME_S=Plan9 STUB_UNAME_M=mips "$IST/bin/uname" "$@"; }
+[ "$(_isu -m)" = mips ] && [ "$(_isu -p)" = mips ] && pass "uname -m and -p answer STUB_UNAME_M" ||
+	fail "uname -m / -p answered '$(_isu -m)' / '$(_isu -p)', not mips"
+[ "$(_isu -sm)" = "Plan9 mips" ] && pass "uname -sm prints the OS then the machine" ||
+	fail "uname -sm printed '$(_isu -sm)', not 'Plan9 mips'"
+[ "$(_isu -ms)" = "Plan9 mips" ] && pass "uname -ms prints the OS then the machine, as the real one does" ||
+	fail "uname -ms printed '$(_isu -ms)', not 'Plan9 mips' — the real uname prints the OS first"
+[ "$(_isu)" = Plan9 ] && pass "uname with no argument answers STUB_UNAME_S" ||
+	fail "uname with no argument printed '$(_isu)', not Plan9"
+[ "$("$IST/bin/uname" -m)" = "$(uname -m)" ] && [ "$("$IST/bin/uname" -ms)" = "$(uname -ms)" ] &&
+	[ "$("$IST/bin/uname")" = "$(uname)" ] && [ "$("$IST/bin/uname" -a)" = "$(uname -a)" ] &&
+	pass "uname -m, -ms, no argument and any other form with nothing set are the real one" ||
+	fail "an unset uname form is not the real one"
+: >"$IST/log"
+_ist "$IST/bin/wget" -q -O out https://example.invalid/x 2>/dev/null
+[ "$?" = 1 ] && grep -qx 'wget -q -O out https://example.invalid/x' "$IST/log" &&
+	pass "wget logs its arguments and exits 1" || fail "wget did not log its arguments or exit 1"
 _ist "$IST/bin/curl" -fsSL -o "$IST/got" https://github.com/o/r/releases/download/v1.2.3/file-a &&
 	cmp -s "$IST/got" "$IST/rel/file-a" && grep -qx 'fetched file-a' "$IST/log" &&
 	pass "curl serves a release file at STUB_TAG and logs it fetched" || fail "curl did not serve file-a"
+_ist "$IST/bin/curl" -fsSL https://github.com/o/r/releases/latest/download/file-a >"$IST/stdout" &&
+	cmp -s "$IST/stdout" "$IST/rel/file-a" && pass "curl serves releases/latest/download/<file> on stdout with no -o" ||
+	fail "curl did not serve the latest release's file on stdout"
+mkdir -p "$IST/odir"
+_ist "$IST/bin/curl" -fsSLO --output-dir "$IST/odir" https://github.com/o/r/releases/download/v1.2.3/file-a &&
+	cmp -s "$IST/odir/file-a" "$IST/rel/file-a" && pass "curl -O --output-dir writes the file under its own name" ||
+	fail "curl -O did not write file-a under --output-dir"
+: >"$IST/log"
 _ist "$IST/bin/curl" -fsSL -o "$IST/none" https://github.com/o/r/releases/download/v1.2.3/absent 2>/dev/null
-[ "$?" = 22 ] && pass "curl answers a file the release lacks with a 404, exit 22" || fail "curl did not 404 an absent file"
+[ "$?" = 22 ] && grep -qx 'missing https://github.com/o/r/releases/download/v1.2.3/absent' "$IST/log" &&
+	pass "curl answers a file the release lacks with a 404, exit 22, and logs it missing" ||
+	fail "curl did not 404 an absent file or log it missing"
+_ist "$IST/bin/curl" -sI https://github.com/o/r/releases/latest | tr -d '\r' |
+	grep -qx 'location: https://github.com/agranado2k/agentic-sdlc/releases/tag/v1.2.3' &&
+	pass "curl -I answers the newest-release query with a location header" || fail "curl -I gave no location header"
+[ "$(_ist "$IST/bin/curl" -sL -o /dev/null -w '%{url_effective}' https://github.com/o/r/releases/latest)" = \
+	https://github.com/agranado2k/agentic-sdlc/releases/tag/v1.2.3 ] &&
+	pass "curl -w '%{url_effective}' answers the newest-release query with the tag URL" ||
+	fail "curl -w did not print the tag URL"
 _ist "$IST/bin/curl" -fsSL https://api.github.com/repos/o/r/releases/latest | grep -q '"tag_name": "v1.2.3"' &&
 	pass "curl answers the newest-release query with STUB_TAG" || fail "curl did not answer the newest-release query"
 : >"$IST/log"
 STUB_OFFLINE=1 _ist "$IST/bin/curl" -fsSL -o "$IST/off" https://github.com/o/r/releases/download/v1.2.3/file-a 2>/dev/null
 [ "$?" = 6 ] && ! grep -q '^fetched ' "$IST/log" && pass "STUB_OFFLINE=1 fails every URL, exit 6, nothing fetched" ||
 	fail "STUB_OFFLINE=1 still served a file"
+STUB_OFFLINE=1 _ist "$IST/bin/curl" -fsSL https://api.github.com/repos/o/r/releases/latest >"$IST/off-q" 2>/dev/null
+[ "$?" = 6 ] && [ ! -s "$IST/off-q" ] && grep -qx 'curl https://api.github.com/repos/o/r/releases/latest' "$IST/log" &&
+	pass "STUB_OFFLINE=1 fails the newest-release query too, exit 6, the URL logged, nothing answered" ||
+	fail "STUB_OFFLINE=1 answered the newest-release query or did not log it"
 _ist "$IST/bin/curl" -fsSL https://example.invalid/elsewhere 2>/dev/null
 [ "$?" = 6 ] && grep -q '^unmapped ' "$IST/log" && pass "curl fails and logs an unmapped URL" ||
 	fail "curl served a URL outside the release"
