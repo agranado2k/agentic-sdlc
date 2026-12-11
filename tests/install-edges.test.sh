@@ -66,7 +66,8 @@ printf '%s  agentic-sdlc-macos-aarch64\n' \
 	0000000000000000000000000000000000000000000000000000000000000000 >"$REL/SHA256SUMS"
 run_case unlisted "$REL"
 installed_nothing "unlisted file"
-expect_said 'agentic-sdlc-linux-x86_64' "unlisted file — install.sh names the file it could not check"
+expect_said 'the checksum of agentic-sdlc-linux-x86_64 does not match its line in SHA256SUMS' \
+	"unlisted file — install.sh refuses the file it could not check"
 
 banner "The newest-release query fails"
 run_case offline "$REL" 1
@@ -80,6 +81,7 @@ mkdir -p "$EMPTY"
 cp "$REL/SHA256SUMS" "$EMPTY/SHA256SUMS"
 run_case missing "$EMPTY"
 installed_nothing "missing file"
-expect_said 'agentic-sdlc-linux-x86_64' "missing file — install.sh names the file it could not download"
+expect_said 'could not download agentic-sdlc-linux-x86_64' \
+	"missing file — install.sh refuses the file it could not download"
 
 t_done "install.sh's edges"
