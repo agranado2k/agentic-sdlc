@@ -4337,8 +4337,9 @@
 # /implement SKILL.md ceiling to 28000 bytes for step 1's new sentence; a
 # consumer whose skill-ceiling map names it takes the new number.
 # Kit-only, never shipped: docs/adr/0052 and INDEX.md, ADR-0024's clause 7
-# amendment, tests/push-trace-guard.test.sh, its kit-guards.yml step and its
-# bootstrap.sh KIT_ONLY entry, the README's suite line and guards paragraph,
+# amendment, tests/push-trace-guard.test.sh, its kit-guards.yml step,
+# bootstrap.sh's KIT_ONLY and KIT_OWN entries for the suite and the record,
+# the README's suite line and guards paragraph,
 # and AGENTS.md's bypass row; and, landed after 0.126.2's tag, the
 # agentic-sdlc program's release nudge (factory T-109: src/nudge.rs and its
 # suites), install.sh and its suites (factory T-108),
