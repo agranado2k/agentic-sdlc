@@ -2301,6 +2301,12 @@ for _sc_pol in "$KIT/scripts/agents.kit.config.sh" "$KIT/scripts/agents.kit.code
 		fail "$(basename "$_sc_pol") states no AGENT_WINDOW_SESSIONS"
 done
 _sc_kit=$(sed -n "s/^AGENT_WINDOW_SESSIONS='\([0-9]*\)'.*/\1/p" "$KIT/scripts/agents.kit.config.sh")
+# One window, whichever twin the wrapper picks (the kit's ADR-0052): a codex
+# session left on an older value would run a frontier the other cannot.
+_sc_codex=$(sed -n "s/^AGENT_WINDOW_SESSIONS='\([0-9]*\)'.*/\1/p" "$KIT/scripts/agents.kit.codex.config.sh")
+[ -n "$_sc_kit" ] && [ "$_sc_codex" = "$_sc_kit" ] &&
+	pass "the kit's two policy twins state one usage window ($_sc_kit)" ||
+	fail "the kit's twins disagree on AGENT_WINDOW_SESSIONS: '$_sc_kit' and '$_sc_codex'"
 t_exec env -u AGENT_HARNESS_SELF sh "$KIT_WRAPPER" --session-cap 99
 [ "$T_STATUS" = 0 ] && [ -n "$_sc_kit" ] && [ "$T_OUT" = "$_sc_kit" ] &&
 	pass "the kit wrapper's --session-cap is held to the kit's window ($_sc_kit)" ||
