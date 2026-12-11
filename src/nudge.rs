@@ -84,7 +84,7 @@ fn state_file() -> Option<PathBuf> {
     Some(base.join("agentic-sdlc/last-feed-check"))
 }
 
-fn remember(state: &PathBuf, today: &str) {
+fn remember(state: &Path, today: &str) {
     if let Some(dir) = state.parent() {
         let _ = fs::create_dir_all(dir);
     }
