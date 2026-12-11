@@ -738,6 +738,38 @@ t_consumer_from() {
 	git commit -q -m "chore: bootstrap from agentic-sdlc"
 }
 
+# t_build_program <dir> <log> — build the agentic-sdlc program from the Cargo
+# manifest at <dir>/Cargo.toml (`cargo build --release --quiet --bin
+# agentic-sdlc`, cargo's output to <log>) and locate the binary under the
+# target directory cargo reports. On success prints the binary's path, exit 0;
+# otherwise prints ONE line naming why — no cargo on PATH, no manifest, a
+# failed build (the log's last lines), no executable where the build put it —
+# exit 1. Call it in a command substitution, `BIN=$(t_build_program …)`, so the
+# caller keeps either answer; cargo's environment (CARGO_HOME,
+# CARGO_TARGET_DIR) is the caller's, set as a prefix inside the substitution.
+# The one copy of the build-and-locate block every program suite shares.
+t_build_program() {
+	if ! command -v cargo >/dev/null 2>&1; then
+		echo 'the agentic-sdlc program is absent: cargo is not on PATH, so this suite cannot build it'
+		return 1
+	fi
+	if [ ! -f "$1/Cargo.toml" ]; then
+		echo "the agentic-sdlc program is absent: no Cargo.toml at '$1' to build it from"
+		return 1
+	fi
+	if ! cargo build --release --quiet --bin agentic-sdlc --manifest-path "$1/Cargo.toml" >"$2" 2>&1; then
+		echo "the agentic-sdlc program did not build: $(tail -5 "$2" | tr '\n' ' ')"
+		return 1
+	fi
+	_bp_target=$(cargo metadata --no-deps --format-version 1 --manifest-path "$1/Cargo.toml" 2>/dev/null |
+		sed -n 's/.*"target_directory":"\([^"]*\)".*/\1/p' | head -1)
+	if [ -z "$_bp_target" ] || [ ! -x "$_bp_target/release/agentic-sdlc" ]; then
+		echo "the build succeeded but no executable agentic-sdlc is at '${_bp_target:-?}/release/agentic-sdlc'"
+		return 1
+	fi
+	echo "$_bp_target/release/agentic-sdlc"
+}
+
 # strip_nested_worktrees <src_repo> <dest_tree> — drop any git worktree that
 # lives INSIDE the source repo from a tree that was just copied out of it.
 #

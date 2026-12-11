@@ -3,9 +3,9 @@ id: T-141
 type: ticket
 title: "Settle three questions the PRD leaves open: when an endpoint is met, where a retry-budget stop is filed, and whether the landing script's re-runs are retries"
 parent: PRD-21
-stage: review
+stage: done
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-06
 deps: []
 priority: 3
 links:
@@ -14,6 +14,17 @@ stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
   - {stage: build, at: 2026-12-05T21:13Z}
   - {stage: review, at: 2026-12-05T21:14Z}
+  - {stage: qa, at: 2026-12-06T19:54Z}
+  - {stage: done, at: 2026-12-06T19:54Z}
+review:
+  outcome: approved
+  commit: "924a379"
+  by: "agranado"
+  at: 2026-12-06T19:54Z
+qa:
+  outcome: pass
+  by: "agranado"
+  at: 2026-12-06T19:54Z
 ---
 
 # T-141 · Settle three questions the PRD leaves open: when an endpoint is met, where a retry-budget stop is filed, and whether the landing script's re-runs are retries

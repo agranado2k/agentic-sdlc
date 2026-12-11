@@ -1,0 +1,92 @@
+# The kit's release workflow (PRD-17, T-107; distribution/R1). A pushed
+# version tag — the landing script tags a release's merge commit (ADR-0015) —
+# builds the agentic-sdlc program for four platforms from a full checkout of
+# that tag, so build.rs embeds the tag's files and VERSION's version, and
+# attaches the four files and one SHA256SUMS to the tag's release. The files
+# are named agentic-sdlc-<platform>, the name install.sh downloads.
+#
+# Held by tests/release.test.sh, which reads this definition. Kit-only:
+# bootstrap.sh's KIT_ONLY list deletes it.
+name: Kit release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build agentic-sdlc-${{ matrix.platform }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          # Linux: musl targets, statically linked, so the file runs on any
+          # distribution with no C library of a given version.
+          - platform: linux-x86_64
+            target: x86_64-unknown-linux-musl
+            os: ubuntu-latest
+          - platform: linux-aarch64
+            target: aarch64-unknown-linux-musl
+            os: ubuntu-24.04-arm
+          # macOS: both built on the Apple-silicon runner; Apple's toolchain
+          # links either architecture.
+          - platform: macos-x86_64
+            target: x86_64-apple-darwin
+            os: macos-latest
+          - platform: macos-aarch64
+            target: aarch64-apple-darwin
+            os: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The tag must name the version the program reports: VERSION's
+      # shared-layer line is what build.rs embeds.
+      - name: The tag matches VERSION
+        run: |
+          want="v$(sed -n 's/^shared-layer:[[:space:]]*//p' VERSION | head -1)"
+          [ "$GITHUB_REF_NAME" = "$want" ] || { echo "tag $GITHUB_REF_NAME, but VERSION says $want" >&2; exit 1; }
+      - name: Install musl-tools
+        if: runner.os == 'Linux'
+        timeout-minutes: 5
+        run: sudo apt-get update -q && sudo apt-get install -y -q musl-tools
+      - name: Build
+        run: |
+          rustup target add ${{ matrix.target }}
+          cargo build --release --locked --bin agentic-sdlc --target ${{ matrix.target }}
+          cp target/${{ matrix.target }}/release/agentic-sdlc agentic-sdlc-${{ matrix.platform }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agentic-sdlc-${{ matrix.platform }}
+          path: agentic-sdlc-${{ matrix.platform }}
+          if-no-files-found: error
+
+  publish:
+    name: Attach the four files and SHA256SUMS to the tag's release
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - name: Checksums and the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sha256sum agentic-sdlc-linux-x86_64 agentic-sdlc-linux-aarch64 agentic-sdlc-macos-x86_64 agentic-sdlc-macos-aarch64 > SHA256SUMS
+          cat SHA256SUMS
+          # A release written by hand before this run keeps its notes; the
+          # files are attached to it. Otherwise the release is created here.
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" agentic-sdlc-* SHA256SUMS --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" agentic-sdlc-* SHA256SUMS --verify-tag --title "$GITHUB_REF_NAME" --notes "agentic-sdlc $GITHUB_REF_NAME — see UPDATING.md for how a project takes it."
+          fi
