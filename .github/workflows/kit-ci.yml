@@ -772,6 +772,28 @@ jobs:
       - name: Program comparator suite
         run: sh tests/program-compare.test.sh
 
+  release:
+    name: A version tag publishes the program, and cargo install at a tag carries that tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # cargo is on the runner. The suite cargo-installs from a local tag
+      # fixture and FAILS, never skips, when it cannot.
+      - name: Release suite
+        run: sh tests/release.test.sh
+
+  release-runtime:
+    name: The program runs with no toolchain and no runtime
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # cargo is on the runner. The suite builds the program and FAILS, never
+      # skips, when it cannot.
+      - name: Release runtime suite
+        run: sh tests/release-runtime.test.sh
+
   cargo-test:
     name: The agentic-sdlc program's unit tests
     runs-on: ubuntu-latest

@@ -12,5 +12,8 @@ Outside this file a requirement is cited as `distribution/R<n>`, and the docs
 gate fails one that no suite under `tests/` names. The kit's own: bootstrap
 strips it, so no consumer inherits a spec whose tests it does not have.
 
+R1. The kit SHALL publish, for each release tag, the program built for linux-x86_64, linux-aarch64, macos-x86_64 and macos-aarch64, and one `SHA256SUMS` file covering them. [UC6 3]
+R2. The program SHALL run with no Rust toolchain and no language runtime installed. [UC1 4]
 R3. The program SHALL carry the kit's files for the version it reports, and SHALL report that version with `agentic-sdlc version`. [UC4 2]
+R4. WHEN the program is built with `cargo install --git <the kit> --tag <version>`, it SHALL report that version and carry the same kit files as the ready-built file of that tag. [UC4 Accept]
 R5. WHEN the operator runs `agentic-sdlc bootstrap`, the program SHALL unpack the kit files it carries and run their own `bootstrap.sh`, producing the same project, file for file, that running that `bootstrap.sh` from a clone of the same tag produces. [UC1 5]
