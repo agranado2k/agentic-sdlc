@@ -11,9 +11,9 @@ priority: 3
 stages:
   - {stage: ready, at: 2026-12-04T21:38Z}
 tests:
-  commit: "cc78ef07b184e3f2936855935ac45329cedc87c0"
+  commit: "439d60a300399dcbbf14517b57e099a61f1cd303"
   by: "agranado"
-  at: 2026-12-11T19:19Z
+  at: 2026-12-11T22:41Z
 ---
 
 # T-102 · The replay runs the review and the verifier on each case, posting nothing
