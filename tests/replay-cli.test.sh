@@ -220,6 +220,8 @@ AGENT_TIER_REVIEWER='stub:model-for-reviewing'
 AGENT_KIT_PROVIDER_STUB='home'
 AGENT_KIT_PROVIDER_RIVAL='away'
 AGENT_KIT_VERIFIER_CANDIDATES='rival:model-for-verifying'
+AGENT_HARNESS_STUB_REPLAY_CONFINED='yes'
+AGENT_HARNESS_RIVAL_REPLAY_CONFINED='yes'
 CFG
 # rrun [args…] — the tree's replay `run`, from the fixture's root.
 rrun() {
@@ -338,5 +340,29 @@ else
 		pass "and the worker still has the PATH and HOME its agent CLI runs on" ||
 		fail "the worker's environment lacks PATH or HOME: $(cut -d= -f1 "$SCRATCH/env.reviewer" 2>/dev/null | tr '\n' ' ')"
 fi
+
+banner "run refuses, spawning nothing, an agent harness with no confined replay template"
+# Fail closed (replay/R11): a reviewer or verifier whose agent harness is
+# neither the session's own Claude Code — the replay's restricted template —
+# nor declared AGENT_HARNESS_<TOKEN>_REPLAY_CONFINED='yes' in the tier policy
+# is refused before any spawn, --dry-run too: never an unconfined worker.
+for _undeclared in RIVAL STUB; do
+	_role=verifier
+	[ "$_undeclared" = STUB ] && _role=reviewer
+	_tok=$(printf '%s' "$_undeclared" | tr 'A-Z' 'a-z')
+	cp "$RTREE/scripts/agents.kit.config.sh" "$SCRATCH/policy.keep"
+	sed -i.bak "/^AGENT_HARNESS_${_undeclared}_REPLAY_CONFINED=/d" "$RTREE/scripts/agents.kit.config.sh"
+	rm -rf "$R/.replay/runs" "$SCRATCH"/env.*
+	rrun --trials 1
+	expect_status 2 "a $_role on the undeclared agent harness '$_tok' exits 2"
+	expect_err_has "the $_role agent harness '$_tok' has no confined replay template" "and names the agent harness and what it lacks"
+	[ ! -d "$R/.replay/runs" ] && [ -z "$(ls "$SCRATCH"/env.* 2>/dev/null)" ] &&
+		pass "and spawns, stages and stores nothing" ||
+		fail "a refused run still left: $(ls "$R/.replay/runs" "$SCRATCH"/env.* 2>/dev/null | tr '\n' ' ')"
+	rrun --trials 1 --dry-run
+	expect_status 2 "and --dry-run refuses it too, exit 2"
+	cp "$SCRATCH/policy.keep" "$RTREE/scripts/agents.kit.config.sh"
+	rm -f "$RTREE/scripts/agents.kit.config.sh.bak"
+done
 
 t_done "replay-cli"

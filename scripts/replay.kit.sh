@@ -88,6 +88,10 @@
 # - A spawn failing with the same failure signature (scripts/failure-signature.sh)
 #   three times in a row stops the run, exit 1, the signature printed; a
 #   spawn that succeeds starts the count again.
+# - A reviewer or verifier whose agent harness has no confined replay
+#   template — the session's own Claude Code has the replay's restricted one;
+#   any other needs AGENT_HARNESS_<TOKEN>_REPLAY_CONFINED='yes' in the tier
+#   policy — is refused before any spawn, exit 2, `--dry-run` too.
 # - `--dry-run` resolves both models and prints the cases, trials and spawns
 #   the run would make, and spawns, stages and stores nothing.
 #
@@ -364,6 +368,20 @@ spawn_env_keeps() {
 # quiet, from the kit's root.
 resolve() { (cd "$KIT" && AGENTS_TIER_QUIET=1 sh scripts/agents.kit.sh "$1" reviewer ${2:+"$2"} 2>/dev/null); }
 
+# confined <role> <agent harness token> — refuse, exit 2, an agent harness
+# with no confined replay template (R11, failing closed): the session's own
+# Claude Code is confined by the replay's restricted template above, and any
+# other agent harness only by the tier policy declaring its own template
+# confined to the case's worktree and staged files with
+# AGENT_HARNESS_<TOKEN>_REPLAY_CONFINED='yes'. Read before any spawn.
+confined() {
+	[ "$2" = claude-code ] && return 0
+	_c_key="AGENT_HARNESS_$(printf '%s' "$2" | tr 'a-z-' 'A-Z_')_REPLAY_CONFINED"
+	_c_val=$(sh -c '. "$1" >/dev/null 2>&1; eval "printf %s \"\${$2:-}\""' _ "$policy" "$_c_key")
+	[ "$_c_val" = yes ] ||
+		die "run: the $1 agent harness '$2' has no confined replay template — declare $_c_key='yes' in $policy only for a template confined to the case's worktree and staged files"
+}
+
 # spawn_policy <value> <dest> <stage> — the tier policy with the reviewer
 # tier mapped to <value> alone and, for the session's own agent harness, the
 # replay's template declared as the copy's one agent harness, its --add-dir
@@ -579,6 +597,8 @@ cmd_run() {
 	v_value="$v_on:$v_model"
 	v_provider=$(sh -c '. "$1" >/dev/null 2>&1; eval "printf %s "\${AGENT_KIT_PROVIDER_$2:-}""' _ "$policy" "$(printf '%s' "$v_on" | tr 'a-z-' 'A-Z_')")
 	case $v_provider in '' | [!a-z]* | *[!a-z0-9._-]*) die "run: the verifier '$v_value' has no provider token in $policy" ;; esac
+	confined reviewer "${r_value%%:*}"
+	confined verifier "$v_on"
 
 	total=$((n * trials))
 	echo "run: set $set, $n case(s), $trials trial(s) per case — $total trial(s), $((total * 2)) spawn(s), a reviewer and a verifier each"
