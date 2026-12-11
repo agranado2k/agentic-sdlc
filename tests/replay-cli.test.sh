@@ -246,6 +246,10 @@ else
 	[ "$_n" -gt 0 ] && [ -z "$_bad" ] &&
 		pass "each of $_n trial(s) keeps the JSON envelope, the report taken from it, one usage line per model with its window suffix gone, and a valid check" ||
 		fail "the stored trials fall short ($_n trial(s)):${_bad:- none stored}"
+	_rid=$(basename "$(find "$R/.replay/runs" -mindepth 1 -maxdepth 1 -type d | head -n 1)")
+	sh "$KIT/scripts/trace.sh" id --check "$_rid" &&
+		pass "the run's directory is named by an id the trace minted ($_rid), never one spelled here" ||
+		fail "the run's directory '$_rid' is no id of the trace's shape"
 	rm -rf "$R/.replay/runs"
 	touch "$SCRATCH/bad"
 	rrun --trials 1

@@ -75,7 +75,8 @@
 #   envelope (T-101). The forge's token variables are unset and GH_CONFIG_DIR
 #   points at an empty directory, so no forge credential reaches a worker;
 #   TRACE_DIR is empty for the spawn, so the dispatcher records nothing.
-# - Each trial is stored under `.replay/runs/<run>/pr-<N>/trial-<k>/`, per
+# - Each trial is stored under `.replay/runs/<run>/pr-<N>/trial-<k>/`, <run>
+#   an id `trace.sh id` mints, per
 #   role: `<role>.envelope` (what the agent harness printed), `<role>.report`
 #   (the report: the envelope's `result` for a JSON envelope, the envelope
 #   itself otherwise), `<role>.usage` (T-101's shape: one `<model> <tok_in>
@@ -561,7 +562,10 @@ cmd_run() {
 	trap 'exit 130' INT
 	trap 'exit 143' TERM
 	mkdir -p "$tmp/no-forge"
-	rundir="$out/runs/$(date -u +%Y%m%dT%H%M%SZ)-$$"
+	# Named by an id the trace mints, writing nothing: the trace owns that
+	# shape (runtime/R15), and the replay records no event of its own.
+	run_id=$(sh "$KIT/scripts/trace.sh" id) && [ -n "$run_id" ] || die "run: the trace minted no id for the run's directory"
+	rundir="$out/runs/$run_id"
 	mkdir -p "$rundir" || die "run: cannot create $rundir"
 	{
 		echo "set: $set"
