@@ -337,6 +337,24 @@ cmd_cases() {
 REPLAY_CLAUDE_CODE_CMD='claude -p --output-format json --allowedTools Read,Grep,Glob {model_flag} < {prompt_file}'
 REPLAY_CLAUDE_CODE_MODEL_FLAG='--model {model}'
 
+# spawn_env_keeps <name> — exit 0 for a variable a worker may inherit: what
+# the agent CLI runs on (its PATH, HOME, locale, terminal, temporary and XDG
+# directories, proxy and CA settings) and authenticates to its model with
+# (ANTHROPIC_*, CLAUDE_*, OPENAI_*, CODEX_HOME, GEMINI_*), and the agent
+# dispatcher's own depth and budget. Everything else — a forge token, an SSH
+# agent, an askpass helper, a cloud credential — never reaches a worker.
+spawn_env_keeps() {
+	case $1 in
+	PATH | HOME | TMPDIR | LANG | LANGUAGE | TERM | USER | LOGNAME | SHELL | TZ) return 0 ;;
+	LC_* | XDG_CONFIG_HOME | XDG_DATA_HOME | XDG_CACHE_HOME | XDG_STATE_HOME) return 0 ;;
+	HTTPS_PROXY | HTTP_PROXY | NO_PROXY | https_proxy | http_proxy | no_proxy) return 0 ;;
+	SSL_CERT_FILE | SSL_CERT_DIR | NODE_EXTRA_CA_CERTS) return 0 ;;
+	ANTHROPIC_* | CLAUDE_* | OPENAI_* | CODEX_HOME | GEMINI_*) return 0 ;;
+	AGENT_DISPATCH_DEPTH | AGENT_DISPATCH_BUDGET_*) return 0 ;;
+	esac
+	return 1
+}
+
 # resolve <form> [domain] — the kit wrapper's answer for the reviewer tier,
 # quiet, from the kit's root.
 resolve() { (cd "$KIT" && AGENTS_TIER_QUIET=1 sh scripts/agents.kit.sh "$1" reviewer ${2:+"$2"} 2>/dev/null); }
@@ -434,9 +452,19 @@ envelope_split() {
 spawn() {
 	_s_rc=0
 	(
-		unset GH_TOKEN GITHUB_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN AGENT_SESSION_MODEL AGENT_UNREACHABLE_MODELS
-		cd "$wt" && GH_CONFIG_DIR="$tmp/no-forge" TRACE_DIR='' AGENTS_CONFIG="$2" \
-			sh "$KIT/scripts/agent-dispatch.sh" reviewer --prompt-file "$3"
+		# The worker's environment is built from an allow-list, never by
+		# unsetting the names a denylist knows (R11): only what the agent CLI
+		# runs on and authenticates to its model with reaches it — no forge
+		# token, SSH agent, askpass helper or cloud credential, by any name.
+		_s_policy=$2 _s_prompt=$3
+		set --
+		for _n in $(env | sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' | sort -u); do
+			spawn_env_keeps "$_n" || continue
+			eval "[ \"\${$_n+set}\" = set ]" || continue
+			eval "set -- \"\$@\" \"$_n=\${$_n}\""
+		done
+		cd "$wt" && env -i "$@" GH_CONFIG_DIR="$tmp/no-forge" TRACE_DIR='' AGENTS_CONFIG="$_s_policy" \
+			sh "$KIT/scripts/agent-dispatch.sh" reviewer --prompt-file "$_s_prompt"
 	) >"$td/$1.envelope" 2>"$tmp/spawn.err" || _s_rc=$?
 	if [ "$_s_rc" = 0 ]; then
 		last_sig='' streak=0

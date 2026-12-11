@@ -203,6 +203,7 @@ RSTUB="$SCRATCH/rstub"
 cat >"$RSTUB" <<EOF
 #!/bin/sh
 cat >/dev/null
+env >"$SCRATCH/env.\$1"
 if [ -e "$SCRATCH/bad" ]; then echo 'no report here'; exit 0; fi
 sha=\$(git rev-parse HEAD)
 body="REVIEWED: \$sha\\\\nVERDICT: no findings — stub \$1\\\\n\\\\n## Axis 1 — Standards\\\\n\\\\n#### CRITICAL\\\\n— none found.\\\\n\\\\n#### HIGH\\\\n— none found.\\\\n\\\\n#### MEDIUM\\\\n— none found.\\\\n\\\\n#### LOW\\\\n— none found.\\\\n\\\\n## Axis 2 — Behavior (for a human)\\\\n\\\\n✅ SPECIFIED    the page.\\\\n"
@@ -295,6 +296,33 @@ EOF
 	[ -n "$_td" ] && [ "$(cat "$_td/reviewer.usage")" = 'stub-model-claude 10 20 30 40' ] && [ "$(cat "$_td/reviewer.check")" = valid ] &&
 		pass "and its envelope's report and usage were stored, the report valid" ||
 		fail "the stored trial reads usage '$(cat "$_td/reviewer.usage" 2>/dev/null)', check '$(cat "$_td/reviewer.check" 2>/dev/null)'"
+fi
+
+banner "run hands a worker an allow-listed environment, never a credential under any name"
+# The spawn's environment is built from an allow-list, never by unsetting the
+# names a denylist knows: a credential the list never heard of — another
+# forge's token, an SSH agent, a git askpass helper — must not reach a worker,
+# while what the agent CLI needs to run (its PATH, HOME) still does.
+if ! command -v node >/dev/null 2>&1; then
+	skip "no node: the run reads the envelope with it"
+else
+	rm -rf "$R/.replay/runs" "$SCRATCH"/env.*
+	t_exec env -C "$R" -u AGENT_HARNESS_SELF -u AGENT_UNREACHABLE_MODELS -u TRACE_RUN -u TRACE_PARENT \
+		AGENT_SESSION_MODEL=stub:model-for-building TRACE_CONFIG="$RTREE/scripts/trace.kit.config.sh" \
+		GH_TOKEN=planted-gh GITLAB_TOKEN=planted-gitlab SSH_AUTH_SOCK=/planted/agent.sock \
+		GIT_ASKPASS=/planted/askpass NPM_TOKEN=planted-npm AWS_SECRET_ACCESS_KEY=planted-aws \
+		sh "$RTREE/scripts/replay.kit.sh" run --trials 1
+	expect_status 0 "run with credentials planted in its environment exits 0"
+	_envs=$(ls "$SCRATCH"/env.* 2>/dev/null | tr '\n' ' ')
+	_leak=$(grep -lE '^(GH_TOKEN|GITLAB_TOKEN|SSH_AUTH_SOCK|GIT_ASKPASS|NPM_TOKEN|AWS_SECRET_ACCESS_KEY)=' "$SCRATCH"/env.* 2>/dev/null | tr '\n' ' ')
+	_leak="$_leak$(grep -l 'planted' "$SCRATCH"/env.* 2>/dev/null | tr '\n' ' ')"
+	[ -n "$_envs" ] && [ -z "$_leak" ] &&
+		pass "no planted credential reached the reviewer or the verifier" ||
+		fail "a planted credential reached a worker (${_envs:-no worker ran}): $_leak"
+	_home=$(grep -c "^HOME=$HOME\$" "$SCRATCH/env.reviewer" 2>/dev/null)
+	grep -q '^PATH=' "$SCRATCH/env.reviewer" 2>/dev/null && [ "${_home:-0}" -ge 1 ] &&
+		pass "and the worker still has the PATH and HOME its agent CLI runs on" ||
+		fail "the worker's environment lacks PATH or HOME: $(cut -d= -f1 "$SCRATCH/env.reviewer" 2>/dev/null | tr '\n' ' ')"
 fi
 
 t_done "replay-cli"
