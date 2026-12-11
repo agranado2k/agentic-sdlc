@@ -342,13 +342,14 @@ resolve() { (cd "$KIT" && AGENTS_TIER_QUIET=1 sh scripts/agents.kit.sh "$1" revi
 
 # spawn_policy <value> <dest> — the tier policy with the reviewer tier mapped
 # to <value> alone and, for the session's own agent harness, the replay's
-# template declared.
+# template declared as the copy's one agent harness: the copy serves one
+# spawn, so it never reads the policy's own list (the resolver alone does).
 spawn_policy() {
 	{
 		cat "$policy"
 		printf '\nAGENT_TIER_REVIEWER=%s\nAGENT_TIER_REVIEWER_FALLBACK=\n' "'$1'"
 		case $1 in claude-code:*)
-			printf 'AGENT_HARNESSES="${AGENT_HARNESSES:-} claude-code"\n'
+			printf "AGENT_HARNESSES='claude-code'\n"
 			printf "AGENT_HARNESS_CLAUDE_CODE_CMD='%s'\n" "$REPLAY_CLAUDE_CODE_CMD"
 			printf "AGENT_HARNESS_CLAUDE_CODE_MODEL_FLAG='%s'\n" "$REPLAY_CLAUDE_CODE_MODEL_FLAG"
 			;;

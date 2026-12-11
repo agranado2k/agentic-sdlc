@@ -262,4 +262,35 @@ else
 		fail "a verifier ran on an invalid report: $(find "$R/.replay/runs" -name 'verifier.*' | tr '\n' ' ')"
 fi
 
+banner "run asks the session's own agent harness for its JSON envelope, through the replay's own template"
+# A reviewer mapped with no agent harness runs on the session's own (Claude
+# Code): the replay declares its own template for it in the spawn's policy
+# copy (T-101). A stub `claude` first on PATH records its arguments and
+# answers with an envelope.
+if ! command -v node >/dev/null 2>&1; then
+	skip "no node: the envelope's report and usage are read with it"
+else
+	mkdir -p "$SCRATCH/cbin"
+	cat >"$SCRATCH/cbin/claude" <<EOF
+#!/bin/sh
+printf '%s\n' "\$*" >>"$SCRATCH/claude.args"
+exec "$RSTUB" claude "\$@"
+EOF
+	chmod +x "$SCRATCH/cbin/claude"
+	sed -i.bak "s/^AGENT_TIER_REVIEWER=.*/AGENT_TIER_REVIEWER='model-x'/" "$RTREE/scripts/agents.kit.config.sh"
+	rm -rf "$R/.replay/runs" "$SCRATCH/claude.args"
+	PATH="$SCRATCH/cbin:$PATH" rrun --trials 1
+	mv "$RTREE/scripts/agents.kit.config.sh.bak" "$RTREE/scripts/agents.kit.config.sh"
+	expect_status 0 "run with a reviewer on the session's own agent harness exits 0"
+	_args=$(head -n 1 "$SCRATCH/claude.args" 2>/dev/null)
+	case " $_args " in
+	*" -p "*"--output-format json"*"--model model-x"*) pass "the reviewer ran as 'claude -p --output-format json … --model model-x'" ;;
+	*) fail "the session's own agent harness was called as '$_args'" ;;
+	esac
+	_td=$(find "$R/.replay/runs" -type d -name 'trial-*' | sort | head -n 1)
+	[ -n "$_td" ] && [ "$(cat "$_td/reviewer.usage")" = 'stub-model-claude 10 20 30 40' ] && [ "$(cat "$_td/reviewer.check")" = valid ] &&
+		pass "and its envelope's report and usage were stored, the report valid" ||
+		fail "the stored trial reads usage '$(cat "$_td/reviewer.usage" 2>/dev/null)', check '$(cat "$_td/reviewer.check" 2>/dev/null)'"
+fi
+
 t_done "replay-cli"
