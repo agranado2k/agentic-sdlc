@@ -332,9 +332,14 @@ cmd_cases() {
 # --- run (T-102) -------------------------------------------------------------
 
 # The replay's own template for the session's own agent harness (T-101): the
-# CLI's JSON envelope carries the reply and its token usage. Read-only tools
-# only; the worker reads the staged files and writes nothing.
-REPLAY_CLAUDE_CODE_CMD='claude -p --output-format json --allowedTools Read,Grep,Glob {model_flag} < {prompt_file}'
+# CLI's JSON envelope carries the reply and its token usage. The Claude Code
+# adapter's restricted path (its README): --tools leaves only the read tools,
+# --restricted confines them to the working directory — the case's worktree —
+# and the --add-dir the policy copy appends, the case's staged files, and
+# ignores the reviewed commit's project settings; --strict-mcp-config admits
+# no tool server. So no read reaches a credential under HOME or an answer key
+# under the root's .replay/ (R11); the worker writes nothing.
+REPLAY_CLAUDE_CODE_CMD='claude -p --output-format json --restricted --tools Read,Grep,Glob --strict-mcp-config --add-dir {stage} {model_flag} < {prompt_file}'
 REPLAY_CLAUDE_CODE_MODEL_FLAG='--model {model}'
 
 # spawn_env_keeps <name> — exit 0 for a variable a worker may inherit: what
@@ -359,17 +364,20 @@ spawn_env_keeps() {
 # quiet, from the kit's root.
 resolve() { (cd "$KIT" && AGENTS_TIER_QUIET=1 sh scripts/agents.kit.sh "$1" reviewer ${2:+"$2"} 2>/dev/null); }
 
-# spawn_policy <value> <dest> — the tier policy with the reviewer tier mapped
-# to <value> alone and, for the session's own agent harness, the replay's
-# template declared as the copy's one agent harness: the copy serves one
-# spawn, so it never reads the policy's own list (the resolver alone does).
+# spawn_policy <value> <dest> <stage> — the tier policy with the reviewer
+# tier mapped to <value> alone and, for the session's own agent harness, the
+# replay's template declared as the copy's one agent harness, its --add-dir
+# the case's <stage>: the copy serves one case's spawns, so it never reads the
+# policy's own list (the resolver alone does).
 spawn_policy() {
+	case $3 in /*) ;; *) die "run: the staging directory '$3' is not absolute" ;; esac
+	case $3 in *[!A-Za-z0-9_./-]*) die "run: the staging directory '$3' holds a character a command template cannot carry — point TMPDIR elsewhere" ;; esac
 	{
 		cat "$policy"
 		printf '\nAGENT_TIER_REVIEWER=%s\nAGENT_TIER_REVIEWER_FALLBACK=\n' "'$1'"
 		case $1 in claude-code:*)
 			printf "AGENT_HARNESSES='claude-code'\n"
-			printf "AGENT_HARNESS_CLAUDE_CODE_CMD='%s'\n" "$REPLAY_CLAUDE_CODE_CMD"
+			printf "AGENT_HARNESS_CLAUDE_CODE_CMD='%s'\n" "$(printf '%s\n' "$REPLAY_CLAUDE_CODE_CMD" | sed "s#{stage}#$3#")"
 			printf "AGENT_HARNESS_CLAUDE_CODE_MODEL_FLAG='%s'\n" "$REPLAY_CLAUDE_CODE_MODEL_FLAG"
 			;;
 		esac
@@ -606,8 +614,6 @@ cmd_run() {
 		echo "verifier-rung: $v_rung"
 		echo "verifier-provider: $v_provider"
 	} >"$rundir/run"
-	spawn_policy "$r_value" "$tmp/reviewer.policy"
-	spawn_policy "$v_value" "$tmp/verifier.policy"
 	worker="$KIT/.agents/prompts/review-worker.md"
 	[ -f "$worker" ] || die "run: no worker contract at $worker"
 	awk '/<<.VERIFIER_ROLE.$/ { f = 1; next } f && /^VERIFIER_ROLE$/ { exit } f' "$KIT/scripts/skill-dispatch.kit.sh" >"$tmp/role"
@@ -622,6 +628,8 @@ cmd_run() {
 		[ -n "$merge" ] || die "run: no merge of $sha onto $base on $ref for #$pr — run 'cases' again"
 		stage="$tmp/pr-$pr"
 		mkdir -p "$stage"
+		spawn_policy "$r_value" "$tmp/reviewer.policy" "$stage"
+		spawn_policy "$v_value" "$tmp/verifier.policy" "$stage"
 		case_spec="$stage/spec"
 		git -C "$top" log -1 --format=%B "$merge" | sed '1d' | sed '/./,$!d' >"$case_spec"
 		git -C "$top" diff --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ "$base...$sha" >"$stage/diff" ||

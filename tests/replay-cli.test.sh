@@ -279,11 +279,11 @@ else
 	cat >"$SCRATCH/cbin/claude" <<EOF
 #!/bin/sh
 printf '%s\n' "\$*" >>"$SCRATCH/claude.args"
-exec "$RSTUB" claude "\$@"
+tee -a "$SCRATCH/claude.prompt" | "$RSTUB" claude "\$@"
 EOF
 	chmod +x "$SCRATCH/cbin/claude"
 	sed -i.bak "s/^AGENT_TIER_REVIEWER=.*/AGENT_TIER_REVIEWER='model-x'/" "$RTREE/scripts/agents.kit.config.sh"
-	rm -rf "$R/.replay/runs" "$SCRATCH/claude.args"
+	rm -rf "$R/.replay/runs" "$SCRATCH/claude.args" "$SCRATCH/claude.prompt"
 	PATH="$SCRATCH/cbin:$PATH" rrun --trials 1
 	mv "$RTREE/scripts/agents.kit.config.sh.bak" "$RTREE/scripts/agents.kit.config.sh"
 	expect_status 0 "run with a reviewer on the session's own agent harness exits 0"
@@ -292,6 +292,20 @@ EOF
 	*" -p "*"--output-format json"*"--model model-x"*) pass "the reviewer ran as 'claude -p --output-format json … --model model-x'" ;;
 	*) fail "the session's own agent harness was called as '$_args'" ;;
 	esac
+	# Restricted to the case's worktree and its staged files (replay/R11): the
+	# adapter README's restricted path, never an unscoped --allowedTools, so a
+	# worker reads no credential file under HOME, no project settings of the
+	# commit it reviews, and no answer key under the root's .replay/.
+	_staged=$(grep -oE '/[^[:space:]`]+/diff' "$SCRATCH/claude.prompt" 2>/dev/null | head -n 1)
+	_adddir=$(printf '%s\n' "$_args" | sed -n 's/.*--add-dir \([^ ]*\).*/\1/p')
+	case " $_args " in
+	*" --allowedTools"*) fail "the reviewer still runs with an unscoped --allowedTools: '$_args'" ;;
+	*" --restricted "*"--tools Read,Grep,Glob "*"--strict-mcp-config "*) pass "and with --restricted, --tools Read,Grep,Glob and --strict-mcp-config, no --allowedTools" ;;
+	*) fail "the reviewer ran without the restricted path's flags: '$_args'" ;;
+	esac
+	[ -n "$_adddir" ] && [ -n "$_staged" ] && [ "$_adddir/diff" = "$_staged" ] &&
+		pass "and --add-dir names the directory its diff is staged in ($_adddir)" ||
+		fail "--add-dir is '$_adddir', the staged diff '$_staged'"
 	_td=$(find "$R/.replay/runs" -type d -name 'trial-*' | sort | head -n 1)
 	[ -n "$_td" ] && [ "$(cat "$_td/reviewer.usage")" = 'stub-model-claude 10 20 30 40' ] && [ "$(cat "$_td/reviewer.check")" = valid ] &&
 		pass "and its envelope's report and usage were stored, the report valid" ||
