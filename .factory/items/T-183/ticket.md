@@ -3,7 +3,7 @@ id: T-183
 type: ticket
 title: The replay splits defects and controls separately and keeps a multi-PR fix as a defect
 parent: PRD-16
-stage: review
+stage: done
 created: 2026-12-06
 updated: 2026-12-11
 deps: [T-100]
@@ -12,6 +12,8 @@ stages:
   - {stage: ready, at: 2026-12-06T01:48Z}
   - {stage: build, at: 2026-12-06T19:20Z}
   - {stage: review, at: 2026-12-06T20:20Z}
+  - {stage: qa, at: 2026-12-11T16:06Z}
+  - {stage: done, at: 2026-12-11T16:06Z}
 links:
   pr: "#1061"
 tests:
