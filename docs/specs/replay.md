@@ -13,6 +13,10 @@ R4 and R5 were amended in place by T-183 under the operator's decision of
 defect case of each, and defects and controls are split separately.
 T-102 added R8 to R13, the `run` step; R8 carries the operator's `--set tuning`
 widening of 2026-12-04.
+A known residual of R8: a linked worktree's history reaches the case's fix
+commit, so a worker holding a shell could read the answer key — the spawns
+are given read-only tools, and the worker's environment is an allow-list
+that carries no forge, SSH or cloud credential (R11).
 Outside this file a requirement is cited as `replay/R<n>`, and the docs gate
 fails one that no suite under `tests/` names. The kit's own: bootstrap strips
 it, so no consumer inherits a spec whose tests it does not have.
