@@ -124,7 +124,6 @@ want=$(sed -n "s/^\([0-9a-fA-F]\{64\}\)[[:space:]][[:space:]*]*$FILE\$/\1/p" "$W
 got=$(sha256 "$WORK/$FILE")
 [ -n "$got" ] || die "no sha256sum or shasum to check $FILE with — nothing installed."
 if [ -z "$want" ] || [ "$(printf '%s' "$want" | tr 'A-F' 'a-f')" != "$got" ]; then
-	rm -f "$WORK/$FILE"
 	die "the checksum of $FILE does not match its line in SHA256SUMS — download deleted, nothing installed."
 fi
 
