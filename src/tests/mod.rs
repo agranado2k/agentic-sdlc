@@ -82,3 +82,79 @@ fn the_adopt_arm_is_refused_before_anything_is_written() {
     assert!(refuse_adopt(&["--no-dogfood".into(), "--adopt".into()]).is_err());
     assert!(refuse_adopt(&["--no-dogfood".into(), "Demo".into()]).is_ok());
 }
+
+// distribution/R12: the feed's tag is read from the latest-release answer, spaced or not.
+#[test]
+fn the_latest_tag_is_read_from_the_feed_answer() {
+    assert_eq!(nudge::latest_tag(r#"{"tag_name":"v1.2.3","name":"x"}"#).as_deref(), Some("v1.2.3"));
+    assert_eq!(nudge::latest_tag("{\n  \"tag_name\": \"v0.9.0\",\n}").as_deref(), Some("v0.9.0"));
+    assert_eq!(nudge::latest_tag(r#"{"name":"v1"}"#), None);
+}
+
+// distribution/R12: a release is newer by its numbers, never by its spelling.
+#[test]
+fn versions_compare_by_number() {
+    let v = |s| nudge::parse_version(s).unwrap();
+    assert_eq!(nudge::compare(&v("v0.10.0"), &v("0.9.9")), std::cmp::Ordering::Greater);
+    assert_eq!(nudge::compare(&v("1.0"), &v("1.0.0")), std::cmp::Ordering::Equal);
+    assert_eq!(nudge::compare(&v("0.0.1"), &v("0.142.0")), std::cmp::Ordering::Less);
+}
+
+// distribution/R12: a tag that is not dotted numbers — a pre-release suffix
+// included — is no version, so it never nudges.
+#[test]
+fn malformed_versions_are_refused() {
+    for bad in ["1.0.0-rc1", "", "v", "1..2", "x.y"] {
+        assert_eq!(nudge::parse_version(bad), None, "{bad} is no version");
+    }
+}
+
+// distribution/R12: a file:// feed is held to the curl path's 1 MiB cap — an
+// answer over it is no answer — and a feed that is not a regular file is none.
+#[test]
+fn a_file_feed_is_capped_like_the_curl_feed() {
+    let dir = scratch();
+    let body = r#"{"tag_name":"v9.9.9"}"#;
+    let at_cap = dir.join("at-cap.json");
+    fs::write(&at_cap, format!("{body}{}", " ".repeat(nudge::FEED_CAP - body.len()))).unwrap();
+    let url = |p: &std::path::Path| format!("file://{}", p.display());
+    assert_eq!(nudge::fetch(&url(&at_cap)).as_deref().and_then(nudge::latest_tag).as_deref(), Some("v9.9.9"));
+    let over = dir.join("over.json");
+    fs::write(&over, format!("{body}{}", " ".repeat(nudge::FEED_CAP - body.len() + 1))).unwrap();
+    assert_eq!(nudge::fetch(&url(&over)), None, "an answer over 1 MiB is refused, as curl's --max-filesize refuses it");
+    assert_eq!(nudge::fetch(&url(&dir)), None, "a directory is no feed");
+    #[cfg(unix)]
+    assert_eq!(nudge::fetch("file:///dev/null"), None, "a device is no feed");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+// distribution/R12: curl is held to http(s) on the request and on every redirect.
+#[test]
+fn the_curl_feed_pins_redirect_protocols() {
+    let args = nudge::curl_args("https://example.invalid/latest");
+    let after = |flag: &str| args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).map(String::as_str);
+    assert_eq!(after("--proto"), Some("=http,https"));
+    assert_eq!(after("--proto-redir"), Some("=http,https"));
+    assert_eq!(after("--max-filesize"), Some("1048576"));
+    assert_eq!(args.last().map(String::as_str), Some("https://example.invalid/latest"));
+}
+
+// distribution/R15: a project's VERSION is read under the feed's cap — a file
+// over 1 MiB, or one that is no regular file, is no shared layer, so a hostile
+// checkout cannot stall or exhaust `version` and `bootstrap`.
+#[test]
+fn a_project_version_is_read_under_the_feed_cap() {
+    let dir = scratch();
+    let line = "shared-layer: 9.9.9\n";
+    fs::write(dir.join("VERSION"), line).unwrap();
+    assert_eq!(nudge::shared_layer_at(&dir), Some(vec![9, 9, 9]));
+    fs::write(dir.join("VERSION"), format!("{line}{}", " ".repeat(nudge::FEED_CAP))).unwrap();
+    assert_eq!(nudge::shared_layer_at(&dir), None, "a VERSION over 1 MiB is no shared layer");
+    #[cfg(unix)]
+    {
+        fs::remove_file(dir.join("VERSION")).unwrap();
+        std::os::unix::fs::symlink("/dev/zero", dir.join("VERSION")).unwrap();
+        assert_eq!(nudge::shared_layer_at(&dir), None, "a VERSION that is a device is no shared layer");
+    }
+    let _ = fs::remove_dir_all(&dir);
+}

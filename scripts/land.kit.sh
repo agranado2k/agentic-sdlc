@@ -89,6 +89,10 @@
 #      far behind the root is named), a staged change, an off-base, detached
 #      or diverged root is left untouched and named (#636, #1026). No event,
 #      no exit status: the landing is what the record is about.
+#   7. Has the agentic-sdlc program, when it is on PATH, check the release
+#      feed whatever the day and offer `agentic-sdlc update` on a newer
+#      release, on stderr — never on the lane, never changing anything or the
+#      exit status (distribution/R24, T-109).
 #   With --train, /merge-train is the caller (#662): it ran its own ordering
 #   and update-branch steps and lands each PR here, so a train meets the same
 #   gate and writes merge.land through the same emitter. merge.land is marked
@@ -1282,10 +1286,20 @@ elif _rc_hit=$(root_overlap "$_rc_to") && [ -n "$_rc_hit" ]; then
 	_rc_behind=$(git -C "$RC" rev-list --count "HEAD..$_rc_to" 2>/dev/null) || _rc_behind='?'
 	[ "$_rc_behind" = 1 ] && _rc_s= || _rc_s=s
 	leave_root "its uncommitted edits would be overwritten by the fast-forward: $_rc_hit; it is $_rc_behind commit$_rc_s behind origin/$BASE"
-elif ! git -C "$RC" merge --ff-only -q "$_rc_to" >&2; then
+elif ! AGENTIC_SDLC_FEED=off git -C "$RC" merge --ff-only -q "$_rc_to" >&2; then
 	leave_root "the fast-forward to origin/$BASE failed"
 else
 	note "fast-forwarded the root checkout $RC to origin/$BASE ($_rc_to)"
+fi
+
+# The release offer (distribution/R24): a landing is a merge on the base
+# branch, so the agentic-sdlc program, when installed, checks the release feed
+# whatever the day and on a newer release offers `agentic-sdlc update` on
+# stderr, changing nothing. The root's fast-forward above ran with the feed off,
+# so its post-merge hook does not offer it twice. Never on the lane, whose
+# output is closed tokens only (runtime/R102).
+if [ -z "$LANE" ] && command -v agentic-sdlc >/dev/null 2>&1; then
+	agentic-sdlc after-merge </dev/null >&2 || :
 fi
 
 TAGNOTE=

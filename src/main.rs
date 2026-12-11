@@ -3,9 +3,13 @@
 //! `version` prints the shared layer's version the program was built from.
 //! `bootstrap` writes the kit files the program carries into the current git
 //! repository and runs their own `bootstrap.sh` there: bootstrap is not
-//! ported, so it has one live implementation.
+//! ported, so it has one live implementation. `after-merge` asks the release
+//! feed whatever the day, for the post-merge hook and the landing script.
+//! Every command but a usage error may print one release line on stderr
+//! (`nudge`), never touching its stdout or exit status.
 
 mod archive;
+mod nudge;
 #[cfg(test)]
 mod tests;
 
@@ -19,19 +23,31 @@ const VERSION: &str = env!("AGENTIC_SDLC_VERSION");
 static KIT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/kit.bin"));
 
 const USAGE: &str = "usage: agentic-sdlc version
+       agentic-sdlc after-merge
        agentic-sdlc bootstrap [bootstrap.sh's options] [\"My Project\" [\"One line.\"]]";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("version") if args.len() == 1 => {
+            nudge::warn_newer_project(VERSION);
             println!("agentic-sdlc {VERSION}");
+            nudge::daily(VERSION);
             ExitCode::SUCCESS
         }
-        Some("bootstrap") => bootstrap(&args[1..]).unwrap_or_else(|why| {
-            eprintln!("agentic-sdlc bootstrap: {why}");
-            ExitCode::FAILURE
-        }),
+        Some("after-merge") if args.len() == 1 => {
+            nudge::after_merge(VERSION);
+            ExitCode::SUCCESS
+        }
+        Some("bootstrap") => {
+            nudge::warn_newer_project(VERSION);
+            let code = bootstrap(&args[1..]).unwrap_or_else(|why| {
+                eprintln!("agentic-sdlc bootstrap: {why}");
+                ExitCode::FAILURE
+            });
+            nudge::daily(VERSION);
+            code
+        }
         _ => {
             eprintln!("{USAGE}");
             ExitCode::from(2)
