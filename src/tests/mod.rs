@@ -98,6 +98,12 @@ fn versions_compare_by_number() {
     assert_eq!(nudge::compare(&v("v0.10.0"), &v("0.9.9")), std::cmp::Ordering::Greater);
     assert_eq!(nudge::compare(&v("1.0"), &v("1.0.0")), std::cmp::Ordering::Equal);
     assert_eq!(nudge::compare(&v("0.0.1"), &v("0.142.0")), std::cmp::Ordering::Less);
+}
+
+// distribution/R12: a tag that is not dotted numbers — a pre-release suffix
+// included — is no version, so it never nudges.
+#[test]
+fn malformed_versions_are_refused() {
     for bad in ["1.0.0-rc1", "", "v", "1..2", "x.y"] {
         assert_eq!(nudge::parse_version(bad), None, "{bad} is no version");
     }
