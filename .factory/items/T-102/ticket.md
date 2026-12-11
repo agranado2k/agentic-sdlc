@@ -5,11 +5,15 @@ title: The replay runs the review and the verifier on each case, posting nothing
 parent: PRD-16
 stage: ready
 created: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-11
 deps: [T-100, T-101, T-183]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-04T21:38Z}
+tests:
+  commit: "cc78ef07b184e3f2936855935ac45329cedc87c0"
+  by: "agranado"
+  at: 2026-12-11T19:19Z
 ---
 
 # T-102 · The replay runs the review and the verifier on each case, posting nothing
@@ -37,6 +41,13 @@ Test-tier: R10 suite
 Test-tier: R11 suite
 Test-tier: R12 suite
 Test-tier: R13 suite
+Accept-test: R8 tests/replay-run.test.sh::replay/R8: run reviews each test-set case at its reviewed commit in a throwaway worktree, removed after the case
+Accept-test: R8 tests/replay-run.test.sh::replay/R8: --set tuning runs the tuning cases, and only them
+Accept-test: R10 tests/replay-run.test.sh::replay/R10: --trials runs that many trials per case, from 1 to 5, and refuses 0 and 6 with exit 2
+Accept-test: R9 tests/replay-run.test.sh::replay/R9: each trial stages the review worker contract, the case's diff and the PR body, then the verifier contract with that trial's kit findings
+Accept-test: R11 tests/replay-run.test.sh::replay/R11: the run posts nothing to the forge and hands no forge credential to a reviewer or verifier
+Accept-test: R12 tests/replay-run.test.sh::replay/R12: --dry-run prints the cases, trials and spawns it would make, and spawns nothing
+Accept-test: R13 tests/replay-run.test.sh::replay/R13: three spawns failing with the same signature in a row stop the run, which prints the signature
 Tier: implementer
 Confidence: high
 Label: ready-for-agent

@@ -11,9 +11,9 @@ priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:51Z}
 tests:
-  commit: "fd540ed5"
+  commit: "1270c3fd9cc0dd2090a261069371967b1db03398"
   by: "agranado"
-  at: 2026-12-11T16:05Z
+  at: 2026-12-11T19:19Z
 ---
 
 # T-108 · install.sh installs the program on a person's yes, checking its checksum
