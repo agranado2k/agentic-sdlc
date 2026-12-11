@@ -3056,4 +3056,72 @@ grep -q '^# LANE_LAND_COMMAND .*--lane' "$KIT/scripts/lane.kit.config.sh" && pas
 sed -n '/^10\. \*\*In THIS repo/,/^## /p' "$KIT/AGENTS.md" | grep -qF 'scripts/lane.kit.config.sh' &&
 	pass "process/R80: hard rule 10 sends /pr-iterate's lane step to the kit's twin" || fail "process/R80: hard rule 10 never names scripts/lane.kit.config.sh"
 
+# ---------------------------------------------------------------------------
+banner "R24 the-landing-script-offers-update-after-a-landing"
+# ---------------------------------------------------------------------------
+# Section 27, distribution/R24 (T-109), its banner the acceptance test's name.
+# After the landing script lands a PR, the agentic-sdlc program checks the
+# release feed whatever the day and, on a newer release, offers
+# `agentic-sdlc update`, changing nothing. The built program is put first on
+# PATH; its seams are tests/nudge.test.sh's — AGENTIC_SDLC_FEED a `file://`
+# URL of a local latest-release document, AGENTIC_SDLC_TODAY the clock, and a
+# home of its own in scratch — so no run reaches the network. The root
+# checkout is no checkout here, so no fast-forward (and no post-merge hook)
+# runs: the offer is the landing script's own.
+if L27_BIN=$(t_build_program "$KIT" "$SCRATCH/l27-build.log"); then
+	pass "R24: built the agentic-sdlc program"
+else
+	fail "R24: $L27_BIN"
+	L27_BIN=''
+fi
+L27_PROG="$SCRATCH/l27-bin"
+mkdir -p "$L27_PROG" "$SCRATCH/l27-feed"
+[ -z "$L27_BIN" ] || cp "$L27_BIN" "$L27_PROG/agentic-sdlc"
+L27_FEED_FILE="$SCRATCH/l27-feed/latest.json"
+# l27_feed_at <version> — the feed's latest release is v<version>.
+l27_feed_at() { printf '{"tag_name":"v%s","name":"v%s","assets":[]}\n' "$1" "$1" >"$L27_FEED_FILE"; }
+L27_MINE=$(sed -n 's/^shared-layer:[[:space:]]*\([0-9][0-9.]*[0-9]\)[[:space:]]*$/\1/p' "$KIT/VERSION" | head -1)
+# l27_env <name> <feed URL> — the environment one landing's program reads.
+l27_env() {
+	mkdir -p "$SCRATCH/l27-home-$1/state" "$SCRATCH/l27-home-$1/cache" "$SCRATCH/l27-home-$1/config"
+	L27_ENV="PATH=$L27_PROG:$PATH HOME=$SCRATCH/l27-home-$1 XDG_STATE_HOME=$SCRATCH/l27-home-$1/state XDG_CACHE_HOME=$SCRATCH/l27-home-$1/cache XDG_CONFIG_HOME=$SCRATCH/l27-home-$1/config AGENTIC_SDLC_FEED=$2 AGENTIC_SDLC_TODAY=2026-08-03"
+}
+iterated 9601 9602 9603 9604
+
+l27_feed_at 999.0.0
+l27_env newer "file://$L27_FEED_FILE"
+# The day's check is spent before the landing: the offer must not wait for
+# tomorrow.
+# shellcheck disable=SC2086 # L27_ENV is one assignment per word on purpose
+[ -z "$L27_BIN" ] || env $L27_ENV agentic-sdlc version </dev/null >/dev/null 2>&1
+# shellcheck disable=SC2086
+landed_with_root "$SCRATCH/no-root" 9601 $L27_ENV
+expect_status 0 "R24: the landing exits 0"
+[ "$(merges)" = 1 ] && pass "R24: the PR was merged" || fail "R24: the forge was asked to merge $(merges) time(s)"
+expect_said 'agentic-sdlc update' "R24: after the landing, the same day, the program offers 'agentic-sdlc update'"
+expect_said '999.0.0' "R24: the offer names the newer release, 999.0.0"
+[ "$(grep -c '^ARGV: ' "$STUB_LOG" | tr -d ' ')" -gt 0 ] && ! grep -q '^ARGV: git \(push\|tag\)' "$STUB_LOG" &&
+	pass "R24: the offer changed nothing — no tag and no push beyond the landing's own" ||
+	fail "R24: a tag or push was made on a landing that releases nothing: $(grep '^ARGV: git' "$STUB_LOG" | tr '\n' ' ')"
+
+l27_feed_at "$L27_MINE"
+l27_env current "file://$L27_FEED_FILE"
+# shellcheck disable=SC2086
+landed_with_root "$SCRATCH/no-root" 9602 $L27_ENV
+expect_status 0 "R24: a landing with no newer release exits 0"
+expect_unsaid 'agentic-sdlc update' "R24: a landing with no newer release offers nothing"
+
+l27_env offline "file://$SCRATCH/l27-feed/not-there.json"
+# shellcheck disable=SC2086
+landed_with_root "$SCRATCH/no-root" 9603 $L27_ENV
+expect_status 0 "R24: a landing with the feed unreachable exits 0"
+expect_unsaid 'agentic-sdlc update' "R24: a landing with the feed unreachable offers nothing"
+
+l27_feed_at 999.0.0
+l27_env refused "file://$L27_FEED_FILE"
+# shellcheck disable=SC2086
+landed_with_root "$SCRATCH/no-root" 9604 STUB_CHECKS_RC=1 $L27_ENV
+expect_status 2 "R24: a PR that is not green is refused"
+expect_unsaid 'agentic-sdlc update' "R24: a refused landing merged nothing, and offers nothing"
+
 t_done "land one PR by hand"

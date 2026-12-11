@@ -1152,6 +1152,8 @@ sh tests/factory-no-mirror.test.sh                      # no factory ticket crea
 sh tests/shell-parse.test.sh                            # every tracked shell file parses under bash 3.2 (macOS's /bin/sh) and dash
 sh tests/program.test.sh                                # the agentic-sdlc program prints VERSION's version and bootstraps the same project as sh bootstrap.sh
 sh tests/program-compare.test.sh                        # the program suite's comparator fails on each difference it names, and a consumer's .gitignore names no target
+sh tests/nudge.test.sh                                  # the agentic-sdlc program nudges once a day and after each merge on a newer release, warns on a newer shared layer, and is silent offline
+sh tests/nudge-off.test.sh                              # the release nudge is off in every suite (AGENTIC_SDLC_FEED=off), and its default feed fetches release metadata only
 sh tests/release.test.sh                                # a version tag's release workflow builds four platforms with SHA256SUMS, and cargo install at a tag carries that tag
 sh tests/release-runtime.test.sh                        # the built program, copied alone and run with no PATH, reports its version: no toolchain, no runtime
 sh tests/install.test.sh                                # install.sh asks before it downloads, checks SHA256SUMS, installs and bootstraps, against a fake local release

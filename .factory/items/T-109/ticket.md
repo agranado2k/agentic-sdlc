@@ -3,13 +3,17 @@ id: T-109
 type: ticket
 title: The program nudges once a day, and after each merge, when a newer release exists
 parent: PRD-17
-stage: ready
+stage: review
 created: 2026-12-05
 updated: 2026-12-11
 deps: [T-106]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:51Z}
+  - {stage: build, at: 2026-12-06T19:31Z}
+  - {stage: review, at: 2026-12-06T20:42Z}
+links:
+  pr: "#1064"
 tests:
   commit: "58a87320cc8d9e3f7f3ffc8bd615b90357ac8ed0"
   by: "agranado"

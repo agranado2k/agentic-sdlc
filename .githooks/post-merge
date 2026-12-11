@@ -1,0 +1,19 @@
+#!/bin/sh
+# .githooks/post-merge — after a merge lands on the default branch, offer the
+# newer agentic-sdlc release, if there is one (distribution/R24).
+#
+# Git runs this after every `git merge` and `git pull` that completes. On the
+# default branch — the one origin/HEAD names, else init.defaultBranch, else
+# main — it asks the agentic-sdlc program to check the release feed whatever
+# the day; the program prints one line naming the newer release and
+# `agentic-sdlc update`, or nothing. It changes nothing: no file, no ref, and
+# never the merge's own exit status. With the program not installed it does
+# nothing at all. AGENTIC_SDLC_FEED=off turns the check off.
+
+command -v agentic-sdlc >/dev/null 2>&1 || exit 0
+branch=$(git symbolic-ref -q --short HEAD 2>/dev/null) || exit 0
+default=$(git symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null) && default=${default#origin/} ||
+	default=$(git config init.defaultBranch 2>/dev/null) || default=main
+[ "$branch" = "$default" ] || exit 0
+agentic-sdlc after-merge </dev/null >&2 || :
+exit 0
