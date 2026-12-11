@@ -577,21 +577,23 @@ Grouped by the seam each term belongs to. Entry shape:
   - _Avoid_: "benchmark", "eval" (it measures one review chain on one
     repository's own history).
 - **Defect case** — a merged PR whose lines one later `fix` or `revert`
-  landing removed or rewrote, inside the **fix window**, with nothing from
-  another PR among them: a review that should have caught a real defect.
-  Its reviewed commit is its merge's second parent, its base the first.
-  A repairing landing whose lines blame to more than one PR makes none and
-  is printed on a `set-aside:` line.
+  landing removed or rewrote, inside the **fix window**: a review that
+  should have caught a real defect. Its reviewed commit is its merge's
+  second parent, its base the first. A repairing landing whose lines blame
+  to more than one PR makes a defect case of each, its **answer key** naming
+  them all on a `key-also:` line.
 - **Control case** — a merged PR landed longer ago than the **fix window**
   whose lines no later `fix` or `revert` landing touched, at any distance:
   the replay's measure of false alarms.
 - **Answer key** — a **defect case**'s record of what the review should have
   found: the repairing PR's number and subject (`key-fix:`) and each run of
   the lines it repaired (`key: <path> <start>[-<end>]`), numbered as the
-  commit that wrote them has them.
-- **Fixed test set** — the newest third of the replay's cases by merge date,
-  frozen the first time `cases` runs; later cases join the tuning set, and
-  only `--refreeze` moves it. Nothing is tuned on it.
+  commit that wrote them has them, and — when the repairing landing's lines
+  blame to several PRs — every one of them (`key-also:`).
+- **Fixed test set** — the newest third of the replay's defect cases and the
+  newest third of its control cases, each kind by merge date, frozen the
+  first time `cases` runs; later cases join the tuning set, and only
+  `--refreeze` moves it. Nothing is tuned on it.
   - _Avoid_: "holdout" alone (the tuning set is held out of nothing).
 - **Mistake** — a landed PR with at least one **post-merge outcome**: a later
   `revert` landing removed lines it introduced or reverted it by sha, a

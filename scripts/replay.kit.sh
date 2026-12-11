@@ -18,13 +18,17 @@
 #   against its first parent removed or rewrote; git blame at that parent
 #   names the commit each came from, and the landing that brought that commit
 #   names the PR. A commit no landing brought (a direct push) names none.
-# - A DEFECT CASE is a PR one repairing landing's lines blame to alone, the
-#   two merges' committer dates under the fix window apart (whole days,
-#   rounded down). Its ANSWER KEY is a `key-fix:` line — the repairing PR and
-#   its title — and one `key: <path> <start>[-<end>]` line per run of the
-#   repaired lines, numbered and named as the commit that wrote them has them.
-# - A repairing landing whose lines blame to more than one PR makes no case:
-#   one `set-aside:` line on stdout names it and why.
+# - A DEFECT CASE is a PR one repairing landing's lines blame to, the two
+#   merges' committer dates under the fix window apart (whole days, rounded
+#   down). Its ANSWER KEY is a `key-fix:` line — the repairing PR and its
+#   title — and one `key: <path> <start>[-<end>]` line per run of the
+#   repaired lines that PR wrote, numbered and named as the commit that wrote
+#   them has them.
+# - A repairing landing whose lines blame to more than one PR makes a defect
+#   case of each PR inside the window (T-183, the operator's amendment of
+#   2026-12-06): each one's key-fix group also carries one `key-also:` line,
+#   every PR the repairing landing's lines blame to, in number order. Lines
+#   that blame to no landed PR make no case.
 # - A CONTROL CASE is a PR landed longer ago than the fix window whose lines
 #   no repairing landing, at any distance, touched.
 #
@@ -37,7 +41,8 @@
 # reviewed — the merge's second parent, base — its first, merged — the merge's
 # committer date in UTC, and a defect's key), and `split`, one `<set> <pr>`
 # line per case, `test` or `tuning`. With no split, the newest third of the
-# cases by merge date (rounded up) becomes the FIXED TEST SET and the split is
+# defect cases and the newest third of the control cases, each kind by merge
+# date and each third rounded up, become the FIXED TEST SET and the split is
 # frozen; later runs add new cases to the tuning set, and only `--refreeze`
 # splits again, printing the old and new test set sizes. A file is written
 # only when its content changed, so a second run on an unchanged history
@@ -142,7 +147,7 @@ cmd_cases() {
 	# map: <commit> <pr> for every commit a landing brought, the merge included.
 	# Every git read below goes to a scratch file first and a failure stops the
 	# run before any case file is touched: a lost read would silently move a
-	# PR between defect, control and set-aside.
+	# PR between defect and control.
 	while IFS=$tab read -r _m _p1 _p2 _ct _cd _pr _t; do
 		printf '%s\t%s\n' "$_m" "$_pr"
 		if [ -n "$_p2" ]; then
@@ -176,22 +181,30 @@ cmd_cases() {
 			"$tmp/map" "$tmp/blame" >>"$tmp/hits"
 	done <"$tmp/fixes"
 
-	# Judge each repairing landing: set aside, defect, or touched only.
-	# verdicts: S <fix> <n> <prs> | T <culprit> | D <culprit> <fix>
-	awk -F '\t' -v w="$window" '
+	# Judge each PR a repairing landing's lines blame to: a defect when the
+	# landing came inside the window after it, touched either way.
+	# verdicts: T <culprit> | D <culprit> <fix>
+	# also: <fix> <every PR its lines blame to, in number order>, for a
+	# landing whose lines blame to more than one.
+	awk -F '\t' -v w="$window" -v also="$tmp/also" '
 		FILENAME == ARGV[1] { ct[$6] = $4; next }
 		$2 == "-" { next }
-		!(($1, $2) in seen) { seen[$1, $2] = 1; n[$1]++; prs[$1] = prs[$1] " #" $2; one[$1] = $2 }
+		!(($1, $2) in seen) { seen[$1, $2] = 1; n[$1]++; prs[$1, n[$1]] = $2 }
 		END {
 			for (fx in n) {
-				if (n[fx] > 1) { print "S\t" fx "\t" n[fx] "\t" substr(prs[fx], 2); split(substr(prs[fx], 2), xs, " "); for (i in xs) { sub(/^#/, "", xs[i]); print "T\t" xs[i] }; continue }
-				c = one[fx]; print "T\t" c
-				d = int((ct[fx] - ct[c]) / 86400)
-				if (d >= 0 && d < w) print "D\t" c "\t" fx
+				m = n[fx]
+				for (a = 1; a <= m; a++) for (b = a + 1; b <= m; b++)
+					if (prs[fx, b] + 0 < prs[fx, a] + 0) { t = prs[fx, a]; prs[fx, a] = prs[fx, b]; prs[fx, b] = t }
+				l = ""
+				for (a = 1; a <= m; a++) {
+					c = prs[fx, a]; l = l " " c; print "T\t" c
+					d = int((ct[fx] - ct[c]) / 86400)
+					if (d >= 0 && d < w) print "D\t" c "\t" fx
+				}
+				if (m > 1) print fx "\t" substr(l, 2) > also
 			}
 		}' "$tmp/landings" "$tmp/hits" >"$tmp/verdicts"
-
-	awk -F '\t' '$1 == "S" { print "set-aside: #" $2 " its repaired lines blame to " $3 " PRs (" $4 "), so no one of them owns the defect" }' "$tmp/verdicts" | sort
+	[ -f "$tmp/also" ] || : >"$tmp/also"
 
 	# The answer keys: <culprit> <fix> <path> <range>, one per run of a defect's
 	# repaired lines, numbered as the commit that wrote them numbers them.
@@ -202,13 +215,15 @@ cmd_cases() {
 		END { out() }' >"$tmp/keys"
 
 	# The case files, built in scratch: a defect per D verdict, its key-fix
-	# groups in the repairing landings' merge order, and a control per PR
-	# older than the window that no repairing landing touched.
+	# groups in the repairing landings' merge order, each with its key-also:
+	# line when that landing blames several PRs, and a control per PR older
+	# than the window that no repairing landing touched.
 	mkdir -p "$tmp/cases"
 	awk -F '\t' -v now="$now" -v w="$window" -v dir="$tmp/cases" '
 		function head(p, k,   f) { split(L[p], f, "\t"); return "kind: " k "\npr: " p "\nreviewed: " f[3] "\nbase: " f[2] "\nmerged: " f[5] "\n" }
 		FILENAME == ARGV[1] { L[$6] = $0; ct[$6] = $4; title[$6] = $7; order[++n] = $6; next }
 		FILENAME == ARGV[2] { if ($1 == "T") touched[$2] = 1; if ($1 == "D") defect[$2] = 1; next }
+		FILENAME == ARGV[3] { also[$1] = "key-also: " $2 "\n"; next }
 		{ key[$1, $2] = key[$1, $2] "key: " $3 " " $4 "\n"; if (!(($1, $2) in seen)) { seen[$1, $2] = 1; fixes[$1] = fixes[$1] " " $2 } }
 		END {
 			for (i = 1; i <= n; i++) {
@@ -218,13 +233,13 @@ cmd_cases() {
 					m = split(substr(fixes[p], 2), fl, " ")
 					for (a = 1; a <= m; a++) for (b = a + 1; b <= m; b++)
 						if (ct[fl[b]] < ct[fl[a]] || (ct[fl[b]] == ct[fl[a]] && fl[b] + 0 < fl[a] + 0)) { t = fl[a]; fl[a] = fl[b]; fl[b] = t }
-					for (a = 1; a <= m; a++) s = s "key-fix: " fl[a] " " title[fl[a]] "\n" key[p, fl[a]]
+					for (a = 1; a <= m; a++) s = s "key-fix: " fl[a] " " title[fl[a]] "\n" also[fl[a]] key[p, fl[a]]
 					printf "%s", s > file; close(file)
 				} else if (!(p in touched) && now - ct[p] >= w * 86400) {
 					printf "%s", head(p, "control") > file; close(file)
 				}
 			}
-		}' "$tmp/landings" "$tmp/verdicts" "$tmp/keys"
+		}' "$tmp/landings" "$tmp/verdicts" "$tmp/also" "$tmp/keys"
 
 	# Write what changed, remove a case history no longer makes.
 	# A write or removal that fails is counted, never read as "unchanged".
@@ -245,8 +260,11 @@ cmd_cases() {
 	total=$(grep -c . "$tmp/order")
 
 	# The split: frozen once, appended to after, re-split only on --refreeze.
+	# Each kind is split on its own: the newest third of its cases, rounded up.
 	if [ "$total" -gt 0 ] && { [ ! -f "$out/split" ] || [ "$refreeze" = yes ]; }; then
-		awk -F '\t' -v n="$total" '{ print (NR > n - int((n + 2) / 3) ? "test" : "tuning") " " $1 }' "$tmp/order" >"$tmp/split"
+		awk -F '\t' '
+			NR == FNR { n[$2]++; next }
+			{ r[$2]++; print (r[$2] > n[$2] - int((n[$2] + 2) / 3) ? "test" : "tuning") " " $1 }' "$tmp/order" "$tmp/order" >"$tmp/split"
 		if [ -f "$out/split" ]; then
 			echo "refrozen: test set $(grep -c '^test ' "$out/split") -> $(grep -c '^test ' "$tmp/split")"
 		fi
