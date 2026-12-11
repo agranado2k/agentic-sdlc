@@ -410,6 +410,16 @@ jobs:
       # NO NETWORK: one fixture repository of merge commits, built locally.
       - name: Replay command-line suite
         run: sh tests/replay-cli.test.sh
+  replay-run:
+    name: The review replay runs the review and the verifier on each case, posting nothing
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      # NO NETWORK, NO MODEL: stub reviewer and verifier through the tier
+      # policy's harness templates, a stub forge that records any call.
+      - name: Replay run suite
+        run: sh tests/replay-run.test.sh
   fixture-builders:
     name: The harness's fixture builders
     runs-on: ubuntu-latest

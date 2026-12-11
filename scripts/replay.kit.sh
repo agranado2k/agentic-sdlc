@@ -4,6 +4,7 @@
 # never shipped: bootstrap.sh's KIT_ONLY list deletes it with its suite.
 #
 #   sh scripts/replay.kit.sh cases [--refreeze]
+#   sh scripts/replay.kit.sh run [--trials <1..5>] [--set test|tuning] [--dry-run]
 #
 # `cases` (T-100) builds the replay's cases from git history, run from any
 # checkout of the repository:
@@ -51,6 +52,49 @@
 # Exit 0 done, 2 a caller error, a history git could not read (no case file
 # touched) or a file under `.replay/` that could not be written.
 #
+# `run` (T-102) reviews each case of a set — `--set test`, the default, or
+# `tuning`, the cases the judge's labels are drawn from — `--trials` times,
+# 1 by default and from 1 to 5 (anything else is exit 2, before any spawn):
+#
+# - Each case is checked out, detached at its reviewed commit, in a throwaway
+#   worktree under scratch, removed when the case's trials end — or when the
+#   run stops, whichever way.
+# - Each trial stages the review worker contract
+#   (.agents/prompts/review-worker.md) the way the skill dispatcher stages a
+#   handed-back review: the case's `git diff <base>...<reviewed>` as a file,
+#   the PR's merge message less its first line (its title and body) as the
+#   spec, the commit named as REVIEWED. It spawns the reviewer the kit's tier
+#   resolver names, then stages the verifier contract — the dispatcher's own
+#   verifier role, read from scripts/skill-dispatch.kit.sh, before the same
+#   worker contract — with that trial's kit findings, the reviewer's report's
+#   findings in the dispatcher's `findings` shape, and no pins, and spawns
+#   the verifier the kit wrapper's cross-provider walk names.
+# - A spawn goes through scripts/agent-dispatch.sh on a copy of the tier
+#   policy that maps the resolved model and, for the session's own agent
+#   harness (Claude Code), adds the replay's own template asking for its JSON
+#   envelope (T-101). The forge's token variables are unset and GH_CONFIG_DIR
+#   points at an empty directory, so no forge credential reaches a worker;
+#   TRACE_DIR is empty for the spawn, so the dispatcher records nothing.
+# - Each trial is stored under `.replay/runs/<run>/pr-<N>/trial-<k>/`, <run>
+#   an id `trace.sh id` mints, per
+#   role: `<role>.envelope` (what the agent harness printed), `<role>.report`
+#   (the report: the envelope's `result` for a JSON envelope, the envelope
+#   itself otherwise), `<role>.usage` (T-101's shape: one `<model> <tok_in>
+#   <tok_out> <tok_cache_w> <tok_cache_r>` line per model, or `missing
+#   <reason>`) and `<role>.check` (`valid`, or why not: the broker's
+#   `--validate`, which posts nothing). A failed spawn leaves
+#   `<role>.failed`, its failure signature; the verifier does not run on a
+#   trial whose reviewer failed or returned an invalid report.
+# - A spawn failing with the same failure signature (scripts/failure-signature.sh)
+#   three times in a row stops the run, exit 1, the signature printed; a
+#   spawn that succeeds starts the count again.
+# - A reviewer or verifier whose agent harness has no confined replay
+#   template — the session's own Claude Code has the replay's restricted one;
+#   any other needs AGENT_HARNESS_<TOKEN>_REPLAY_CONFINED='yes' in the tier
+#   policy — is refused before any spawn, exit 2, `--dry-run` too.
+# - `--dry-run` resolves both models and prints the cases, trials and spawns
+#   the run would make, and spawns, stages and stores nothing.
+#
 # The replay records no trace event: its own files are its record (PRD-16 §7).
 
 set -u
@@ -59,6 +103,7 @@ KIT=$(cd "$(dirname "$0")/.." && pwd)
 
 usage() {
 	echo "usage: sh scripts/replay.kit.sh cases [--refreeze]" >&2
+	echo "       sh scripts/replay.kit.sh run [--trials <1..5>] [--set test|tuning] [--dry-run]" >&2
 	exit 2
 }
 die() {
@@ -288,10 +333,376 @@ cmd_cases() {
 	[ "$failed" -eq 0 ] || die "cases: $failed file(s) under $out could not be written"
 }
 
+# --- run (T-102) -------------------------------------------------------------
+
+# The replay's own template for the session's own agent harness (T-101): the
+# CLI's JSON envelope carries the reply and its token usage. The Claude Code
+# adapter's restricted path (its README): --tools leaves only the read tools,
+# --restricted confines them to the working directory — the case's worktree —
+# and the --add-dir the policy copy appends, the case's staged files, and
+# ignores the reviewed commit's project settings; --strict-mcp-config admits
+# no tool server. So no read reaches a credential under HOME or an answer key
+# under the root's .replay/ (R11); the worker writes nothing.
+REPLAY_CLAUDE_CODE_CMD='claude -p --output-format json --restricted --tools Read,Grep,Glob --strict-mcp-config --add-dir {stage} {model_flag} < {prompt_file}'
+REPLAY_CLAUDE_CODE_MODEL_FLAG='--model {model}'
+
+# spawn_env_keeps <name> — exit 0 for a variable a worker may inherit: what
+# the agent CLI runs on (its PATH, HOME, locale, terminal, temporary and XDG
+# directories, proxy and CA settings) and authenticates to its model with
+# (ANTHROPIC_*, CLAUDE_*, OPENAI_*, CODEX_HOME, GEMINI_*), and the agent
+# dispatcher's own depth and budget. Everything else — a forge token, an SSH
+# agent, an askpass helper, a cloud credential — never reaches a worker.
+spawn_env_keeps() {
+	case $1 in
+	PATH | HOME | TMPDIR | LANG | LANGUAGE | TERM | USER | LOGNAME | SHELL | TZ) return 0 ;;
+	LC_* | XDG_CONFIG_HOME | XDG_DATA_HOME | XDG_CACHE_HOME | XDG_STATE_HOME) return 0 ;;
+	HTTPS_PROXY | HTTP_PROXY | NO_PROXY | https_proxy | http_proxy | no_proxy) return 0 ;;
+	SSL_CERT_FILE | SSL_CERT_DIR | NODE_EXTRA_CA_CERTS) return 0 ;;
+	ANTHROPIC_* | CLAUDE_* | OPENAI_* | CODEX_HOME | GEMINI_*) return 0 ;;
+	AGENT_DISPATCH_DEPTH | AGENT_DISPATCH_BUDGET_*) return 0 ;;
+	esac
+	return 1
+}
+
+# resolve <form> [domain] — the kit wrapper's answer for the reviewer tier,
+# quiet, from the kit's root.
+resolve() { (cd "$KIT" && AGENTS_TIER_QUIET=1 sh scripts/agents.kit.sh "$1" reviewer ${2:+"$2"} 2>/dev/null); }
+
+# confined <role> <agent harness token> — refuse, exit 2, an agent harness
+# with no confined replay template (R11, failing closed): the session's own
+# Claude Code is confined by the replay's restricted template above, and any
+# other agent harness only by the tier policy declaring its own template
+# confined to the case's worktree and staged files with
+# AGENT_HARNESS_<TOKEN>_REPLAY_CONFINED='yes'. Read before any spawn.
+confined() {
+	[ "$2" = claude-code ] && return 0
+	_c_key="AGENT_HARNESS_$(printf '%s' "$2" | tr 'a-z-' 'A-Z_')_REPLAY_CONFINED"
+	_c_val=$(sh -c '. "$1" >/dev/null 2>&1; eval "printf %s \"\${$2:-}\""' _ "$policy" "$_c_key")
+	[ "$_c_val" = yes ] ||
+		die "run: the $1 agent harness '$2' has no confined replay template — declare $_c_key='yes' in $policy only for a template confined to the case's worktree and staged files"
+}
+
+# spawn_policy <value> <dest> <stage> — the tier policy with the reviewer
+# tier mapped to <value> alone and, for the session's own agent harness, the
+# replay's template declared as the copy's one agent harness, its --add-dir
+# the case's <stage>: the copy serves one case's spawns, so it never reads the
+# policy's own list (the resolver alone does).
+spawn_policy() {
+	case $3 in /*) ;; *) die "run: the staging directory '$3' is not absolute" ;; esac
+	case $3 in *[!A-Za-z0-9_./-]*) die "run: the staging directory '$3' holds a character a command template cannot carry — point TMPDIR elsewhere" ;; esac
+	{
+		cat "$policy"
+		printf '\nAGENT_TIER_REVIEWER=%s\nAGENT_TIER_REVIEWER_FALLBACK=\n' "'$1'"
+		case $1 in claude-code:*)
+			printf "AGENT_HARNESSES='claude-code'\n"
+			printf "AGENT_HARNESS_CLAUDE_CODE_CMD='%s'\n" "$(printf '%s\n' "$REPLAY_CLAUDE_CODE_CMD" | sed "s#{stage}#$3#")"
+			printf "AGENT_HARNESS_CLAUDE_CODE_MODEL_FLAG='%s'\n" "$REPLAY_CLAUDE_CODE_MODEL_FLAG"
+			;;
+		esac
+	} >"$2"
+}
+
+# render <contract> <lead> <spec note> — the dispatcher's staged prompt: the
+# lead naming the commit and the staged diff, then the contract, its editor
+# header stripped and its markers filled in one pass. Reads $sha, $base,
+# $stage and $case_spec.
+render() {
+	printf '%s The commit to review is %s — `git rev-parse %s` when this review was staged — and `git diff %s...%s` is staged at %s.%s Wherever the text below tells you to run either command, read those instead, and report that sha as REVIEWED.\n\n' \
+		"$2" "$sha" "$sha" "$base" "$sha" "$stage/diff" "$3"
+	R_BRANCH=$sha R_BASE=$base R_SPEC=$(cat "$case_spec") awk '
+		BEGIN { n = split("BRANCH BASE SPEC", k, " "); for (i = 1; i <= n; i++) v["%%" k[i] "%%"] = ENVIRON["R_" k[i]] }
+		NR == 1 && $0 == "<!--" { hdr = 1; next }
+		hdr { if ($0 == "-->") { hdr = 0; lead = 1 }; next }
+		lead && $0 == "" { next }
+		{
+			lead = 0; line = $0; out = ""
+			while (match(line, /%%(BRANCH|BASE|SPEC)%%/)) {
+				out = out substr(line, 1, RSTART - 1) v[substr(line, RSTART, RLENGTH)]
+				line = substr(line, RSTART + RLENGTH)
+			}
+			print out line
+		}' "$1"
+}
+
+# envelope_split <role> — from <role>.envelope, write <role>.report and
+# <role>.usage in the trial directory $td.
+envelope_split() {
+	_e="$td/$1.envelope"
+	if [ ! -s "$_e" ]; then
+		: >"$td/$1.report"
+		echo 'missing no-envelope' >"$td/$1.usage"
+		return 0
+	fi
+	case $(sed -n '/[^[:space:]]/{s/^[[:space:]]*//p;q;}' "$_e") in
+	'{'*)
+		if ! command -v node >/dev/null 2>&1; then
+			cp "$_e" "$td/$1.report"
+			echo 'missing no-parser' >"$td/$1.usage"
+			return 0
+		fi
+		node -e '
+			const fs = require("fs");
+			const [, env, report, usage] = process.argv;
+			const nl = String.fromCharCode(10);
+			let o = null;
+			try { o = JSON.parse(fs.readFileSync(env, "utf8")); } catch (e) { o = null; }
+			const r = o && typeof o.result === "string" ? o.result : null;
+			fs.writeFileSync(report, r === null ? fs.readFileSync(env) : (r.endsWith(nl) ? r : r + nl));
+			const mu = o && o.modelUsage;
+			if (!mu || typeof mu !== "object" || !Object.keys(mu).length) { fs.writeFileSync(usage, "missing no-usage" + nl); process.exit(0); }
+			const count = (x) => Number.isInteger(x) && x >= 0;
+			const lines = [];
+			for (const [key, u] of Object.entries(mu)) {
+				const model = key.replace(/\[[^\]]*\]$/, "");
+				const t = [u && u.inputTokens, u && u.outputTokens, u && u.cacheCreationInputTokens, u && u.cacheReadInputTokens];
+				if (!model || /[\s"'"'"'\\]/.test(model) || !t.every(count)) { fs.writeFileSync(usage, "missing shape" + nl); process.exit(0); }
+				lines.push([model, ...t].join(" "));
+			}
+			fs.writeFileSync(usage, lines.join(nl) + nl);
+		' "$_e" "$td/$1.report" "$td/$1.usage" 2>/dev/null || {
+			cp "$_e" "$td/$1.report"
+			echo 'missing shape' >"$td/$1.usage"
+		}
+		;;
+	*)
+		cp "$_e" "$td/$1.report"
+		echo 'missing no-usage' >"$td/$1.usage"
+		;;
+	esac
+}
+
+# spawn <role> <policy copy> <prompt> — run one worker from the case's
+# worktree, its envelope into $td. Returns its exit status; on a failure the
+# signature is in $td/<role>.failed and the streak is counted, stopping the
+# run on the third identical one in a row.
+spawn() {
+	_s_rc=0
+	(
+		# The worker's environment is built from an allow-list, never by
+		# unsetting the names a denylist knows (R11): only what the agent CLI
+		# runs on and authenticates to its model with reaches it — no forge
+		# token, SSH agent, askpass helper or cloud credential, by any name.
+		_s_policy=$2 _s_prompt=$3
+		set --
+		for _n in $(env | sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' | sort -u); do
+			spawn_env_keeps "$_n" || continue
+			eval "[ \"\${$_n+set}\" = set ]" || continue
+			eval "set -- \"\$@\" \"$_n=\${$_n}\""
+		done
+		cd "$wt" && env -i "$@" GH_CONFIG_DIR="$tmp/no-forge" TRACE_DIR='' AGENTS_CONFIG="$_s_policy" \
+			sh "$KIT/scripts/agent-dispatch.sh" reviewer --prompt-file "$_s_prompt"
+	) >"$td/$1.envelope" 2>"$tmp/spawn.err" || _s_rc=$?
+	if [ "$_s_rc" = 0 ]; then
+		last_sig='' streak=0
+		envelope_split "$1"
+		return 0
+	fi
+	_s_sig=$(sh "$KIT/scripts/failure-signature.sh" sign spawn "$tmp/spawn.err") || _s_sig="spawn	exit $_s_rc"
+	printf '%s\n' "$_s_sig" >"$td/$1.failed"
+	if [ "$_s_sig" = "$last_sig" ]; then streak=$((streak + 1)); else last_sig=$_s_sig streak=1; fi
+	echo "replay: pr-$pr trial $k: the $1 spawn failed (exit $_s_rc): $_s_sig" >&2
+	if [ "$streak" -ge 3 ]; then
+		echo "x replay: run stopped — three spawns in a row failed with the same signature: $_s_sig" >&2
+		echo "stopped: $_s_sig" >"$rundir/stopped"
+		exit 1
+	fi
+	return "$_s_rc"
+}
+
+# check <role> [broker args…] — the broker's validation of <role>.report,
+# posting nothing; `valid` or the reasons into <role>.check.
+check() {
+	_c_role=$1
+	shift
+	if (cd "$wt" && sh "$KIT/scripts/forge-broker.kit.sh" "$pr" "$td/$_c_role.report" --validate --commit "$sha" "$@") >/dev/null 2>"$tmp/check.err"; then
+		echo valid >"$td/$_c_role.check"
+	else
+		sed 's/^forge-broker: *//' "$tmp/check.err" >"$td/$_c_role.check"
+		return 1
+	fi
+}
+
+# findings_of <report> — its findings in the dispatcher's staged shape:
+# `<id>\t<severity>\t<path:line>\t<text>`, the severity lowercase as the
+# trace records it.
+findings_of() {
+	LC_ALL=C awk '
+		/^##[ \t]+Axis[ \t]*2/ { exit }
+		/^#### (CRITICAL|HIGH|MEDIUM|LOW)[ \t]*$/ { sev = tolower($2); next }
+		sev != "" && /^([-*][ \t]+)?\*\*[CHML]-[0-9]+\*\*/ {
+			line = $0; sub(/^[-*][ \t]+/, "", line)
+			id = line; sub(/^\*\*/, "", id); sub(/\*\*.*$/, "", id)
+			rest = line; sub(/^\*\*[^*]*\*\*[ \t]*/, "", rest)
+			where = "-"
+			if (match(rest, /^`[^`]+`/)) { where = substr(rest, 2, RLENGTH - 2); rest = substr(rest, RLENGTH + 1) }
+			k = index(rest, " — "); text = k ? substr(rest, k + length(" — ")) : rest
+			gsub(/\t/, " ", text); sub(/^[ ]+/, "", text)
+			print id "\t" sev "\t" where "\t" (text == "" ? "-" : text)
+		}' "$1"
+}
+
+# cleanup_worktree — remove the case's worktree, if one stands.
+cleanup_worktree() {
+	[ -n "${wt:-}" ] || return 0
+	git -C "$top" worktree remove --force "$wt" >/dev/null 2>&1 || rm -rf "$wt"
+	git -C "$top" worktree prune >/dev/null 2>&1
+	wt=''
+}
+
+cmd_run() {
+	trials=1 set=test dry=no
+	while [ $# -gt 0 ]; do
+		case $1 in
+		--trials)
+			[ $# -ge 2 ] || die "run: --trials needs a number of trials, from 1 to 5"
+			trials=$2
+			shift
+			;;
+		--set)
+			[ $# -ge 2 ] || die "run: --set needs test or tuning"
+			set=$2
+			shift
+			;;
+		--dry-run) dry=yes ;;
+		*) usage ;;
+		esac
+		shift
+	done
+	case $trials in [1-5]) ;; *) die "run: --trials takes a whole number of trials from 1 to 5, got '$trials'" ;; esac
+	case $set in test | tuning) ;; *) die "run: --set takes test or tuning, got '$set'" ;; esac
+	git rev-parse --git-dir >/dev/null 2>&1 || die "run: not inside a git repository — the cases are reviewed from its history"
+	common=$(git rev-parse --path-format=absolute --git-common-dir) || die "run: git named no common directory"
+	top=$(dirname "$common")
+	out="$top/.replay"
+	[ -f "$out/split" ] || die "run: no split under $out — run 'sh scripts/replay.kit.sh cases' first"
+	prs=$(awk -v s="$set" '$1 == s { print $2 }' "$out/split" | sort -n)
+	n=$(printf '%s
+' "$prs" | grep -c .)
+	[ "$n" -gt 0 ] || die "run: the $set set holds no case"
+	for pr in $prs; do
+		[ -f "$out/cases/pr-$pr" ] || die "run: the split names #$pr, but $out/cases/pr-$pr is missing — run 'cases' again"
+	done
+
+	# The models: the reviewer tier as the kit wrapper resolves it, and the
+	# verifier its cross-provider walk names, the diff's author in
+	# AGENT_SESSION_MODEL as for any review.
+	policy="$KIT/$(cd "$KIT" && sh scripts/agents.kit.sh --policy)"
+	r_model=$(resolve --model) r_harness=$(resolve --harness)
+	[ -n "$r_model" ] || die "run: the kit's tier policy names no reviewer model — nothing to replay"
+	r_value="${r_harness:-${AGENT_HARNESS_SELF:-claude-code}}:$r_model"
+	v_rung=$(resolve --rung cross-provider) v_model=$(resolve --model cross-provider) v_harness=$(resolve --harness cross-provider)
+	[ -n "$v_rung" ] && [ -n "$v_model" ] ||
+		die "run: the cross-provider walk names no verifier (set AGENT_SESSION_MODEL to the author the walk crosses from) — nothing to replay"
+	v_on=${v_harness:-${AGENT_HARNESS_SELF:-claude-code}}
+	v_value="$v_on:$v_model"
+	v_provider=$(sh -c '. "$1" >/dev/null 2>&1; eval "printf %s "\${AGENT_KIT_PROVIDER_$2:-}""' _ "$policy" "$(printf '%s' "$v_on" | tr 'a-z-' 'A-Z_')")
+	case $v_provider in '' | [!a-z]* | *[!a-z0-9._-]*) die "run: the verifier '$v_value' has no provider token in $policy" ;; esac
+	confined reviewer "${r_value%%:*}"
+	confined verifier "$v_on"
+
+	total=$((n * trials))
+	echo "run: set $set, $n case(s), $trials trial(s) per case — $total trial(s), $((total * 2)) spawn(s), a reviewer and a verifier each"
+	echo "reviewer: $r_value"
+	echo "verifier: $v_value ($v_rung, provider $v_provider)"
+	if [ "$dry" = yes ]; then
+		echo "cases: $(printf '%s
+' "$prs" | tr '
+' ' ' | sed 's/ $//')"
+		echo "dry run: nothing spawned, staged or stored"
+		return 0
+	fi
+
+	tmp=$(mktemp -d "${TMPDIR:-/tmp}/replay-run.XXXXXX") || die "run: no scratch directory"
+	wt=''
+	trap 'cleanup_worktree; rm -rf "$tmp"' EXIT
+	trap 'exit 130' INT
+	trap 'exit 143' TERM
+	mkdir -p "$tmp/no-forge"
+	# Named by an id the trace mints, writing nothing: the trace owns that
+	# shape (runtime/R15), and the replay records no event of its own.
+	run_id=$(sh "$KIT/scripts/trace.sh" id) && [ -n "$run_id" ] || die "run: the trace minted no id for the run's directory"
+	rundir="$out/runs/$run_id"
+	mkdir -p "$rundir" || die "run: cannot create $rundir"
+	{
+		echo "set: $set"
+		echo "trials: $trials"
+		echo "cases: $(printf '%s
+' "$prs" | tr '
+' ' ' | sed 's/ $//')"
+		echo "reviewer: $r_value"
+		echo "verifier: $v_value"
+		echo "verifier-rung: $v_rung"
+		echo "verifier-provider: $v_provider"
+	} >"$rundir/run"
+	worker="$KIT/.agents/prompts/review-worker.md"
+	[ -f "$worker" ] || die "run: no worker contract at $worker"
+	awk '/<<.VERIFIER_ROLE.$/ { f = 1; next } f && /^VERIFIER_ROLE$/ { exit } f' "$KIT/scripts/skill-dispatch.kit.sh" >"$tmp/role"
+	[ -s "$tmp/role" ] || die "run: the verifier's role could not be read from scripts/skill-dispatch.kit.sh"
+	last_sig='' streak=0
+	ref=$(default_ref)
+
+	for pr in $prs; do
+		sha=$(sed -n 's/^reviewed: //p' "$out/cases/pr-$pr")
+		base=$(sed -n 's/^base: //p' "$out/cases/pr-$pr")
+		merge=$(git -C "$top" rev-list --first-parent --merges --parents "$ref" | awk -v b="$base" -v r="$sha" '$2 == b && $3 == r { print $1; exit }')
+		[ -n "$merge" ] || die "run: no merge of $sha onto $base on $ref for #$pr — run 'cases' again"
+		stage="$tmp/pr-$pr"
+		mkdir -p "$stage"
+		spawn_policy "$r_value" "$tmp/reviewer.policy" "$stage"
+		spawn_policy "$v_value" "$tmp/verifier.policy" "$stage"
+		case_spec="$stage/spec"
+		git -C "$top" log -1 --format=%B "$merge" | sed '1d' | sed '/./,$!d' >"$case_spec"
+		git -C "$top" diff --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ "$base...$sha" >"$stage/diff" ||
+			die "run: git could not diff $base...$sha for #$pr"
+		wt="$tmp/wt-$pr"
+		git -C "$top" worktree add -q --detach "$wt" "$sha" >/dev/null 2>&1 || { wt=''; die "run: could not check out $sha for #$pr in a worktree"; }
+		render "$worker" 'The replay ran git for you, and you hold no network.' '' >"$stage/reviewer.prompt"
+		k=1
+		while [ "$k" -le "$trials" ]; do
+			td="$rundir/pr-$pr/trial-$k"
+			mkdir -p "$td"
+			if spawn reviewer "$tmp/reviewer.policy" "$stage/reviewer.prompt" &&
+				check reviewer; then
+				vstage="$stage/verify-$k"
+				mkdir -p "$vstage/pin"
+				: >"$vstage/pins"
+				findings_of "$td/reviewer.report" >"$vstage/findings"
+				cp "$stage/diff" "$vstage/diff"
+				cp "$case_spec" "$vstage/spec"
+				{
+					cat "$tmp/role"
+					printf '%s
+
+' "The pins file is $vstage/pins, its spec lines and pinned tests under $vstage/pin/ as <n>.spec and <n>.test, <n> its line number. The findings file is $vstage/findings. An empty file means there is nothing of that kind to judge, and no line of that kind to write."
+					printf 'The review worker'"'"'s contract follows.
+
+'
+					awk 'NR == 1 && $0 == "<!--" { h = 1; next } h { if ($0 == "-->") h = 0; next } { print }' "$worker"
+				} >"$vstage/contract"
+				_stage_saved=$stage
+				stage=$vstage
+				render "$vstage/contract" 'The replay ran git for you, and you hold no network.' " The ticket body is staged at $vstage/spec." >"$vstage/prompt"
+				stage=$_stage_saved
+				if spawn verifier "$tmp/verifier.policy" "$vstage/prompt"; then
+					check verifier --verifier --rung "$v_rung" --provider "$v_provider" --staged "$vstage" || :
+				fi
+			fi
+			k=$((k + 1))
+		done
+		cleanup_worktree
+		rm -rf "$stage"
+	done
+	echo "stored: $rundir"
+}
+
 case ${1:-} in
 cases)
 	shift
 	cmd_cases "$@"
+	;;
+run)
+	shift
+	cmd_run "$@"
 	;;
 *) usage ;;
 esac

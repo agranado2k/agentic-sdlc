@@ -179,4 +179,205 @@ else
 		fail "the case file now reads '$(tr '\n' ' ' <"$CASE")'"
 fi
 
+banner "run: a caller error exits 2 and spawns nothing"
+cases run --set bogus
+expect_status 2 "run --set bogus exits 2"
+expect_err_has "--set" "and names --set"
+cases run --bogus
+expect_status 2 "an unknown flag to run exits 2"
+NOSPLIT=$(mktemp -d "$SCRATCH/nosplit.XXXXXX")
+git -C "$NOSPLIT" init -q
+t_exec sh -c 'cd "$1" && shift && sh "$@"' _ "$NOSPLIT" "$REPLAY" run
+expect_status 2 "run where no split was frozen exits 2"
+expect_err_has "run 'sh scripts/replay.kit.sh cases' first" "and sends the operator to cases"
+
+banner "run stores each trial's envelope, report, usage and the broker's check"
+# A kit tree whose tier policy names one stub agent harness for the reviewer
+# and another for the verifier; the stub prints a Claude Code JSON envelope
+# (T-101) — or, with $SCRATCH/bad present, a line that is no report.
+cases cases
+RTREE="$SCRATCH/rkit"
+t_kit_tree "$KIT" "$RTREE"
+printf "\nTRACE_DIR='%s'\n" "$SCRATCH/rtrace" >>"$RTREE/scripts/trace.kit.config.sh"
+RSTUB="$SCRATCH/rstub"
+cat >"$RSTUB" <<EOF
+#!/bin/sh
+cat >/dev/null
+env >"$SCRATCH/env.\$1"
+{ pwd -P; git rev-parse --show-toplevel; git rev-parse --path-format=absolute --git-common-dir; } >"$SCRATCH/where.\$1" 2>&1
+if [ -e "$SCRATCH/bad" ]; then echo 'no report here'; exit 0; fi
+sha=\$(git rev-parse HEAD)
+body="REVIEWED: \$sha\\\\nVERDICT: no findings — stub \$1\\\\n\\\\n## Axis 1 — Standards\\\\n\\\\n#### CRITICAL\\\\n— none found.\\\\n\\\\n#### HIGH\\\\n— none found.\\\\n\\\\n#### MEDIUM\\\\n— none found.\\\\n\\\\n#### LOW\\\\n— none found.\\\\n\\\\n## Axis 2 — Behavior (for a human)\\\\n\\\\n✅ SPECIFIED    the page.\\\\n"
+printf '{"type":"result","result":"%s","modelUsage":{"stub-model-%s[1m]":{"inputTokens":10,"outputTokens":20,"cacheCreationInputTokens":30,"cacheReadInputTokens":40}}}\n' "\$body" "\$1"
+EOF
+chmod +x "$RSTUB"
+cat >"$RTREE/scripts/agents.kit.config.sh" <<CFG
+AGENT_HARNESSES='stub rival'
+AGENT_HARNESS_STUB_CMD='$RSTUB reviewer {model_flag} < {prompt_file}'
+AGENT_HARNESS_STUB_MODEL_FLAG='--model {model}'
+AGENT_HARNESS_RIVAL_CMD='$RSTUB verifier {model_flag} < {prompt_file}'
+AGENT_HARNESS_RIVAL_MODEL_FLAG='--model {model}'
+AGENT_TIER_REVIEWER='stub:model-for-reviewing'
+AGENT_KIT_PROVIDER_STUB='home'
+AGENT_KIT_PROVIDER_RIVAL='away'
+AGENT_KIT_VERIFIER_CANDIDATES='rival:model-for-verifying'
+AGENT_HARNESS_STUB_REPLAY_CONFINED='yes'
+AGENT_HARNESS_RIVAL_REPLAY_CONFINED='yes'
+CFG
+# rrun [args…] — the tree's replay `run`, from the fixture's root.
+rrun() {
+	t_exec env -C "$R" -u AGENT_HARNESS_SELF -u AGENT_UNREACHABLE_MODELS -u TRACE_RUN -u TRACE_PARENT \
+		AGENT_SESSION_MODEL=stub:model-for-building TRACE_CONFIG="$RTREE/scripts/trace.kit.config.sh" \
+		sh "$RTREE/scripts/replay.kit.sh" run "$@"
+}
+if ! command -v node >/dev/null 2>&1; then
+	skip "no node: the envelope's report and usage are read with it"
+else
+	rm -rf "$R/.replay/runs"
+	rrun --trials 1
+	expect_status 0 "run --trials 1 exits 0"
+	_tds=$(find "$R/.replay/runs" -type d -name 'trial-*' | sort)
+	_n=0 _bad=''
+	for _td in $_tds; do
+		_n=$((_n + 1))
+		head -c 1 "$_td/reviewer.envelope" | grep -q '{' || _bad="$_bad $_td:envelope"
+		head -n 1 "$_td/reviewer.report" | grep -q '^REVIEWED: [0-9a-f]\{40\}$' || _bad="$_bad $_td:report"
+		[ "$(cat "$_td/reviewer.usage")" = 'stub-model-reviewer 10 20 30 40' ] || _bad="$_bad $_td:usage($(cat "$_td/reviewer.usage"))"
+		[ "$(cat "$_td/verifier.usage")" = 'stub-model-verifier 10 20 30 40' ] || _bad="$_bad $_td:verifier-usage"
+		[ "$(cat "$_td/reviewer.check")" = valid ] || _bad="$_bad $_td:check($(cat "$_td/reviewer.check"))"
+		[ "$(cat "$_td/verifier.check")" = valid ] || _bad="$_bad $_td:verifier-check($(cat "$_td/verifier.check"))"
+	done
+	[ "$_n" -gt 0 ] && [ -z "$_bad" ] &&
+		pass "each of $_n trial(s) keeps the JSON envelope, the report taken from it, one usage line per model with its window suffix gone, and a valid check" ||
+		fail "the stored trials fall short ($_n trial(s)):${_bad:- none stored}"
+	_rid=$(basename "$(find "$R/.replay/runs" -mindepth 1 -maxdepth 1 -type d | head -n 1)")
+	sh "$KIT/scripts/trace.sh" id --check "$_rid" &&
+		pass "the run's directory is named by an id the trace minted ($_rid), never one spelled here" ||
+		fail "the run's directory '$_rid' is no id of the trace's shape"
+	rm -rf "$R/.replay/runs"
+	touch "$SCRATCH/bad"
+	rrun --trials 1
+	rm -f "$SCRATCH/bad"
+	expect_status 0 "a run whose reviewer returns no report still exits 0"
+	_td=$(find "$R/.replay/runs" -type d -name 'trial-*' | sort | head -n 1)
+	[ -n "$_td" ] && [ "$(cat "$_td/reviewer.check")" != valid ] && grep -q 'REVIEWED' "$_td/reviewer.check" &&
+		pass "the invalid report's check names what the broker's validation refused" ||
+		fail "the invalid report's check reads: $(cat "$_td/reviewer.check" 2>/dev/null)"
+	[ "$(cat "$_td/reviewer.usage" 2>/dev/null)" = 'missing no-usage' ] &&
+		pass "and a plain-text envelope's usage is counted missing, never zero" ||
+		fail "a plain-text envelope's usage reads: $(cat "$_td/reviewer.usage" 2>/dev/null)"
+	[ -z "$(find "$R/.replay/runs" -name 'verifier.*')" ] && pass "and no verifier runs on a trial whose report is invalid" ||
+		fail "a verifier ran on an invalid report: $(find "$R/.replay/runs" -name 'verifier.*' | tr '\n' ' ')"
+fi
+
+banner "run asks the session's own agent harness for its JSON envelope, through the replay's own template"
+# A reviewer mapped with no agent harness runs on the session's own (Claude
+# Code): the replay declares its own template for it in the spawn's policy
+# copy (T-101). A stub `claude` first on PATH records its arguments and
+# answers with an envelope.
+if ! command -v node >/dev/null 2>&1; then
+	skip "no node: the envelope's report and usage are read with it"
+else
+	mkdir -p "$SCRATCH/cbin"
+	cat >"$SCRATCH/cbin/claude" <<EOF
+#!/bin/sh
+printf '%s\n' "\$*" >>"$SCRATCH/claude.args"
+tee -a "$SCRATCH/claude.prompt" | "$RSTUB" claude "\$@"
+EOF
+	chmod +x "$SCRATCH/cbin/claude"
+	sed -i.bak "s/^AGENT_TIER_REVIEWER=.*/AGENT_TIER_REVIEWER='model-x'/" "$RTREE/scripts/agents.kit.config.sh"
+	rm -rf "$R/.replay/runs" "$SCRATCH/claude.args" "$SCRATCH/claude.prompt"
+	PATH="$SCRATCH/cbin:$PATH" rrun --trials 1
+	mv "$RTREE/scripts/agents.kit.config.sh.bak" "$RTREE/scripts/agents.kit.config.sh"
+	expect_status 0 "run with a reviewer on the session's own agent harness exits 0"
+	_args=$(head -n 1 "$SCRATCH/claude.args" 2>/dev/null)
+	case " $_args " in
+	*" -p "*"--output-format json"*"--model model-x"*) pass "the reviewer ran as 'claude -p --output-format json … --model model-x'" ;;
+	*) fail "the session's own agent harness was called as '$_args'" ;;
+	esac
+	# Restricted to the case's worktree and its staged files (replay/R11): the
+	# adapter README's restricted path, never an unscoped --allowedTools, so a
+	# worker reads no credential file under HOME, no project settings of the
+	# commit it reviews, and no answer key under the root's .replay/.
+	_staged=$(grep -oE '/[^[:space:]`]+/diff' "$SCRATCH/claude.prompt" 2>/dev/null | head -n 1)
+	_adddir=$(printf '%s\n' "$_args" | sed -n 's/.*--add-dir \([^ ]*\).*/\1/p')
+	case " $_args " in
+	*" --allowedTools"*) fail "the reviewer still runs with an unscoped --allowedTools: '$_args'" ;;
+	*" --restricted "*"--tools Read,Grep,Glob "*"--strict-mcp-config "*) pass "and with --restricted, --tools Read,Grep,Glob and --strict-mcp-config, no --allowedTools" ;;
+	*) fail "the reviewer ran without the restricted path's flags: '$_args'" ;;
+	esac
+	[ -n "$_adddir" ] && [ -n "$_staged" ] && [ "$_adddir/diff" = "$_staged" ] &&
+		pass "and --add-dir names the directory its diff is staged in ($_adddir)" ||
+		fail "--add-dir is '$_adddir', the staged diff '$_staged'"
+	_td=$(find "$R/.replay/runs" -type d -name 'trial-*' | sort | head -n 1)
+	[ -n "$_td" ] && [ "$(cat "$_td/reviewer.usage")" = 'stub-model-claude 10 20 30 40' ] && [ "$(cat "$_td/reviewer.check")" = valid ] &&
+		pass "and its envelope's report and usage were stored, the report valid" ||
+		fail "the stored trial reads usage '$(cat "$_td/reviewer.usage" 2>/dev/null)', check '$(cat "$_td/reviewer.check" 2>/dev/null)'"
+fi
+
+banner "run hands a worker an allow-listed environment, never a credential under any name"
+# The spawn's environment is built from an allow-list, never by unsetting the
+# names a denylist knows: a credential the list never heard of — another
+# forge's token, an SSH agent, a git askpass helper — must not reach a worker,
+# while what the agent CLI needs to run (its PATH, HOME) still does.
+if ! command -v node >/dev/null 2>&1; then
+	skip "no node: the run reads the envelope with it"
+else
+	rm -rf "$R/.replay/runs" "$SCRATCH"/env.*
+	t_exec env -C "$R" -u AGENT_HARNESS_SELF -u AGENT_UNREACHABLE_MODELS -u TRACE_RUN -u TRACE_PARENT \
+		AGENT_SESSION_MODEL=stub:model-for-building TRACE_CONFIG="$RTREE/scripts/trace.kit.config.sh" \
+		GH_TOKEN=planted-gh GITLAB_TOKEN=planted-gitlab SSH_AUTH_SOCK=/planted/agent.sock \
+		GIT_ASKPASS=/planted/askpass NPM_TOKEN=planted-npm AWS_SECRET_ACCESS_KEY=planted-aws \
+		sh "$RTREE/scripts/replay.kit.sh" run --trials 1
+	expect_status 0 "run with credentials planted in its environment exits 0"
+	_envs=$(ls "$SCRATCH"/env.* 2>/dev/null | tr '\n' ' ')
+	_leak=$(grep -lE '^(GH_TOKEN|GITLAB_TOKEN|SSH_AUTH_SOCK|GIT_ASKPASS|NPM_TOKEN|AWS_SECRET_ACCESS_KEY)=' "$SCRATCH"/env.* 2>/dev/null | tr '\n' ' ')
+	_leak="$_leak$(grep -l 'planted' "$SCRATCH"/env.* 2>/dev/null | tr '\n' ' ')"
+	[ -n "$_envs" ] && [ -z "$_leak" ] &&
+		pass "no planted credential reached the reviewer or the verifier" ||
+		fail "a planted credential reached a worker (${_envs:-no worker ran}): $_leak"
+	_home=$(grep -c "^HOME=$HOME\$" "$SCRATCH/env.reviewer" 2>/dev/null)
+	grep -q '^PATH=' "$SCRATCH/env.reviewer" 2>/dev/null && [ "${_home:-0}" -ge 1 ] &&
+		pass "and the worker still has the PATH and HOME its agent CLI runs on" ||
+		fail "the worker's environment lacks PATH or HOME: $(cut -d= -f1 "$SCRATCH/env.reviewer" 2>/dev/null | tr '\n' ' ')"
+	# --restricted confines a worker's reads to its working directory, so that
+	# directory must be the case's own linked worktree — never the root
+	# checkout, whose .replay/ holds every answer key.
+	_rootp=$(cd "$R" && pwd -P)
+	_bad=''
+	for _role in reviewer verifier; do
+		_cwd=$(sed -n 1p "$SCRATCH/where.$_role" 2>/dev/null)
+		_top=$(sed -n 2p "$SCRATCH/where.$_role" 2>/dev/null)
+		_common=$(sed -n 3p "$SCRATCH/where.$_role" 2>/dev/null)
+		[ -n "$_cwd" ] && [ "$_cwd" = "$_top" ] && [ "$_cwd" != "$_rootp" ] && [ "$_common" = "$_rootp/.git" ] ||
+			_bad="$_bad $_role(cwd=$_cwd top=$_top common=$_common)"
+	done
+	[ -z "$_bad" ] && pass "and each worker runs from the case's own linked worktree, never the root checkout" ||
+		fail "a worker ran outside its case's linked worktree:$_bad"
+fi
+
+banner "run refuses, spawning nothing, an agent harness with no confined replay template"
+# Fail closed (replay/R11): a reviewer or verifier whose agent harness is
+# neither the session's own Claude Code — the replay's restricted template —
+# nor declared AGENT_HARNESS_<TOKEN>_REPLAY_CONFINED='yes' in the tier policy
+# is refused before any spawn, --dry-run too: never an unconfined worker.
+for _undeclared in RIVAL STUB; do
+	_role=verifier
+	[ "$_undeclared" = STUB ] && _role=reviewer
+	_tok=$(printf '%s' "$_undeclared" | tr 'A-Z' 'a-z')
+	cp "$RTREE/scripts/agents.kit.config.sh" "$SCRATCH/policy.keep"
+	sed -i.bak "/^AGENT_HARNESS_${_undeclared}_REPLAY_CONFINED=/d" "$RTREE/scripts/agents.kit.config.sh"
+	rm -rf "$R/.replay/runs" "$SCRATCH"/env.*
+	rrun --trials 1
+	expect_status 2 "a $_role on the undeclared agent harness '$_tok' exits 2"
+	expect_err_has "the $_role agent harness '$_tok' has no confined replay template" "and names the agent harness and what it lacks"
+	[ ! -d "$R/.replay/runs" ] && [ -z "$(ls "$SCRATCH"/env.* 2>/dev/null)" ] &&
+		pass "and spawns, stages and stores nothing" ||
+		fail "a refused run still left: $(ls "$R/.replay/runs" "$SCRATCH"/env.* 2>/dev/null | tr '\n' ' ')"
+	rrun --trials 1 --dry-run
+	expect_status 2 "and --dry-run refuses it too, exit 2"
+	cp "$SCRATCH/policy.keep" "$RTREE/scripts/agents.kit.config.sh"
+	rm -f "$RTREE/scripts/agents.kit.config.sh.bak"
+done
+
 t_done "replay-cli"

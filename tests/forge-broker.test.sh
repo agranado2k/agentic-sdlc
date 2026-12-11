@@ -2135,6 +2135,39 @@ export STUB_PR
 v_judged "$SCRATCH/v-judged-tab.md" "$H1_OK" "$(printf 'finding: M-2 — disputed — src/app.sh:5 — col1\tcol2')"
 broker 61 "$SCRATCH/v-judged-tab.md" --verifier --rung cross-provider --provider openai --staged "$V_FIND"
 expect_status 0 "runtime/R220: a span holding a tab, copied exactly from its line, is found there"
+
+# ---------------------------------------------------------------------------
+banner "V6. --validate checks a report as the broker would and asks the forge nothing (replay/R9, R11)"
+# ---------------------------------------------------------------------------
+# The review replay holds each trial's reports to the broker's validation
+# without posting: steps 2 and 2b alone, no policy read, no forge call, no
+# trace event. The recording forge stub stays first on PATH as a tripwire —
+# never a real forge CLI behind it — and its log is emptied once, here, so
+# every --validate call below is counted, and one call to the forge fails.
+v_calls() { if [ -s "$STUB_LOG" ]; then grep -c . "$STUB_LOG"; else echo 0; fi; }
+: >"$STUB_LOG"
+broker_nogh() {
+	t_exec env BROKER_CONFIG="$SCRATCH/no-such-policy" sh "$BROKER" "$@"
+}
+v_judged "$SCRATCH/v-validate-good.md" "$H1_OK" "$M2_OK"
+broker_nogh 62 "$SCRATCH/v-validate-good.md" --validate --verifier --rung cross-provider --provider openai --staged "$V_FIND"
+expect_status 0 "a valid verifier report passes --validate, with no policy file"
+[ "$(v_calls)" = 0 ] && pass "…and the forge is asked nothing" || fail "--validate called the forge: $(cat "$STUB_LOG")"
+v_none 62 "…and nothing is recorded"
+broker_nogh 62 "$SCRATCH/v-judged-offline.md" --validate --verifier --rung cross-provider --provider openai --staged "$V_FIND"
+expect_status 65 "a verifier report whose span is not on its cited line fails --validate, exit 65"
+expect_err_has "span not found" "…naming why"
+sed "s/^REVIEWED: .*/REVIEWED: $VSHA/" "$GOOD" >"$SCRATCH/v-validate-review.md"
+broker_nogh 62 "$SCRATCH/v-validate-review.md" --validate --commit "$VSHA"
+expect_status 0 "a valid review report passes --validate"
+sed '/^#### LOW/,/^## Axis 2/d' "$SCRATCH/v-validate-review.md" >"$SCRATCH/v-validate-broken.md"
+broker_nogh 62 "$SCRATCH/v-validate-broken.md" --validate
+expect_status 65 "a review report missing a heading fails --validate, exit 65"
+broker_nogh 62 "$SCRATCH/v-validate-review.md" --validate --commit "$OTHER_SHA"
+expect_status 65 "a REVIEWED that contradicts --commit fails --validate, exit 65"
+[ "$(v_calls)" = 0 ] && pass "…and none of them asked the forge anything" || fail "--validate called the forge: $(cat "$STUB_LOG")"
+broker_nogh 62 "$SCRATCH/v-validate-review.md" --validate --dry-run
+expect_status 2 "--validate with --dry-run is a usage error: one posts nothing, the other reads the forge"
 cd "$KIT" || exit 1
 STUB_HEAD=$HEAD_SHA
 STUB_PR=12

@@ -11,6 +11,16 @@ numbers; each requirement joins this file with the ticket that delivers it.
 R4 and R5 were amended in place by T-183 under the operator's decision of
 2026-12-06 (D-05's decisions): a fix whose lines blame to several PRs makes a
 defect case of each, and defects and controls are split separately.
+T-102 added R8 to R13, the `run` step; R8 carries the operator's `--set tuning`
+widening of 2026-12-04.
+A known residual of R8: a linked worktree's history reaches the case's fix
+commit, so a worker holding a shell could read the answer key — the spawns
+hold no shell: on Claude Code the replay's template takes the adapter's
+restricted path, its read tools confined to the case's worktree and staged
+files, and the worker's environment is an allow-list that carries no forge,
+SSH or cloud credential (R11). Any other agent harness is refused before a
+spawn unless the tier policy declares its template confined
+(`AGENT_HARNESS_<TOKEN>_REPLAY_CONFINED='yes'`), so no worker runs unconfined.
 Outside this file a requirement is cited as `replay/R<n>`, and the docs gate
 fails one that no suite under `tests/` names. The kit's own: bootstrap strips
 it, so no consumer inherits a spec whose tests it does not have.
@@ -22,4 +32,10 @@ R4. IF a repairing landing's lines blame to more than one PR, THEN the replay SH
 R5. WHEN `cases` runs with no frozen split, or with `--refreeze`, the replay SHALL place the newest third of the defect cases and the newest third of the control cases, each by merge date and rounded up, in the test set and the rest in the tuning set, and SHALL freeze that split. [UC1 5]
 R6. WHILE a split is frozen, the replay SHALL add newly found cases to the tuning set and SHALL leave the test set unchanged unless the operator passes `--refreeze`. [UC1 5a]
 R7. WHEN `cases` runs twice on an unchanged history, the replay SHALL write nothing the second time. [UC1 Accept]
+R8. WHEN the operator runs `replay.kit.sh run`, the replay SHALL review each test-set case at its reviewed commit against its base in a throwaway worktree, and SHALL remove the worktree after the case; with `--set tuning` it SHALL review the tuning cases instead. [UC3 3, 4]
+R9. The replay SHALL stage for each trial the same review worker contract `/review-pr`'s dispatched review uses, the case's diff, and the PR body as the spec, and then the verifier contract with that trial's kit findings. [UC3 3]
+R10. The replay SHALL run between 1 and 5 trials per case, as `--trials` names, and SHALL refuse a value outside that range with exit 2. [UC3 2]
+R11. The replay SHALL post nothing to the forge and SHALL hand no forge credential to a reviewer, verifier or judge. [UC3 Accept]
+R12. WHEN `run` is given `--dry-run`, the replay SHALL print the number of cases, trials and spawns it would make and SHALL spawn nothing. [UC3 1]
+R13. IF a spawn fails with the same failure signature three times in a row, THEN the replay SHALL stop the run and print the signature. [UC3 3a]
 R25. The replay SHALL be kit-only: bootstrap SHALL strip it, and no file a consumer receives SHALL name it. [UC3]

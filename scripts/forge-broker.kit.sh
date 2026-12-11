@@ -6,6 +6,13 @@
 #   sh scripts/forge-broker.kit.sh <PR> <report|-> [--dry-run] [--commit <sha>]
 #                                  [--model <id>] [--harness <name>]
 #                                  [--verifier --rung <rung> --provider <token> --staged <dir>]
+#   sh scripts/forge-broker.kit.sh <PR> <report|-> --validate [--commit <sha>] [--verifier …]
+#
+# --validate runs steps 2 and 2b below and stops: the report is held to the
+# contract (and a verifier's to what was staged for it) exactly as a posting
+# run holds it, with no policy read, no forge CLI needed or called, and no
+# trace event — exit 0 valid, 65 not. The review replay (scripts/replay.kit.sh
+# run, replay/R9, R11) checks each trial's reports with it, posting nothing.
 #
 # WHY THIS EXISTS. When /implement reaches its review step with no review
 # workflow wired, this repo dispatches the reviewer tier to another vendor's
@@ -161,9 +168,11 @@ usage() {
 	cat >&2 <<'EOF'
 usage: sh scripts/forge-broker.kit.sh <PR> <report|-> [--dry-run] [--commit <sha>] [--model <id>] [--harness <name>]
                                      [--verifier --rung cross-provider|same-provider --provider <token> --staged <dir>]
+       sh scripts/forge-broker.kit.sh <PR> <report|-> --validate [--commit <sha>] [--verifier …]
   <PR>       the pull request number the review lands on — the operator's, never the report's
   <report>   the dispatched reviewer's stdout, captured to a file; - reads standard input
   --dry-run  read the PR, print both payloads as they would be sent, post nothing
+  --validate check the report against the contract only: no policy, no forge call, no trace event
   --commit   the sha the session recorded before dispatching; must equal the report's REVIEWED line.
              Optional when REVIEWED is the PR head; REQUIRED when it is behind the head
   --model, --harness   recorded on the trace event, nothing else
@@ -187,6 +196,7 @@ die() {
 PR=
 REPORT=
 DRY=0
+VALIDATE=
 COMMIT=
 MODEL=
 HARNESS=
@@ -198,6 +208,7 @@ RUNG_SET= PROVIDER_SET= STAGED_SET=
 while [ $# -gt 0 ]; do
 	case $1 in
 	--dry-run) DRY=1 ;;
+	--validate) VALIDATE=1 ;;
 	--commit)
 		[ $# -ge 2 ] || usage
 		COMMIT=$2
@@ -245,6 +256,7 @@ while [ $# -gt 0 ]; do
 	shift
 done
 [ -n "$PR" ] && [ -n "$REPORT" ] || usage
+[ -z "$VALIDATE" ] || [ "$DRY" = 0 ] || { note "--validate and --dry-run do not combine: one asks the forge nothing, the other reads it"; usage; }
 case $PR in '' | *[!0-9]*) note "'$PR' is not a pull request number"; usage ;; esac
 if [ "$REPORT" != - ]; then
 	[ -f "$REPORT" ] || { note "report '$REPORT' does not exist or is not a file"; usage; }
@@ -274,6 +286,8 @@ if [ -n "$COMMIT" ]; then
 fi
 
 # --- the policy: an allow-list, as data ----------------------------------------
+# --validate posts nothing, so it reads no policy and needs no forge CLI.
+if [ -z "$VALIDATE" ]; then
 # Anchored on where THIS FILE lives unless named explicitly: a policy file is
 # sourced, which is to say executed, and standing in a foreign clone must never
 # run its code as you (the reason scripts/agents.lib.sh gives).
@@ -304,6 +318,7 @@ COMMENT_EP="repos/{owner}/{repo}/$(printf '%s' "$BROKER_OP_COMMENT_ENDPOINT" | s
 
 # --- the forge CLI -------------------------------------------------------------
 command -v gh >/dev/null 2>&1 || die "$EX_UNAVAILABLE" "the forge CLI 'gh' is not on PATH — the broker has no other way to reach the forge"
+fi
 
 # --- scratch ----------------------------------------------------------------------
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/forge-broker.XXXXXX") || die 1 "cannot create a scratch directory"
@@ -540,6 +555,10 @@ if [ -n "$VERIFIER" ]; then
 		exit "$EX_DATAERR"
 	fi
 	V_DISPUTED=$(awk -F'\t' '$2 == "disputed" { n++ } END { print n + 0 }' "$TMP/pins.got")
+fi
+if [ -n "$VALIDATE" ]; then
+	echo "valid: the report at $REVIEWED meets the worker contract${VERIFIER:+ and answers what was staged}; nothing posted"
+	exit 0
 fi
 
 # --- 3. the head, and the commit the review is anchored to -----------------------
