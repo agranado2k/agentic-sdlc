@@ -124,11 +124,13 @@ AGENT_TIER_REVIEWER_FALLBACK=''
 # ---------------------------------------------------------------------------
 # THE USAGE WINDOW (ADR-0029, #776). The operator's working rule since PRD
 # #742's wave, where the vendor's usage window stopped every parallel
-# session at once five times: at most three review-bearing sessions run
+# session at once five times: at most three review-bearing sessions ran
 # together, each review on one reviewer. /to-tickets' hand-off holds its
 # session cap to it through `sh scripts/agents.kit.sh --session-cap <n>`.
+# ADR-0052 (2026-12-11) raised it to six, with shared-layer releases batched
+# per wave so the frontier is that wide.
 # ---------------------------------------------------------------------------
-AGENT_WINDOW_SESSIONS='3'
+AGENT_WINDOW_SESSIONS='6'
 
 # ---------------------------------------------------------------------------
 # OPTIONAL SECOND AXIS: TASK DOMAIN — same rules as the other policy. The
