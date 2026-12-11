@@ -336,14 +336,12 @@ elif [ "$HAVE_CMP" = 1 ]; then
 	CLONE="$SCRATCH/clone/agentic-sdlc"
 	READY=''
 	if git clone -q --branch "v$FX_VERSION" "$FX" "$CLONE" 2>"$SCRATCH/clone.log" &&
-		CARGO_HOME="$SCRATCH/cargo-home" CARGO_TARGET_DIR="$SCRATCH/ready-target" \
-			cargo build --release --quiet --bin agentic-sdlc --manifest-path "$CLONE/Cargo.toml" \
-			>"$SCRATCH/ready.log" 2>&1 &&
-		[ -x "$SCRATCH/ready-target/release/agentic-sdlc" ]; then
-		READY="$SCRATCH/ready-target/release/agentic-sdlc"
+		READY=$(CARGO_HOME="$SCRATCH/cargo-home" CARGO_TARGET_DIR="$SCRATCH/ready-target" \
+			t_build_program "$CLONE" "$SCRATCH/ready.log"); then
 		pass "R4: a release build from a checkout of v$FX_VERSION builds the ready-built program"
 	else
 		fail "R4: the ready-built program could not be built from a checkout of v$FX_VERSION"
+		READY=''
 		tail -15 "$SCRATCH/ready.log" "$SCRATCH/clone.log" 2>/dev/null | sed 's/^/        | /'
 	fi
 
