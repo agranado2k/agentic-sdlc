@@ -179,4 +179,87 @@ else
 		fail "the case file now reads '$(tr '\n' ' ' <"$CASE")'"
 fi
 
+banner "run: a caller error exits 2 and spawns nothing"
+cases run --set bogus
+expect_status 2 "run --set bogus exits 2"
+expect_err_has "--set" "and names --set"
+cases run --bogus
+expect_status 2 "an unknown flag to run exits 2"
+NOSPLIT=$(mktemp -d "$SCRATCH/nosplit.XXXXXX")
+git -C "$NOSPLIT" init -q
+t_exec sh -c 'cd "$1" && shift && sh "$@"' _ "$NOSPLIT" "$REPLAY" run
+expect_status 2 "run where no split was frozen exits 2"
+expect_err_has "run 'sh scripts/replay.kit.sh cases' first" "and sends the operator to cases"
+
+banner "run stores each trial's envelope, report, usage and the broker's check"
+# A kit tree whose tier policy names one stub agent harness for the reviewer
+# and another for the verifier; the stub prints a Claude Code JSON envelope
+# (T-101) — or, with $SCRATCH/bad present, a line that is no report.
+cases cases
+RTREE="$SCRATCH/rkit"
+t_kit_tree "$KIT" "$RTREE"
+printf "\nTRACE_DIR='%s'\n" "$SCRATCH/rtrace" >>"$RTREE/scripts/trace.kit.config.sh"
+RSTUB="$SCRATCH/rstub"
+cat >"$RSTUB" <<EOF
+#!/bin/sh
+cat >/dev/null
+if [ -e "$SCRATCH/bad" ]; then echo 'no report here'; exit 0; fi
+sha=\$(git rev-parse HEAD)
+body="REVIEWED: \$sha\\\\nVERDICT: no findings — stub \$1\\\\n\\\\n## Axis 1 — Standards\\\\n\\\\n#### CRITICAL\\\\n— none found.\\\\n\\\\n#### HIGH\\\\n— none found.\\\\n\\\\n#### MEDIUM\\\\n— none found.\\\\n\\\\n#### LOW\\\\n— none found.\\\\n\\\\n## Axis 2 — Behavior (for a human)\\\\n\\\\n✅ SPECIFIED    the page.\\\\n"
+printf '{"type":"result","result":"%s","modelUsage":{"stub-model-%s[1m]":{"inputTokens":10,"outputTokens":20,"cacheCreationInputTokens":30,"cacheReadInputTokens":40}}}\n' "\$body" "\$1"
+EOF
+chmod +x "$RSTUB"
+cat >"$RTREE/scripts/agents.kit.config.sh" <<CFG
+AGENT_HARNESSES='stub rival'
+AGENT_HARNESS_STUB_CMD='$RSTUB reviewer {model_flag} < {prompt_file}'
+AGENT_HARNESS_STUB_MODEL_FLAG='--model {model}'
+AGENT_HARNESS_RIVAL_CMD='$RSTUB verifier {model_flag} < {prompt_file}'
+AGENT_HARNESS_RIVAL_MODEL_FLAG='--model {model}'
+AGENT_TIER_REVIEWER='stub:model-for-reviewing'
+AGENT_KIT_PROVIDER_STUB='home'
+AGENT_KIT_PROVIDER_RIVAL='away'
+AGENT_KIT_VERIFIER_CANDIDATES='rival:model-for-verifying'
+CFG
+# rrun [args…] — the tree's replay `run`, from the fixture's root.
+rrun() {
+	t_exec env -C "$R" -u AGENT_HARNESS_SELF -u AGENT_UNREACHABLE_MODELS -u TRACE_RUN -u TRACE_PARENT \
+		AGENT_SESSION_MODEL=stub:model-for-building TRACE_CONFIG="$RTREE/scripts/trace.kit.config.sh" \
+		sh "$RTREE/scripts/replay.kit.sh" run "$@"
+}
+if ! command -v node >/dev/null 2>&1; then
+	skip "no node: the envelope's report and usage are read with it"
+else
+	rm -rf "$R/.replay/runs"
+	rrun --trials 1
+	expect_status 0 "run --trials 1 exits 0"
+	_tds=$(find "$R/.replay/runs" -type d -name 'trial-*' | sort)
+	_n=0 _bad=''
+	for _td in $_tds; do
+		_n=$((_n + 1))
+		head -c 1 "$_td/reviewer.envelope" | grep -q '{' || _bad="$_bad $_td:envelope"
+		head -n 1 "$_td/reviewer.report" | grep -q '^REVIEWED: [0-9a-f]\{40\}$' || _bad="$_bad $_td:report"
+		[ "$(cat "$_td/reviewer.usage")" = 'stub-model-reviewer 10 20 30 40' ] || _bad="$_bad $_td:usage($(cat "$_td/reviewer.usage"))"
+		[ "$(cat "$_td/verifier.usage")" = 'stub-model-verifier 10 20 30 40' ] || _bad="$_bad $_td:verifier-usage"
+		[ "$(cat "$_td/reviewer.check")" = valid ] || _bad="$_bad $_td:check($(cat "$_td/reviewer.check"))"
+		[ "$(cat "$_td/verifier.check")" = valid ] || _bad="$_bad $_td:verifier-check($(cat "$_td/verifier.check"))"
+	done
+	[ "$_n" -gt 0 ] && [ -z "$_bad" ] &&
+		pass "each of $_n trial(s) keeps the JSON envelope, the report taken from it, one usage line per model with its window suffix gone, and a valid check" ||
+		fail "the stored trials fall short ($_n trial(s)):${_bad:- none stored}"
+	rm -rf "$R/.replay/runs"
+	touch "$SCRATCH/bad"
+	rrun --trials 1
+	rm -f "$SCRATCH/bad"
+	expect_status 0 "a run whose reviewer returns no report still exits 0"
+	_td=$(find "$R/.replay/runs" -type d -name 'trial-*' | sort | head -n 1)
+	[ -n "$_td" ] && [ "$(cat "$_td/reviewer.check")" != valid ] && grep -q 'REVIEWED' "$_td/reviewer.check" &&
+		pass "the invalid report's check names what the broker's validation refused" ||
+		fail "the invalid report's check reads: $(cat "$_td/reviewer.check" 2>/dev/null)"
+	[ "$(cat "$_td/reviewer.usage" 2>/dev/null)" = 'missing no-usage' ] &&
+		pass "and a plain-text envelope's usage is counted missing, never zero" ||
+		fail "a plain-text envelope's usage reads: $(cat "$_td/reviewer.usage" 2>/dev/null)"
+	[ -z "$(find "$R/.replay/runs" -name 'verifier.*')" ] && pass "and no verifier runs on a trial whose report is invalid" ||
+		fail "a verifier ran on an invalid report: $(find "$R/.replay/runs" -name 'verifier.*' | tr '\n' ' ')"
+fi
+
 t_done "replay-cli"
