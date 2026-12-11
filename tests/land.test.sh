@@ -3068,22 +3068,12 @@ banner "R24 the-landing-script-offers-update-after-a-landing"
 # home of its own in scratch — so no run reaches the network. The root
 # checkout is no checkout here, so no fast-forward (and no post-merge hook)
 # runs: the offer is the landing script's own.
-L27_BIN=''
-L27_WHY=''
-if ! command -v cargo >/dev/null 2>&1; then
-	L27_WHY='cargo is not on PATH, so the agentic-sdlc program cannot be built'
-elif ! cargo build --release --quiet --bin agentic-sdlc --manifest-path "$KIT/Cargo.toml" >"$SCRATCH/l27-build.log" 2>&1; then
-	L27_WHY="the agentic-sdlc program did not build: $(tail -5 "$SCRATCH/l27-build.log" | tr '\n' ' ')"
+if L27_BIN=$(t_build_program "$KIT" "$SCRATCH/l27-build.log"); then
+	pass "R24: built the agentic-sdlc program"
 else
-	_l27_target=$(cargo metadata --no-deps --format-version 1 --manifest-path "$KIT/Cargo.toml" 2>/dev/null |
-		sed -n 's/.*"target_directory":"\([^"]*\)".*/\1/p' | head -1)
-	if [ -x "$_l27_target/release/agentic-sdlc" ]; then
-		L27_BIN="$_l27_target/release/agentic-sdlc"
-	else
-		L27_WHY="no executable agentic-sdlc at '${_l27_target:-?}/release/agentic-sdlc'"
-	fi
+	fail "R24: $L27_BIN"
+	L27_BIN=''
 fi
-[ -n "$L27_BIN" ] && pass "R24: built the agentic-sdlc program" || fail "R24: $L27_WHY"
 L27_PROG="$SCRATCH/l27-bin"
 mkdir -p "$L27_PROG" "$SCRATCH/l27-feed"
 [ -z "$L27_BIN" ] || cp "$L27_BIN" "$L27_PROG/agentic-sdlc"

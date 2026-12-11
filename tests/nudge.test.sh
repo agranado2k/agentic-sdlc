@@ -51,31 +51,12 @@ cd "$ROOT" || exit 2
 t_init
 
 # --- the program --------------------------------------------------------------
-BIN=''
-BUILD_WHY=''
-build_program() {
-	if ! command -v cargo >/dev/null 2>&1; then
-		BUILD_WHY='the agentic-sdlc program is absent: cargo is not on PATH, so this suite cannot build it'
-		return 1
-	fi
-	if ! cargo build --release --quiet --bin agentic-sdlc --manifest-path "$ROOT/Cargo.toml" \
-		>"$SCRATCH/build.log" 2>&1; then
-		BUILD_WHY="the agentic-sdlc program did not build: $(tail -5 "$SCRATCH/build.log" | tr '\n' ' ')"
-		return 1
-	fi
-	_bp_target=$(cargo metadata --no-deps --format-version 1 --manifest-path "$ROOT/Cargo.toml" 2>/dev/null |
-		sed -n 's/.*"target_directory":"\([^"]*\)".*/\1/p' | head -1)
-	if [ -z "$_bp_target" ] || [ ! -x "$_bp_target/release/agentic-sdlc" ]; then
-		BUILD_WHY="the build succeeded but no executable agentic-sdlc is at '${_bp_target:-?}/release/agentic-sdlc'"
-		return 1
-	fi
-	BIN="$_bp_target/release/agentic-sdlc"
-}
-
 banner "Build the agentic-sdlc program from this tree"
-if build_program; then
+if BIN=$(t_build_program "$ROOT" "$SCRATCH/build.log"); then
 	pass "built $BIN"
+	BUILD_WHY=''
 else
+	BUILD_WHY=$BIN BIN=''
 	fail "$BUILD_WHY"
 fi
 
