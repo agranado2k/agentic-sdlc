@@ -5,7 +5,7 @@ title: A release tag publishes the program for four platforms with SHA256SUMS
 parent: PRD-17
 stage: review
 created: 2026-12-05
-updated: 2026-12-06
+updated: 2026-12-11
 deps: [T-106]
 priority: 3
 links:
@@ -15,9 +15,9 @@ stages:
   - {stage: build, at: 2026-12-06T19:20Z}
   - {stage: review, at: 2026-12-06T20:32Z}
 tests:
-  commit: "ca96b91bd0091c4c32e97213d92c0d48cdd8ccc7"
+  commit: "7f149c08"
   by: "agranado"
-  at: 2026-12-06T19:18Z
+  at: 2026-12-11T16:05Z
 ---
 
 # T-107 · A release tag publishes the program for four platforms with SHA256SUMS

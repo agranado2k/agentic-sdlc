@@ -3171,3 +3171,27 @@ or keep the PR that wrote most of the repaired lines — and a split taken per
 kind (the newest third of defects and of controls). Either is a decision for
 the operator before T-102 is cut further; the split is frozen in `.replay/`
 at the root checkout, so `--refreeze` is how a changed rule takes effect.
+
+## 2026-12-06 — the replay's amended case rule on the kit's own history (T-183)
+
+The operator chose both halves of the case rule the entry above narrowed to
+(D-05's decisions, 2026-12-06): a repairing landing whose lines blame to
+several PRs makes a defect case of each, its answer key naming them all on a
+`key-also:` line, and defects and controls are split separately, the newest
+third of each kind going to the fixed test set. `replay/R4` and `replay/R5`
+are amended in place. `sh scripts/replay.kit.sh cases --refreeze` at
+origin/main `d9dab702` (30-day fix window, 15 s) printed `refrozen: test set
+114 -> 160` and wrote:
+
+| | defect | control | total |
+| --- | --- | --- | --- |
+| all cases | 159 | 320 | 479 |
+| fixed test set (newest third of each) | 53 | 107 | 160 |
+
+The test set's defects pass PRD-16's 30-defect target. The controls did not
+move: a PR a multi-PR fix blamed was already no control. 84 repairing
+landings make a case; 61 of them blame several PRs, mostly two to four, but
+one blames 43 — a wide fix spreads its lines across many cases' keys, each
+case keeping only the lines its own PR wrote under `key:`. Whether so broad
+a fix's cases measure the review fairly is a question for the judge slice
+(T-102), not for the case rule. A second run wrote nothing.

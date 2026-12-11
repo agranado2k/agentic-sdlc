@@ -4,7 +4,8 @@
 # cases from that repository's merge history.
 #
 # The acceptance tests T-100's build must turn green unedited, one banner per
-# requirement the ticket covers (replay/R1 to R7, R25). Each drives the replay
+# requirement the ticket covers (replay/R1 to R7, R25); R4 and R5 rewritten by
+# T-183 to the operator's amended case rule of 2026-12-06. Each drives the replay
 # only through its seam: the command, run with the fixture repository as its
 # working directory, its stdout, its exit status, and the files it leaves
 # under `.replay/` at that repository's root checkout.
@@ -21,6 +22,9 @@
 #       key-fix: <number> <subject>       the repairing PR and its title
 #       key: <path> <start>[-<end>]       one line per range of the case's
 #                                         lines the repairing landing touched
+#       key-also: <number>…               when the repairing landing's lines
+#                                         blame to several PRs, every one of
+#                                         them (T-183; `#` before each allowed)
 #   .replay/split              one `<set> <pr>` line per case, <set> being
 #                              `test` or `tuning`; its existence is the freeze
 #
@@ -131,7 +135,8 @@ day_of() { TZ=UTC git -C "$R" log -1 --date=format-local:%Y-%m-%d --format=%cd "
 
 # ---------------------------------------------------------------------------
 # Fixture A — the ticket's: a culprit PR, a later fix rewriting two of its
-# lines, an ambiguous fix, and an untouched old PR.
+# lines, and an untouched old PR. (The fix whose lines blame to two PRs has
+# its own fixture, D, since T-183 makes a defect case of each.)
 # ---------------------------------------------------------------------------
 fixture
 pr 400 1 'feat(docs): an old page nobody fixed' docs/u.md u1 u2 u3
@@ -143,9 +148,6 @@ work 'feat(a): add a and c'
 merge b2 2 'feat(a): add a and c'
 A_CULPRIT=$M
 pr 8 3 'fix(a): rewrite two lines of a' src/a.sh a1 A2 A3 a4 a5
-pr 7 4 'feat(b): add b' src/b.sh b1 b2 b3
-pr 6 5 'feat(b): extend b' src/b.sh b1 b2 b3 b4 b5 b6
-pr 5 6 'fix(b): repair the seam of b' src/b.sh b1 b2 B3 B4 b5 b6
 A=$R
 
 cases
@@ -221,17 +223,54 @@ R=$B
 [ "$(kind_of 7)" != control ] && pass "#7, old but touched by a later fix, is no control" ||
 	fail "#7, whose line fix #8 rewrote, is a control case"
 
-banner "replay/R4: a fix whose lines blame to two PRs is set aside, naming it"
-R=$A
-_sa=$(printf '%s\n' "$A_OUT" | grep '^set-aside:')
-[ "$(printf '%s\n' "$_sa" | grep -c .)" = 1 ] && pass "cases prints one set-aside: line" ||
-	fail "expected one set-aside: line, got: $_sa"
-printf '%s\n' "$_sa" | grep -qE '(^|[^0-9])6([^0-9]|$)' && pass "it names the repairing PR #6" ||
-	fail "the set-aside: line does not name #6: $_sa"
-[ "$(printf '%s\n' "$_sa" | sed 's/^set-aside:[[:space:]]*#\{0,1\}6[[:space:]]*//' | tr -d '[:space:][:punct:]')" != "" ] &&
-	pass "and gives a reason after it" || fail "the set-aside: line gives no reason: $_sa"
-[ "$(kind_of 4)$(kind_of 5)" = nonenone ] && pass "neither #4 nor #5, the PRs its lines blame to, gets a case" ||
-	fail "#4 got a $(kind_of 4) case and #5 a $(kind_of 5) case, expected none"
+# ---------------------------------------------------------------------------
+# Fixture D — a fix inside the window whose rewritten lines blame to two PRs:
+# #4 writes src/b.sh lines 1-3, #5 adds lines 4-6, and fix #6 rewrites lines 3
+# and 4, the seam between them (the operator's amendment of 2026-12-06, (b)).
+# ---------------------------------------------------------------------------
+fixture
+pr 7 4 'feat(b): add b' src/b.sh b1 b2 b3
+pr 6 5 'feat(b): extend b' src/b.sh b1 b2 b3 b4 b5 b6
+pr 5 6 'fix(b): repair the seam of b' src/b.sh b1 b2 B3 B4 b5 b6
+D=$R
+
+# also_of <pr> — every PR number the case's key-also: lines name, sorted, unique.
+also_of() { field "$1" key-also | tr -c '0-9\n' ' ' | tr ' ' '\n' | grep . | sort -nu | tr '\n' ' '; }
+
+banner "replay/R4: a fix whose lines blame to two PRs makes a defect case of each, its key naming both"
+R=$D
+cases
+expect_status 0 "cases exits 0 on fixture D"
+D_OUT=$T_OUT
+[ -z "$(printf '%s\n' "$D_OUT" | grep '^set-aside:')" ] && pass "cases prints no set-aside: line" ||
+	fail "cases still sets the fix aside: $(printf '%s\n' "$D_OUT" | grep '^set-aside:')"
+[ "$(kind_of 4)" = defect ] && pass "#4, whose line 3 fix #6 rewrote, is a defect case" ||
+	fail "#4 has no defect case (got: $(kind_of 4))"
+[ "$(kind_of 5)" = defect ] && pass "#5, whose line 4 fix #6 rewrote, is a defect case" ||
+	fail "#5 has no defect case (got: $(kind_of 5))"
+[ "$(prs_of defect)" = "4 5 " ] && pass "and they are fixture D's only defect cases" ||
+	fail "fixture D's defect cases are '$(prs_of defect)', expected '4 5 '"
+for _p in 4 5; do
+	printf '%s\n' "$(field "$_p" key-fix)" | grep -qxE '#?6 fix\(b\): repair the seam of b' &&
+		pass "#$_p's key names the repairing PR #6 and its subject" ||
+		fail "#$_p's key-fix is '$(field "$_p" key-fix)', expected '6 fix(b): repair the seam of b'"
+	[ "$(also_of "$_p")" = "4 5 " ] && pass "#$_p's key carries a key-also: line naming both #4 and #5" ||
+		fail "#$_p's key-also: lines name '$(also_of "$_p")', expected '4 5 '"
+done
+[ "$(key_lines 4 src/b.sh)" = "3 " ] && pass "#4's own key: lines name src/b.sh line 3, the line it wrote" ||
+	fail "#4's key names src/b.sh lines '$(key_lines 4 src/b.sh)', expected '3 '"
+[ "$(key_lines 5 src/b.sh)" = "4 " ] && pass "#5's own key: lines name src/b.sh line 4, the line it wrote" ||
+	fail "#5's key names src/b.sh lines '$(key_lines 5 src/b.sh)', expected '4 '"
+_before=$(cd "$R" && find .replay -print 2>/dev/null | sort)
+_marker="$SCRATCH/r4.marker"
+touch "$_marker"
+sleep 1
+cases
+expect_status 0 "cases exits 0 the second time on fixture D"
+_newer=$(cd "$R" && find .replay -newer "$_marker" -print 2>/dev/null)
+[ -z "$_newer" ] && [ "$(cd "$R" && find .replay -print 2>/dev/null | sort)" = "$_before" ] &&
+	pass "a second run on fixture D writes nothing" ||
+	fail "the second run on fixture D changed .replay/: $(printf '%s' "$_newer" | tr '\n' ' ')"
 
 # ---------------------------------------------------------------------------
 # Fixture C — nine old, untouched PRs merged in an order their numbers do not
@@ -245,7 +284,7 @@ for _n in 15 11 18 12 19 13 16 14 17; do
 done
 C=$R
 
-banner "replay/R5: with no frozen split, the newest third by merge date is the test set"
+banner "replay/R5: with no frozen split, the newest third of the defects and of the controls, each by merge date, is the test set"
 R=$C
 cases
 expect_status 0 "cases exits 0 on fixture C"
@@ -256,6 +295,60 @@ assert_file "$R/.replay/split"
 	fail "the test set is '$(set_of test)', expected '14 16 17 '"
 [ "$(set_of tuning)" = "11 12 13 15 18 19 " ] && pass "the other six are the tuning set" ||
 	fail "the tuning set is '$(set_of tuning)', expected '11 12 13 15 18 19 '"
+
+# Fixture E — old defects and newer controls (the operator's amendment of
+# 2026-12-06, (c)): three defects #31-#33, each fixed two days after it
+# landed (fixes #41-#43, themselves old and never repaired, so controls),
+# then six untouched controls #51-#56, all newer than every defect. A single
+# newest third of the twelve cases would hold no defect at all.
+fixture
+_d=800
+for _n in 1 2 3; do
+	pr "$_d" "3$_n" "feat(e): add e$_n" "src/e$_n.sh" "e${_n}a" "e${_n}b"
+	pr $((_d - 2)) "4$_n" "fix(e): repair e$_n" "src/e$_n.sh" "e${_n}a" "E${_n}B"
+	_d=$((_d - 20))
+done
+_d=400
+for _n in 1 2 3 4 5 6; do
+	pr "$_d" "5$_n" "feat(f): page f$_n" "docs/f$_n.md" "f$_n"
+	_d=$((_d - 20))
+done
+E=$R
+R=$E
+cases
+expect_status 0 "cases exits 0 on fixture E"
+[ "$(prs_of defect)" = "31 32 33 " ] && pass "fixture E's defect cases are #31, #32 and #33" ||
+	fail "fixture E's defect cases are '$(prs_of defect)', expected '31 32 33 '"
+[ "$(prs_of control)" = "41 42 43 51 52 53 54 55 56 " ] && pass "its control cases are the three fixes and #51 to #56" ||
+	fail "fixture E's control cases are '$(prs_of control)', expected '41 42 43 51 52 53 54 55 56 '"
+[ "$(set_of test)" = "33 54 55 56 " ] &&
+	pass "the test set is the newest third of the defects, #33, and of the controls, #54 to #56" ||
+	fail "the test set is '$(set_of test)', expected '33 54 55 56 '"
+[ "$(set_of tuning)" = "31 32 41 42 43 51 52 53 " ] && pass "the other eight are the tuning set" ||
+	fail "the tuning set is '$(set_of tuning)', expected '31 32 41 42 43 51 52 53 '"
+
+# A fourth defect and a newer control land; --refreeze re-splits by the same
+# rule: defects #31 #32 #33 #35 -> newest two, #33 and #35; controls
+# #41-#43, #45, #51-#57 (eleven) -> newest four, #55, #56, #45, #57.
+pr 200 35 'feat(e): add e5' src/e5.sh e5a e5b
+pr 198 45 'fix(e): repair e5' src/e5.sh e5a E5B
+pr 150 57 'feat(f): page f7' docs/f7.md f7
+cases --refreeze
+expect_status 0 "cases --refreeze exits 0 on fixture E"
+[ "$(set_of test)" = "33 35 45 55 56 57 " ] &&
+	pass "--refreeze makes the newest two of four defects and newest four of eleven controls the test set" ||
+	fail "after --refreeze the test set is '$(set_of test)', expected '33 35 45 55 56 57 '"
+printf '%s\n' "$T_OUT" | grep -qE '(^|[^0-9])4([^0-9]+|[^0-9].*[^0-9])6([^0-9]|$)' &&
+	pass "and prints the old test set size, 4, then the new, 6" ||
+	fail "--refreeze did not print the sizes 4 then 6 on one line: $T_OUT"
+_marker="$SCRATCH/r5.marker"
+touch "$_marker"
+sleep 1
+cases
+expect_status 0 "cases exits 0 after the refreeze"
+_newer=$(cd "$R" && find .replay -newer "$_marker" -print 2>/dev/null)
+[ -z "$_newer" ] && pass "and a run after it writes nothing" ||
+	fail "the run after --refreeze wrote: $(printf '%s' "$_newer" | tr '\n' ' ')"
 
 banner "replay/R6: a frozen split takes new cases into tuning, and only --refreeze moves the test set"
 R=$C
