@@ -18,7 +18,9 @@ commit, so a worker holding a shell could read the answer key — the spawns
 hold no shell: on Claude Code the replay's template takes the adapter's
 restricted path, its read tools confined to the case's worktree and staged
 files, and the worker's environment is an allow-list that carries no forge,
-SSH or cloud credential (R11).
+SSH or cloud credential (R11). Any other agent harness is refused before a
+spawn unless the tier policy declares its template confined
+(`AGENT_HARNESS_<TOKEN>_REPLAY_CONFINED='yes'`), so no worker runs unconfined.
 Outside this file a requirement is cited as `replay/R<n>`, and the docs gate
 fails one that no suite under `tests/` names. The kit's own: bootstrap strips
 it, so no consumer inherits a spec whose tests it does not have.
