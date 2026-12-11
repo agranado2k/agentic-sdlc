@@ -4313,7 +4313,41 @@
 # tests/factory-no-mirror.test.sh, tests/shell-parse.test.sh,
 # docs/specs/distribution.md and kit-ci.yml's jobs.
 
-shared-layer: 0.126.2
+# 0.127.0 — the pre-push hook refuses a claim-branch push with no trace run
+# for its ticket (factory ticket T-184, the kit's ADR-0052). No file joins or
+# leaves. One shared file changes content: UPDATING.md, its entry and both
+# worked examples re-pinned.
+#   NON-MANIFEST HALF, enumerated — the part Part 2 of the recipe recovers.
+# Skills (9a): .agents/skills/implement/SKILL.md's step 1 says to re-read the
+# skill and run `sh scripts/trace.sh current` before continuing after a
+# context compaction or a resume, and, with none printed, to begin the run
+# and record `ticket.start` `outcome=resumed`.
+# Wiring (9b): .githooks/pre-push gains its trace-run check, ahead of the
+# docs gate: while the trace is configured (`trace.sh dir` prints a
+# directory) a push of a claim branch, `<type>/t-<digits>-<slug>`, is refused
+# in one line unless a `ticket.start` for `ticket:T-<digits>` was recorded
+# inside a run; bypass PUSH_WITHOUT_TRACE=1, logged. It reads the ref lines
+# once and hands them to the pairing guard's loop as before. And, landed
+# after 0.126.2's tag (factory T-109), .githooks/post-merge: after a merge on
+# the default branch it runs `agentic-sdlc after-merge`, which prints one
+# line naming a newer release, or nothing; with the program not installed
+# it does nothing. bootstrap.sh wires it beside pre-push and pre-commit.
+# Templates (9c): none. Adapter (9e): none.
+# Config (9d): scripts/docs-conformance/config.mjs (yours) raises the
+# /implement SKILL.md ceiling to 28000 bytes for step 1's new sentence; a
+# consumer whose skill-ceiling map names it takes the new number.
+# Kit-only, never shipped: docs/adr/0052 and INDEX.md, ADR-0024's clause 7
+# amendment, tests/push-trace-guard.test.sh, its kit-guards.yml step and its
+# bootstrap.sh KIT_ONLY entry, the README's suite line and guards paragraph,
+# and AGENTS.md's bypass row; and, landed after 0.126.2's tag, the
+# agentic-sdlc program's release nudge (factory T-109: src/nudge.rs and its
+# suites), install.sh and its suites (factory T-108),
+# .github/workflows/kit-release.yml and its suites (factory T-107),
+# setup/agent-bootstrap.md's program route, and the review replay's run step
+# (factory T-102) — scripts/replay.kit.sh `run`, its suites, its living
+# spec and AGENTS.md's rows.
+
+shared-layer: 0.127.0
 
 # NOT shared layer, and deliberately so: scripts/guards.config.sh. It is the
 # only file the guards read policy from, and its whole purpose is to be edited
