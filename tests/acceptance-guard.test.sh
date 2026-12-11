@@ -144,6 +144,60 @@ t_commit "$R" "docs: an unrelated change" >/dev/null
 ag "$R" POLICY_BASE=main -- check main HEAD
 expect_resolved '' "acceptance/R10: an unrelated PR that never brought the held file in passes — exit 0"
 
+banner "R8, R10. A held file that edits one on main: only a pull request that moves it is judged"
+# ---------------------------------------------------------------------------
+# The approved test EDITS a file main already holds: main keeps its older
+# copy until T-90's build lands the approved one. A pull request that leaves
+# main's copy alone did not move the held file and passes — or every other
+# pull request, the build of another held ticket among them, would fail
+# (ADR-0051). One that moves it anywhere but the approved content fails.
+# edit_repo — main holds $TF at its pre-approval content, T-90 approved at
+# APPROVAL, a side-branch commit that edits it; HEAD is `other`, off main.
+edit_repo() {
+	t_repo
+	t_write "$REPO" scripts/guards.config.sh "GUARD_SOURCE_RE='^src/'
+"
+	t_write "$REPO" .factory/project.yaml 'id: fixture
+acceptance_tests_since: 2026-11-01
+'
+	t_write "$REPO" "$TF" 'test "an older test"
+'
+	t_commit "$REPO" "chore: a factory project with an older test file" >/dev/null
+	git -C "$REPO" checkout -q -b t90-tests
+	t_write "$REPO" "$TF" 'test "an older test"
+test "totals by area"
+test "empty window prints zero"
+'
+	APPROVAL=$(t_commit "$REPO" "test: T-90's acceptance tests, an edit")
+	git -C "$REPO" checkout -q main
+	t_write "$REPO" "$T90" "$(ticket T-90 build 2026-11-02 "$APPROVAL" "$STAMP")"
+	t_commit "$REPO" "chore: approve T-90's tests" >/dev/null
+	git -C "$REPO" checkout -q -b other
+}
+edit_repo
+R=$REPO
+t_write "$R" docs/notes.md 'unrelated
+'
+t_commit "$R" "docs: an unrelated change" >/dev/null
+ag "$R" POLICY_BASE=main -- check main HEAD
+expect_resolved '' "acceptance/R8: an unrelated PR leaving main's pre-approval copy of a held file alone passes — exit 0"
+printf 'test "a weaker test"\n' >>"$R/$TF"
+t_commit "$R" "test: edit the held file to something not approved" >/dev/null
+ag "$R" POLICY_BASE=main -- check main HEAD
+expect_status 1 "acceptance/R8: a PR moving main's copy to content not approved — exit 1"
+expect_out_is "changed: T-90 report/R3 $TF" "acceptance/R8: the moved held file is reported as changed"
+git -C "$R" checkout -q "$APPROVAL" -- "$TF"
+t_commit "$R" "test: bring in T-90's approved tests" >/dev/null
+ag "$R" POLICY_BASE=main -- check main HEAD
+expect_resolved '' "acceptance/R8: a PR bringing the approved content over main's older copy passes — exit 0"
+edit_repo
+R=$REPO
+git -C "$R" rm -q "$TF"
+t_commit "$R" "test: delete the held file" >/dev/null
+ag "$R" POLICY_BASE=main -- check main HEAD
+expect_status 1 "acceptance/R10: a PR deleting main's pre-approval copy of a held file — exit 1"
+expect_out_is "changed: T-90 report/R3 $TF" "acceptance/R10: the deleted file is reported as changed"
+
 banner "R9. Only an approved ticket not at done is held"
 # ---------------------------------------------------------------------------
 fp_repo
