@@ -4287,7 +4287,33 @@
 # kit-rules.yml, kit-ci.yml's job, bootstrap.sh's KIT_ONLY entries, README's
 # section and AGENTS.md's row.
 
-shared-layer: 0.126.1
+# 0.126.2 — the acceptance guard counts a held file as changed only when
+# the pull request moves it (the kit's ADR-0051, amending ADR-0046 clause 1;
+# acceptance/R8 modified). A patch: no file joins or leaves. Two shared
+# files change content: scripts/acceptance-guard.sh, whose `check` prints
+# `changed:` for a held file only when its content at the head differs from
+# its content at the approval commit AND from its content at the base — so
+# a pull request that leaves the base's older copy of a file an approved
+# test edits passes, one bringing the approved content passes, and one
+# moving it anywhere else or deleting it still fails; and UPDATING.md, its
+# entry and both worked examples re-pinned.
+#   NON-MANIFEST HALF, enumerated — the part Part 2 of the recipe recovers.
+# Skills (9a): none. Wiring (9b): none. Templates (9c): none.
+# Config (9d): none. Adapter (9e): none.
+# Kit-only, never shipped: docs/adr/0051 and INDEX.md, docs/specs/acceptance.md
+# R8 modified, tests/acceptance-guard.test.sh, bootstrap.sh's KIT_OWN entry
+# and AGENTS.md's row; and, landed after 0.126.1's tag, the agentic-sdlc
+# program (ticket T-106, ADR-0050) — Cargo.toml, Cargo.lock, build.rs, src/,
+# tests/program.test.sh, tests/program-compare.test.sh, bootstrap.sh's
+# KIT_ONLY entries and the .gitignore kit-only block bootstrap strips; the
+# cases step of PRD-16 (ticket T-100) — its kit-only script, its two suites
+# and its living spec;
+# setup/agent-forge-token.md and setup/agent-bootstrap.md's pointer to it;
+# scripts/mutation.kit.sh, tests/mutation-kit.test.sh,
+# tests/factory-no-mirror.test.sh, tests/shell-parse.test.sh,
+# docs/specs/distribution.md and kit-ci.yml's jobs.
+
+shared-layer: 0.126.2
 
 # NOT shared layer, and deliberately so: scripts/guards.config.sh. It is the
 # only file the guards read policy from, and its whole purpose is to be edited
