@@ -132,3 +132,23 @@ fn the_curl_feed_pins_redirect_protocols() {
     assert_eq!(after("--max-filesize"), Some("1048576"));
     assert_eq!(args.last().map(String::as_str), Some("https://example.invalid/latest"));
 }
+
+// distribution/R15: a project's VERSION is read under the feed's cap — a file
+// over 1 MiB, or one that is no regular file, is no shared layer, so a hostile
+// checkout cannot stall or exhaust `version` and `bootstrap`.
+#[test]
+fn a_project_version_is_read_under_the_feed_cap() {
+    let dir = scratch();
+    let line = "shared-layer: 9.9.9\n";
+    fs::write(dir.join("VERSION"), line).unwrap();
+    assert_eq!(nudge::shared_layer_at(&dir), Some(vec![9, 9, 9]));
+    fs::write(dir.join("VERSION"), format!("{line}{}", " ".repeat(nudge::FEED_CAP))).unwrap();
+    assert_eq!(nudge::shared_layer_at(&dir), None, "a VERSION over 1 MiB is no shared layer");
+    #[cfg(unix)]
+    {
+        fs::remove_file(dir.join("VERSION")).unwrap();
+        std::os::unix::fs::symlink("/dev/zero", dir.join("VERSION")).unwrap();
+        assert_eq!(nudge::shared_layer_at(&dir), None, "a VERSION that is a device is no shared layer");
+    }
+    let _ = fs::remove_dir_all(&dir);
+}

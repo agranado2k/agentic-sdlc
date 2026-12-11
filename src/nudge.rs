@@ -136,8 +136,9 @@ pub fn curl_args(url: &str) -> Vec<String> {
     args.iter().chain(&bounds).chain(&rest).map(|a| a.to_string()).collect()
 }
 
-/// A `file://` feed: a regular file of at most `FEED_CAP` bytes, else none —
-/// the curl arm's `--max-filesize` refusal, kept for the local arm. The file
+/// A `file://` feed, or a project's VERSION: a regular file of at most
+/// `FEED_CAP` bytes, else none — the curl arm's `--max-filesize` refusal, kept
+/// for the local reads. The file
 /// is checked regular before it is opened, so a FIFO never blocks the open.
 fn read_capped(path: &str) -> Option<String> {
     if !fs::metadata(path).ok()?.is_file() {
@@ -194,8 +195,10 @@ fn project_shared_layer() -> Option<Vec<u64>> {
     shared_layer_at(Path::new(String::from_utf8_lossy(&out.stdout).trim_end()))
 }
 
-/// The `shared-layer:` version of the VERSION file at `root`.
+/// The `shared-layer:` version of the VERSION file at `root`, read under the
+/// feed's cap: a checkout is untrusted, and a VERSION that is a FIFO, a device
+/// or a huge file must not stall or exhaust the command it warns from.
 pub fn shared_layer_at(root: &Path) -> Option<Vec<u64>> {
-    let text = fs::read_to_string(root.join("VERSION")).ok()?;
+    let text = read_capped(root.join("VERSION").to_str()?)?;
     text.lines().find_map(|l| l.strip_prefix("shared-layer:")).and_then(|v| parse_version(v.trim()))
 }
