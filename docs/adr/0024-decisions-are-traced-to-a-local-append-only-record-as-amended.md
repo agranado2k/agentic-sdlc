@@ -4,7 +4,7 @@
 - **Date**: 2026-10-10
 - **Deciders**: the implementer session for #692, under ADR-0021 and the operator's delegation of rulings (2026-10-10); the merge of its pull request is the operator's yes
 - **Supersedes / amends**: supersedes ADR-0008 whole, consolidating it with its clause numbers kept; written under ADR-0021 clauses 1 to 4, and it reverses nothing; folds in ADR-0023 clause 1 (clause 5 here) and the readers ADR-0019 clause 1 and ADR-0023 clause 3 name (clause 7 here), both of which stay binding for their own decisions
-- **Superseded by**: — (amended 2026-10-10 for #723: clause 7 names the landing script's third read, `pr.open`, as ADR-0019 now records it; amended 2026-10-11 for #744: clause 5 names two readers of a run's identity — `stack <dir>` for a caller in another checkout, `current` for the caller's own — and `id` as the one owner of the run id's shape; amended 2026-10-11 for #745: clause 5 links ADR-0026, the open-run registry and `begin --detached`; amended 2026-10-14 for #775: clause 7 names the landing script's fourth read, `ticket.start`, as ADR-0019 now records it; amended 2026-10-14 for #769: clause 5 makes the run id mandatory — a bare `end` refuses, exit 2, the step the #560 deprecation announced; amended 2026-12-11 for T-184: clause 7 names the pre-push hook's read, `show` for a claim branch's `ticket.start`, as ADR-0052 records it)
+- **Superseded by**: — (amended 2026-10-10 for #723: clause 7 names the landing script's third read, `pr.open`, as ADR-0019 now records it; amended 2026-10-11 for #744: clause 5 names two readers of a run's identity — `stack <dir>` for a caller in another checkout, `current` for the caller's own — and `id` as the one owner of the run id's shape; amended 2026-10-11 for #745: clause 5 links ADR-0026, the open-run registry and `begin --detached`; amended 2026-10-14 for #775: clause 7 names the landing script's fourth read, `ticket.start`, as ADR-0019 now records it; amended 2026-10-14 for #769: clause 5 makes the run id mandatory — a bare `end` refuses, exit 2, the step the #560 deprecation announced)
 
 ## Context and problem statement
 
@@ -403,9 +403,7 @@ Chosen: **option 1**.
    operator: the landing script reads `show` only, for `pr.iterate`,
    `review.verdict` and `pr.open` on the PR it lands (ADR-0019), and for
    `ticket.start` on the ticket it lands (ADR-0019, #775), and the worktree
-   cleanup reads `stack <dir> --all` (ADR-0023). The pre-push hook reads
-   `show ticket:T-<digits> --kind ticket.start` for a claim branch it is
-   pushing, and refuses the push when no run recorded one (ADR-0052). A hook's read of
+   cleanup reads `stack <dir> --all` (ADR-0023). A hook's read of
    `stack` or of a transcript is the adapter's business (clause 8). A skill
    that writes a `Trace-Run:` line into a spawn prompt is writing, not
    reading.

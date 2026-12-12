@@ -3,7 +3,7 @@
 - **Status**: Accepted
 - **Date**: 2026-12-11
 - **Deciders**: the operator (factory ticket T-184, approved 2026-12-11); written by the implementer session for T-184; the merge of this record's pull request is the operator's yes
-- **Supersedes / amends**: amends ADR-0024 clause 7 (who reads the trace): the pre-push hook joins the tools that read it as the operator, for one `show` read
+- **Supersedes / amends**: none — builds on ADR-0024 clause 7, under which a tool the operator runs reads the trace as the operator; no skill reads it
 - **Superseded by**: —
 
 ## Context and problem statement
@@ -15,9 +15,10 @@ noticed, and the retrospective found a landing with no build behind it. A
 rule only remembered is a claim (shared invariant §8): the skip has to be
 caught where the build first leaves the machine, the push.
 
-ADR-0024 clause 7 says the chain never reads the trace, and names the tools
-that read it as the operator. A guard that reads it is a new reader, so the
-choice is recorded here.
+ADR-0024 clause 7 says the chain never reads the trace, and that tools the
+operator runs read it as the operator. The pre-push hook runs on the
+operator's `git push`; a guard that reads the trace is still a new reader,
+so the choice is recorded here.
 
 ## Decision drivers
 
@@ -73,10 +74,12 @@ Chosen: **option 1**, with option 4's sentence beside it.
    the hook reads through it and its refusal names `sh scripts/trace.kit.sh`
    (AGENTS.md hard rule 10), as the pairing guard reads the kit's own guard
    policy. Downstream the file does not exist.
-7. **ADR-0024 clause 7 is amended**: the pre-push hook joins the tools that
-   read the trace as the operator, for this one `show` read. No skill reads
-   the trace; `/implement` runs `trace.sh current`, its own run's identity
-   (clause 5), after a compaction or a resume.
+7. **ADR-0024 clause 7 stands, unamended**: the pre-push hook runs on the
+   operator's push and reads as the operator, for this one `show` read. No
+   skill reads the trace; `/implement` runs `trace.sh current`, its own run's
+   identity (ADR-0024 clause 5), after a compaction or a resume. ADR-0024 is
+   at its amendment ceiling (ADR-0021), so this record names the reader
+   rather than amending it.
 
 ## Consequences
 
@@ -96,7 +99,7 @@ Chosen: **option 1**, with option 4's sentence beside it.
 
 - Implemented in: the pull request for factory ticket T-184;
   `.githooks/pre-push`, `.agents/skills/implement/SKILL.md` step 1.
-- Related: ADR-0024 (amended, clause 7), ADR-0019 (the landing script's
+- Related: ADR-0024 (clause 7, built on), ADR-0019 (the landing script's
   `ticket.start` read), ADR-0043 (the claim branch).
 - Confirmation: `tests/push-trace-guard.test.sh` drives the hook red — a
   claim-branch push with the trace configured and no matching run refused

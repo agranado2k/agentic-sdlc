@@ -4336,17 +4336,16 @@
 # Config (9d): scripts/docs-conformance/config.mjs (yours) raises the
 # /implement SKILL.md ceiling to 28000 bytes for step 1's new sentence; a
 # consumer whose skill-ceiling map names it takes the new number.
-# Kit-only, never shipped: docs/adr/0052 and INDEX.md, ADR-0024's clause 7
-# amendment, tests/push-trace-guard.test.sh, its kit-guards.yml step,
+# Kit-only, never shipped: docs/adr/0052 and INDEX.md,
+# tests/push-trace-guard.test.sh, its kit-guards.yml step,
 # bootstrap.sh's KIT_ONLY and KIT_OWN entries for the suite and the record,
 # the README's suite line and guards paragraph,
 # and AGENTS.md's bypass row; and, landed after 0.126.2's tag, the
 # agentic-sdlc program's release nudge (factory T-109: src/nudge.rs and its
 # suites), install.sh and its suites (factory T-108),
 # .github/workflows/kit-release.yml and its suites (factory T-107),
-# setup/agent-bootstrap.md's program route, and the review replay's run step
-# (factory T-102) — scripts/replay.kit.sh `run`, its suites, its living
-# spec and AGENTS.md's rows.
+# setup/agent-bootstrap.md's program route, and factory T-102's kit-only
+# run step with its suites, its living spec and AGENTS.md's rows.
 
 shared-layer: 0.127.0
 
