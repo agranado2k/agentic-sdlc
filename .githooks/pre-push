@@ -64,7 +64,7 @@ elif [ -f "$root/scripts/trace.sh" ]; then
 				sed -n 's#^[a-z][a-z]*/t-\([0-9][0-9]*\)-..*$#\1#p')
 			case $digits in
 			[0-9][0-9]) ;;
-			'' | 0* | ???????*) continue ;;
+			'' | ? | 0* | ???????*) continue ;;
 			esac
 			ticket="T-$digits"
 			starts=$(trace_read show "ticket:$ticket" --kind ticket.start) || continue

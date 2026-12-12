@@ -129,6 +129,18 @@ for b in main feat/add-login feat/t-7-add-login feat/t-07 feat/t-0123-x docs/t-x
 	expect_status 0 "$b is not a claim branch: pushed"
 done
 
+# The hook holds the claim shape itself, not through the trace's subject
+# check: with `ticket` an open subject type, the trace would answer for
+# T-7 or T-0123, and the hook must still read neither as a claim.
+fixture "TRACE_DIR='.trace'
+"
+for b in feat/t-7-add-login feat/t-0123-x feat/t-1234567-x; do
+	push "$b"
+	expect_status 0 "$b is not a claim branch even where the trace takes any ticket reference"
+done
+push feat/t-07-add-login
+expect_status 1 "…while feat/t-07-add-login still is, under the same policy"
+
 # A deleted remote ref carries nothing outgoing.
 t_exec env PUSH_WITHOUT_DOCS=1 sh -c "cd '$REPO' && printf '(delete) %s refs/heads/feat/t-07-add-login %s\n' '$ZERO' '$HEAD_SHA' | sh .githooks/pre-push origin git@example.invalid:x.git"
 expect_status 0 "deleting a claim branch on the remote is pushed"
