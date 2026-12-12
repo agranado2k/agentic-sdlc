@@ -5,14 +5,18 @@
 # is native git: no hook manager, no package.json, no dependency a project has
 # not chosen yet.
 #
-# Two checks, each with its own logged escape hatch:
+# Three checks, each with its own logged escape hatch:
+#   0. trace run    — a claim branch needs a trace run for its ticket
+#                     bypass: PUSH_WITHOUT_TRACE=1
 #   1. docs gate    — scripts/check.sh          bypass: PUSH_WITHOUT_DOCS=1
 #   2. TDD pairing  — pushed source changes must come with test changes
 #                     bypass: PUSH_WITHOUT_TESTS=1
 #
-# Both follow the same shape: a script that OWNS the rule, and a hook that only
-# resolves the range and calls it. The rules are therefore runnable, testable,
-# and re-runnable in CI from the same source — see templates/workflows/.
+# The last two follow the same shape: a script that OWNS the rule, and a hook
+# that only resolves the range and calls it. The rules are therefore runnable,
+# testable, and re-runnable in CI from the same source — see
+# templates/workflows/. The first is a local tripwire with no CI half: the
+# trace is local to the clone that recorded it.
 #
 # The bypasses are deliberate and LOUD. A guard with no escape hatch gets
 # disabled wholesale the first time it is wrong; one with a logged hatch stays
@@ -26,6 +30,50 @@
 # person's shell history.
 
 root=$(git rev-parse --show-toplevel) || exit 1
+
+# The ref lines git hands the hook, read once: two checks below walk them.
+refs=$(cat)
+zero=0000000000000000000000000000000000000000
+
+# --- 0. trace run for a claim branch ----------------------------------------
+# A claim branch, `<type>/t-<digits>-<slug>` with the digits as a canonical
+# factory id spells them (two digits, or more with no leading zero, at most
+# six), names the ticket T-<digits>. While the trace is configured — `trace.sh
+# dir` prints a directory — such a push needs a `ticket.start` for that ticket
+# recorded inside a run: the build that pushes it began its run and read the
+# stamp (/implement step 1). A build that skipped it, after a compaction or a
+# resume, is caught here rather than remembered (the kit's ADR-0052). Off, on
+# any other branch, or when the trace cannot answer, the hook goes on as before.
+# The kit reads its own trace policy, the kit-only file bootstrap deletes, as
+# the pairing guard below reads its own; an exported TRACE_CONFIG wins.
+if [ "${PUSH_WITHOUT_TRACE:-}" = "1" ]; then
+	echo "WARNING  PUSH_WITHOUT_TRACE=1 — trace-run guard BYPASSED for this push." >&2
+elif [ -f "$root/scripts/trace.sh" ]; then
+	trace_cmd="sh scripts/trace.sh"
+	trace_cfg=${TRACE_CONFIG:-}
+	if [ -z "$trace_cfg" ] && [ -f "$root/scripts/trace.kit.config.sh" ]; then
+		trace_cfg="$root/scripts/trace.kit.config.sh"
+		trace_cmd="sh scripts/trace.kit.sh"
+	fi
+	trace_read() { (cd "$root" && TRACE_CONFIG=$trace_cfg TRACE_QUIET=1 sh scripts/trace.sh "$@" 2>/dev/null); }
+	if [ -n "$(trace_read dir)" ]; then
+		printf '%s\n' "$refs" | while read -r local_ref local_sha _remote_ref _remote_sha; do
+			[ -z "$local_sha" ] && continue
+			[ "$local_sha" = "$zero" ] && continue
+			digits=$(printf '%s\n' "${local_ref#refs/heads/}" |
+				sed -n 's#^[a-z][a-z]*/t-\([0-9][0-9]*\)-..*$#\1#p')
+			case $digits in
+			[0-9][0-9]) ;;
+			'' | ? | 0* | ???????*) continue ;;
+			esac
+			ticket="T-$digits"
+			starts=$(trace_read show "ticket:$ticket" --kind ticket.start) || continue
+			printf '%s\n' "$starts" | grep -q ',"run":"' && continue
+			echo "x pre-push: no trace run for $ticket — begin one and record its ticket.start (/implement step 1): $trace_cmd begin implement subject=ticket:$ticket" >&2
+			exit 1
+		done || exit 1
+	fi
+fi
 
 # --- 1. docs gate -----------------------------------------------------------
 if [ "${PUSH_WITHOUT_DOCS:-}" = "1" ]; then
@@ -62,7 +110,6 @@ fi
 
 hint="Write the failing test first, or bypass once with: PUSH_WITHOUT_TESTS=1 git push"
 
-zero=0000000000000000000000000000000000000000
 fail=0
 while read -r _local_ref local_sha _remote_ref remote_sha; do
 	[ -z "$local_sha" ] && continue
@@ -85,6 +132,8 @@ while read -r _local_ref local_sha _remote_ref remote_sha; do
 	# not be diffed at all — same stance as the unresolvable base above: do not
 	# block on a guess.
 	[ "$status" = "1" ] && fail=1
-done
+done <<REFS
+$refs
+REFS
 
 exit $fail
