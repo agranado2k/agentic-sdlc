@@ -242,10 +242,8 @@ after-merge` when that program is installed, printing one line when a newer
 release exists, and nothing otherwise; `git config core.hooksPath .githooks`
 already wires it. **Skills (9a):** take `/implement`'s `SKILL.md`, whose step
 1 says to re-read the skill and run `sh scripts/trace.sh current` after a
-context compaction or a resume, and to begin the run when none is open.
-**Config (9d):** your `scripts/docs-conformance/config.mjs` is yours; if its
-skill ceilings name `.agents/skills/implement/SKILL.md`, raise that one to
-28000 bytes so the new sentence fits. No template or adapter moves.
+context compaction or a resume, and to begin the run when none is open. No
+template, config or adapter moves.
 
 **Arriving from 0.126.1 or older, the acceptance guard counts a held file
 as changed only when the pull request moves it.** No file joins or leaves at
@@ -2370,10 +2368,10 @@ $ comm -23 "$WORK/from.list" "$WORK/to.list"   # LEAVING
 (none)
 
 $ kit diff --stat "$FROM_REF" "$TO_REF" -- $(sort -u "$WORK/from.list" "$WORK/to.list")
- UPDATING.md                       | 4089 +++++++++++++++++++++++++++++++++++++
+ UPDATING.md                       | 4087 +++++++++++++++++++++++++++++++++++++
  constitution/shared-code-craft.md |  147 ++
  constitution/shared-invariants.md |    8 +-
- 3 files changed, 4243 insertions(+), 1 deletion(-)
+ 3 files changed, 4241 insertions(+), 1 deletion(-)
 
 $ kit diff "$FROM_REF" "$TO_REF" -- constitution/shared-invariants.md
 diff --git a/constitution/shared-invariants.md b/constitution/shared-invariants.md

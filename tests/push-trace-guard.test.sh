@@ -179,11 +179,11 @@ grep -q 'PUSH_WITHOUT_DOCS' "$KIT/.githooks/pre-push" && grep -q 'PUSH_WITHOUT_T
 banner "/implement re-reads itself after a compaction or a resume"
 
 SKILL="$KIT/.agents/skills/implement/SKILL.md"
-grep -qF '**After a context compaction or a resume, re-read this file and run `sh scripts/trace.sh current` before continuing**' "$SKILL" &&
+grep -qF '**After a compaction or a resume, re-read this file and run `sh scripts/trace.sh current`**' "$SKILL" &&
 	pass "/implement's step 1 says to re-read SKILL.md and run trace.sh current after a compaction or a resume" ||
 	fail "/implement's SKILL.md lost the re-read-after-resume rule"
-grep -qF 'It printing nothing, begin the run, then record `ticket.start` `outcome=resumed`' "$SKILL" &&
-	pass "and, with no run open, to begin one and record its ticket.start" ||
+grep -qF '; nothing printed, begin the run.' "$SKILL" &&
+	pass "and, with no run open, to begin one" ||
 	fail "/implement's SKILL.md does not say to begin a run when current prints nothing"
 
 t_done "push-trace-guard"
