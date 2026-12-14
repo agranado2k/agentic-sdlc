@@ -5,8 +5,8 @@ title: Port vocab.sh to the program
 parent: PRD-18
 stage: ready
 created: 2026-12-05
-updated: 2026-12-05
-deps: [T-115, T-116]
+updated: 2026-12-11
+deps: [T-115]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
@@ -21,15 +21,15 @@ Part of PRD-18 (Port the remaining kit tools to the Rust program, wave by wave):
 - `agentic-sdlc vocab` checks decision lines against the effective vocabularies, from arguments or standard input, with the same exit 2 line naming the field, the value and the vocabulary, and `fields` prints the same effective fields.
 - The vocabulary policy is read through the policy-file parser, and as the base branch has it when the caller sets the base, as the sh checker did.
 - Each tool's sh file becomes the forward with the same command line, its sh body is removed, and the inventory lists it `rust`.
-- The port ships as a shared-layer release: a minor bump of `VERSION` with its history note, an `UPDATING.md` entry, the release's migration carried in the program, the pinned transcripts re-captured, and the tag on the merge commit.
+- This moves the shared layer and lands unreleased (ADR-0053): its fragment, `.unreleased/T-117.md`, names each listed path it moves; wave B's release ticket, T-187, bumps `VERSION`, writes the `UPDATING.md` entry, carries the migration in the program, re-captures the pinned transcripts and is tagged.
 
 ## Acceptance
 
 - Every existing suite that drives these tools passes with no file under the suite directory changed in the porting diff, which the PR's check table states.
 - Both of the vocabulary checker's suites pass unchanged, the policy cases among them.
-- The inventory suite passes with these tools listed `rust`, and the self-host suite is green with the release's tag.
+- The inventory suite passes with these tools listed `rust`, and the self-host suite is green, reporting each shared-layer file it moves `unreleased:` under its fragment.
 
-Blocked by: T-115, T-116
+Blocked by: T-115
 Covers: R1, R2, R3
 Test-tier: R1 suite
 Test-tier: R2 suite

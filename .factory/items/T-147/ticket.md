@@ -5,8 +5,8 @@ title: The trace's cost summary counts missing usage and prints unknown above 5%
 parent: PRD-21
 stage: ready
 created: 2026-12-05
-updated: 2026-12-05
-deps: [T-145, T-119]
+updated: 2026-12-11
+deps: [T-119]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
@@ -22,14 +22,14 @@ Part of PRD-21 (Run reliability and cost): Make the kit's agent runs safe to ret
 - More than 5% of them missing: the summary prints `cost: unknown (<n> missing)` and no total.
 - 5% or fewer missing: it prints the total and the count missing.
 - The 5% threshold is a value of the trace policy, read at the base like every judging value.
-- The summary is shipped, so this is a release: `VERSION` bumped, an `UPDATING.md` entry, the pinned transcripts re-captured, the release tagged.
+- The summary is shipped. This moves the shared layer and lands unreleased (ADR-0053): its fragment, `.unreleased/T-147.md`, names each listed path it moves; wave B's release ticket, T-187, bumps `VERSION`, writes the `UPDATING.md` entry, carries the migration in the program, re-captures the pinned transcripts and is tagged.
 
 ## Acceptance
 
 - Fixture traces of 200 spawns and sessions: 6 missing prints the total and `6 missing`; 14 missing prints `unknown (14 missing)` and no total; exactly 10 missing (5%) prints the total.
-- The trace's existing suites pass, run after the trace's ports have landed; the self-host suite is green with the release's tag.
+- The trace's existing suites pass, run after the trace's ports have landed; the self-host suite is green, reporting each shared-layer file it moves `unreleased:` under its fragment.
 
-Blocked by: T-145, T-119
+Blocked by: T-119
 Covers: R12, R13, R14, R21
 Test-tier: R12 suite
 Test-tier: R13 suite

@@ -5,8 +5,8 @@ title: A gate reads its mode from the gates policy at the base and records its v
 parent: PRD-19
 stage: ready
 created: 2026-12-05
-updated: 2026-12-05
-deps: [T-111, T-112]
+updated: 2026-12-11
+deps: [T-112, T-185]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
@@ -24,7 +24,7 @@ Part of PRD-19 (Gate modes and the verification stamp): Give every kit gate a mo
 - The living spec for the area `gates` is created, keeping the PRD's numbers R1 to R24.
 - One program command takes a gate's name, its subject, its branch and a closed reason, reads that gate's mode from the gates policy at the base branch through the policy reader, and acts on it: `off` exits 0 and records nothing; `observe` exits 0 and records one `gate.observe` naming the gate, the subject and the reason; `enforce` exits non-zero and records one `gate.block` naming the gate, the branch and the reason.
 - A gates policy the policy reader cannot give at the base, or a mode outside the three, runs the gate as `enforce` and says so in one line on stderr.
-- The trace writer and the trace's readers accept the six kinds. This is a shared-layer release: `VERSION` bumped, an `UPDATING.md` entry naming the new policy file, pinned transcripts re-captured, the release tagged.
+- The trace writer and the trace's readers accept the six kinds. This moves the shared layer and lands unreleased (ADR-0053): its fragment, `.unreleased/T-133.md`, names each listed path it moves and tells the entry to name the new gates policy file; wave A's release ticket, T-186, bumps `VERSION`, writes the `UPDATING.md` entry, carries the migration in the program, re-captures the pinned transcripts and is tagged.
 
 ## Acceptance
 
@@ -32,7 +32,7 @@ Part of PRD-19 (Gate modes and the verification stamp): Give every kit gate a mo
 - Suite: the trace accepts each new kind with its declared outcomes and refuses another outcome, exit 2, writing nothing.
 - The decision record is indexed, the living spec exists with R1 to R24, and the docs gate passes.
 
-Blocked by: T-111, T-112
+Blocked by: T-112, T-185
 Covers: R1, R2, R3, R4, R5, R6
 Test-tier: R1 suite
 Test-tier: R2 suite

@@ -5,7 +5,7 @@ title: crap-diff and mutation-diff run as gates on PRD-19's modes, shipped in ob
 parent: PRD-20
 stage: ready
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-11
 deps: [T-158, T-136, T-138, T-139, T-140]
 priority: 3
 stages:
@@ -23,6 +23,7 @@ Part of PRD-20 (Evidence on the diff: CRAP and mutation): Score every pull reque
 - In `observe` the run exits as a pass and records one `gate.observe` naming the gate, the subject and the reason, `crap-over`, `survived`, `unavailable` or `capped`; in `enforce` it blocks with one `gate.block`, with PRD-19's two-block escape; in `off` it does not run.
 - In `enforce`, the outcomes `unavailable` and `capped` are judged blocked.
 - The shipped gates policy sets both gates to `observe`; promotion is the operator's, through `gate report` and a reviewed policy change.
+- This moves the shared layer and lands unreleased (ADR-0053): its fragment, `.unreleased/T-159.md`, names each listed path it moves; wave D's release ticket, T-189, bumps `VERSION`, writes the `UPDATING.md` entry, carries the migration in the program, re-captures the pinned transcripts and is tagged.
 
 ## Acceptance
 

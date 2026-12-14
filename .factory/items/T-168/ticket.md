@@ -5,8 +5,8 @@ title: A trace policy switch keeps or drops the local store, shipped keep
 parent: PRD-23
 stage: ready
 created: 2026-12-05
-updated: 2026-12-05
-deps: [T-167, T-119]
+updated: 2026-12-11
+deps: [T-166, T-119]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
@@ -21,15 +21,15 @@ Part of PRD-23 (Central trace service and client): Send every project's anonymis
 - The trace policy holds a local store switch, `keep` or `off`, and the shipped policy says `keep` (operator, 2026-12-05): a consumer's risk rule, landing script, ruling recorder and lane keep reading the local trace until PRD 9.
 - With `keep`, every event is in the local event log and is delivered, as today.
 - With `off`, the client writes no event to the local event log, whichever trace subcommand wrote it, and the outbox holds an event only until the service confirms it.
-- This ships to consumers as a shared-layer release: `VERSION` bumped, an `UPDATING.md` entry naming the new policy line, pinned transcripts re-captured, the release tagged.
+- This moves the shared layer and lands unreleased (ADR-0053): its fragment, `.unreleased/T-168.md`, names each listed path it moves and tells the entry to name the new policy line; wave F's release ticket, T-191, bumps `VERSION`, writes the `UPDATING.md` entry, carries the migration in the program, re-captures the pinned transcripts and is tagged.
 
 ## Acceptance
 
 - Suite, against a local server on a fixture port: with `off`, after delivery no event stays in the local event log and the outbox is empty; with `keep`, every event is both in the local event log and in the server's store.
 - The bootstrap acceptance suite asserts a new project's trace policy says `keep`.
-- The self-host suite is green with the release's tag.
+- The self-host suite is green, reporting each shared-layer file it moves `unreleased:` under its fragment.
 
-Blocked by: T-167, T-119
+Blocked by: T-166, T-119
 Covers: R16, R17
 Test-tier: R16 suite
 Test-tier: R17 suite

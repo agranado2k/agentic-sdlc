@@ -5,8 +5,8 @@ title: The gates ask for their blocks and suite results, and judge an unanswered
 parent: PRD-24
 stage: ready
 created: 2026-12-05
-updated: 2026-12-05
-deps: [T-170, T-173, T-136, T-138, T-139, T-140]
+updated: 2026-12-11
+deps: [T-170, T-136, T-138, T-139, T-140]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
@@ -22,7 +22,7 @@ Part of PRD-24 (Narrow questions: the kit tools ask the central trace): Let ever
 - With the service unreachable and no kept answer younger than the window, a gate judges each check that needs the answer as in `observe`: the change passes, and a `gate.observe` with the reason `unanswered` is recorded.
 - A check that needs no answer, such as a missing stamp, is judged in the gate's own mode whatever the service's state.
 - A `suite.run` pass still in the outbox backs a `Verified-by: suite` commit at once.
-- This is a shared-layer release: the version bumped, the updating recipe's entry, the pinned transcripts re-captured, the release tagged.
+- This moves the shared layer and lands unreleased (ADR-0053): its fragment, `.unreleased/T-175.md`, names each listed path it moves; wave G's release ticket, T-192, bumps `VERSION`, writes the `UPDATING.md` entry, carries the migration in the program, re-captures the pinned transcripts and is tagged.
 
 ## Acceptance
 
@@ -30,7 +30,7 @@ Part of PRD-24 (Narrow questions: the kit tools ask the central trace): Let ever
 - With the server stopped and nothing kept, a gate in `enforce` refuses no commit on a check that needs an answer, and each such check records `unanswered`; a commit with no stamp is still refused.
 - A kept `gate-blocks` answer 1 hour old is used, and the gate judges as `enforce`.
 
-Blocked by: T-170, T-173, T-136, T-138, T-139, T-140
+Blocked by: T-170, T-136, T-138, T-139, T-140
 Covers: R11, R12, R17
 Test-tier: R11 suite
 Test-tier: R12 suite

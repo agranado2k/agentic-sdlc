@@ -5,7 +5,7 @@ title: The root guard's fail-open cases become the root-guard-open gate, recorde
 parent: PRD-19
 stage: ready
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-11
 deps: [T-133, T-127]
 priority: 3
 stages:
@@ -22,6 +22,7 @@ Part of PRD-19 (Gate modes and the verification stamp): Give every kit gate a mo
 - Every refusal the root guard makes by its own rules today is made in every mode.
 - The shipped gates policy sets `root-guard-open` to `observe`, which keeps today's let-through and starts the count that settles D-02's question.
 - The root guard is changed only after its port to the program, whose existing suite passed unchanged.
+- This moves the shared layer and lands unreleased (ADR-0053): its fragment, `.unreleased/T-139.md`, names each listed path it moves; wave B's release ticket, T-187, bumps `VERSION`, writes the `UPDATING.md` entry, carries the migration in the program, re-captures the pinned transcripts and is tagged.
 
 ## Acceptance
 

@@ -5,8 +5,8 @@ title: "Port trace.sh to the program: every reader and the run registry"
 parent: PRD-18
 stage: ready
 created: 2026-12-05
-updated: 2026-12-05
-deps: [T-115, T-116, T-117, T-118]
+updated: 2026-12-14
+deps: [T-112, T-115]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
@@ -22,16 +22,16 @@ Part of PRD-18 (Port the remaining kit tools to the Rust program, wave by wave):
 - The open-run registry and the trace store keep their on-disk format, so a trace written before the release reads the same after it.
 - The trace policy, and the kit's twin with its price table, are read through the policy-file parser.
 - Each tool's sh file becomes the forward with the same command line, its sh body is removed, and the inventory lists it `rust`.
-- The port ships as a shared-layer release: a minor bump of `VERSION` with its history note, an `UPDATING.md` entry, the release's migration carried in the program, the pinned transcripts re-captured, and the tag on the merge commit.
+- This moves the shared layer and lands unreleased (ADR-0053): its fragment, `.unreleased/T-119.md`, names each listed path it moves; wave A's release ticket, T-186, bumps `VERSION`, writes the `UPDATING.md` entry, carries the migration in the program, re-captures the pinned transcripts and is tagged.
 
 ## Acceptance
 
 - Every existing suite that drives these tools passes with no file under the suite directory changed in the porting diff, which the PR's check table states.
 - The trace's suites, the hooks' trace cases and the outcome recorder's suite pass unchanged.
 - A trace written by the previous release is read by the new one with the same `verify` verdict.
-- The inventory suite passes with these tools listed `rust`, and the self-host suite is green with the release's tag.
+- The inventory suite passes with these tools listed `rust`, and the self-host suite is green, reporting each shared-layer file it moves `unreleased:` under its fragment.
 
-Blocked by: T-115, T-116, T-117, T-118
+Blocked by: T-112, T-115
 Covers: R1, R2, R3
 Test-tier: R1 suite
 Test-tier: R2 suite
