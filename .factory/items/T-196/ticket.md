@@ -28,6 +28,7 @@ The root guard refuses every discard of a working change in the root checkout. W
 
 - The root guard's suite drives each case red, then green: a discard of a record origin/main supersedes by `updated:` is allowed; one superseded by stage is allowed; a record not superseded, a record origin/main lacks, a non-record path and a mixed discard are each refused.
 - The guard's existing cases pass unchanged.
+- A new decision record states the exception to the guard's refusal of every discard, and the decision index lists it.
 - The self-host suite is green with the release's tag.
 
 Tier: implementer

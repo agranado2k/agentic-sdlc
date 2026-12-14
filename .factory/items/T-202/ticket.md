@@ -31,6 +31,7 @@ The ticket weighs three answers and records the one it picks, with the reason, i
 ## Acceptance
 
 - A suite drives the chosen rule red, then green: a cancelled-with-no-runner job does not stop the landing; a job that ran and failed still does.
+- A decision record names the chosen answer and why the other two were not taken, and the decision index lists it.
 - The shell-parse suite and the landing script's suites pass unchanged.
 
 Tier: implementer
