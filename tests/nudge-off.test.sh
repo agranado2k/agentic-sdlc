@@ -14,7 +14,9 @@
 # - with AGENTIC_SDLC_FEED unset, the feed is the kit's latest-release answer
 #   on the forge, fetched once with curl — release metadata only, never the
 #   asset it names (distribution/R12). A stub curl, first on PATH, stands in
-#   for the forge and logs every call; nothing here reaches the network.
+#   for the forge and logs every call; nothing here reaches the network;
+# - an unreachable feed still spends the day's check: a second command the
+#   same day fetches nothing, even once the feed answers again (T-109, A2-5).
 #
 # Kit-only: bootstrap.sh's KIT_ONLY list deletes it, like every suite.
 #
@@ -48,13 +50,16 @@ fi
 MINE=$(sed -n 's/^shared-layer:[[:space:]]*\([0-9][0-9.]*[0-9]\)[[:space:]]*$/\1/p' "$ROOT/VERSION" | head -1)
 
 # The stub forge: a curl that logs its arguments and answers with a newer
-# release whose asset is a file a fetch of code would have to read.
+# release whose asset is a file a fetch of code would have to read — or, with
+# STUB_UNREACHABLE=1, logs them and fails as curl does on a host it cannot
+# resolve.
 STUB="$SCRATCH/stub"
 CALLS="$SCRATCH/curl.calls"
 mkdir -p "$STUB"
 cat >"$STUB/curl" <<EOF
 #!/bin/sh
 printf '%s\n' "\$*" >>"$CALLS"
+[ "\${STUB_UNREACHABLE:-0}" = 1 ] && exit 6
 printf '{"tag_name": "v999.0.0", "assets": [{"browser_download_url": "https://example.invalid/agentic-sdlc"}]}\n'
 EOF
 chmod +x "$STUB/curl"
@@ -122,5 +127,17 @@ run merge-day - after-merge
 run merge-day - version
 [ "$(calls)" = 0 ] && [ -z "$T_ERR" ] && pass "and a command after it the same day checks no more" ||
 	fail "a command after after-merge the same day: calls $(calls), stderr '$T_ERR'"
+
+banner "An unreachable feed still spends the day's check"
+export STUB_UNREACHABLE=1
+run unreachable - version
+unset STUB_UNREACHABLE
+expect_status 0 "version exits 0 on an unreachable feed"
+[ "$(calls)" = 1 ] && [ -z "$T_ERR" ] && pass "the unreachable feed is asked once, and nothing is printed" ||
+	fail "the unreachable feed: calls $(calls), stderr '$T_ERR'"
+run unreachable - version
+[ "$(calls)" = 0 ] && [ -z "$T_ERR" ] &&
+	pass "a second command the same day fetches nothing, though the feed now answers" ||
+	fail "a second command after an unreachable feed fetched again: calls $(calls), stderr '$T_ERR'"
 
 t_done "the release nudge stays off the network in a suite"

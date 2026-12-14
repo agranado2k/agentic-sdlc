@@ -42,7 +42,7 @@ zero=0000000000000000000000000000000000000000
 # dir` prints a directory — such a push needs a `ticket.start` for that ticket
 # recorded inside a run: the build that pushes it began its run and read the
 # stamp (/implement step 1). A build that skipped it, after a compaction or a
-# resume, is caught here rather than remembered (the kit's ADR-0052). Off, on
+# resume, is caught here rather than remembered (the kit's ADR-0054). Off, on
 # any other branch, or when the trace cannot answer, the hook goes on as before.
 # The kit reads its own trace policy, the kit-only file bootstrap deletes, as
 # the pairing guard below reads its own; an exported TRACE_CONFIG wins.

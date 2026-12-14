@@ -4314,7 +4314,7 @@
 # docs/specs/distribution.md and kit-ci.yml's jobs.
 
 # 0.127.0 — the pre-push hook refuses a claim-branch push with no trace run
-# for its ticket (factory ticket T-184, the kit's ADR-0052). No file joins or
+# for its ticket (factory ticket T-184, the kit's ADR-0054). No file joins or
 # leaves. One shared file changes content: UPDATING.md, its entry and both
 # worked examples re-pinned.
 #   NON-MANIFEST HALF, enumerated — the part Part 2 of the recipe recovers.
@@ -4333,7 +4333,7 @@
 # line naming a newer release, or nothing; with the program not installed
 # it does nothing. bootstrap.sh wires it beside pre-push and pre-commit.
 # Templates (9c): none. Config (9d): none. Adapter (9e): none.
-# Kit-only, never shipped: docs/adr/0052 and INDEX.md,
+# Kit-only, never shipped: docs/adr/0054 and INDEX.md,
 # tests/push-trace-guard.test.sh, its kit-guards.yml step,
 # bootstrap.sh's KIT_ONLY and KIT_OWN entries for the suite and the record,
 # the README's suite line and guards paragraph,

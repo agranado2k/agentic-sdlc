@@ -3896,7 +3896,7 @@ kit  VERSION
 kit  bootstrap.sh
 kit  docs/adr/0011-task-local-contracts-bound-the-lifecycle.md
 kit  docs/adr/0015-a-release-is-tagged-by-its-landing-before-main-is-judged.md
-kit  docs/adr/0052-a-claim-branch-push-needs-a-trace-run-for-its-ticket.md
+kit  docs/adr/0054-a-claim-branch-push-needs-a-trace-run-for-its-ticket.md
 kit  docs/diary.md
 kit  docs/domain-glossary.md
 kit  setup/agent-bootstrap.md

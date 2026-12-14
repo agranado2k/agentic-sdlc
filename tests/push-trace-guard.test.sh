@@ -1,7 +1,7 @@
 #!/bin/sh
 # tests/push-trace-guard.test.sh — the pre-push hook refuses a claim-branch
 # push with no trace run for its ticket (factory ticket T-184, the kit's
-# ADR-0052).
+# ADR-0054).
 #
 # A claim branch is `<type>/t-<digits>-<slug>`, the digits as a canonical
 # factory id spells them, and names the ticket `T-<digits>`. While the trace is

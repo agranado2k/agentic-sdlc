@@ -1,4 +1,4 @@
-# ADR-0052: A claim-branch push needs a trace run for its ticket
+# ADR-0054: A claim-branch push needs a trace run for its ticket
 
 - **Status**: Accepted
 - **Date**: 2026-12-11
