@@ -36,6 +36,7 @@ Accept-test: R16 tests/update.test.sh::R16 update-any-answer-but-yes-changes-not
 Accept-test: R17 tests/update.test.sh::R17 update-on-a-yes-replaces-the-program-with-the-checked-file
 Accept-test: R17 tests/update.test.sh::R17 update-refuses-a-checksum-mismatch-keeping-the-program
 Accept-test: R17 tests/update.test.sh::R17 update-refuses-a-failed-download-keeping-the-program
+Accept-test: R17 tests/update.test.sh::R17 update-refuses-a-download-url-outside-the-forge-releases
 Accept-test: R20 tests/update.test.sh::R20 update-names-the-by-hand-recipe-for-a-pre-program-project-and-stops
 Tier: implementer
 Confidence: high

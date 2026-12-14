@@ -15,7 +15,9 @@
 #   this platform and `SHA256SUMS`, checks the one against the other, and
 #   replaces ITSELF (the file it runs from) only when they match; a mismatch,
 #   an unlisted file, a missing `SHA256SUMS` or a failed download replaces
-#   nothing, leaves no staged file behind, and exits 1;
+#   nothing, leaves no staged file behind, and exits 1; and a feed naming a
+#   download URL that is not https on the kit's own forge releases is refused
+#   before anything is fetched;
 # - distribution/R20: a project older than the first release that ships the
 #   program gets the last release whose `UPDATING.md` recipe applies by hand,
 #   named, and a stop (exit 1): nothing downloaded, nothing changed.
@@ -117,34 +119,45 @@ PRE='0.1.0'
 TAG="v$N2"
 FORGE='https://github.com/agranado2k/agentic-sdlc/releases/download'
 
-# release_json <version> — one release of the list, its notes and its
-# migration in the body, its four platform files and SHA256SUMS as assets.
-# The notes hold an escaped quote, read back unescaped.
+# release_json <version> [<asset-base> [<sums-base>]] — one release of the
+# list, its notes and its migration in the body, its four platform files and
+# SHA256SUMS as assets: the platform files at <asset-base>/v<version>/, and
+# SHA256SUMS at <sums-base>/v<version>/, both the forge's releases unless
+# named. The notes hold an escaped quote, read back unescaped.
 release_json() {
+	_rj_files=${2:-$FORGE} _rj_sums=${3:-${2:-$FORGE}}
 	printf '{"tag_name":"v%s","name":"v%s","draft":false,"prerelease":false,' "$1" "$1"
 	printf '"body":"NOTES-%s: the \\"update\\" command learns a step.\\r\\n\\r\\n## Migration\\r\\n\\r\\nMIGRATION-%s rewrites the shared layer.\\r\\n",' "$1" "$1"
 	printf '"assets":['
 	for _rj_p in $PLATFORMS; do
-		printf '{"name":"agentic-sdlc-%s","browser_download_url":"%s/v%s/agentic-sdlc-%s"},' "$_rj_p" "$FORGE" "$1" "$_rj_p"
+		printf '{"name":"agentic-sdlc-%s","browser_download_url":"%s/v%s/agentic-sdlc-%s"},' "$_rj_p" "$_rj_files" "$1" "$_rj_p"
 	done
-	printf '{"name":"SHA256SUMS","browser_download_url":"%s/v%s/SHA256SUMS"}]}' "$FORGE" "$1"
+	printf '{"name":"SHA256SUMS","browser_download_url":"%s/v%s/SHA256SUMS"}]}' "$_rj_sums" "$1"
+}
+
+# write_feed <file> [<asset-base> [<sums-base>]] — the feed of releases N-1
+# to N+2, newest first, their files at those bases (release_json).
+write_feed() {
+	_wf_file=$1
+	shift
+	{
+		printf '['
+		release_json "$N2" "$@"
+		printf ','
+		release_json "$N1" "$@"
+		printf ','
+		release_json "$N" "$@"
+		printf ','
+		release_json "$OLDER" "$@"
+		printf ']\n'
+	} >"$_wf_file"
 }
 
 FEED_FILE="$SCRATCH/feed/releases.json"
 FEED="file://$FEED_FILE"
 OFFLINE="file://$SCRATCH/feed/not-there.json"
 mkdir -p "$SCRATCH/feed"
-{
-	printf '['
-	release_json "$N2"
-	printf ','
-	release_json "$N1"
-	printf ','
-	release_json "$N"
-	printf ','
-	release_json "$OLDER"
-	printf ']\n'
-} >"$FEED_FILE"
+write_feed "$FEED_FILE"
 
 # make_release <dir> — the newest release's four platform files and
 # SHA256SUMS. The host's file is the NEW program: an sh script printing the
@@ -406,6 +419,41 @@ expect_unsaid "NOTES-$N2" "R17: an unreachable release feed — nothing is liste
 fetched_nothing "R17: an unreachable release feed"
 old_program_runs "R17: an unreachable release feed"
 unchanged "$PROJECT" "$CASE/before" "R17: an unreachable release feed"
+
+banner "R17 update-refuses-a-download-url-outside-the-forge-releases"
+# The feed may come from anywhere the seam names — here a local file — but
+# every URL it names for a download must be https on the kit's own forge
+# releases, $FORGE/…. The stub serves any URL whose path holds
+# releases/download/$TAG/, whatever its host or scheme, so a program that did
+# not hold the rule would fetch the file and log it: the refusal is never
+# vacuous.
+# foreign <case> <label> <url> <file> <asset-base> [<sums-base>] — a yes
+# against a feed whose newest release names <url> for <file> is refused:
+# exit 1, naming the URL or the file, nothing fetched, the old program kept.
+foreign() {
+	_fo_case=$1 _fo_label=$2 _fo_url=$3 _fo_file=$4
+	shift 4
+	write_feed "$SCRATCH/feed/$_fo_case.json" "$@"
+	new_case "$_fo_case"
+	snapshot "$PROJECT" "$CASE/before"
+	run_update "$PROJECT" "file://$SCRATCH/feed/$_fo_case.json" "$RELEASE" yes
+	expect_status 1 "$_fo_label — update refuses, exiting 1"
+	{ _t_has "$T_OUT" "$_fo_url" || _t_has "$T_ERR" "$_fo_url" || _t_has "$T_OUT" "$_fo_file" || _t_has "$T_ERR" "$_fo_file"; }
+	_t_expect $? "$_fo_label — the refusal names $_fo_url or $_fo_file" "neither stream names the URL or the file"
+	fetched_nothing "$_fo_label"
+	old_program_runs "$_fo_label"
+	unchanged "$PROJECT" "$CASE/before" "$_fo_label"
+}
+ELSEWHERE='https://downloads.example.invalid/agentic-sdlc/releases/download'
+PLAIN_HTTP='http://github.com/agranado2k/agentic-sdlc/releases/download'
+foreign r17-foreign-host "R17: the platform's file on a host other than the forge's releases" \
+	"$ELSEWHERE/$TAG/$ASSET" "$ASSET" "$ELSEWHERE"
+foreign r17-plain-http "R17: the platform's file over plain http on the forge's own host" \
+	"$PLAIN_HTTP/$TAG/$ASSET" "$ASSET" "$PLAIN_HTTP"
+foreign r17-foreign-sums "R17: SHA256SUMS on a host other than the forge's releases" \
+	"$ELSEWHERE/$TAG/SHA256SUMS" SHA256SUMS "$FORGE" "$ELSEWHERE"
+foreign r17-plain-http-sums "R17: SHA256SUMS over plain http on the forge's own host" \
+	"$PLAIN_HTTP/$TAG/SHA256SUMS" SHA256SUMS "$FORGE" "$PLAIN_HTTP"
 
 # --- R20 ----------------------------------------------------------------------
 banner "R20 update-names-the-by-hand-recipe-for-a-pre-program-project-and-stops"
