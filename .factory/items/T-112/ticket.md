@@ -5,11 +5,15 @@ title: "Port the trace writer: trace.sh emit forwards to agentic-sdlc trace emit
 parent: PRD-17
 stage: ready
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-14
 deps: [T-107, T-108]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:51Z}
+tests:
+  commit: "1701e264"
+  by: "agranado"
+  at: 2026-12-14T16:51Z
 ---
 
 # T-112 · Port the trace writer: trace.sh emit forwards to agentic-sdlc trace emit
@@ -34,6 +38,10 @@ Covers: R21, R22, R23
 Test-tier: R21 suite
 Test-tier: R22 suite
 Test-tier: R23 suite
+Accept-test: R21 tests/trace-program.test.sh::R21 trace-sh-emit-forwards-every-argument-form-to-the-program-and-only-emit
+Accept-test: R21 tests/trace-program.test.sh::R21 the-program-trace-emit-writes-the-sh-writers-event-and-status
+Accept-test: R22 tests/trace-program.test.sh::R22 trace-sh-emit-with-the-program-absent-names-the-install-command
+Accept-test: R23 tests/trace-program.test.sh::R23 the-existing-trace-suites-pass-against-the-forwarding-trace-sh
 Tier: implementer
 Confidence: medium
 Label: none
