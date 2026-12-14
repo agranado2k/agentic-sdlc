@@ -258,7 +258,7 @@ under `files:` in `VERSION` are the **shared layer**, copied verbatim from the
 kit and deliberately not edited downstream. They carry no product name, no
 command, and no vendor, which is exactly what makes them copyable at all.
 
-`VERSION` pins which release of that layer you took (`shared-layer: 0.126.2`). When
+`VERSION` pins which release of that layer you took (`shared-layer: 0.127.0`). When
 the kit moves, you diff the kit's shared layer against yours and apply what
 changed — a manual, reviewable update rather than a dependency bump. That recipe
 is `UPDATING.md`, **Part 1**: read both manifests, read the upstream delta,
@@ -332,6 +332,13 @@ range. The two escape hatches differ on purpose: locally it is
 `PUSH_WITHOUT_TESTS=1`, an env var in one person's shell history; in CI it is
 the `tdd-exempt` label, an override visible to whoever reviews the PR. So a
 local bypass only *defers* the failure.
+
+**The trace-run guard** is the hook's own, with no CI half: the trace is local
+to the clone that recorded it. While the trace is configured, `.githooks/pre-push`
+refuses a push of a claim branch, `<type>/t-<digits>-<slug>`, unless the trace
+holds a `ticket.start` for `ticket:T-<digits>` recorded inside a run — so a
+build that skipped its run, after a context compaction say, is caught at the
+push rather than remembered. Its loud bypass is `PUSH_WITHOUT_TRACE=1`.
 
 **`scripts/behavior-delta.sh`** lists — never judges — the branch's changes to
 your contract artifacts: the places where behavior is externalized and therefore
@@ -1086,6 +1093,7 @@ sh tests/guards-demo.sh                                # K3: the guards, end to 
 sh tests/docs-demo.sh                                  # K4: the docs set + the UPDATING.md recipe
 sh tests/adapters-demo.sh                              # K5: the adapters tree, and that it stays dormant
 sh tests/tdd-pairing-guard.test.sh                     # the pairing rule
+sh tests/push-trace-guard.test.sh                     # a claim-branch push needs a trace run for its ticket
 sh tests/tdd-pairing-guard-ci.test.sh
 sh tests/behavior-delta.test.sh
 sh tests/lens-slice.test.sh                            # each review lens reads only its slice

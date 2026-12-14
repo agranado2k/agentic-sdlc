@@ -4,7 +4,7 @@
 - **Date**: 2026-10-22
 - **Deciders**: the implementer session for #833, on the operator's standing delegation of rulings; the merge of its pull request is the operator's yes
 - **Supersedes / amends**: — (a `/to-tickets` rule beside hard rule 3 and ADR-0025, on the ticket side of the same release)
-- **Superseded by**: —
+- **Superseded by**: ADR-0053 (2026-12-11), whole — shared-layer tickets of one wave share the frontier and land unreleased with a fragment; one release ticket per wave bumps. Clause 3 survives there for release tickets only
 
 ## Context and problem statement
 

@@ -5,8 +5,8 @@ title: Port land.kit.sh to the program, with the lane's policy reading
 parent: PRD-18
 stage: ready
 created: 2026-12-05
-updated: 2026-12-05
-deps: [T-115, T-116, T-117, T-118, T-119, T-120]
+updated: 2026-12-11
+deps: [T-115]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
@@ -21,17 +21,17 @@ Part of PRD-18 (Port the remaining kit tools to the Rust program, wave by wave):
 - `agentic-sdlc land` is the landing script: the same flags, refusals, holds and exits (2 refused, 4 a lane hold), the same merge, tag, wait for the base's workflows, trace events and fast-forward of the root checkout, and the same `lane:` lines.
 - The lane's policy, and the kit's twin, are read through the policy-file parser at the base, as the lane did.
 - The merge nudge the landing script gained with the program keeps running after a landing.
-- This closes wave 3. The landing script is kit-only, but it is a gate and ships in the program, so it takes the release like the others.
+- This closes wave 3. The landing script is kit-only, but it is a gate and ships in the program, so it rides its wave's release like the others.
 - Each tool's sh file becomes the forward with the same command line, its sh body is removed, and the inventory lists it `rust`.
-- The port ships as a shared-layer release: a minor bump of `VERSION` with its history note, an `UPDATING.md` entry, the release's migration carried in the program, the pinned transcripts re-captured, and the tag on the merge commit.
+- This moves the shared layer and lands unreleased (ADR-0053): its fragment, `.unreleased/T-121.md`, names each listed path it moves; wave B's release ticket, T-187, bumps `VERSION`, writes the `UPDATING.md` entry, carries the migration in the program, re-captures the pinned transcripts and is tagged.
 
 ## Acceptance
 
 - Every existing suite that drives these tools passes with no file under the suite directory changed in the porting diff, which the PR's check table states.
 - The landing script's suite passes unchanged, every lane case and every escape case among them.
-- The inventory suite passes with these tools listed `rust`, and the self-host suite is green with the release's tag.
+- The inventory suite passes with these tools listed `rust`, and the self-host suite is green, reporting each shared-layer file it moves `unreleased:` under its fragment.
 
-Blocked by: T-115, T-116, T-117, T-118, T-119, T-120
+Blocked by: T-115
 Covers: R1, R2, R3
 Test-tier: R1 suite
 Test-tier: R2 suite
