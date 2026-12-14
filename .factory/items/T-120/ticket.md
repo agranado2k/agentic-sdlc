@@ -5,8 +5,8 @@ title: Port risk.sh and ruling.sh to the program
 parent: PRD-18
 stage: ready
 created: 2026-12-05
-updated: 2026-12-11
-deps: [T-114, T-185]
+updated: 2026-12-14
+deps: [T-115]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
@@ -30,7 +30,7 @@ Part of PRD-18 (Port the remaining kit tools to the Rust program, wave by wave):
 - The kill-switch cases, the trip marker among them, pass against the forward.
 - The inventory suite passes with these tools listed `rust`, and the self-host suite is green, reporting each shared-layer file it moves `unreleased:` under its fragment.
 
-Blocked by: T-114, T-185
+Blocked by: T-115
 Covers: R1, R2, R3
 Test-tier: R1 suite
 Test-tier: R2 suite

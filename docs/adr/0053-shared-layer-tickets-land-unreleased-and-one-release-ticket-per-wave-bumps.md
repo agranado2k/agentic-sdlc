@@ -155,8 +155,9 @@ Chosen: **option 1**.
 
 - **Good**: the frontier widens to what the code allows. The re-cut of the
   PRD-17 to PRD-25 tickets made with this record goes from 28 waves (widest
-  7) to 18 (widest 11), with 8 release tickets in place of about 30 releases;
-  waves 5 to 7 hold 8, 10 and 11 workable tickets.
+  7) to 19 (widest 11), with 8 release tickets in place of about 30 releases;
+  once the first port, T-115, has set the pace, waves 6 to 8 hold 10, 11 and
+  11 workable tickets.
 - **Good**: a port pays for its own work only; the notes, migration and
   transcripts are written once per wave, by a ticket that sees the whole wave.
 - **Bad / trade-off**: `main` carries shared-layer content that no tag holds,
