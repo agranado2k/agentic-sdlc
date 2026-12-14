@@ -162,17 +162,40 @@ release_findings() {
 			! printf '%s\n' "$_rf_d" | grep -qE '^[[:space:]]*required:[[:space:]]*true'; then
 			echo "dispatch: no workflow_dispatch trigger with a required tag input"
 		fi
-		_rf_shape=$(printf '%s\n' "$_rf_text" | grep -nF "'^v[0-9]+\.[0-9]+\.[0-9]+\$'" | head -1 | cut -d: -f1)
-		_rf_co=$(printf '%s\n' "$_rf_text" | grep -n 'actions/checkout' | head -1 | cut -d: -f1)
-		if [ -z "$_rf_shape" ]; then
-			echo "dispatch: the tag is never held to ^v[0-9]+\.[0-9]+\.[0-9]+\$"
-		elif [ -n "$_rf_co" ] && [ "$_rf_co" -lt "$_rf_shape" ]; then
-			echo "dispatch: the tag is checked out before its shape is checked"
-		fi
+		# Per job, under `jobs:`: the job holding the shape check checks it before
+		# its checkout, and every other job that checks out needs that job
+		# (an inline `needs:`, the kit's two-space YAML).
+		printf '%s\n' "$_rf_text" | RF_SHAPE="'^v[0-9]+\.[0-9]+\.[0-9]+\$'" awk '
+			/^jobs:/ { j = 1; next }
+			j && /^[^[:space:]]/ { j = 0 }
+			!j { next }
+			/^  [A-Za-z0-9_-]+:/ { name = $1; sub(/:$/, "", name); order[++n] = name; next }
+			name == "" { next }
+			index($0, ENVIRON["RF_SHAPE"]) && !(name in shape) { shape[name] = NR }
+			/actions\/checkout/ && !(name in co) { co[name] = NR }
+			/^    needs:/ { needs[name] = $0 }
+			END {
+				for (s in shape) any = 1
+				if (!any) { print "dispatch: the tag is never held to ^v[0-9]+\\.[0-9]+\\.[0-9]+$"; exit }
+				for (i = 1; i <= n; i++) {
+					jn = order[i]
+					if (!(jn in co)) continue
+					if (jn in shape) {
+						if (co[jn] < shape[jn]) print "dispatch: the tag is checked out before its shape is checked"
+						continue
+					}
+					ok = 0
+					for (s in shape) if (needs[jn] ~ ("(^|[^A-Za-z0-9_-])" s "([^A-Za-z0-9_-]|$)")) ok = 1
+					if (!ok) print "dispatch: job " jn " checks out the tag without needing the job that checks its shape"
+				}
+			}'
 		printf '%s\n' "$_rf_text" | grep -qE "^[[:space:]]*ref:[[:space:]]*['\"]?refs/tags/" ||
 			echo "dispatch: the checkout names no refs/tags/ ref, so a dispatched run builds its branch"
-		printf '%s\n' "$_rf_text" | grep -qE 'VERSION' ||
+		# VERSION read by a command, and the tag compared in a test.
+		if ! printf '%s\n' "$_rf_text" | grep -vE '^[[:space:]]*(-[[:space:]]*)?name:' | grep -qE '(sed|grep|awk|cat|head)[^|]*VERSION' ||
+			! printf '%s\n' "$_rf_text" | grep -qE '"\$TAG"[[:space:]]*!?=|!?=[[:space:]]*"\$TAG"'; then
 			echo "version: the tag is never compared with VERSION"
+		fi
 		printf '%s\n' "$_rf_text" | grep -qE '\$\{?GITHUB_REF_NAME' &&
 			echo "dispatch: a step reads GITHUB_REF_NAME, the branch on a dispatched run, not the tag"
 	} | grep . && return 1
@@ -322,7 +345,9 @@ mutant no-shape-check 'dispatch: the tag is never held to' sed '/grep -Eq/d'
 mutant shape-after-checkout 'dispatch: the tag is checked out before its shape is checked' awk '/name: The tag.s shape/ { print "      - uses: actions/checkout@v4" } { print }'
 mutant branch-checkout 'dispatch: the checkout names no refs/tags/ ref' sed '/ref: refs\/tags\//d'
 mutant ref-name 'dispatch: a step reads GITHUB_REF_NAME' sed 's/gh release create "$TAG"/gh release create "$GITHUB_REF_NAME"/'
-mutant no-version-check 'version: the tag is never compared with VERSION' sed '/VERSION/d'
+mutant no-version-check 'version: the tag is never compared with VERSION' sed '/sed -n .*VERSION/d'
+mutant version-not-tag 'version: the tag is never compared with VERSION' sed 's/test "$TAG" = /test "$GITHUB_SHA" = /'
+mutant build-not-needing-tag 'dispatch: job build checks out the tag without needing the job that checks its shape' sed '/^  build:/,/^  build-macos:/{/needs: tag/d;}'
 mutant write-all-jobs 'permissions: the workflow-level permissions grant write' sed 's/^  contents: read/  contents: write/'
 mutant write-in-build 'permissions: contents: write granted 2 times' awk '{ print } /^  build-macos:/ { print "    permissions:"; print "      contents: write" }'
 
