@@ -3,21 +3,32 @@ id: T-108
 type: ticket
 title: install.sh installs the program on a person's yes, checking its checksum
 parent: PRD-17
-stage: review
+stage: done
 created: 2026-12-05
-updated: 2026-12-11
+updated: 2026-12-14
 deps: [T-106]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:51Z}
   - {stage: build, at: 2026-12-06T19:20Z}
   - {stage: review, at: 2026-12-06T20:23Z}
+  - {stage: qa, at: 2026-12-14T16:51Z}
+  - {stage: done, at: 2026-12-14T16:51Z}
 links:
   pr: "#1062"
 tests:
   commit: "1270c3fd9cc0dd2090a261069371967b1db03398"
   by: "agranado"
   at: 2026-12-11T19:19Z
+review:
+  outcome: approved
+  commit: "235e259300e43e8ecccee5ddedb498a44cf516d1"
+  by: "agranado"
+  at: 2026-12-14T16:51Z
+qa:
+  outcome: pass
+  by: "agranado"
+  at: 2026-12-14T16:51Z
 ---
 
 # T-108 · install.sh installs the program on a person's yes, checking its checksum
