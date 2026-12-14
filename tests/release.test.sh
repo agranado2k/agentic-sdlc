@@ -15,7 +15,14 @@
 #   name on a published file, the kit's files built in (a full checkout of the
 #   tag, then a release build — build.rs embeds what git hands over), a
 #   `SHA256SUMS` written by a sha256 tool and attached to the tag's release,
-#   and the write permission that attaching needs. Indentation- and
+#   and the write permission that attaching needs — granted to one job, the
+#   workflow's own permissions reading only. Two more shapes since v0.127.0's
+#   release run waited on a second macOS runner until it was cancelled: one
+#   job on a macOS runner builds both Apple targets, and a `workflow_dispatch`
+#   trigger with a required `tag` input publishes an existing tag — its shape
+#   held to `^v[0-9]+\.[0-9]+\.[0-9]+$` before anything is checked out, its
+#   `refs/tags/` ref checked out, compared with VERSION, and no step reading
+#   GITHUB_REF_NAME, which a dispatched run sets to its branch. Indentation- and
 #   text-based on purpose, like its prior art: a tripwire, not a YAML parser.
 #   The checker is driven red on a mutated model workflow for every finding it
 #   names before it judges the real one. The release page itself is R2's
@@ -60,9 +67,10 @@ PLATFORMS='linux-x86_64 linux-aarch64 macos-x86_64 macos-aarch64'
 # release_findings <workflow> — one line per way the workflow falls short of
 # R1, each opening with its kind (`trigger:`, `target:`, `targets:`,
 # `static:`, `platform:`, `kit:`, `build:`, `checksums:`, `attach:`,
-# `permissions:`, `no-workflow:`). Exit 1 when any, 0 when none. Comments are
-# stripped first and backslash-continued lines joined, so a comment never
-# satisfies a check and a command split over lines reads whole.
+# `permissions:`, `macos:`, `dispatch:`, `version:`, `no-workflow:`). Exit 1
+# when any, 0 when none. Comments are stripped first and backslash-continued
+# lines joined, so a comment never satisfies a check and a command split over
+# lines reads whole.
 release_findings() {
 	_rf_wf=$1
 	if [ ! -f "$_rf_wf" ]; then
@@ -131,6 +139,65 @@ release_findings() {
 		fi
 		printf '%s\n' "$_rf_text" | grep -qE '^[[:space:]]*contents:[[:space:]]*write' ||
 			echo "permissions: no contents: write, so the release cannot be written"
+		# Least privilege: the workflow's own permissions read, and one job —
+		# the publishing one — writes.
+		printf '%s\n' "$_rf_text" | awk '/^permissions:/ { p = 1; if ($0 ~ /write/) print; next } /^[^[:space:]]/ { p = 0 } p && /write/' | grep -q . &&
+			echo "permissions: the workflow-level permissions grant write to every job"
+		_rf_w=$(printf '%s\n' "$_rf_text" | grep -cE '^[[:space:]]*contents:[[:space:]]*write')
+		[ "$_rf_w" -gt 1 ] &&
+			echo "permissions: contents: write granted $_rf_w times, want only the publishing job's"
+
+		# One macOS runner builds both Apple targets: an account may get one
+		# macOS runner at a time, and a second macOS job then waits until it
+		# is cancelled (v0.127.0's run 49334330742).
+		_rf_mac=$(printf '%s\n' "$_rf_text" | grep -cE "^[[:space:]]*(-[[:space:]]*)?(os|runs-on):[[:space:]]*['\"]?macos-")
+		[ "$_rf_mac" = 1 ] ||
+			echo "macos: $_rf_mac jobs on a macOS runner, want exactly 1 building both Apple targets"
+
+		# A dispatched run publishes an existing tag: a required tag input, its
+		# shape checked before anything is checked out, the tag's ref checked
+		# out, compared with VERSION, and never the run's own branch name.
+		_rf_d=$(printf '%s\n' "$_rf_on" | awk '/^[[:space:]]*workflow_dispatch:/ { d = 1; next } d && /^  [^[:space:]]/ { d = 0 } d')
+		if ! printf '%s\n' "$_rf_d" | grep -qE '^[[:space:]]*tag:' ||
+			! printf '%s\n' "$_rf_d" | grep -qE '^[[:space:]]*required:[[:space:]]*true'; then
+			echo "dispatch: no workflow_dispatch trigger with a required tag input"
+		fi
+		# Per job, under `jobs:`: the job holding the shape check checks it before
+		# its checkout, and every other job that checks out needs that job
+		# (an inline `needs:`, the kit's two-space YAML).
+		printf '%s\n' "$_rf_text" | RF_SHAPE="'^v[0-9]+\.[0-9]+\.[0-9]+\$'" awk '
+			/^jobs:/ { j = 1; next }
+			j && /^[^[:space:]]/ { j = 0 }
+			!j { next }
+			/^  [A-Za-z0-9_-]+:/ { name = $1; sub(/:$/, "", name); order[++n] = name; next }
+			name == "" { next }
+			index($0, ENVIRON["RF_SHAPE"]) && !(name in shape) { shape[name] = NR }
+			/actions\/checkout/ && !(name in co) { co[name] = NR }
+			/^    needs:/ { needs[name] = $0 }
+			END {
+				for (s in shape) any = 1
+				if (!any) { print "dispatch: the tag is never held to ^v[0-9]+\\.[0-9]+\\.[0-9]+$"; exit }
+				for (i = 1; i <= n; i++) {
+					jn = order[i]
+					if (!(jn in co)) continue
+					if (jn in shape) {
+						if (co[jn] < shape[jn]) print "dispatch: the tag is checked out before its shape is checked"
+						continue
+					}
+					ok = 0
+					for (s in shape) if (needs[jn] ~ ("(^|[^A-Za-z0-9_-])" s "([^A-Za-z0-9_-]|$)")) ok = 1
+					if (!ok) print "dispatch: job " jn " checks out the tag without needing the job that checks its shape"
+				}
+			}'
+		printf '%s\n' "$_rf_text" | grep -qE "^[[:space:]]*ref:[[:space:]]*['\"]?refs/tags/" ||
+			echo "dispatch: the checkout names no refs/tags/ ref, so a dispatched run builds its branch"
+		# VERSION read by a command, and the tag compared in a test.
+		if ! printf '%s\n' "$_rf_text" | grep -vE '^[[:space:]]*(-[[:space:]]*)?name:' | grep -qE '(sed|grep|awk|cat|head)[^|]*VERSION' ||
+			! printf '%s\n' "$_rf_text" | grep -qE '"\$TAG"[[:space:]]*!?=|!?=[[:space:]]*"\$TAG"'; then
+			echo "version: the tag is never compared with VERSION"
+		fi
+		printf '%s\n' "$_rf_text" | grep -qE '\$\{?GITHUB_REF_NAME' &&
+			echo "dispatch: a step reads GITHUB_REF_NAME, the branch on a dispatched run, not the tag"
 	} | grep . && return 1
 	return 0
 }
@@ -146,10 +213,29 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        required: true
+        type: string
 permissions:
-  contents: write
+  contents: read
+env:
+  TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
 jobs:
+  tag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: The tag's shape
+        run: printf '%s\n' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
+      - name: The tag matches VERSION
+        run: test "$TAG" = "v$(sed -n 's/^shared-layer: //p' VERSION)"
   build:
+    needs: tag
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
@@ -161,14 +247,10 @@ jobs:
           - platform: linux-aarch64
             target: aarch64-unknown-linux-musl
             os: ubuntu-24.04-arm
-          - platform: macos-x86_64
-            target: x86_64-apple-darwin
-            os: macos-13
-          - platform: macos-aarch64
-            target: aarch64-apple-darwin
-            os: macos-14
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
       - name: Build
         run: |
           rustup target add ${{ matrix.target }}
@@ -179,10 +261,35 @@ jobs:
         with:
           name: agentic-sdlc-${{ matrix.platform }}
           path: agentic-sdlc-${{ matrix.platform }}
+  build-macos:
+    needs: tag
+    runs-on: macos-14
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
+      - name: Build
+        run: |
+          rustup target add x86_64-apple-darwin aarch64-apple-darwin
+          cargo build --release --locked --target x86_64-apple-darwin
+          cargo build --release --locked --target aarch64-apple-darwin
+          cp target/x86_64-apple-darwin/release/agentic-sdlc agentic-sdlc-macos-x86_64
+          cp target/aarch64-apple-darwin/release/agentic-sdlc agentic-sdlc-macos-aarch64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agentic-sdlc-macos-x86_64
+          path: agentic-sdlc-macos-x86_64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agentic-sdlc-macos-aarch64
+          path: agentic-sdlc-macos-aarch64
   publish:
-    needs: build
+    needs: [build, build-macos]
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -192,7 +299,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha256sum agentic-sdlc-* > SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" agentic-sdlc-* SHA256SUMS --verify-tag
+          gh release create "$TAG" agentic-sdlc-* SHA256SUMS --verify-tag
 EOF
 
 out=$(release_findings "$FIX/good.yml") &&
@@ -220,9 +327,9 @@ mutant non-v-tag 'trigger: no push trigger on a version tag' sed "s/- 'v\\*'/- '
 mutant pull-request-too 'trigger: runs on pull_request' awk '{ print } /^on:/ { print "  pull_request:" }'
 mutant no-arm-mac 'target: aarch64-apple-darwin is not built' sed '/aarch64-apple-darwin/d'
 mutant no-arm-linux 'target: no aarch64 Linux target is built' sed '/aarch64-unknown-linux-musl/d'
-mutant fifth-target 'targets: 5 distinct targets' awk '{ print } /target: aarch64-apple-darwin/ { print "          - target: x86_64-pc-windows-msvc" }'
+mutant fifth-target 'targets: 5 distinct targets' awk '{ print } /target: aarch64-unknown-linux-musl/ { print "          - target: x86_64-pc-windows-msvc" }'
 mutant dynamic-linux 'static: x86_64-unknown-linux-gnu is not statically linked' sed 's/x86_64-unknown-linux-musl/x86_64-unknown-linux-gnu/'
-mutant platform-renamed 'platform: macos-x86_64 names no published file' sed 's/platform: macos-x86_64/platform: darwin-amd64/'
+mutant platform-renamed 'platform: macos-x86_64 names no published file' sed 's/macos-x86_64/darwin-amd64/g'
 mutant no-checkout 'kit: the tag is never checked out' sed '/actions\/checkout/d'
 mutant sparse 'kit: a sparse checkout' awk '{ print } /actions\/checkout/ { print "        with:"; print "          sparse-checkout: src" }'
 mutant debug-build 'build: no cargo (or cross) release build' sed 's/--release //'
@@ -231,6 +338,18 @@ mutant sums-not-attached 'attach: gh release never attaches SHA256SUMS' sed 's/ 
 mutant no-release 'attach: nothing attaches files' sed '/gh release create/d'
 mutant read-only 'permissions: no contents: write' sed 's/contents: write/contents: read/'
 mutant commented-out 'trigger: no push trigger on a version tag' sed "s/^      - 'v\\*'/      # - 'v*'/"
+mutant two-mac-runners 'macos: 2 jobs on a macOS runner' awk '{ print } /^  build:/ { print "    runs-on: macos-13" }'
+mutant no-dispatch 'dispatch: no workflow_dispatch trigger with a required tag input' sed '/workflow_dispatch:/d'
+mutant optional-tag 'dispatch: no workflow_dispatch trigger with a required tag input' sed 's/required: true/required: false/'
+mutant no-shape-check 'dispatch: the tag is never held to' sed '/grep -Eq/d'
+mutant shape-after-checkout 'dispatch: the tag is checked out before its shape is checked' awk '/name: The tag.s shape/ { print "      - uses: actions/checkout@v4" } { print }'
+mutant branch-checkout 'dispatch: the checkout names no refs/tags/ ref' sed '/ref: refs\/tags\//d'
+mutant ref-name 'dispatch: a step reads GITHUB_REF_NAME' sed 's/gh release create "$TAG"/gh release create "$GITHUB_REF_NAME"/'
+mutant no-version-check 'version: the tag is never compared with VERSION' sed '/sed -n .*VERSION/d'
+mutant version-not-tag 'version: the tag is never compared with VERSION' sed 's/test "$TAG" = /test "$GITHUB_SHA" = /'
+mutant build-not-needing-tag 'dispatch: job build checks out the tag without needing the job that checks its shape' sed '/^  build:/,/^  build-macos:/{/needs: tag/d;}'
+mutant write-all-jobs 'permissions: the workflow-level permissions grant write' sed 's/^  contents: read/  contents: write/'
+mutant write-in-build 'permissions: contents: write granted 2 times' awk '{ print } /^  build-macos:/ { print "    permissions:"; print "      contents: write" }'
 
 # A gnu target with crt-static is static: the other arm of the rule, green.
 sed -e 's/x86_64-unknown-linux-musl/x86_64-unknown-linux-gnu/' \
