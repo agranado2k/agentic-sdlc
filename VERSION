@@ -4374,8 +4374,8 @@
 # filter as text; and, landed after 0.127.0's tag, `agentic-sdlc update`
 # (factory T-110: src/update.rs, src/json.rs, src/sha256.rs, their unit tests,
 # tests/update.test.sh and docs/specs/distribution.md R16, R17 and R20), the
-# review replay's judge mapping (factory T-103: docs/adr/0055, its kit-only
-# policies, scripts/replay-judge.kit.md and tests/replay-judge.test.sh), and
+# kit-only judge mapping of factory T-103 (docs/adr/0055, its kit-only
+# policies, its prompt and its suite), and
 # kit-release.yml's macOS build fix.
 
 shared-layer: 1.0.0
