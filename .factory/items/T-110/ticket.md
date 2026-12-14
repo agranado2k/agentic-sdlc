@@ -31,6 +31,12 @@ Covers: R16, R17, R20
 Test-tier: R16 suite
 Test-tier: R17 suite
 Test-tier: R20 suite
+Accept-test: R16 tests/update.test.sh::R16 update-lists-releases-notes-and-migrations-before-asking
+Accept-test: R16 tests/update.test.sh::R16 update-any-answer-but-yes-changes-nothing
+Accept-test: R17 tests/update.test.sh::R17 update-on-a-yes-replaces-the-program-with-the-checked-file
+Accept-test: R17 tests/update.test.sh::R17 update-refuses-a-checksum-mismatch-keeping-the-program
+Accept-test: R17 tests/update.test.sh::R17 update-refuses-a-failed-download-keeping-the-program
+Accept-test: R20 tests/update.test.sh::R20 update-names-the-by-hand-recipe-for-a-pre-program-project-and-stops
 Tier: implementer
 Confidence: high
 Label: none
