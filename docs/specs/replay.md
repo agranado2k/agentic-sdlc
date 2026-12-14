@@ -13,6 +13,9 @@ R4 and R5 were amended in place by T-183 under the operator's decision of
 defect case of each, and defects and controls are split separately.
 T-102 added R8 to R13, the `run` step; R8 carries the operator's `--set tuning`
 widening of 2026-12-04.
+T-103 added R14 to R17, the judge: `judge --label`, `judge --check` and
+`judge --status`; R15's and R16's `report` clauses bind when T-104 builds it,
+and until then `judge --status` is the question `report` will ask.
 A known residual of R8: a linked worktree's history reaches the case's fix
 commit, so a worker holding a shell could read the answer key — the spawns
 hold no shell: on Claude Code the replay's template takes the adapter's
@@ -38,4 +41,8 @@ R10. The replay SHALL run between 1 and 5 trials per case, as `--trials` names, 
 R11. The replay SHALL post nothing to the forge and SHALL hand no forge credential to a reviewer, verifier or judge. [UC3 Accept]
 R12. WHEN `run` is given `--dry-run`, the replay SHALL print the number of cases, trials and spawns it would make and SHALL spawn nothing. [UC3 1]
 R13. IF a spawn fails with the same failure signature three times in a row, THEN the replay SHALL stop the run and print the signature. [UC3 3a]
+R14. WHEN the operator runs `replay.kit.sh judge --check`, the replay SHALL ask the judge every labelled pair and SHALL record the agreement with the judge's prompt hash and model. [UC2 3]
+R15. IF the judge agrees with fewer than 90% of the labels, THEN the replay SHALL print `judge: invalid <agreed>/<labelled>` and `report` SHALL print no recall. [UC2 4a]
+R16. IF the judge's prompt hash or model differs from the last passing check, THEN `report` SHALL print `judge: unchecked` and no recall. [UC2 4b]
+R17. The replay SHALL pass a finding and an answer key to the judge as state, never spliced into the judge's question. [UC2 3]
 R25. The replay SHALL be kit-only: bootstrap SHALL strip it, and no file a consumer receives SHALL name it. [UC3]
