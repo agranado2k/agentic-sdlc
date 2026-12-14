@@ -9,7 +9,12 @@
 # - a newest-release query that fails (offline) — no release, no question;
 # - a file the release does not hold (a 404) — no partial download kept;
 # - a release that holds no SHA256SUMS — a file with nothing to check it
-#   against is never installed.
+#   against is never installed;
+# - a machine with neither sha256sum nor shasum — a file nothing can check is
+#   never installed, and install.sh says which tools it looked for.
+#
+# And one SHA256SUMS whose hex is upper-case still verifies: install.sh
+# compares the hex case-blind, so the file installs.
 #
 # And one install that succeeds hands back bootstrap's own exit: a program
 # whose bootstrap fails makes install.sh fail with the same status.
@@ -39,7 +44,8 @@ STUBS="$SCRATCH/stubs"
 t_install_stubs "$STUBS"
 
 # run_case <name> <release-dir> [offline] — install.sh answered yes, from an
-# empty repository, HOME and TMPDIR under the case.
+# empty repository, HOME and TMPDIR under the case. PATH is the stubs ahead of
+# the caller's, or CASE_PATH when a case sets it.
 run_case() {
 	CASE="$SCRATCH/case-$1"
 	mkdir -p "$CASE/home" "$CASE/tmp" "$CASE/repo"
@@ -48,7 +54,12 @@ run_case() {
 	: >"$LOG"
 	printf 'yes\n' >"$CASE/answer"
 	t_exec sh -c 'cd "$1" && HOME="$2" TMPDIR="$3" PATH="$4" STUB_LOG="$5" STUB_RELEASE="$6" STUB_TAG="$7" STUB_OFFLINE="$8" STUB_UNAME_S=Linux STUB_UNAME_M=x86_64 sh "$9" --no-dogfood <"${10}"' \
-		_ "$CASE/repo" "$CASE/home" "$CASE/tmp" "$STUBS:$PATH" "$LOG" "$2" "$TAG" "${3:-0}" "$INSTALL" "$CASE/answer"
+		_ "$CASE/repo" "$CASE/home" "$CASE/tmp" "${CASE_PATH:-$STUBS:$PATH}" "$LOG" "$2" "$TAG" "${3:-0}" "$INSTALL" "$CASE/answer"
+}
+
+# sha256_of <file> — the file's SHA-256, hex, with whichever tool the machine has.
+sha256_of() {
+	{ sha256sum "$1" 2>/dev/null || shasum -a 256 "$1"; } | cut -d' ' -f1
 }
 
 # installed_nothing <label> — non-zero, no program, no download left behind.
@@ -99,11 +110,44 @@ installed_nothing "no SHA256SUMS"
 expect_said 'could not download SHA256SUMS' \
 	"no SHA256SUMS — install.sh refuses the file it has nothing to check against"
 
+banner "No sha256sum and no shasum on PATH"
+# A PATH of the stubs and one directory linking only the tools install.sh and
+# the stubs call — neither checksum tool among them.
+NOSUM_BIN="$SCRATCH/nosum-bin"
+mkdir -p "$NOSUM_BIN"
+for tool in sh sed head cut tr mkdir mktemp rm chmod mv cat; do
+	real=$(command -v "$tool") || { fail "no $tool on this machine's PATH"; continue; }
+	ln -s "$real" "$NOSUM_BIN/$tool"
+done
+LISTED="$SCRATCH/release-listed"
+mkdir -p "$LISTED"
+cp "$REL/agentic-sdlc-linux-x86_64" "$LISTED/"
+sum=$(sha256_of "$LISTED/agentic-sdlc-linux-x86_64")
+printf '%s  agentic-sdlc-linux-x86_64\n' "$sum" >"$LISTED/SHA256SUMS"
+CASE_PATH="$STUBS:$NOSUM_BIN" run_case nosumtool "$LISTED"
+installed_nothing "no checksum tool"
+expect_said 'no sha256sum or shasum to check agentic-sdlc-linux-x86_64 with' \
+	"no checksum tool — install.sh refuses the file it has no tool to check"
+
+banner "A SHA256SUMS whose hex is upper-case"
+UPPER="$SCRATCH/release-upper"
+mkdir -p "$UPPER"
+printf '#!/bin/sh\necho "program $*" >>"$STUB_LOG"\nexit 0\n' >"$UPPER/agentic-sdlc-linux-x86_64"
+sum=$(sha256_of "$UPPER/agentic-sdlc-linux-x86_64")
+printf '%s  agentic-sdlc-linux-x86_64\n' "$(printf '%s' "$sum" | tr 'a-f' 'A-F')" >"$UPPER/SHA256SUMS"
+grep -q '[A-F]' "$UPPER/SHA256SUMS" || fail "upper-case hex — the fixture's SHA256SUMS holds no upper-case digit"
+run_case upper "$UPPER"
+[ "$T_STATUS" = 0 ] && pass "upper-case hex — install.sh exits 0" ||
+	fail "upper-case hex — install.sh exits $T_STATUS: $T_ERR"
+[ -x "$CASE/home/.local/bin/agentic-sdlc" ] && pass "upper-case hex — the program was installed" ||
+	fail "upper-case hex — no program installed"
+expect_unsaid 'does not match' "upper-case hex — install.sh reports no mismatch"
+
 banner "bootstrap fails after the install"
 FAILING="$SCRATCH/release-failing"
 mkdir -p "$FAILING"
 printf '#!/bin/sh\necho "program $*" >>"$STUB_LOG"\nexit 7\n' >"$FAILING/agentic-sdlc-linux-x86_64"
-sum=$(cd "$FAILING" && { sha256sum agentic-sdlc-linux-x86_64 2>/dev/null || shasum -a 256 agentic-sdlc-linux-x86_64; } | cut -d' ' -f1)
+sum=$(sha256_of "$FAILING/agentic-sdlc-linux-x86_64")
 printf '%s  agentic-sdlc-linux-x86_64\n' "$sum" >"$FAILING/SHA256SUMS"
 run_case failing "$FAILING"
 [ -x "$CASE/home/.local/bin/agentic-sdlc" ] && pass "failing bootstrap — the program was installed" ||

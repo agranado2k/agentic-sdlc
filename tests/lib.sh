@@ -1258,7 +1258,8 @@ t_stub_gh() {
 # reads the environment of the call, never of the write:
 #
 # - `uname`: `-s` and `-m` (and `-sm`, `-ms`, `-p`, no argument) answer
-#   STUB_UNAME_S and STUB_UNAME_M when set, and the real uname otherwise;
+#   STUB_UNAME_S and STUB_UNAME_M when set, and the real uname otherwise —
+#   `-sm` and `-ms` alike print the OS then the machine, the real one's order;
 # - `wget`: logs `wget <args>` to STUB_LOG and always fails, so install.sh
 #   downloads with curl;
 # - `curl`: logs `curl <url>` to STUB_LOG, then serves the fake release in
@@ -1280,8 +1281,7 @@ if [ "\$#" = 1 ]; then
 	case "\$1" in
 	-s) [ -n "\${STUB_UNAME_S:-}" ] && { echo "\$STUB_UNAME_S"; exit 0; } ;;
 	-m | -p) [ -n "\${STUB_UNAME_M:-}" ] && { echo "\$STUB_UNAME_M"; exit 0; } ;;
-	-sm) [ -n "\${STUB_UNAME_S:-}" ] && { echo "\$STUB_UNAME_S \$STUB_UNAME_M"; exit 0; } ;;
-	-ms) [ -n "\${STUB_UNAME_S:-}" ] && { echo "\$STUB_UNAME_M \$STUB_UNAME_S"; exit 0; } ;;
+	-sm | -ms) [ -n "\${STUB_UNAME_S:-}" ] && { echo "\$STUB_UNAME_S \$STUB_UNAME_M"; exit 0; } ;;
 	esac
 elif [ "\$#" = 0 ] && [ -n "\${STUB_UNAME_S:-}" ]; then
 	echo "\$STUB_UNAME_S"

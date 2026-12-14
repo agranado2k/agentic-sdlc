@@ -175,6 +175,12 @@
           },
           "Workflow templates parse, and install inert": {
             "integration_id": 15368
+          },
+          "install.sh installs the program on a yes, checking its checksum": {
+            "integration_id": 15368
+          },
+          "install.sh refuses an unlisted file, a failed release query and a missing file": {
+            "integration_id": 15368
           }
         },
         "strict_required_status_checks_policy": false
