@@ -41,6 +41,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0024
+      # clause 4): a suite here records through a configured trace, so the
+      # program it forwards to goes on PATH, built from this tree.
+      - name: Put the agentic-sdlc program on PATH
+        run: |
+          cargo build --release --locked --quiet --bin agentic-sdlc
+          echo "$GITHUB_WORKSPACE/target/release" >> "$GITHUB_PATH"
 
       - name: tdd-pairing-guard.sh
         run: sh tests/tdd-pairing-guard.test.sh
