@@ -801,10 +801,12 @@ cmd_judge_label() {
 	labels="$out/judge/labels"
 	[ -f "$labels" ] || : >"$labels"
 	tmp=$(mktemp -d "${TMPDIR:-/tmp}/replay-label.XXXXXX") || die "judge: no scratch directory"
-	trap 'rm -rf "$tmp"' EXIT INT TERM
+	trap 'rm -rf "$tmp"' EXIT
+	trap 'exit 130' INT
+	trap 'exit 143' TERM
 	judge_pairs "$out" >"$tmp/pairs"
 	awk -F '\t' 'FILENAME == ARGV[1] { have[$2 " " $3 " " $4 " " $5] = 1; next } !(($1 " " $2 " " $3 " " $4) in have)' \
-		"$labels" "$tmp/pairs" >"$tmp/todo" 2>/dev/null || cp "$tmp/pairs" "$tmp/todo"
+		"$labels" "$tmp/pairs" >"$tmp/todo" || die "judge: cannot read the labels in $labels"
 	total=$(grep -c . "$tmp/todo")
 	echo "judge: $total pair(s) to label, $(grep -c . "$labels") labelled already — answer match or no-match, one line each"
 	n=0
@@ -812,9 +814,13 @@ cmd_judge_label() {
 	while IFS=$tab read -r _run _pr _k _id _sev _where _text <&4; do
 		n=$((n + 1))
 		echo
-		echo "pair $n of $total: #$_pr trial $_k, $_id ($_sev) at $_where (run $_run)"
-		printf 'finding: %s\n' "$_text"
-		judge_key "$out" "$_pr" | sed 's/^/answer /'
+		# A finding and its key are untrusted text: no control byte of theirs
+		# reaches the operator's terminal, where it could rewrite what they label.
+		{
+			echo "pair $n of $total: #$_pr trial $_k, $_id ($_sev) at $_where (run $_run)"
+			printf 'finding: %s\n' "$_text"
+			judge_key "$out" "$_pr" | sed 's/^/answer /'
+		} | LC_ALL=C tr -d '\000-\010\013-\037\177'
 		while :; do
 			echo "match or no-match?"
 			IFS= read -r _a || {
