@@ -751,7 +751,7 @@ fi
 expect_err_lacks "UNMAPPED"
 
 # ---------------------------------------------------------------------------
-banner "The judge domain — named by its contract, mapped by nobody (#275)"
+banner "The judge domain — named by its contract, mapped by the kit for the replay alone (#275, T-103)"
 # ---------------------------------------------------------------------------
 # A judgment's cost ladder has a middle rung between a deterministic script
 # and the session's model: a typed judge — state and typed questions in, typed
@@ -787,41 +787,50 @@ expect_err_lacks "UNMAPPED"
 t_resolve_tier mechanical
 expect_resolved "model-for-mechanical" "…and the plain tier is untouched by the judge mapping"
 
-# The kit's own mapping DECLINES the domain, and says so. The kit names no
-# model to a consumer by rule, and a typed judge weeks old on a price nobody
-# has proven is the fastest-rotting identifier there is. Declining is a
-# decision the resolver's silence would not record, so each kit policy file
-# carries it as a comment that names the variable — and never assigns it.
+# The kit's own mapping DECLINED the domain (ADR-0010 clause 6) until the
+# review replay's judge needed a model to record beside each check: ADR-0055
+# reverses that clause for that one caller (T-103). Each kit policy file now
+# assigns AGENT_TIER_MECHANICAL_JUDGE, to the same pinned judge — a check is
+# bound to the model it ran on, so a family word would let the model move
+# under an unchanged id — and the comment beside it names the record and the
+# shape the judge answers, rank-or-verify, so the mapping is a decision with
+# its reason, not a bare value.
 AGENTS_CONFIG="$KIT_CONFIG"
 export AGENTS_CONFIG
 t_resolve_tier mechanical
 KIT_MECHANICAL=$T_OUT
 t_resolve_tier mechanical judge
-if [ "$T_STATUS" = 0 ] && [ "$T_OUT" = "$KIT_MECHANICAL" ]; then
-	pass "kit config leaves 'mechanical judge' on the plain tier ('$T_OUT') — declined, not mapped"
+if [ "$T_STATUS" = 0 ] && [ -n "$T_OUT" ] && [ "$T_OUT" != "$KIT_MECHANICAL" ]; then
+	pass "kit config maps 'mechanical judge' to its own judge ('$T_OUT'), not the plain tier's '$KIT_MECHANICAL'"
 else
-	fail "kit config resolved 'mechanical judge' to '$T_OUT' (status $T_STATUS), expected the plain tier's '$KIT_MECHANICAL'"
+	fail "kit config resolved 'mechanical judge' to '$T_OUT' (status $T_STATUS), expected a mapping of its own, not the plain tier's '$KIT_MECHANICAL'"
 	printf '%s\n' "$T_ERR" | sed 's/^/        | /'
 fi
+KIT_JUDGE=$T_OUT
 [ -z "$T_ERR" ] && pass "…silently" || fail "'mechanical judge' on the kit config wrote to stderr: $T_ERR"
+case $KIT_JUDGE in
+sonnet | opus | haiku | fable) fail "the kit's judge is the family word '$KIT_JUDGE' — a check bound to it would survive a model change" ;;
+*) pass "the kit's judge is a pinned id, not a family word" ;;
+esac
 
 for policy in scripts/agents.kit.config.sh scripts/agents.kit.codex.config.sh; do
-	grep -q '^[[:space:]]*AGENT_TIER_MECHANICAL_JUDGE=' "$KIT/$policy" &&
-		fail "$policy assigns AGENT_TIER_MECHANICAL_JUDGE — the kit named a judge" ||
-		pass "$policy assigns no AGENT_TIER_MECHANICAL_JUDGE"
-	# The comment block that names the variable is the decision; it has to say
-	# the reason in the kit's own words, or it is a TODO wearing a comment.
-	# ADR-0010 clause 6 asks for those words exactly — "the kit names no
-	# model" — so the probe holds the twins to them, not to a looser "names
-	# no". The block is the run of comment lines from the first one naming the
-	# variable to the next non-comment line (or EOF): a sed range, because awk's
-	# paragraph mode is not the same awk everywhere.
-	if sed -n '/^#.*AGENT_TIER_MECHANICAL_JUDGE/,/^[^#]/p' "$KIT/$policy" | grep -q 'names no model'; then
-		pass "$policy declines AGENT_TIER_MECHANICAL_JUDGE in so many words"
+	_judge=$(sed -n "s/^AGENT_TIER_MECHANICAL_JUDGE='\(.*\)'.*/\1/p" "$KIT/$policy")
+	[ "${_judge#*:}" = "$KIT_JUDGE" ] &&
+		pass "$policy maps AGENT_TIER_MECHANICAL_JUDGE to the same judge ('$_judge')" ||
+		fail "$policy maps AGENT_TIER_MECHANICAL_JUDGE to '$_judge', not the kit's judge '$KIT_JUDGE' — a check would not hold across sessions"
+	# The comment run before the assignment is the decision; it has to name the
+	# record that reversed ADR-0010 clause 6, or the mapping is a value with no
+	# reason. A sed range from the first comment naming the record to the
+	# assignment, because awk's paragraph mode is not the same awk everywhere.
+	if sed -n '/^#.*ADR-0055/,/^AGENT_TIER_MECHANICAL_JUDGE=/p' "$KIT/$policy" | grep -q '^AGENT_TIER_MECHANICAL_JUDGE='; then
+		pass "$policy names ADR-0055 in the comment before the judge mapping"
 	else
-		fail "$policy does not decline AGENT_TIER_MECHANICAL_JUDGE in a comment saying the kit names no model — an omission, not a decision"
+		fail "$policy maps the judge with no comment naming ADR-0055 before it — a value, not a decision"
 	fi
 done
+grep -q 'rank-or-verify' "$KIT/scripts/agents.kit.config.sh" &&
+	pass "the Claude Code policy says which shape the judge answers: rank-or-verify" ||
+	fail "the Claude Code policy does not say which shape its judge answers"
 
 # The prose is the other half of the slice: the manual and the template
 # describe the domain by its CONTRACT and name both shapes; the glossary's

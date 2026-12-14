@@ -152,7 +152,8 @@ AGENT_TIER_IMPLEMENTER_TESTS='claude-code:claude-opus-5-5'
 # plain tier already resolves code work, and repeating the value under a
 # domain name records a non-decision.
 #
-# No AGENT_TIER_MECHANICAL_JUDGE here either — the other file records the
-# decline in full (ADR-0010). The kit names no model, from either session:
-# `mechanical judge` falls back to the mechanical tier above in silence, like
-# every unmapped domain, until a judge earns a mapping and a shape.
+# The review replay's judge (ADR-0055, reversing ADR-0010 clause 6 for that
+# one caller): the other file gives the reasons. It is the same judge as the
+# Claude Code session's, crossing, so a `judge --check` recorded from one
+# session holds in the other: the check is bound to the model it ran on.
+AGENT_TIER_MECHANICAL_JUDGE='claude-code:claude-sonnet-5-5'

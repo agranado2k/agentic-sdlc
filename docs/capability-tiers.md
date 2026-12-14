@@ -144,8 +144,10 @@ optional `Domain:` line when the medium would change the model, and `/implement`
 passes it as the second argument; a situation domain is never stamped on a
 ticket.
 
-One more the kit names and maps for nobody — **`judge`** on `mechanical`, by
+One more the kit names and ships unmapped — **`judge`** on `mechanical`, by
 contract not by vendor: state and typed questions in, typed answers with
 per-option probabilities out, in two shapes — **decide** and
 **rank-or-verify**. A decider is never handed a verification, nor any judge the
-review verdict (§5, ADR-0010).
+review verdict (§5, ADR-0010). The kit's own policy maps it for one caller,
+the review replay's rank-or-verify judge, pinned so a `judge --check` stays
+bound to the model it ran on (ADR-0055).
