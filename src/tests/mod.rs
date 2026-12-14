@@ -203,6 +203,7 @@ fn the_json_reader_reads_escapes_and_refuses_garbage() {
 #[test]
 fn notes_print_with_control_characters_stripped() {
     assert_eq!(update::printable("a\r\nb\u{1b}[31mc\u{7}\u{9b}d\u{202e}e\tf\n"), "a\nb[31mcde\tf\n");
+    assert_eq!(update::printable("x\u{200e}\u{200f}\u{61c}\u{2028}\u{2029}y"), "xy", "bidi marks and Unicode line breaks too");
 }
 
 // distribution/R17: only the exact name's one well-formed line in SHA256SUMS counts.
@@ -245,6 +246,7 @@ fn a_download_url_is_the_forges_exactly() {
 fn downloads_pin_https_and_bounds() {
     let args = update::download_args("https://github.com/x", 64);
     let after = |flag: &str| args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).map(String::as_str);
+    assert_eq!(args.first().map(String::as_str), Some("-q"), "curl reads no ~/.curlrc");
     assert_eq!(after("--proto"), Some("=https"));
     assert_eq!(after("--proto-redir"), Some("=https"));
     assert_eq!(after("--max-filesize"), Some("64"));
@@ -265,4 +267,25 @@ fn the_newer_releases_are_listed_oldest_first() {
     assert_eq!(got[0].notes, "two-one");
     assert_eq!(got[0].assets, vec![("SHA256SUMS".to_string(), "u".to_string())]);
     assert!(update::newer_releases(r#"{"message":"rate limited"}"#, &[1]).is_err());
+}
+
+// distribution/R17: a download is held to its cap in the program, whatever
+// curl's --max-filesize did — a body over it is refused and its writer
+// stopped, a body at it is kept whole, and a failed writer is a failed download.
+#[test]
+fn a_download_over_its_cap_is_refused() {
+    let sh = |script: &str| {
+        let mut cmd = std::process::Command::new("sh");
+        cmd.args(["-c", script]);
+        cmd
+    };
+    let mut at_cap = Vec::new();
+    assert!(update::copy_capped(sh("printf 0123456789"), 10, &mut at_cap));
+    assert_eq!(at_cap, b"0123456789");
+    let mut over = Vec::new();
+    assert!(!update::copy_capped(sh("printf 0123456789x"), 10, &mut over), "one byte over the cap is refused");
+    let mut endless = Vec::new();
+    assert!(!update::copy_capped(sh("yes"), 4096, &mut endless), "an endless body is cut at the cap and refused");
+    assert!(endless.len() <= 4097);
+    assert!(!update::copy_capped(sh("printf abc; exit 22"), 10, &mut Vec::new()), "a failed writer is a failed download");
 }

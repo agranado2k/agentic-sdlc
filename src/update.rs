@@ -131,14 +131,16 @@ fn read_release(item: &json::Value) -> Option<Release> {
 }
 
 /// Notes as data: CRLF read as LF, every other control character, C1 among
-/// them, and the bidirectional overrides dropped; tabs and line ends kept.
+/// them, the bidirectional overrides and marks, and the Unicode line and
+/// paragraph separators dropped; tabs and line ends kept.
 pub fn printable(text: &str) -> String {
     text.replace("\r\n", "\n")
         .chars()
         .filter(|&c| {
             c == '\n'
                 || c == '\t'
-                || !(c.is_control() || ('\u{202a}'..='\u{202e}').contains(&c) || ('\u{2066}'..='\u{2069}').contains(&c))
+                || !(c.is_control()
+                    || matches!(c, '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}'))
         })
         .collect()
 }
@@ -230,21 +232,27 @@ pub fn expected_sum(sums: &str, name: &str) -> Option<String> {
     (found.next().is_none() && sum.len() == 64 && sum.bytes().all(|b| b.is_ascii_hexdigit())).then_some(sum)
 }
 
-/// curl's arguments for a download: https on the request and on each of at
-/// most five redirects, bounded in time and size, the body on stdout.
+/// curl's arguments for a download: no `~/.curlrc` (`-q`, which must come
+/// first), https on the request and on each of at most five redirects, bounded
+/// in time and size, the body on stdout.
 pub fn download_args(url: &str, cap: u64) -> Vec<String> {
     let cap = cap.to_string();
-    let args = ["-fsSL", "--proto", "=https", "--proto-redir", "=https", "--max-redirs", "5"];
+    let args = ["-q", "-fsSL", "--proto", "=https", "--proto-redir", "=https", "--max-redirs", "5"];
     let bounds = ["--connect-timeout", "10", "--max-time", "600", "--max-filesize", &cap, url];
     args.iter().chain(&bounds).map(|a| a.to_string()).collect()
 }
 
-/// Run curl with `args`, copying at most `cap` bytes of its stdout into
-/// `sink`; true only when curl succeeded within the cap.
+/// Run curl with `args`, its body into `sink` under `cap` (`copy_capped`).
 fn download(args: &[String], cap: u64, sink: &mut dyn Write) -> bool {
-    let Ok(mut child) =
-        Command::new("curl").args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()
-    else {
+    let mut curl = Command::new("curl");
+    curl.args(args);
+    copy_capped(curl, cap, sink)
+}
+
+/// Copy at most `cap` bytes of `cmd`'s stdout into `sink`; true only when the
+/// command succeeded within the cap. Past the cap it is killed, not drained.
+pub fn copy_capped(mut cmd: Command, cap: u64, sink: &mut dyn Write) -> bool {
+    let Ok(mut child) = cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn() else {
         return false;
     };
     let copied = child.stdout.take().map(|out| io::copy(&mut out.take(cap + 1), sink));
