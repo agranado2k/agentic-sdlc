@@ -144,8 +144,10 @@ Chosen: **option 1**.
    `.unreleased/`, hard rule 3 and rule 16 rewritten with
    `tests/spec-skills.test.sh`'s "The release frontier" banner moved to the new
    rule, and the glossary gaining **fragment** and **release ticket**. Every
-   ticket of a batched wave depends on it, directly or through another; until
-   it lands, ADR-0033's chain is the rule that holds.
+   ticket of a batched wave depends on it, directly or through another, so
+   none lands an unreleased move before the mechanism exists. Until then a
+   shared-layer change outside a batched plan takes the standalone form of
+   clause 6.
 10. **Explicit non-goal**: this does not change what counts as a release, how
     it is tagged or who lands it (ADR-0015, shared invariant §7), nor does it
     let an agent land a release ticket. It does not decide the waves; the

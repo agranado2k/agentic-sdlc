@@ -18,14 +18,14 @@ Part of PRD-22 (Trace identity and anonymisation): Give every trace event the ki
 
 ## Behaviour
 
-- The schema-2 writer, the readers, the anonymiser, `key` and `reveal` reach consumers in wave D's release (T-189) under ADR-0053; this ticket no longer bumps. It writes their fragment, `.unreleased/T-155.md`: a `Moves:` line per listed path PRD-22's tickets moved, `Non-manifest:` lines for the trace policy template's change, and the prose T-189 folds into `UPDATING.md`.
+- The schema-2 writer, the readers, the anonymiser, `key` and `reveal` reach consumers in wave D's release (T-189) under ADR-0053; this ticket no longer bumps. Each of T-150 to T-154 that moves a listed path carries its own fragment (ADR-0053 clause 1); this ticket writes PRD-22's consumer notes as one more, `.unreleased/T-155.md`: `Non-manifest:` lines for the trace policy template's change, and the prose T-189 folds into `UPDATING.md`.
 - That prose tells a consumer that the first emit after updating mints the project id and that it must be committed, and how a project's developers share the project key with `trace key export` and `import`.
 - The consumer's trace policy template documents the project id it will hold.
 - R18 is met when T-189, the release that folds this fragment, lands and is tagged.
 
 ## Acceptance
 
-- The self-host suite is green, reporting each shared-layer file PRD-22 moved `unreleased:` under this fragment; the docs gate passes.
+- The self-host suite is green, reporting each shared-layer file PRD-22 moved `unreleased:` under its ticket's fragment; the docs gate passes.
 - A consumer fixture updated from the latest tag to this ticket's head mints its project id on the first emit and reads its schema-1 history beside the new events.
 
 Blocked by: T-150, T-151, T-152, T-153, T-154
