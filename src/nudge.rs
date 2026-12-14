@@ -140,7 +140,7 @@ pub fn curl_args(url: &str) -> Vec<String> {
 /// `FEED_CAP` bytes, else none — the curl arm's `--max-filesize` refusal, kept
 /// for the local reads. The file
 /// is checked regular before it is opened, so a FIFO never blocks the open.
-fn read_capped(path: &str) -> Option<String> {
+pub fn read_capped(path: &str) -> Option<String> {
     if !fs::metadata(path).ok()?.is_file() {
         return None;
     }
@@ -181,13 +181,13 @@ pub fn compare(a: &[u64], b: &[u64]) -> Ordering {
     (0..a.len().max(b.len())).map(|i| at(a, i).cmp(&at(b, i))).find(|o| o.is_ne()).unwrap_or(Ordering::Equal)
 }
 
-fn show(v: &[u64]) -> String {
+pub fn show(v: &[u64]) -> String {
     v.iter().map(u64::to_string).collect::<Vec<_>>().join(".")
 }
 
 /// The `shared-layer:` version of the VERSION file at the root of the git
 /// repository the caller stands in.
-fn project_shared_layer() -> Option<Vec<u64>> {
+pub fn project_shared_layer() -> Option<Vec<u64>> {
     let out = Command::new("git").args(["rev-parse", "--show-toplevel"]).stderr(Stdio::null()).output().ok()?;
     if !out.status.success() {
         return None;

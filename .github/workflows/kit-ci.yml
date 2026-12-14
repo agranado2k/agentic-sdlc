@@ -805,6 +805,18 @@ jobs:
       - name: Nudge-off suite
         run: sh tests/nudge-off.test.sh
 
+  update:
+    name: agentic-sdlc update replaces the program on a yes, checking its checksum
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # cargo is on the runner. The suite builds the program from this tree and
+      # FAILS, never skips, when it cannot; the feed is a local file and every
+      # download a stub curl.
+      - name: Update suite
+        run: sh tests/update.test.sh
+
   release:
     name: A version tag publishes the program, and cargo install at a tag carries that tag
     runs-on: ubuntu-latest
