@@ -3,17 +3,32 @@ id: T-102
 type: ticket
 title: The replay runs the review and the verifier on each case, posting nothing
 parent: PRD-16
-stage: ready
+stage: done
 created: 2026-12-04
-updated: 2026-12-11
+updated: 2026-12-14
 deps: [T-100, T-101, T-183]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-04T21:38Z}
+  - {stage: build, at: 2026-12-14T16:51Z}
+  - {stage: review, at: 2026-12-14T16:51Z}
+  - {stage: qa, at: 2026-12-14T16:51Z}
+  - {stage: done, at: 2026-12-14T16:51Z}
 tests:
   commit: "439d60a300399dcbbf14517b57e099a61f1cd303"
   by: "agranado"
   at: 2026-12-11T22:41Z
+links:
+  pr: "#1068"
+review:
+  outcome: approved
+  commit: "235e259300e43e8ecccee5ddedb498a44cf516d1"
+  by: "agranado"
+  at: 2026-12-14T16:51Z
+qa:
+  outcome: pass
+  by: "agranado"
+  at: 2026-12-14T16:51Z
 ---
 
 # T-102 · The replay runs the review and the verifier on each case, posting nothing
