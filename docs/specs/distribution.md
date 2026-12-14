@@ -21,4 +21,7 @@ R12. WHEN a kit command runs and the program has not checked the release feed th
 R13. The program SHALL check the release feed at most once per calendar day. [UC2 3]
 R14. IF the release feed cannot be reached, THEN the program SHALL print nothing about releases, and the command's output and exit status SHALL be unchanged. [UC2 2a]
 R15. IF the project's shared-layer version is newer than the program's, THEN the program SHALL print one warning naming both versions. [UC2 2b]
+R16. WHEN the developer runs `agentic-sdlc update`, the program SHALL print the releases between the project's version and the newest, their notes and their migrations, and SHALL change nothing before the developer answers `yes`. [UC3 2, 3a]
+R17. WHEN the developer answers `yes`, the program SHALL download the new program, check its checksum, and replace itself only when it matches. [UC3 4, 4a]
+R20. IF the project is older than the first release that ships the program, THEN `update` SHALL name the last release whose `UPDATING.md` recipe applies by hand, and stop. [UC3 5b]
 R24. WHEN a merge lands on the project's default branch, the program SHALL check the release feed and, if a newer release exists, offer `agentic-sdlc update`, changing nothing before a `yes`. [UC2 1a]
