@@ -5,11 +5,16 @@
 //! repository and runs their own `bootstrap.sh` there: bootstrap is not
 //! ported, so it has one live implementation. `after-merge` asks the release
 //! feed whatever the day, for the post-merge hook and the landing script.
-//! Every command but a usage error may print one release line on stderr
-//! (`nudge`), never touching its stdout or exit status.
+//! `trace emit` is the decision trace's writer, the first ported tool: it
+//! writes the event `scripts/trace.sh emit` forwards to it (PRD-17 R21).
+//! Every command but a usage error and `trace emit` may print one release
+//! line on stderr (`nudge`), never touching its stdout or exit status; an
+//! emit runs from hooks many times a minute, so it asks no feed.
 
 mod archive;
+mod ere;
 mod nudge;
+mod trace;
 #[cfg(test)]
 mod tests;
 
@@ -24,6 +29,7 @@ static KIT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/kit.bin"));
 
 const USAGE: &str = "usage: agentic-sdlc version
        agentic-sdlc after-merge
+       agentic-sdlc trace emit kind=<kind> [<field>=<value> …] [data.<key>=<value> …] [--blob <file>|-] [--dry-run]
        agentic-sdlc bootstrap [bootstrap.sh's options] [\"My Project\" [\"One line.\"]]";
 
 fn main() -> ExitCode {
@@ -39,6 +45,7 @@ fn main() -> ExitCode {
             nudge::after_merge(VERSION);
             ExitCode::SUCCESS
         }
+        Some("trace") if args.get(1).map(String::as_str) == Some("emit") => ExitCode::from(trace::emit(&args[2..])),
         Some("bootstrap") => {
             nudge::warn_newer_project(VERSION);
             let code = bootstrap(&args[1..]).unwrap_or_else(|why| {

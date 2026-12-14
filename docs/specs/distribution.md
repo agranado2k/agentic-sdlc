@@ -21,4 +21,7 @@ R12. WHEN a kit command runs and the program has not checked the release feed th
 R13. The program SHALL check the release feed at most once per calendar day. [UC2 3]
 R14. IF the release feed cannot be reached, THEN the program SHALL print nothing about releases, and the command's output and exit status SHALL be unchanged. [UC2 2a]
 R15. IF the project's shared-layer version is newer than the program's, THEN the program SHALL print one warning naming both versions. [UC2 2b]
+R21. WHEN `sh scripts/trace.sh emit` runs, it SHALL forward its arguments to `agentic-sdlc trace emit`, which SHALL write the same event and exit with the same status the sh writer did. [UC5 2, 3]
+R22. IF the program is not installed, THEN `sh scripts/trace.sh emit` SHALL print one line naming the install command and exit non-zero, writing no event. [UC5 2a]
+R23. The trace's existing suite SHALL pass unchanged against the forwarding `trace.sh`. [UC5 Accept]
 R24. WHEN a merge lands on the project's default branch, the program SHALL check the release feed and, if a newer release exists, offer `agentic-sdlc update`, changing nothing before a `yes`. [UC2 1a]

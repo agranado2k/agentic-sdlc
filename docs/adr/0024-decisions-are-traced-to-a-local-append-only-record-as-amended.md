@@ -4,7 +4,7 @@
 - **Date**: 2026-10-10
 - **Deciders**: the implementer session for #692, under ADR-0021 and the operator's delegation of rulings (2026-10-10); the merge of its pull request is the operator's yes
 - **Supersedes / amends**: supersedes ADR-0008 whole, consolidating it with its clause numbers kept; written under ADR-0021 clauses 1 to 4, and it reverses nothing; folds in ADR-0023 clause 1 (clause 5 here) and the readers ADR-0019 clause 1 and ADR-0023 clause 3 name (clause 7 here), both of which stay binding for their own decisions
-- **Superseded by**: — (amended 2026-10-10 for #723: clause 7 names the landing script's third read, `pr.open`, as ADR-0019 now records it; amended 2026-10-11 for #744: clause 5 names two readers of a run's identity — `stack <dir>` for a caller in another checkout, `current` for the caller's own — and `id` as the one owner of the run id's shape; amended 2026-10-11 for #745: clause 5 links ADR-0026, the open-run registry and `begin --detached`; amended 2026-10-14 for #775: clause 7 names the landing script's fourth read, `ticket.start`, as ADR-0019 now records it; amended 2026-10-14 for #769: clause 5 makes the run id mandatory — a bare `end` refuses, exit 2, the step the #560 deprecation announced)
+- **Superseded by**: — (amended 2026-10-10 for #723: clause 7 names the landing script's third read, `pr.open`, as ADR-0019 now records it; amended 2026-10-11 for #744: clause 5 names two readers of a run's identity — `stack <dir>` for a caller in another checkout, `current` for the caller's own — and `id` as the one owner of the run id's shape; amended 2026-10-11 for #745: clause 5 links ADR-0026, the open-run registry and `begin --detached`; amended 2026-10-14 for #775: clause 7 names the landing script's fourth read, `ticket.start`, as ADR-0019 now records it; amended 2026-10-14 for #769: clause 5 makes the run id mandatory — a bare `end` refuses, exit 2, the step the #560 deprecation announced; amended 2026-12-14 for T-112 (PRD-17, ADR-0050): clause 1's writer is the `agentic-sdlc` program — `trace.sh emit` forwards to `agentic-sdlc trace emit`, which reads the line's tables from `trace.sh` as it is built — and clause 4 names a fourth state, no program installed: a configured emit prints one line naming the install command and exits 127, writing nothing, while an unconfigured emit needs no program)
 
 ## Context and problem statement
 
@@ -264,6 +264,14 @@ Chosen: **option 1**.
    judges no line; `export` refuses with 3, prints nothing and says the
    schema is why; `summary` still exits 0 and says
    `verify: UNSUPPORTED SCHEMA <n>` as its first line.
+   **No program installed** (T-112, PRD-17 R22): `trace.sh emit` forwards to
+   the `agentic-sdlc` program, so with none on `PATH` a configured emit — and
+   `begin`, `end` and `outcomes`, which write through it — prints one line
+   naming the install command and exits 127, the shell's own "command not
+   found", writing nothing: never a second writer of the line, and never
+   exit 2, which would tell the caller its command was wrong. Call sites
+   still end `|| :`. An unconfigured emit needs no program and stays the
+   no-op.
 5. **Appends are one short write** (craft §11). An event is one `printf` to
    an append-mode descriptor, held to a cap of 4000 bytes on the write; a
    larger payload is a blob under the trace's content-addressed blob

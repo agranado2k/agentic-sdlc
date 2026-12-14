@@ -158,3 +158,60 @@ fn a_project_version_is_read_under_the_feed_cap() {
     }
     let _ = fs::remove_dir_all(&dir);
 }
+
+// distribution/R21: the writer's tables are trace.sh's own, read as the
+// program was built — every one is found, and every shape row's ERE is one
+// the matcher reads (a row it could not read would refuse every value).
+#[test]
+fn the_writer_reads_every_table_from_trace_sh() {
+    for name in ["TRACE_KINDS", "TRACE_OUTCOMES", "TRACE_SHAPES", "TRACE_REQUIRED", "TRACE_STRING_FIELDS", "TRACE_TOKEN_FIELDS"] {
+        assert!(!trace::table(name).is_empty(), "{name} is empty");
+    }
+    assert_eq!(trace::table("TRACE_EVENT_CAP"), "4000");
+    assert_eq!(trace::table("TRACE_SCHEMA"), "1");
+    for kind in trace::table("TRACE_KINDS").split(' ') {
+        assert!(
+            trace::table("TRACE_OUTCOMES").split(' ').any(|e| e.split_once('=').is_some_and(|(k, _)| k == kind)),
+            "{kind} has no outcome row"
+        );
+    }
+}
+
+// distribution/R21: the shapes match a value whole, as `grep -Eq "^(<ERE>)$"`
+// does in the C locale.
+#[test]
+fn the_matcher_holds_a_value_whole() {
+    assert!(ere::matches("H-12", "[CHML]-[0-9]+|V-[CHML]-[0-9]+"));
+    assert!(ere::matches("V-L-3", "[CHML]-[0-9]+|V-[CHML]-[0-9]+"));
+    assert!(!ere::matches("H-12x", "[CHML]-[0-9]+|V-[CHML]-[0-9]+"));
+    assert!(!ere::matches("INITIAL-1", "[CHML]-[0-9]+"));
+    assert!(ere::matches(&"a".repeat(40), "[0-9a-f]{40}"));
+    assert!(!ere::matches(&"a".repeat(39), "[0-9a-f]{40}"));
+    assert!(ere::matches("a.sh:3", ".+:[0-9]+"));
+    assert!(ere::matches("a:b.sh:30", ".+:[0-9]+"));
+    assert!(!ere::matches("a.sh:", ".+:[0-9]+"));
+    assert!(ere::matches("A2-1:flag,A2-2:exit-code", "A2-[0-9]+:[a-z][a-z0-9-]*(,A2-[0-9]+:[a-z][a-z0-9-]*)*"));
+    assert!(!ere::matches("A2-1:flag,", "A2-[0-9]+:[a-z][a-z0-9-]*(,A2-[0-9]+:[a-z][a-z0-9-]*)*"));
+    assert!(ere::matches("Read,Bash(git:*)", "[A-Za-z0-9_,*:.()-]+"));
+    assert!(!ere::matches("é", "[a-z]"), "a range never takes a letter outside ASCII");
+    assert!(!ere::matches("x", "[[:alpha:]]"), "an expression outside the subset matches nothing");
+}
+
+// distribution/R21: a value is escaped as the sh writer escaped it, and one
+// carrying a control character other than a tab is refused.
+#[test]
+fn a_value_is_escaped_or_refused_as_the_sh_writer_did() {
+    assert_eq!(trace::json_str("say \"hi\" \\ back\ttab é").as_deref(), Some("say \\\"hi\\\" \\\\ back\\ttab é"));
+    assert_eq!(trace::json_str("two\nlines"), None);
+    assert_eq!(trace::json_str("bell\x07"), None);
+    assert_eq!(trace::json_str("del\x7f"), None);
+}
+
+// distribution/R21: the line's timestamp and run id are the UTC second the sh
+// writer's `date -u` printed.
+#[test]
+fn a_utc_second_is_spelled_as_date_spells_it() {
+    assert_eq!(trace::stamp(0, true), "1970-01-01T00:00:00Z");
+    assert_eq!(trace::stamp(1_709_164_800, true), "2024-02-29T00:00:00Z");
+    assert_eq!(trace::stamp(1_797_268_162, false), "20261214T170922Z");
+}
