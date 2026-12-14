@@ -34,6 +34,10 @@
 # content changes, so a consumer can always ask "is my layer byte-identical to
 # the release I claim?" and get a yes/no. There is no patch-level for prose;
 # a behaviour fix to a shared file that adds nothing takes the PATCH.
+# From 1.0.0 (factory T-112): the MAJOR bumps when a consumer must do more than
+# copy files to keep the layer working — 1.0.0 is the first release whose
+# trace writes through the agentic-sdlc program, which the consumer installs.
+# MINOR and PATCH keep the meanings above.
 # The split is deliberate: the validator ENGINE is shared because a fix to it
 # should reach every project, while the RULES are local because they are the
 # thing each project must own and review.
@@ -4344,7 +4348,32 @@
 # setup/agent-bootstrap.md's program route, and factory T-102's kit-only
 # run step with its suites, its living spec and AGENTS.md's rows.
 
-shared-layer: 0.127.0
+# 1.0.0 — the trace's writer is the agentic-sdlc program (factory ticket
+# T-112, PRD-17 R21 to R23, the kit's ADR-0024 clause 4 as amended). MAJOR:
+# a consumer installs the program to keep recording. No file joins or
+# leaves. Two shared files change content: scripts/trace.sh — `emit` (and
+# `begin`, `end` and `outcomes`, which write through it) forwards its
+# arguments unchanged to `agentic-sdlc trace emit`, which writes the line the
+# sh writer wrote; with the trace configured and no program on PATH it prints
+# one line naming install.sh and exits 127, writing nothing; unconfigured it
+# needs no program; the sh writer's body is gone, every other subcommand
+# unchanged — and UPDATING.md, its entry and both worked examples re-pinned.
+#   NON-MANIFEST HALF, enumerated — the part Part 2 of the recipe recovers.
+# Skills (9a): none. Wiring (9b): none — but the program itself is a new
+# prerequisite: install it (install.sh from a kit clone at v1.0.0, or
+# `cargo install --git <the kit> --tag v1.0.0`) on every machine and in every
+# CI job that records through a configured trace. Templates (9c): none.
+# Config (9d): none. Adapter (9e): none — its hooks emit through trace.sh and
+# need the program on their PATH like any other caller.
+# Kit-only, never shipped: src/trace.rs and src/ere.rs (the writer and its
+# matcher), src/main.rs's `trace emit`, their unit tests,
+# tests/trace-program.test.sh, bootstrap.sh's KIT_ONLY entries,
+# docs/specs/distribution.md R21 to R23, the ADR-0024 amendment, AGENTS.md's
+# two rows, the program-on-PATH step in kit-ci.yml and kit-guards.yml, and
+# tests/trace.test.sh's one dropped case, which read the deleted sh agent-type
+# filter as text.
+
+shared-layer: 1.0.0
 
 # NOT shared layer, and deliberately so: scripts/guards.config.sh. It is the
 # only file the guards read policy from, and its whole purpose is to be edited

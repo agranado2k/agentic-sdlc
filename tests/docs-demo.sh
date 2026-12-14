@@ -2301,14 +2301,14 @@ prose_probe() {
 		printf '        | %s\n' "$_pp_line"
 	fi
 }
-prose_probe "Part 1's 'updating to' intro"        'updating to \*\*0\.'
-prose_probe "9c's MERGE/ADD case sentence"        'is the 0\.4\.0 → 0\.'
-prose_probe "Part 2 intro's VERSION-says line"    'its `VERSION` says 0\.'
-prose_probe "Part 2 intro's clone-arrow note"     'a real `v0\.3\.0 → v0\.'
+prose_probe "Part 1's 'updating to' intro"        'updating to \*\*[0-9]+\.'
+prose_probe "9c's MERGE/ADD case sentence"        'is the 0\.4\.0 → [0-9]+\.'
+prose_probe "Part 2 intro's VERSION-says line"    'its `VERSION` says [0-9]+\.'
+prose_probe "Part 2 intro's clone-arrow note"     'a real `v0\.3\.0 → v[0-9]+\.'
 # Anchored on the commentary's own bold lead: unanchored, the probe matched
 # the transcript's ADD line first — always current — and passed while the
 # commentary below it still quoted v0.40.0 (found by #563's re-read).
-prose_probe "the ADD commentary bold-quote"       '^\*\*`ADD .*is new at v0\.'
+prose_probe "the ADD commentary bold-quote"       '^\*\*`ADD .*is new at v[0-9]+\.'
 
 # ---------------------------------------------------------------------------
 banner "E. The recipe's anonymous scratch stayed inside this suite's own (#677)"
