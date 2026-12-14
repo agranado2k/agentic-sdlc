@@ -420,6 +420,16 @@ jobs:
       # policy's harness templates, a stub forge that records any call.
       - name: Replay run suite
         run: sh tests/replay-run.test.sh
+  replay-judge:
+    name: The review replay's judge is checked against the operator's labels
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      # NO NETWORK, NO MODEL: a stub judge through the tier policy's harness
+      # template, answering from a fixed table; the operator on a named pipe.
+      - name: Replay judge suite
+        run: sh tests/replay-judge.test.sh
   fixture-builders:
     name: The harness's fixture builders
     runs-on: ubuntu-latest
