@@ -3,17 +3,21 @@ id: T-103
 type: ticket
 title: The replay's judge is checked against the operator's labels before it counts
 parent: PRD-16
-stage: ready
+stage: review
 created: 2026-12-04
 updated: 2026-12-14
 deps: [T-102]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-04T21:38Z}
+  - {stage: build, at: 2026-12-14T17:11Z}
+  - {stage: review, at: 2026-12-14T17:57Z}
 tests:
   commit: "c6e0fff14e7b45d1f6133a4c9e571fe764848833"
   by: "agranado"
   at: 2026-12-14T17:09Z
+links:
+  pr: "#1079"
 ---
 
 # T-103 · The replay's judge is checked against the operator's labels before it counts

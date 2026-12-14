@@ -1107,6 +1107,7 @@ sh tests/outcome-recorder.test.sh                      # a revert, or a fix insi
 sh tests/replay.test.sh                                # the review replay builds its defect and control cases from git history
 sh tests/replay-cli.test.sh                            # the replay's caller errors exit 2, and its files are replaced atomically
 sh tests/replay-run.test.sh                            # the replay's run reviews each case with stub reviewer and verifier, posting nothing
+sh tests/replay-judge.test.sh                          # the replay's judge is checked against the operator's labels before it counts
 sh tests/worktree-cleanup.test.sh                      # the pruning rule
 sh tests/exclusions.test.sh                            # EXCLUSIONS.md has not gone stale
 sh tests/agents-tiers.test.sh                          # the capability-tier resolver

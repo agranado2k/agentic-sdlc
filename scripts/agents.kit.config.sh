@@ -340,21 +340,23 @@ AGENT_TIER_IMPLEMENTER_TESTS='codex:gpt-5.6-sol'
 # oracle-checked whatever it is made of. Add a domain here when — and only
 # when — the medium would change the answer.
 
-# THERE IS DELIBERATELY NO AGENT_TIER_MECHANICAL_JUDGE EITHER — and unlike
-# `code` above, that is a DECLINE, not a fallback. `judge` is the one domain
-# the kit names itself (ADR-0010): the middle rung of a judgment's cost
-# ladder, between a deterministic script and the session's model — a typed
-# judge specified by its contract, state and typed questions in, typed
-# answers with per-option probabilities out, in two shapes: decide, among
-# supplied options (the chain's triage questions), and rank-or-verify, over
-# supplied candidates. Every triage question the chain asks could run on one.
+# THE JUDGE DOMAIN — `judge` is the one domain the kit names itself
+# (ADR-0010): the middle rung of a judgment's cost ladder, between a
+# deterministic script and the session's model — a typed judge specified by
+# its contract, state and typed questions in, typed answers with per-option
+# probabilities out, in two shapes: decide, among supplied options (the
+# chain's triage questions), and rank-or-verify, over supplied candidates.
 #
-# The kit names no model for it all the same — to a consumer by rule, and to
-# itself here by decision: the field is weeks old, no price on it is proven,
-# and a typed judge is the fastest-rotting identifier there is; this file is
-# exactly where such a name would rot. Unmapped, `mechanical judge` resolves
-# to the mechanical tier above in silence, which is what a consumer who has
-# not decided gets too — and this paragraph is what turns the resolver's
-# silence into a recorded decision rather than an omission. Map it here the
-# day a judge earns it, say which SHAPE it answers, and never hand a decider
-# a verification: the record says why, with the measurement.
+# ADR-0010 clause 6 had the kit decline it here, naming no model. ADR-0055
+# reverses that clause for one caller, the review replay's judge (PRD-16,
+# T-103): it verifies one reviewer finding against one answer key, the
+# RANK-OR-VERIFY shape, and its answers count only after `replay.kit.sh judge
+# --check` agrees with the operator's labels on that model. The replay needs
+# a model to record beside each check, so the kit maps one. It is PINNED, not
+# a family word, on purpose: the check is bound to the model id it ran on, and
+# a family word would let the model move under an unchanged id — a judge that
+# reads valid on a model nobody checked. No other caller spawns `mechanical
+# judge`, and a decider is still never handed a verification (ADR-0010
+# clause 4); the codex twin maps the same judge, so a check holds from either
+# session.
+AGENT_TIER_MECHANICAL_JUDGE='claude-sonnet-5-5'

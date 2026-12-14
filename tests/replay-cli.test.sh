@@ -9,7 +9,10 @@
 #   a file beside the destination and is renamed over it, so a reader that
 #   holds the old file (modelled here by a hard link, which an in-place
 #   rewrite would truncate and refill) still sees it whole, and no temporary
-#   file is left behind.
+#   file is left behind;
+# - `judge --check` exits 1 on an invalid judge and 2 with no labels or on a
+#   failed judge spawn, recording no check, and `judge --label` prints no
+#   control byte of a finding to the operator's terminal.
 #
 # Usage: sh tests/replay-cli.test.sh
 
@@ -379,5 +382,84 @@ for _undeclared in RIVAL STUB; do
 	cp "$SCRATCH/policy.keep" "$RTREE/scripts/agents.kit.config.sh"
 	rm -f "$RTREE/scripts/agents.kit.config.sh.bak"
 done
+
+banner "judge: --check exits 1 on invalid, 2 on no labels or a failed spawn, recording no check"
+# Beside the approved tests/replay-judge.test.sh, which this suite never
+# edits: the exit statuses `judge --check` states and the terminal `--label`
+# writes to. A hand-built .replay/ tree — one tuning defect case, one stored
+# trial of two findings inside its key — and a stub judge whose answer is the
+# content of $SCRATCH/jmode: match, no-match, or fail (exit 1).
+JR="$SCRATCH/jrepo"
+mkdir -p "$JR"
+git -C "$JR" init -q
+mkdir -p "$JR/.replay/cases" "$JR/.replay/runs/r1/pr-5/trial-1"
+printf 'tuning 5\n' >"$JR/.replay/split"
+printf 'kind: defect\npr: 5\nreviewed: x\nbase: y\nmerged: z\nkey-fix: 6 fix(a): line two lost its guard\nkey: src/a.sh 2\n' >"$JR/.replay/cases/pr-5"
+printf 'set: tuning\n' >"$JR/.replay/runs/r1/run"
+_esc=$(printf '\033')
+{
+	printf 'REVIEWED: x\nVERDICT: not blocking\n\n## Axis 1 — Standards\n\n#### LOW\n'
+	printf '**L-1** `src/a.sh:2` — the guard is gone %s[2J here\n' "$_esc"
+	printf '**L-2** `src/a.sh:3` — another finding\n'
+	printf '\n## Axis 2 — Behavior (for a human)\n'
+} >"$JR/.replay/runs/r1/pr-5/trial-1/reviewer.report"
+echo valid >"$JR/.replay/runs/r1/pr-5/trial-1/reviewer.check"
+JSTUB="$SCRATCH/jstub"
+cat >"$JSTUB" <<EOF
+#!/bin/sh
+cat >/dev/null
+case \$(cat "$SCRATCH/jmode") in
+match) printf 'match 0.9\nno-match 0.1\n' ;;
+no-match) printf 'match 0.1\nno-match 0.9\n' ;;
+*) echo 'error: the stub judge fails' >&2; exit 1 ;;
+esac
+EOF
+chmod +x "$JSTUB"
+cat >>"$RTREE/scripts/agents.kit.config.sh" <<CFG
+AGENT_HARNESSES='stub rival jstub'
+AGENT_HARNESS_JSTUB_CMD='$JSTUB {model_flag} < {prompt_file}'
+AGENT_HARNESS_JSTUB_MODEL_FLAG='--model {model}'
+AGENT_TIER_MECHANICAL_JUDGE='jstub:model-for-judging'
+AGENT_KIT_PROVIDER_JSTUB='home'
+AGENT_HARNESS_JSTUB_REPLAY_CONFINED='yes'
+CFG
+# judge [args…] — the tree's replay `judge`, from the hand-built repository.
+judge() {
+	t_exec env -C "$JR" -u AGENT_HARNESS_SELF -u TRACE_RUN -u TRACE_PARENT \
+		TRACE_CONFIG="$RTREE/scripts/trace.kit.config.sh" sh "$RTREE/scripts/replay.kit.sh" judge "$@"
+}
+judge --check
+expect_status 2 "--check with no labels exits 2"
+expect_err_has "no labels" "and says there are none to check"
+[ ! -e "$JR/.replay/judge/checks" ] && pass "and records no check" || fail "--check with no labels recorded: $(cat "$JR/.replay/judge/checks")"
+
+printf 'match\nmatch\n' >"$SCRATCH/answers"
+judge --label <"$SCRATCH/answers"
+expect_status 0 "--label records two answers from stdin and exits 0"
+case $T_OUT in
+*"$_esc"*) fail "--label printed a finding's escape byte to the operator's terminal" ;;
+*) pass "--label prints no control byte of a finding to the operator's terminal" ;;
+esac
+expect_out_has "the guard is gone" "and still shows the finding's text"
+[ "$(grep -c . "$JR/.replay/judge/labels")" = 2 ] && pass "and the labels file holds both answers" ||
+	fail "the labels file holds: $(cat "$JR/.replay/judge/labels" 2>/dev/null)"
+
+echo no-match >"$SCRATCH/jmode"
+judge --check
+expect_status 1 "--check with a judge right on 0 of 2 labels exits 1"
+expect_out_has "judge: invalid 0/2" "and prints judge: invalid 0/2"
+echo match >"$SCRATCH/jmode"
+judge --check
+expect_status 0 "--check with a judge right on 2 of 2 exits 0"
+expect_out_has "judge: valid 2/2" "and prints judge: valid 2/2"
+_before=$(grep -c . "$JR/.replay/judge/checks")
+echo fail >"$SCRATCH/jmode"
+judge --check
+expect_status 2 "--check whose judge spawn fails exits 2"
+expect_err_has "no check recorded" "and says no check was recorded"
+[ "$(grep -c . "$JR/.replay/judge/checks")" = "$_before" ] && pass "and appends nothing to the checks" ||
+	fail "a failed spawn appended a check: $(tail -n 1 "$JR/.replay/judge/checks")"
+judge --status
+expect_out_has "judge: valid" "--status still reads the last passing check"
 
 t_done "replay-cli"

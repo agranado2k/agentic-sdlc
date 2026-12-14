@@ -5,6 +5,7 @@
 #
 #   sh scripts/replay.kit.sh cases [--refreeze]
 #   sh scripts/replay.kit.sh run [--trials <1..5>] [--set test|tuning] [--dry-run]
+#   sh scripts/replay.kit.sh judge --label|--check|--status
 #
 # `cases` (T-100) builds the replay's cases from git history, run from any
 # checkout of the repository:
@@ -95,6 +96,34 @@
 # - `--dry-run` resolves both models and prints the cases, trials and spawns
 #   the run would make, and spawns, stages and stores nothing.
 #
+# `judge` (T-103) checks the judge against the operator's labels before any
+# of its matches count:
+#
+# - A PAIR is one finding of a stored reviewer report the broker found valid,
+#   on a defect case of the tuning set, with that case's answer key. A control
+#   has no key, and a test-set case is never shown.
+# - `--label` shows each pair not yet labelled on stdout, one at a time — the
+#   finding and its key — and reads the operator's answer as one line on
+#   stdin, `match` or `no-match`, appending it to `.replay/judge/labels`
+#   (`<label> <run> <pr> <trial> <finding id>`, tab-separated). End of input
+#   stops it, the labels so far kept.
+# - `--check` asks the judge every labelled pair: the `mechanical judge` the
+#   kit's tier policy maps (ADR-0055), the rank-or-verify shape, one pair per
+#   spawn, through scripts/agent-dispatch.sh as `run` spawns. Its question is
+#   scripts/replay-judge.kit.md, naming a directory that holds the finding
+#   and the key as two files — state, never spliced into the question; it
+#   answers `match <p>` and `no-match <p>`, the higher its answer. A finding
+#   citing no file the key names is `no-match` with no spawn. The agreement
+#   is appended to `.replay/judge/checks` — `valid|invalid
+#   <agreed>/<labelled> prompt:<hash> model:<harness>:<model> at:<utc>`, the
+#   hash git's of the question file — each pair's answer written to
+#   `.replay/judge/answers`, and `judge: valid <agreed>/<labelled>` printed at
+#   90% or more, exit 0, else `judge: invalid <agreed>/<labelled>`, exit 1. A
+#   failed spawn stops it, exit 2, recording no check.
+# - `--status` prints `judge: valid`, `judge: invalid` — the last check
+#   failed — or `judge: unchecked`: no check yet, or the question's hash or
+#   the judge's model differs from the last passing check's.
+#
 # The replay records no trace event: its own files are its record (PRD-16 §7).
 
 set -u
@@ -104,6 +133,7 @@ KIT=$(cd "$(dirname "$0")/.." && pwd)
 usage() {
 	echo "usage: sh scripts/replay.kit.sh cases [--refreeze]" >&2
 	echo "       sh scripts/replay.kit.sh run [--trials <1..5>] [--set test|tuning] [--dry-run]" >&2
+	echo "       sh scripts/replay.kit.sh judge --label|--check|--status" >&2
 	exit 2
 }
 die() {
@@ -379,20 +409,24 @@ confined() {
 	_c_key="AGENT_HARNESS_$(printf '%s' "$2" | tr 'a-z-' 'A-Z_')_REPLAY_CONFINED"
 	_c_val=$(sh -c '. "$1" >/dev/null 2>&1; eval "printf %s \"\${$2:-}\""' _ "$policy" "$_c_key")
 	[ "$_c_val" = yes ] ||
-		die "run: the $1 agent harness '$2' has no confined replay template — declare $_c_key='yes' in $policy only for a template confined to the case's worktree and staged files"
+		die "the $1 agent harness '$2' has no confined replay template — declare $_c_key='yes' in $policy only for a template confined to the case's worktree and staged files"
 }
 
-# spawn_policy <value> <dest> <stage> — the tier policy with the reviewer
-# tier mapped to <value> alone and, for the session's own agent harness, the
-# replay's template declared as the copy's one agent harness, its --add-dir
-# the case's <stage>: the copy serves one case's spawns, so it never reads the
-# policy's own list (the resolver alone does).
+# spawn_policy <value> <dest> <stage> [<variable>] — the tier policy with the
+# reviewer tier (or <variable>, the judge's) mapped to <value> alone and, for
+# the session's own agent harness, the replay's template declared as the
+# copy's one agent harness, its --add-dir <stage>: the copy serves one case's
+# or one pair's spawns, so it never reads the policy's own list (the resolver
+# alone does).
 spawn_policy() {
-	case $3 in /*) ;; *) die "run: the staging directory '$3' is not absolute" ;; esac
-	case $3 in *[!A-Za-z0-9_./-]*) die "run: the staging directory '$3' holds a character a command template cannot carry — point TMPDIR elsewhere" ;; esac
+	case $3 in /*) ;; *) die "the staging directory '$3' is not absolute" ;; esac
+	case $3 in *[!A-Za-z0-9_./-]*) die "the staging directory '$3' holds a character a command template cannot carry — point TMPDIR elsewhere" ;; esac
 	{
 		cat "$policy"
-		printf '\nAGENT_TIER_REVIEWER=%s\nAGENT_TIER_REVIEWER_FALLBACK=\n' "'$1'"
+		case ${4:-AGENT_TIER_REVIEWER} in
+		AGENT_TIER_REVIEWER) printf '\nAGENT_TIER_REVIEWER=%s\nAGENT_TIER_REVIEWER_FALLBACK=\n' "'$1'" ;;
+		*) printf '\n%s=%s\n' "$4" "'$1'" ;;
+		esac
 		case $1 in claude-code:*)
 			printf "AGENT_HARNESSES='claude-code'\n"
 			printf "AGENT_HARNESS_CLAUDE_CODE_CMD='%s'\n" "$(printf '%s\n' "$REPLAY_CLAUDE_CODE_CMD" | sed "s#{stage}#$3#")"
@@ -471,10 +505,12 @@ envelope_split() {
 	esac
 }
 
-# spawn <role> <policy copy> <prompt> — run one worker from the case's
-# worktree, its envelope into $td. Returns its exit status; on a failure the
-# signature is in $td/<role>.failed and the streak is counted, stopping the
-# run on the third identical one in a row.
+# spawn <role> <policy copy> <prompt> [<tier> [<domain>]] — run one worker,
+# the reviewer tier unless named, from $spawn_cwd (the case's worktree, or the
+# judge's staged pair), its envelope into $td. Returns its exit status; on a
+# failure the signature is in $td/<role>.failed and the streak is counted,
+# stopping the run on the third identical one in a row ($spawn_what names
+# the spawn on stderr).
 spawn() {
 	_s_rc=0
 	(
@@ -482,15 +518,15 @@ spawn() {
 		# unsetting the names a denylist knows (R11): only what the agent CLI
 		# runs on and authenticates to its model with reaches it — no forge
 		# token, SSH agent, askpass helper or cloud credential, by any name.
-		_s_policy=$2 _s_prompt=$3
+		_s_policy=$2 _s_prompt=$3 _s_tier=${4:-reviewer} _s_domain=${5:-}
 		set --
 		for _n in $(env | sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' | sort -u); do
 			spawn_env_keeps "$_n" || continue
 			eval "[ \"\${$_n+set}\" = set ]" || continue
 			eval "set -- \"\$@\" \"$_n=\${$_n}\""
 		done
-		cd "$wt" && env -i "$@" GH_CONFIG_DIR="$tmp/no-forge" TRACE_DIR='' AGENTS_CONFIG="$_s_policy" \
-			sh "$KIT/scripts/agent-dispatch.sh" reviewer --prompt-file "$_s_prompt"
+		cd "$spawn_cwd" && env -i "$@" GH_CONFIG_DIR="$tmp/no-forge" TRACE_DIR='' AGENTS_CONFIG="$_s_policy" \
+			sh "$KIT/scripts/agent-dispatch.sh" "$_s_tier" $_s_domain --prompt-file "$_s_prompt"
 	) >"$td/$1.envelope" 2>"$tmp/spawn.err" || _s_rc=$?
 	if [ "$_s_rc" = 0 ]; then
 		last_sig='' streak=0
@@ -500,10 +536,10 @@ spawn() {
 	_s_sig=$(sh "$KIT/scripts/failure-signature.sh" sign spawn "$tmp/spawn.err") || _s_sig="spawn	exit $_s_rc"
 	printf '%s\n' "$_s_sig" >"$td/$1.failed"
 	if [ "$_s_sig" = "$last_sig" ]; then streak=$((streak + 1)); else last_sig=$_s_sig streak=1; fi
-	echo "replay: pr-$pr trial $k: the $1 spawn failed (exit $_s_rc): $_s_sig" >&2
+	echo "replay: $spawn_what: the $1 spawn failed (exit $_s_rc): $_s_sig" >&2
 	if [ "$streak" -ge 3 ]; then
 		echo "x replay: run stopped — three spawns in a row failed with the same signature: $_s_sig" >&2
-		echo "stopped: $_s_sig" >"$rundir/stopped"
+		[ -n "${stop_file:-}" ] && echo "stopped: $_s_sig" >"$stop_file"
 		exit 1
 	fi
 	return "$_s_rc"
@@ -638,7 +674,7 @@ cmd_run() {
 	[ -f "$worker" ] || die "run: no worker contract at $worker"
 	awk '/<<.VERIFIER_ROLE.$/ { f = 1; next } f && /^VERIFIER_ROLE$/ { exit } f' "$KIT/scripts/skill-dispatch.kit.sh" >"$tmp/role"
 	[ -s "$tmp/role" ] || die "run: the verifier's role could not be read from scripts/skill-dispatch.kit.sh"
-	last_sig='' streak=0
+	last_sig='' streak=0 stop_file="$rundir/stopped"
 	ref=$(default_ref)
 
 	for pr in $prs; do
@@ -659,7 +695,7 @@ cmd_run() {
 		render "$worker" 'The replay ran git for you, and you hold no network.' '' >"$stage/reviewer.prompt"
 		k=1
 		while [ "$k" -le "$trials" ]; do
-			td="$rundir/pr-$pr/trial-$k"
+			td="$rundir/pr-$pr/trial-$k" spawn_what="pr-$pr trial $k" spawn_cwd=$wt
 			mkdir -p "$td"
 			if spawn reviewer "$tmp/reviewer.policy" "$stage/reviewer.prompt" &&
 				check reviewer; then
@@ -695,6 +731,196 @@ cmd_run() {
 	echo "stored: $rundir"
 }
 
+# --- judge (T-103) -----------------------------------------------------------
+
+# replay_dir — the root checkout's .replay/, refusing outside a repository.
+replay_dir() {
+	git rev-parse --git-dir >/dev/null 2>&1 || die "judge: not inside a git repository"
+	_rd_common=$(git rev-parse --path-format=absolute --git-common-dir) || die "judge: git named no common directory"
+	printf '%s/.replay\n' "$(dirname "$_rd_common")"
+}
+
+# judge_pairs <.replay> — every finding-and-key pair of the stored runs, one
+# per line: `<run>\t<pr>\t<trial>\t<id>\t<severity>\t<path:line>\t<text>`. A
+# pair is one finding of a stored reviewer report the broker found valid, on
+# a defect case of the tuning set: a control has no key, and a test-set case
+# is never shown, so the judge is never checked on what it later measures.
+judge_pairs() {
+	for _jp_run in "$1"/runs/*/; do
+		[ -f "$_jp_run/run" ] || continue
+		_jp_id=$(basename "$_jp_run")
+		for _jp_td in "$_jp_run"pr-*/trial-*/; do
+			[ -f "$_jp_td/reviewer.report" ] && [ "$(cat "$_jp_td/reviewer.check" 2>/dev/null)" = valid ] || continue
+			_jp_pr=$(basename "$(dirname "$_jp_td")") _jp_pr=${_jp_pr#pr-}
+			_jp_k=$(basename "$_jp_td") _jp_k=${_jp_k#trial-}
+			awk -v p="$_jp_pr" '$1 == "tuning" && $2 == p { f = 1 } END { exit !f }' "$1/split" || continue
+			grep -qx 'kind: defect' "$1/cases/pr-$_jp_pr" 2>/dev/null || continue
+			findings_of "$_jp_td/reviewer.report" | sed "s/^/$_jp_id	$_jp_pr	$_jp_k	/"
+		done
+	done
+}
+
+# judge_key <.replay> <pr> — the case's answer key, its key lines only.
+judge_key() { grep -E '^key(-fix|-also)?: ' "$1/cases/pr-$2"; }
+
+# judge_inside <.replay> <pr> <path:line> — exit 0 when the finding cites a
+# file the key names; a finding citing none is outside.
+judge_inside() {
+	_ji_path=${3%:*}
+	[ "$3" != - ] && [ -n "$_ji_path" ] || return 1
+	sed -n 's/^key: \(.*\) [0-9][0-9-]*$/\1/p' "$1/cases/pr-$2" | grep -qxF -- "$_ji_path"
+}
+
+# judge_now — `<value> <prompt hash>`: the judge as the kit's tier policy maps
+# `mechanical judge` now, `<harness>:<model>`, and the hash of its question,
+# scripts/replay-judge.kit.md. Empty when the policy maps no model.
+judge_now() {
+	_jn_m=$(cd "$KIT" && AGENTS_TIER_QUIET=1 sh scripts/agents.kit.sh --model mechanical judge 2>/dev/null)
+	_jn_h=$(cd "$KIT" && AGENTS_TIER_QUIET=1 sh scripts/agents.kit.sh --harness mechanical judge 2>/dev/null)
+	[ -n "$_jn_m" ] || return 0
+	_jn_q=$(git hash-object --no-filters "$KIT/scripts/replay-judge.kit.md") || die "judge: the judge's question, scripts/replay-judge.kit.md, cannot be read"
+	printf '%s:%s %s\n' "${_jn_h:-${AGENT_HARNESS_SELF:-claude-code}}" "$_jn_m" "$_jn_q"
+}
+
+# judge_answer <report> — `match` or `no-match`, the option the judge's typed
+# reply gives the higher probability; `none` for a reply not of that shape.
+judge_answer() {
+	awk '
+		/^(match|no-match)[ \t]+[0-9.]+[ \t]*$/ { if (($1 in p) || $2 + 0 > 1) bad = 1; p[$1] = $2 + 0; next }
+		/[^ \t]/ { bad = 1 }
+		END {
+			if (bad || !("match" in p) || !("no-match" in p)) print "none"
+			else print (p["match"] > p["no-match"] ? "match" : "no-match")
+		}' "$1"
+}
+
+cmd_judge_label() {
+	out=$(replay_dir)
+	[ -f "$out/split" ] || die "judge: no split under $out — run 'sh scripts/replay.kit.sh cases' first"
+	mkdir -p "$out/judge" || die "judge: cannot create $out/judge"
+	labels="$out/judge/labels"
+	[ -f "$labels" ] || : >"$labels"
+	tmp=$(mktemp -d "${TMPDIR:-/tmp}/replay-label.XXXXXX") || die "judge: no scratch directory"
+	trap 'rm -rf "$tmp"' EXIT
+	trap 'exit 130' INT
+	trap 'exit 143' TERM
+	judge_pairs "$out" >"$tmp/pairs"
+	awk -F '\t' 'FILENAME == ARGV[1] { have[$2 " " $3 " " $4 " " $5] = 1; next } !(($1 " " $2 " " $3 " " $4) in have)' \
+		"$labels" "$tmp/pairs" >"$tmp/todo" || die "judge: cannot read the labels in $labels"
+	total=$(grep -c . "$tmp/todo")
+	echo "judge: $total pair(s) to label, $(grep -c . "$labels") labelled already — answer match or no-match, one line each"
+	n=0
+	tab=$(printf '\t')
+	while IFS=$tab read -r _run _pr _k _id _sev _where _text <&4; do
+		n=$((n + 1))
+		echo
+		# A finding and its key are untrusted text: no control byte of theirs
+		# reaches the operator's terminal, where it could rewrite what they label.
+		{
+			echo "pair $n of $total: #$_pr trial $_k, $_id ($_sev) at $_where (run $_run)"
+			printf 'finding: %s\n' "$_text"
+			judge_key "$out" "$_pr" | sed 's/^/answer /'
+		} | LC_ALL=C tr -d '\000-\010\013-\037\177'
+		while :; do
+			echo "match or no-match?"
+			IFS= read -r _a || {
+				echo "judge: stopped at pair $n of $total — the labels so far are kept in $labels"
+				return 0
+			}
+			case $_a in match | no-match) break ;; esac
+		done
+		printf '%s\t%s\t%s\t%s\t%s\n' "$_a" "$_run" "$_pr" "$_k" "$_id" >>"$labels" || die "judge: cannot write $labels"
+	done 4<"$tmp/todo"
+	echo
+	echo "judge: $(grep -c . "$labels") pair(s) labelled in $labels"
+}
+
+cmd_judge_check() {
+	out=$(replay_dir)
+	labels="$out/judge/labels"
+	[ -s "$labels" ] || die "judge: no labels in $labels — run 'sh scripts/replay.kit.sh judge --label' first"
+	now=$(judge_now)
+	[ -n "$now" ] || die "judge: the kit's tier policy names no model for 'mechanical judge'"
+	value=${now% *} hash=${now#* }
+	policy="$KIT/$(cd "$KIT" && sh scripts/agents.kit.sh --policy)"
+	confined judge "${value%%:*}"
+	tmp=$(mktemp -d "${TMPDIR:-/tmp}/replay-judge.XXXXXX") || die "judge: no scratch directory"
+	trap 'rm -rf "$tmp"' EXIT
+	trap 'exit 130' INT
+	trap 'exit 143' TERM
+	mkdir -p "$tmp/no-forge"
+	judge_pairs "$out" >"$tmp/pairs"
+	last_sig='' streak=0 stop_file=''
+	agreed=0 labelled=0 n=0
+	tab=$(printf '\t')
+	: >"$tmp/answers"
+	while IFS=$tab read -r _label _run _pr _k _id <&4; do
+		[ -n "$_label" ] || continue
+		_line=$(awk -F '\t' -v r="$_run" -v p="$_pr" -v k="$_k" -v i="$_id" '$1 == r && $2 == p && $3 == k && $4 == i { print; exit }' "$tmp/pairs")
+		[ -n "$_line" ] || die "judge: the label for #$_pr trial $_k $_id (run $_run) names a pair no stored tuning run holds"
+		n=$((n + 1))
+		_where=$(printf '%s\n' "$_line" | cut -f6)
+		if judge_inside "$out" "$_pr" "$_where"; then
+			# The state: the finding and the key, each a file of its own in a
+			# directory of this pair alone; the question names the directory
+			# and holds no text of either (R17).
+			stage="$tmp/pair-$n"
+			mkdir -p "$stage" "$tmp/out-$n"
+			printf '%s\n' "$_line" | cut -f4- | tr '\t' ' ' >"$stage/finding"
+			judge_key "$out" "$_pr" >"$stage/key"
+			awk -v s="State: $stage" '$0 == "%%STATE%%" { print s; next } { print }' "$KIT/scripts/replay-judge.kit.md" >"$tmp/prompt-$n"
+			spawn_policy "$value" "$tmp/judge.policy" "$stage" AGENT_TIER_MECHANICAL_JUDGE
+			td="$tmp/out-$n" spawn_what="pair $n" spawn_cwd=$stage
+			spawn judge "$tmp/judge.policy" "$tmp/prompt-$n" mechanical judge ||
+				die "judge: the judge's spawn failed on pair $n — no check recorded"
+			envelope_split judge
+			_said=$(judge_answer "$td/judge.report")
+			_how=asked
+		else
+			_said=no-match _how=outside-key
+		fi
+		labelled=$((labelled + 1))
+		[ "$_said" = "$_label" ] && agreed=$((agreed + 1))
+		printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$_run" "$_pr" "$_k" "$_id" "$_label" "$_said" "$_how" >>"$tmp/answers"
+	done 4<"$labels"
+	if [ $((agreed * 10)) -ge $((labelled * 9)) ]; then verdict=valid; else verdict=invalid; fi
+	cp "$tmp/answers" "$out/judge/answers" || die "judge: cannot write $out/judge/answers"
+	printf '%s %s/%s prompt:%s model:%s at:%s\n' "$verdict" "$agreed" "$labelled" "$hash" "$value" \
+		"$(date -u +%Y-%m-%dT%H:%M:%SZ)" >>"$out/judge/checks" || die "judge: cannot write $out/judge/checks"
+	echo "judge: $verdict $agreed/$labelled"
+	[ "$verdict" = valid ]
+}
+
+# judge_status — valid, invalid or unchecked: invalid after a check that
+# failed until one passes; unchecked before any check, and whenever the
+# judge's prompt hash or model differs from the last passing check's.
+judge_status() {
+	_js_checks="$(replay_dir)/judge/checks"
+	_js_last=$(tail -n 1 "$_js_checks" 2>/dev/null)
+	case $_js_last in
+	'') echo unchecked && return 0 ;;
+	invalid\ *) echo invalid && return 0 ;;
+	esac
+	_js_now=$(judge_now)
+	_js_pass=$(grep '^valid ' "$_js_checks" | tail -n 1)
+	_js_hash=$(printf '%s\n' "$_js_pass" | sed -n 's/.* prompt:\([^ ]*\) .*/\1/p')
+	_js_model=$(printf '%s\n' "$_js_pass" | sed -n 's/.* model:\([^ ]*\) .*/\1/p')
+	if [ -n "$_js_now" ] && [ "${_js_now% *}" = "$_js_model" ] && [ "${_js_now#* }" = "$_js_hash" ]; then
+		echo valid
+	else
+		echo unchecked
+	fi
+}
+
+cmd_judge() {
+	case "${1:-} ${2:-x}" in
+	'--label x') cmd_judge_label ;;
+	'--check x') cmd_judge_check ;;
+	'--status x') echo "judge: $(judge_status)" ;;
+	*) usage ;;
+	esac
+}
+
 case ${1:-} in
 cases)
 	shift
@@ -703,6 +929,10 @@ cases)
 run)
 	shift
 	cmd_run "$@"
+	;;
+judge)
+	shift
+	cmd_judge "$@"
 	;;
 *) usage ;;
 esac
