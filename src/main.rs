@@ -44,10 +44,8 @@ fn main() -> ExitCode {
             nudge::after_merge(VERSION);
             ExitCode::SUCCESS
         }
-        Some("update") if args.len() == 1 => {
-            nudge::warn_newer_project(VERSION);
-            update::run()
-        }
+        // No newer-project warning here: `update` is its remedy.
+        Some("update") if args.len() == 1 => update::run(),
         Some("bootstrap") => {
             nudge::warn_newer_project(VERSION);
             let code = bootstrap(&args[1..]).unwrap_or_else(|why| {
