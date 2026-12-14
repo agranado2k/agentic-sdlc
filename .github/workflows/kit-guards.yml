@@ -41,9 +41,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      # The trace's writer is the agentic-sdlc program (T-112, ADR-0024
-      # clause 4): a suite here records through a configured trace, so the
-      # program it forwards to goes on PATH, built from this tree.
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0055):
+      # a suite here records through a configured trace, so the program it
+      # forwards to goes on PATH, built from this tree.
       - name: Put the agentic-sdlc program on PATH
         run: |
           cargo build --release --locked --quiet --bin agentic-sdlc

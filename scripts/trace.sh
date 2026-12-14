@@ -62,8 +62,7 @@
 # 2026-09-28 for #271).
 #
 # THE WRITER IS THE PROGRAM. `emit` forwards its arguments, unchanged, to
-# `agentic-sdlc trace emit` (PRD-17, the kit's ADR-0024 clause 4 as amended
-# for T-112), which writes the line this file's header describes; `begin`,
+# `agentic-sdlc trace emit` (PRD-17, the kit's ADR-0055), which writes the line this file's header describes; `begin`,
 # `end` and `outcomes` write theirs through that same forward, and every other
 # subcommand stays here. With no program on PATH, a configured emit prints one
 # line naming the install command and exits 127, writing nothing; an
@@ -943,8 +942,7 @@ trace_blob() {
 # ---------------------------------------------------------------------------
 # emit — a forward to the agentic-sdlc program's `trace emit`.
 #
-# The program is the trace's one writer (PRD-17, the kit's ADR-0024 clause 4
-# as amended for T-112): it checks the line against the tables above and
+# The program is the trace's one writer (PRD-17, the kit's ADR-0055): it checks the line against the tables above and
 # appends it, as this file's own writer did. What stays here is what only sh
 # can answer — the policy file, sourced above, the run stack, which `begin`
 # and `end` keep, and the unconfigured no-op — handed to the program through
