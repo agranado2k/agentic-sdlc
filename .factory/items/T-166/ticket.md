@@ -5,8 +5,8 @@ title: An enrolled installation's emits go to an outbox, and a detached sender d
 parent: PRD-23
 stage: ready
 created: 2026-12-05
-updated: 2026-12-05
-deps: [T-165, T-155, T-119]
+updated: 2026-12-11
+deps: [T-165, T-154, T-119]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
@@ -23,15 +23,15 @@ Part of PRD-23 (Central trace service and client): Send every project's anonymis
 - When an event is emitted, by the trace writer or by any other trace subcommand that writes one, the client anonymises it (PRD-22's sent form), writes it to the outbox under the trace directory with the installation's next sequence number, and returns without waiting on the service. With the local store kept, as today, the event is also written to the local event log.
 - A detached sender delivers the outbox to the service in batches, in sequence order, with the installation's token.
 - The client removes an event from the outbox only after the service has confirmed it; a crash between send and confirmation resends, never drops.
-- This ships to consumers as a shared-layer release: `VERSION` bumped, an `UPDATING.md` entry naming the new policy line and the enrol step, pinned transcripts re-captured, the release tagged.
+- This moves the shared layer and lands unreleased (ADR-0053): its fragment, `.unreleased/T-166.md`, names each listed path it moves and tells the entry to name the new policy line and the enrol step; wave F's release ticket, T-191, bumps `VERSION`, writes the `UPDATING.md` entry, carries the migration in the program, re-captures the pinned transcripts and is tagged.
 
 ## Acceptance
 
 - Suite, against a local server on a fixture port: `trace enroll` stores a token and refuses one for another project; each emitted event is stored once in the project's file, in sequence order per installation, in its anonymised form; the outbox empties once the server confirms; an emit returns without waiting on the sender.
 - The trace's existing suites still pass, and the local event log still holds every event.
-- The self-host suite is green with the release's tag.
+- The self-host suite is green, reporting each shared-layer file it moves `unreleased:` under its fragment.
 
-Blocked by: T-165, T-155, T-119
+Blocked by: T-165, T-154, T-119
 Covers: R7, R8, R9, R11, R18
 Test-tier: R7 suite
 Test-tier: R8 suite

@@ -5,7 +5,7 @@ title: The commit gate records each commit's Verified-by stamp, observing a miss
 parent: PRD-19
 stage: ready
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-11
 deps: [T-133, T-117]
 priority: 3
 stages:
@@ -24,7 +24,7 @@ Part of PRD-19 (Gate modes and the verification stamp): Give every kit gate a mo
 - A missing stamp, or a word outside the list, is a would-block case with the reason `missing` or `unknown`, handed to the gate's mode switch: recorded in `observe`, refused in `enforce`. `none` passes in every mode.
 - It judges every commit, whether or not an agent-harness marker is set; unlike the pre-commit hook's worktree rule it is not an agent-only tripwire.
 - The shipped gates policy sets the commit gate to `observe`.
-- This is a shared-layer release: `VERSION` bumped, an `UPDATING.md` entry telling a consumer to take the new hook and the gates policy line, pinned transcripts re-captured, the release tagged. A fresh bootstrap carries the hook as it carries the existing ones.
+- This moves the shared layer and lands unreleased (ADR-0053): its fragment, `.unreleased/T-134.md`, names each listed path it moves and tells the entry that a consumer takes the new hook and the gates policy line; wave C's release ticket, T-188, bumps `VERSION`, writes the `UPDATING.md` entry, carries the migration in the program, re-captures the pinned transcripts and is tagged.
 
 ## Acceptance
 

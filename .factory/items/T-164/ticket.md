@@ -5,8 +5,8 @@ title: A kit-only trace server stores each sent event once, per project and day
 parent: PRD-23
 stage: ready
 created: 2026-12-05
-updated: 2026-12-05
-deps: [T-155]
+updated: 2026-12-11
+deps: [T-151, T-154]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
@@ -33,7 +33,7 @@ Part of PRD-23 (Central trace service and client): Send every project's anonymis
 - The self-host suite asserts that a bootstrapped project holds no server code.
 - The decision record is indexed with ADR-0024 marked superseded, the living spec exists with R1 to R18, and the docs gate passes.
 
-Blocked by: T-155
+Blocked by: T-151, T-154
 Covers: R1, R2, R3, R10
 Test-tier: R1 suite
 Test-tier: R2 suite

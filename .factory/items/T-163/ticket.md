@@ -5,7 +5,7 @@ title: Bootstrap offers the evidence gates once, and on a yes adds a workflow ru
 parent: PRD-20
 stage: ready
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-11
 deps: [T-159, T-162, T-131]
 priority: 3
 stages:
@@ -21,6 +21,7 @@ Part of PRD-20 (Evidence on the diff: CRAP and mutation): Score every pull reque
 - Bootstrap asks once whether to add the evidence gates, as it asks for `/dogfood`, with a flag for each answer for a run with nobody to ask.
 - On a yes it copies in a consumer workflow running both evidence gates on each pull request in `observe`, and prints the `agentic-sdlc evidence install` command; the workflow installs nothing itself, so a tool missing on the runner records `unavailable`.
 - On a no it copies nothing for the evidence gates, and the project is clean.
+- This moves the shared layer and lands unreleased (ADR-0053): its fragment, `.unreleased/T-163.md`, names each listed path it moves; wave E's release ticket, T-190, bumps `VERSION`, writes the `UPDATING.md` entry, carries the migration in the program, re-captures the pinned transcripts and is tagged.
 
 ## Acceptance
 

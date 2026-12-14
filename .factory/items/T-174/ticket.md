@@ -5,7 +5,7 @@ title: The lane and the landing script's checks ask the central trace
 parent: PRD-24
 stage: ready
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-11
 deps: [T-170, T-171, T-173, T-121]
 priority: 3
 stages:
@@ -21,6 +21,7 @@ Part of PRD-24 (Narrow questions: the kit tools ask the central trace): Let ever
 - The landing script's checks get a PR's or a ticket's landing, open, iteration-at-head and escape state by asking `landing-state`, and the open escapes by asking `open-escapes`, instead of reading the local trace.
 - The lane's escape handling reads the open escapes and the outcome recorder's answers through the same questions, and records its `lane.escape` as today.
 - What the landing script prints, records and exits with is unchanged; the lane holds when the risk rule reads `high unclear` because nothing was answered.
+- This moves the shared layer and lands unreleased (ADR-0053): its fragment, `.unreleased/T-174.md`, names each listed path it moves; wave G's release ticket, T-192, bumps `VERSION`, writes the `UPDATING.md` entry, carries the migration in the program, re-captures the pinned transcripts and is tagged.
 
 ## Acceptance
 
