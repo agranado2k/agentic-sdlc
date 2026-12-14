@@ -5,11 +5,15 @@ title: agentic-sdlc update replaces the program on a yes, checking its checksum
 parent: PRD-17
 stage: ready
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-14
 deps: [T-106, T-109]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:51Z}
+tests:
+  commit: "36152f00"
+  by: "agranado"
+  at: 2026-12-14T17:09Z
 ---
 
 # T-110 · agentic-sdlc update replaces the program on a yes, checking its checksum
