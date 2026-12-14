@@ -48,6 +48,9 @@ jobs:
       - name: tdd-pairing-guard-ci.sh
         run: sh tests/tdd-pairing-guard-ci.test.sh
 
+      - name: pre-push trace-run guard
+        run: sh tests/push-trace-guard.test.sh
+
       - name: behavior-delta.sh
         run: sh tests/behavior-delta.test.sh
 

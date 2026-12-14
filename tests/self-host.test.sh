@@ -357,6 +357,13 @@ done
 [ -e "$PROJ/docs/adr/0001-the-kit-self-hosts-its-own-constitution.md" ] &&
 	fail "the kit's own ADR-0001 leaked into the project" ||
 	pass "no kit ADR leaked into the project"
+# ADR-0054, the pre-push trace-run guard's record, leaves through bootstrap's
+# KIT_OWN list like every kit record (T-184): pinned by name, so dropping
+# its entry fails here and not only in the generic sweep below.
+adr54=$(cd "$PROJ" && ls docs/adr/0054-* 2>/dev/null)
+[ -n "$adr54" ] &&
+	fail "the kit's own ADR-0054 reached the stamped project: $adr54" ||
+	pass "a freshly stamped project carries no docs/adr/0054-* file"
 # ADR-0014: the root manual's read-on-demand elaboration is a kit-own
 # article, and a kit-own file never reaches a consumer.
 [ -e "$PROJ/docs/capability-tiers.md" ] &&
