@@ -3,21 +3,32 @@ id: T-109
 type: ticket
 title: The program nudges once a day, and after each merge, when a newer release exists
 parent: PRD-17
-stage: review
+stage: done
 created: 2026-12-05
-updated: 2026-12-11
+updated: 2026-12-14
 deps: [T-106]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:51Z}
   - {stage: build, at: 2026-12-06T19:31Z}
   - {stage: review, at: 2026-12-06T20:42Z}
+  - {stage: qa, at: 2026-12-14T16:51Z}
+  - {stage: done, at: 2026-12-14T16:51Z}
 links:
   pr: "#1064"
 tests:
   commit: "58a87320cc8d9e3f7f3ffc8bd615b90357ac8ed0"
   by: "agranado"
   at: 2026-12-11T19:19Z
+review:
+  outcome: approved
+  commit: "235e259300e43e8ecccee5ddedb498a44cf516d1"
+  by: "agranado"
+  at: 2026-12-14T16:51Z
+qa:
+  outcome: pass
+  by: "agranado"
+  at: 2026-12-14T16:51Z
 ---
 
 # T-109 · The program nudges once a day, and after each merge, when a newer release exists
