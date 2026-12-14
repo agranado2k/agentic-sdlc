@@ -1,5 +1,5 @@
 //! `agentic-sdlc trace emit` — the decision trace's writer (PRD-17 R21, the
-//! kit's ADR-0055). It writes the event line, the blob
+//! kit's ADR-0056). It writes the event line, the blob
 //! and the exit status the sh writer in `scripts/trace.sh` wrote, which is
 //! now a forward to this command; every other trace subcommand stays in sh.
 //!

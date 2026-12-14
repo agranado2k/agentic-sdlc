@@ -3,13 +3,21 @@ id: T-103
 type: ticket
 title: The replay's judge is checked against the operator's labels before it counts
 parent: PRD-16
-stage: ready
+stage: review
 created: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-14
 deps: [T-102]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-04T21:38Z}
+  - {stage: build, at: 2026-12-14T17:11Z}
+  - {stage: review, at: 2026-12-14T17:57Z}
+tests:
+  commit: "c6e0fff14e7b45d1f6133a4c9e571fe764848833"
+  by: "agranado"
+  at: 2026-12-14T17:09Z
+links:
+  pr: "#1079"
 ---
 
 # T-103 · The replay's judge is checked against the operator's labels before it counts
@@ -33,6 +41,12 @@ Test-tier: R14 suite
 Test-tier: R15 suite
 Test-tier: R16 suite
 Test-tier: R17 suite
+Accept-test: R14 tests/replay-judge.test.sh::replay/R14: judge --label shows each finding-and-key pair of the tuning runs, one at a time, and records the operator's answer
+Accept-test: R14 tests/replay-judge.test.sh::replay/R14: judge --check asks the judge every labelled pair and records the agreement with its prompt hash and model
+Accept-test: R14 tests/replay-judge.test.sh::replay/R14: a labelled finding outside its key's files is judged no-match, with no spawn
+Accept-test: R15 tests/replay-judge.test.sh::replay/R15: judge --check prints valid at 90% agreement or more, invalid below it, and invalid holds until a check passes
+Accept-test: R16 tests/replay-judge.test.sh::replay/R16: the judge reads unchecked when its prompt hash or model differs from the last passing check
+Accept-test: R17 tests/replay-judge.test.sh::replay/R17: the judge's staged question holds no text of the finding or the key, which reach it as state
 Tier: implementer
 Confidence: medium
 Label: ready-for-agent

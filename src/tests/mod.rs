@@ -215,3 +215,134 @@ fn a_utc_second_is_spelled_as_date_spells_it() {
     assert_eq!(trace::stamp(1_709_164_800, true), "2024-02-29T00:00:00Z");
     assert_eq!(trace::stamp(1_797_268_162, false), "20261214T170922Z");
 }
+
+// distribution/R17: the checksum is SHA-256, computed in the program — the
+// standard's own test vectors, and one input across a block boundary.
+#[test]
+fn sha256_matches_the_standards_vectors() {
+    let hex = |data: &[u8]| {
+        let mut h = sha256::Sha256::new();
+        h.update(data);
+        sha256::hex(&h.finish())
+    };
+    assert_eq!(hex(b""), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+    assert_eq!(hex(b"abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    assert_eq!(
+        hex(b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"),
+        "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
+    );
+    let mut split = sha256::Sha256::new();
+    let million = vec![b'a'; 1_000_000];
+    for chunk in million.chunks(997) {
+        split.update(chunk);
+    }
+    assert_eq!(sha256::hex(&split.finish()), "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0");
+}
+
+// distribution/R16: the release feed is read by a JSON reader that answers
+// None, never a panic, for what it cannot read — escapes read back, depth bounded.
+#[test]
+fn the_json_reader_reads_escapes_and_refuses_garbage() {
+    let v = json::parse(r#"[{"tag_name":"v1.0.0","body":"a \"q\"\r\n\u00e9\ud83d\ude00\u0007","draft":false,"n":-1.5e3}]"#).unwrap();
+    let first = &v.as_array().unwrap()[0];
+    assert_eq!(first.get("tag_name").and_then(json::Value::as_str), Some("v1.0.0"));
+    assert_eq!(first.get("body").and_then(json::Value::as_str), Some("a \"q\"\r\n\u{e9}\u{1f600}\u{7}"));
+    assert!(!first.get("draft").is_some_and(json::Value::is_true));
+    for bad in ["", "[", "[1,]", "{\"a\"}", "\"\\u12\"", "\"\\u+123\"", "nul", "[1] x", "\"\u{1}\"", "\"\\x\""] {
+        assert!(json::parse(bad).is_none(), "{bad:?} is no JSON");
+    }
+    assert!(json::parse(&"[".repeat(100_000)).is_none(), "nesting past the depth bound is refused, not a stack overflow");
+    assert_eq!(json::parse(r#""\ud800""#).and_then(|v| v.as_str().map(str::to_string)).as_deref(), Some("\u{fffd}"));
+}
+
+// distribution/R16: notes print as data — control characters and bidi
+// overrides stripped, line ends kept.
+#[test]
+fn notes_print_with_control_characters_stripped() {
+    assert_eq!(update::printable("a\r\nb\u{1b}[31mc\u{7}\u{9b}d\u{202e}e\tf\n"), "a\nb[31mcde\tf\n");
+    assert_eq!(update::printable("x\u{200e}\u{200f}\u{61c}\u{2028}\u{2029}y"), "xy", "bidi marks and Unicode line breaks too");
+}
+
+// distribution/R17: only the exact name's one well-formed line in SHA256SUMS counts.
+#[test]
+fn the_sum_is_the_exact_names_one_line() {
+    let a = "a".repeat(64);
+    let b = "B".repeat(64);
+    let name = "agentic-sdlc-linux-x86_64";
+    assert_eq!(update::expected_sum(&format!("{a}  {name}\n"), name), Some(a.clone()));
+    assert_eq!(update::expected_sum(&format!("{b} *{name}\r\n"), name), Some("b".repeat(64)));
+    assert_eq!(update::expected_sum(&format!("{a}  {name}.old\n"), name), None, "a longer name is another file");
+    assert_eq!(update::expected_sum(&format!("{a}  x/{name}\n"), name), None);
+    assert_eq!(update::expected_sum(&format!("{}  {name}\n", &a[..63]), name), None, "a short sum is no sum");
+    assert_eq!(update::expected_sum(&format!("{a}  {name}\n{b}  {name}\n"), name), None, "two lines for one name are refused");
+    assert_eq!(update::expected_sum("", name), None);
+}
+
+// distribution/R17: an asset's download URL is the forge's releases URL for
+// that tag and that name, byte for byte, or it is refused.
+#[test]
+fn a_download_url_is_the_forges_exactly() {
+    let base = update::FORGE_DOWNLOADS;
+    let ok = format!("{base}v1.2.0/SHA256SUMS");
+    assert!(update::forge_url_is(&ok, &[1, 2, 0], "SHA256SUMS"));
+    for bad in [
+        format!("{base}v1.2.0/SHA256SUMS?x=1"),
+        format!("{base}v1.2.0/../v1.1.0/SHA256SUMS"),
+        format!("{base}v1.1.0/SHA256SUMS"),
+        format!("{base}v1.2.0/agentic-sdlc-linux-x86_64"),
+        ok.replacen("https://", "http://", 1),
+        ok.replacen("github.com", "github.com.example.invalid", 1),
+        format!(" {ok}"),
+    ] {
+        assert!(!update::forge_url_is(&bad, &[1, 2, 0], "SHA256SUMS"), "{bad} is refused");
+    }
+}
+
+// distribution/R17: downloads are https on the request and every redirect, bounded.
+#[test]
+fn downloads_pin_https_and_bounds() {
+    let args = update::download_args("https://github.com/x", 64);
+    let after = |flag: &str| args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).map(String::as_str);
+    assert_eq!(args.first().map(String::as_str), Some("-q"), "curl reads no ~/.curlrc");
+    assert_eq!(after("--proto"), Some("=https"));
+    assert_eq!(after("--proto-redir"), Some("=https"));
+    assert_eq!(after("--max-filesize"), Some("64"));
+    assert!(after("--max-redirs").is_some() && after("--max-time").is_some() && after("--connect-timeout").is_some());
+    assert_eq!(args.last().map(String::as_str), Some("https://github.com/x"));
+}
+
+// distribution/R16: the releases newer than the project, oldest first; drafts,
+// pre-releases and unreadable tags left out.
+#[test]
+fn the_newer_releases_are_listed_oldest_first() {
+    let feed = r#"[{"tag_name":"v3.0.0","body":"three"},{"tag_name":"v2.5.0","prerelease":true},
+        {"tag_name":"v2.4.0","draft":true},{"tag_name":"v2.1.0","body":"two-one","assets":[{"name":"SHA256SUMS","browser_download_url":"u"}]},
+        {"tag_name":"latest"},{"tag_name":"v2.0.0"},{"tag_name":"v1.0.0"}]"#;
+    let got = update::newer_releases(feed, &[2, 0, 0]).unwrap();
+    let versions: Vec<_> = got.iter().map(|r| r.version.clone()).collect();
+    assert_eq!(versions, vec![vec![2, 1, 0], vec![3, 0, 0]]);
+    assert_eq!(got[0].notes, "two-one");
+    assert_eq!(got[0].assets, vec![("SHA256SUMS".to_string(), "u".to_string())]);
+    assert!(update::newer_releases(r#"{"message":"rate limited"}"#, &[1]).is_err());
+}
+
+// distribution/R17: a download is held to its cap in the program, whatever
+// curl's --max-filesize did — a body over it is refused and its writer
+// stopped, a body at it is kept whole, and a failed writer is a failed download.
+#[test]
+fn a_download_over_its_cap_is_refused() {
+    let sh = |script: &str| {
+        let mut cmd = std::process::Command::new("sh");
+        cmd.args(["-c", script]);
+        cmd
+    };
+    let mut at_cap = Vec::new();
+    assert!(update::copy_capped(sh("printf 0123456789"), 10, &mut at_cap));
+    assert_eq!(at_cap, b"0123456789");
+    let mut over = Vec::new();
+    assert!(!update::copy_capped(sh("printf 0123456789x"), 10, &mut over), "one byte over the cap is refused");
+    let mut endless = Vec::new();
+    assert!(!update::copy_capped(sh("yes"), 4096, &mut endless), "an endless body is cut at the cap and refused");
+    assert!(endless.len() <= 4097);
+    assert!(!update::copy_capped(sh("printf abc; exit 22"), 10, &mut Vec::new()), "a failed writer is a failed download");
+}

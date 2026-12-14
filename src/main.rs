@@ -9,12 +9,17 @@
 //! writes the event `scripts/trace.sh emit` forwards to it (PRD-17 R21).
 //! Every command but a usage error and `trace emit` may print one release
 //! line on stderr (`nudge`), never touching its stdout or exit status; an
-//! emit runs from hooks many times a minute, so it asks no feed.
+//! emit runs from hooks many times a minute, so it asks no feed. `update`
+//! lists the releases since the project's and replaces the program on a
+//! `yes`.
 
 mod archive;
 mod ere;
+mod json;
 mod nudge;
+mod sha256;
 mod trace;
+mod update;
 #[cfg(test)]
 mod tests;
 
@@ -30,6 +35,7 @@ static KIT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/kit.bin"));
 const USAGE: &str = "usage: agentic-sdlc version
        agentic-sdlc after-merge
        agentic-sdlc trace emit kind=<kind> [<field>=<value> …] [data.<key>=<value> …] [--blob <file>|-] [--dry-run]
+       agentic-sdlc update
        agentic-sdlc bootstrap [bootstrap.sh's options] [\"My Project\" [\"One line.\"]]";
 
 fn main() -> ExitCode {
@@ -46,6 +52,8 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         Some("trace") if args.get(1).map(String::as_str) == Some("emit") => ExitCode::from(trace::emit(&args[2..])),
+        // No newer-project warning here: `update` is its remedy.
+        Some("update") if args.len() == 1 => update::run(),
         Some("bootstrap") => {
             nudge::warn_newer_project(VERSION);
             let code = bootstrap(&args[1..]).unwrap_or_else(|why| {

@@ -244,8 +244,9 @@ Grouped by the seam each term belongs to. Entry shape:
   `mechanical` tier — a typed judge specified by its contract (state and typed
   questions in, typed answers with per-option probabilities out), in two
   shapes, **decide** among supplied options and **rank-or-verify** over
-  supplied candidates; shipped unmapped, and declined by the kit's own mapping
-  because the kit names no model. Ref: ADR-0007; ADR-0010 for the judge.
+  supplied candidates; shipped unmapped, and mapped by the kit's own policy
+  for the review replay's rank-or-verify judge alone. Ref: ADR-0007; ADR-0010
+  for the judge, ADR-0055 for the replay's mapping.
   - _Avoid_: "category", "type of work" — and never a second tier. A `Domain:`
     on every ticket is the same non-decision as one tier on every ticket.
 - **Vocabulary** — a decision field's closed token set, canonical order

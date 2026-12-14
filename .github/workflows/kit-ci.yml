@@ -138,7 +138,7 @@ jobs:
       # "NO tag" on every commit after the tagged one — observed live on the
       # first post-tag push. Depth 0 fetches the history the tag points into.
       - uses: actions/checkout@v4
-      # The trace's writer is the agentic-sdlc program (T-112, ADR-0055):
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
       # a suite here records through a configured trace, so the program it
       # forwards to goes on PATH, built from this tree.
       - name: Put the agentic-sdlc program on PATH
@@ -297,7 +297,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      # The trace's writer is the agentic-sdlc program (T-112, ADR-0055):
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
       # a suite here records through a configured trace, so the program it
       # forwards to goes on PATH, built from this tree.
       - name: Put the agentic-sdlc program on PATH
@@ -319,7 +319,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      # The trace's writer is the agentic-sdlc program (T-112, ADR-0055):
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
       # a suite here records through a configured trace, so the program it
       # forwards to goes on PATH, built from this tree.
       - name: Put the agentic-sdlc program on PATH
@@ -335,7 +335,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      # The trace's writer is the agentic-sdlc program (T-112, ADR-0055):
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
       # a suite here records through a configured trace, so the program it
       # forwards to goes on PATH, built from this tree.
       - name: Put the agentic-sdlc program on PATH
@@ -355,7 +355,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      # The trace's writer is the agentic-sdlc program (T-112, ADR-0055):
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
       # a suite here records through a configured trace, so the program it
       # forwards to goes on PATH, built from this tree.
       - name: Put the agentic-sdlc program on PATH
@@ -375,7 +375,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      # The trace's writer is the agentic-sdlc program (T-112, ADR-0055):
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
       # a suite here records through a configured trace, so the program it
       # forwards to goes on PATH, built from this tree.
       - name: Put the agentic-sdlc program on PATH
@@ -449,7 +449,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      # The trace's writer is the agentic-sdlc program (T-112, ADR-0055):
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
       # a suite here records through a configured trace, so the program it
       # forwards to goes on PATH, built from this tree.
       - name: Put the agentic-sdlc program on PATH
@@ -465,7 +465,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      # The trace's writer is the agentic-sdlc program (T-112, ADR-0055):
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
       # a suite here records through a configured trace, so the program it
       # forwards to goes on PATH, built from this tree.
       - name: Put the agentic-sdlc program on PATH
@@ -476,13 +476,30 @@ jobs:
       # policy's harness templates, a stub forge that records any call.
       - name: Replay run suite
         run: sh tests/replay-run.test.sh
+  replay-judge:
+    name: The review replay's judge is checked against the operator's labels
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
+      # a suite here records through a configured trace, so the program it
+      # forwards to goes on PATH, built from this tree.
+      - name: Put the agentic-sdlc program on PATH
+        run: |
+          cargo build --release --locked --quiet --bin agentic-sdlc
+          echo "$GITHUB_WORKSPACE/target/release" >> "$GITHUB_PATH"
+      # NO NETWORK, NO MODEL: a stub judge through the tier policy's harness
+      # template, answering from a fixed table; the operator on a named pipe.
+      - name: Replay judge suite
+        run: sh tests/replay-judge.test.sh
   fixture-builders:
     name: The harness's fixture builders
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      # The trace's writer is the agentic-sdlc program (T-112, ADR-0055):
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
       # a suite here records through a configured trace, so the program it
       # forwards to goes on PATH, built from this tree.
       - name: Put the agentic-sdlc program on PATH
@@ -505,7 +522,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      # The trace's writer is the agentic-sdlc program (T-112, ADR-0055):
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
       # a suite here records through a configured trace, so the program it
       # forwards to goes on PATH, built from this tree.
       - name: Put the agentic-sdlc program on PATH
@@ -557,7 +574,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      # The trace's writer is the agentic-sdlc program (T-112, ADR-0055):
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
       # a suite here records through a configured trace, so the program it
       # forwards to goes on PATH, built from this tree.
       - name: Put the agentic-sdlc program on PATH
@@ -674,7 +691,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      # The trace's writer is the agentic-sdlc program (T-112, ADR-0055):
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
       # a suite here records through a configured trace, so the program it
       # forwards to goes on PATH, built from this tree.
       - name: Put the agentic-sdlc program on PATH
@@ -690,7 +707,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      # The trace's writer is the agentic-sdlc program (T-112, ADR-0055):
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
       # a suite here records through a configured trace, so the program it
       # forwards to goes on PATH, built from this tree.
       - name: Put the agentic-sdlc program on PATH
@@ -724,7 +741,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      # The trace's writer is the agentic-sdlc program (T-112, ADR-0055):
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
       # a suite here records through a configured trace, so the program it
       # forwards to goes on PATH, built from this tree.
       - name: Put the agentic-sdlc program on PATH
@@ -740,7 +757,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      # The trace's writer is the agentic-sdlc program (T-112, ADR-0055):
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
       # a suite here records through a configured trace, so the program it
       # forwards to goes on PATH, built from this tree.
       - name: Put the agentic-sdlc program on PATH
@@ -765,7 +782,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      # The trace's writer is the agentic-sdlc program (T-112, ADR-0055):
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
       # a suite here records through a configured trace, so the program it
       # forwards to goes on PATH, built from this tree.
       - name: Put the agentic-sdlc program on PATH
@@ -799,7 +816,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      # The trace's writer is the agentic-sdlc program (T-112, ADR-0055):
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
       # a suite here records through a configured trace, so the program it
       # forwards to goes on PATH, built from this tree.
       - name: Put the agentic-sdlc program on PATH
@@ -837,7 +854,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      # The trace's writer is the agentic-sdlc program (T-112, ADR-0055):
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
       # a suite here records through a configured trace, so the program it
       # forwards to goes on PATH, built from this tree.
       - name: Put the agentic-sdlc program on PATH
@@ -933,6 +950,18 @@ jobs:
       - name: Trace program suite
         run: sh tests/trace-program.test.sh
 
+  update:
+    name: agentic-sdlc update replaces the program on a yes, checking its checksum
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # cargo is on the runner. The suite builds the program from this tree and
+      # FAILS, never skips, when it cannot; the feed is a local file and every
+      # download a stub curl.
+      - name: Update suite
+        run: sh tests/update.test.sh
+
   release:
     name: A version tag publishes the program, and cargo install at a tag carries that tag
     runs-on: ubuntu-latest
@@ -992,7 +1021,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      # The trace's writer is the agentic-sdlc program (T-112, ADR-0055):
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
       # a suite here records through a configured trace, so the program it
       # forwards to goes on PATH, built from this tree.
       - name: Put the agentic-sdlc program on PATH

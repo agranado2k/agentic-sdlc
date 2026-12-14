@@ -1,0 +1,34 @@
+---
+id: T-195
+type: ticket
+title: The dogfood opt-in suite does not copy an untracked cargo build directory
+parent: agentic-sdlc
+class: toil
+stage: proposed
+created: 2026-12-14
+updated: 2026-12-14
+deps: []
+priority: 3
+stages:
+  - {stage: proposed, at: 2026-12-14T20:09Z}
+---
+
+# T-195 · The dogfood opt-in suite does not copy an untracked cargo build directory
+
+## Behaviour
+
+The dogfood opt-in suite copies the checkout to build its fixtures. When a cargo build directory exists in the checkout, untracked and ignored, the copy takes it too, and the suite runs out of memory (exit 71). It is green in CI, where no build has run first, and red on a developer's machine after one.
+
+- WHEN the dogfood opt-in suite builds its fixtures, it does not copy the untracked cargo build directory.
+- What the suite proves, both answers to the opt-in producing a clean project, is unchanged.
+
+## Acceptance
+
+- Oracle: `cargo build && sh tests/dogfood-optin.test.sh` exits 0 in a checkout with a build directory present.
+- The suite passes as today in a checkout without one.
+
+Tier: mechanical
+Confidence: high
+Label: none
+Risk: low
+Risk-confidence: high

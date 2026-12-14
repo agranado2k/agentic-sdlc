@@ -3,13 +3,21 @@ id: T-110
 type: ticket
 title: agentic-sdlc update replaces the program on a yes, checking its checksum
 parent: PRD-17
-stage: ready
+stage: review
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-14
 deps: [T-106, T-109]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:51Z}
+  - {stage: build, at: 2026-12-14T17:11Z}
+  - {stage: review, at: 2026-12-14T18:20Z}
+tests:
+  commit: "36152f00"
+  by: "agranado"
+  at: 2026-12-14T17:09Z
+links:
+  pr: "#1080"
 ---
 
 # T-110 · agentic-sdlc update replaces the program on a yes, checking its checksum
@@ -31,6 +39,13 @@ Covers: R16, R17, R20
 Test-tier: R16 suite
 Test-tier: R17 suite
 Test-tier: R20 suite
+Accept-test: R16 tests/update.test.sh::R16 update-lists-releases-notes-and-migrations-before-asking
+Accept-test: R16 tests/update.test.sh::R16 update-any-answer-but-yes-changes-nothing
+Accept-test: R17 tests/update.test.sh::R17 update-on-a-yes-replaces-the-program-with-the-checked-file
+Accept-test: R17 tests/update.test.sh::R17 update-refuses-a-checksum-mismatch-keeping-the-program
+Accept-test: R17 tests/update.test.sh::R17 update-refuses-a-failed-download-keeping-the-program
+Accept-test: R17 tests/update.test.sh::R17 update-refuses-a-download-url-outside-the-forge-releases
+Accept-test: R20 tests/update.test.sh::R20 update-names-the-by-hand-recipe-for-a-pre-program-project-and-stops
 Tier: implementer
 Confidence: high
 Label: none

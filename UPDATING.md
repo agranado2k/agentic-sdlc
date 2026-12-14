@@ -248,7 +248,11 @@ claim-branch push for want of a `ticket.start`. An unconfigured trace (`sh
 scripts/trace.sh dir` prints nothing) needs no program and sees no change.
 **Adapter (9e):** the Claude Code hooks emit through `trace.sh`, so the
 program must be on the `PATH` your agent harness gives them. No skill,
-template or config moves.
+template or config moves. From 1.0.0 on, `agentic-sdlc update` takes a later
+release for you: it lists the releases since your shared layer with their
+notes and migrations, changes nothing before your `yes`, and replaces the
+program only when its checksum matches; this recipe remains the way across
+releases older than 1.0.0.
 
 **Arriving from 0.126.2 or older, the pre-push hook refuses a claim-branch
 push with no trace run for its ticket.** No file joins or leaves at 0.127.0;
@@ -2391,10 +2395,10 @@ $ comm -23 "$WORK/from.list" "$WORK/to.list"   # LEAVING
 (none)
 
 $ kit diff --stat "$FROM_REF" "$TO_REF" -- $(sort -u "$WORK/from.list" "$WORK/to.list")
- UPDATING.md                       | 4110 +++++++++++++++++++++++++++++++++++++
+ UPDATING.md                       | 4114 +++++++++++++++++++++++++++++++++++++
  constitution/shared-code-craft.md |  147 ++
  constitution/shared-invariants.md |    8 +-
- 3 files changed, 4264 insertions(+), 1 deletion(-)
+ 3 files changed, 4268 insertions(+), 1 deletion(-)
 
 $ kit diff "$FROM_REF" "$TO_REF" -- constitution/shared-invariants.md
 diff --git a/constitution/shared-invariants.md b/constitution/shared-invariants.md

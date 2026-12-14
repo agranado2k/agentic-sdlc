@@ -4,7 +4,7 @@
 - **Date**: 2026-09-28
 - **Deciders**: Arthur Granado (operator), at PRD #273's synthesis and the quiz that stamped #275; recorded by the `/implement` session for #275
 - **Supersedes / amends**: — (stands under ADR-0003: the tier vocabulary stays closed and the kit's own mapping stays kit-only; the judge is the task-domain axis's answer, not a fifth word on the tier axis). Numbered 0010 because 0009 was already taken by the broker record on an open branch (PR #285) when this one was written; numbers are never reused, so neither yields
-- **Superseded by**: —
+- **Superseded by**: ADR-0055 (2026-12-14), clause 6 only, for the review replay's judge: the kit-only policies map `AGENT_TIER_MECHANICAL_JUDGE` to one pinned model
 
 ## Context and problem statement
 

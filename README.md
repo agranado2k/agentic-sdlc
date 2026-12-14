@@ -1107,6 +1107,7 @@ sh tests/outcome-recorder.test.sh                      # a revert, or a fix insi
 sh tests/replay.test.sh                                # the review replay builds its defect and control cases from git history
 sh tests/replay-cli.test.sh                            # the replay's caller errors exit 2, and its files are replaced atomically
 sh tests/replay-run.test.sh                            # the replay's run reviews each case with stub reviewer and verifier, posting nothing
+sh tests/replay-judge.test.sh                          # the replay's judge is checked against the operator's labels before it counts
 sh tests/worktree-cleanup.test.sh                      # the pruning rule
 sh tests/exclusions.test.sh                            # EXCLUSIONS.md has not gone stale
 sh tests/agents-tiers.test.sh                          # the capability-tier resolver
@@ -1164,7 +1165,8 @@ sh tests/program-compare.test.sh                        # the program suite's co
 sh tests/nudge.test.sh                                  # the agentic-sdlc program nudges once a day and after each merge on a newer release, warns on a newer shared layer, and is silent offline
 sh tests/nudge-off.test.sh                              # the release nudge is off in every suite (AGENTIC_SDLC_FEED=off), and its default feed fetches release metadata only
 sh tests/trace-program.test.sh                          # trace.sh emit forwards to agentic-sdlc trace emit, which writes the sh writer's event; absent, one line names install.sh
-sh tests/release.test.sh                                # a version tag's release workflow builds four platforms with SHA256SUMS, and cargo install at a tag carries that tag
+sh tests/update.test.sh                                 # agentic-sdlc update lists the releases and their migrations, changes nothing before a yes, and replaces itself only on a matching checksum
+sh tests/release.test.sh                                # a version tag's release workflow builds four platforms with SHA256SUMS (both macOS on one runner; a dispatch republishes an existing tag), and cargo install at a tag carries that tag
 sh tests/release-runtime.test.sh                        # the built program, copied alone and run with no PATH, reports its version: no toolchain, no runtime
 sh tests/install.test.sh                                # install.sh asks before it downloads, checks SHA256SUMS, installs and bootstraps, against a fake local release
 sh tests/install-edges.test.sh                          # install.sh installs nothing on a SHA256SUMS with no line for the file, a failed release query or a missing file

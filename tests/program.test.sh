@@ -159,4 +159,38 @@ else
 	fi
 fi
 
+# --- update's two quiet ends -------------------------------------------------
+# `update` with nothing newer than the project says so and exits 0, asking
+# nothing and fetching nothing; outside a project it refuses, exit 1. The
+# release list is a local file (AGENTIC_SDLC_RELEASES), and curl on PATH is a
+# stub that logs and fails, so a fetch would show.
+banner "update-says-nothing-to-update-and-refuses-outside-a-project"
+if [ -z "$BIN" ]; then
+	fail "update cannot run — $BUILD_WHY"
+else
+	UPD="$SCRATCH/update"
+	mkdir -p "$UPD/bin" "$UPD/newest" "$UPD/bare"
+	printf '#!/bin/sh\necho "curl $*" >>"%s/curl.log"\nexit 6\n' "$UPD" >"$UPD/bin/curl"
+	chmod +x "$UPD/bin/curl"
+	: >"$UPD/curl.log"
+	printf '[{"tag_name":"v999.2.0","body":"NOTES-999.2.0","assets":[]},{"tag_name":"v999.1.0","body":"NOTES-999.1.0","assets":[]}]\n' >"$UPD/releases.json"
+	git -C "$UPD/newest" init -q
+	printf 'shared-layer: 999.2.0\n' >"$UPD/newest/VERSION"
+	# run_update <dir> — `agentic-sdlc update` from <dir>, no answer on stdin.
+	run_update() {
+		t_exec env PATH="$UPD/bin:$PATH" AGENTIC_SDLC_RELEASES="file://$UPD/releases.json" \
+			sh -c 'cd "$1" && exec "$2" update </dev/null' _ "$1" "$BIN"
+	}
+	run_update "$UPD/newest"
+	expect_status 0 "update in a project at the newest release exits 0"
+	expect_said 'nothing to update' "update says there is nothing to update"
+	expect_unsaid 'Type yes' "update asks nothing when nothing is newer"
+	expect_unsaid 'NOTES-999' "update lists no release when nothing is newer"
+	run_update "$UPD/bare"
+	expect_status 1 "update outside a project exits 1"
+	expect_said 'no project here' "update outside a project says it needs one"
+	[ ! -s "$UPD/curl.log" ] && pass "neither run fetched anything" ||
+		fail "update fetched: $(tr '\n' ' ' <"$UPD/curl.log")"
+fi
+
 t_done "the agentic-sdlc program"

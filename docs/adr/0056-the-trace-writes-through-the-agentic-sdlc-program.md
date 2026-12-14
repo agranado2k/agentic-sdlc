@@ -1,4 +1,4 @@
-# ADR-0055: The trace writes through the agentic-sdlc program
+# ADR-0056: The trace writes through the agentic-sdlc program
 
 - **Status**: Accepted
 - **Date**: 2026-12-14

@@ -4349,7 +4349,7 @@
 # run step with its suites, its living spec and AGENTS.md's rows.
 
 # 1.0.0 — the trace's writer is the agentic-sdlc program (factory ticket
-# T-112, PRD-17 R21 to R23, the kit's ADR-0055). MAJOR:
+# T-112, PRD-17 R21 to R23, the kit's ADR-0056). MAJOR:
 # a consumer installs the program to keep recording. No file joins or
 # leaves. Two shared files change content: scripts/trace.sh — `emit` (and
 # `begin`, `end` and `outcomes`, which write through it) forwards its
@@ -4368,10 +4368,15 @@
 # Kit-only, never shipped: src/trace.rs and src/ere.rs (the writer and its
 # matcher), src/main.rs's `trace emit`, their unit tests,
 # tests/trace-program.test.sh, bootstrap.sh's KIT_ONLY entries,
-# docs/specs/distribution.md R21 to R23, docs/adr/0055 and INDEX.md, AGENTS.md's
+# docs/specs/distribution.md R21 to R23, docs/adr/0056 and INDEX.md, AGENTS.md's
 # two rows, the program-on-PATH step in kit-ci.yml and kit-guards.yml, and
 # tests/trace.test.sh's one dropped case, which read the deleted sh agent-type
-# filter as text.
+# filter as text; and, landed after 0.127.0's tag, `agentic-sdlc update`
+# (factory T-110: src/update.rs, src/json.rs, src/sha256.rs, their unit tests,
+# tests/update.test.sh and docs/specs/distribution.md R16, R17 and R20), the
+# review replay's judge mapping (factory T-103: docs/adr/0055, its kit-only
+# policies, scripts/replay-judge.kit.md and tests/replay-judge.test.sh), and
+# kit-release.yml's macOS build fix.
 
 shared-layer: 1.0.0
 
