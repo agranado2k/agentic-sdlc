@@ -20,7 +20,10 @@
 #      emitted, unless it is open, not a draft, mergeable, CLEAN against its
 #      base, carries no human "changes requested", and every check is green.
 #      A PR behind its base is refused too: the train's update-branch step
-#      is the train's to take.
+#      is the train's to take. A check cancelled before a runner took its job
+#      (no step recorded) is neutral: with every other non-passing check
+#      skipped and one passed, the PR is green — an UNSTABLE merge state on
+#      that excuse alone is clean — and stderr names the job (ADR-0057).
 #   1b. REFUSES the same way a PR with no /pr-iterate iteration at its head
 #      commit: no pr.iterate event on pr:#<N> in the trace stamped at or
 #      after the head commit's committed date (#630, ADR-0019). The operator
@@ -70,7 +73,10 @@
 #      refusal is a failure. An untagged merge's red is never re-run.
 #      A job whose record stays "in progress" after it ended is re-run once,
 #      by its job id, and named on stderr; the same job stuck again is a stop,
-#      judged as a red check is (#850). Records it cannot read leave for the
+#      judged as a red check is (#850). A run the watch calls red whose only
+#      red jobs were cancelled before a runner took them, with one job
+#      passed, is green, each such job named on stderr (ADR-0057); a job that
+#      ran and failed, or ran and was cancelled, is red. Records it cannot read leave for the
 #      forge's watch, bounded by the wait: a watch that outlives it stops
 #      the wait, data.workflows=unknown, exit 1.
 #   4. Emits merge.land (`landed`, the sha, the method, the wait, the
@@ -223,6 +229,52 @@ factory_id() {
 refuse() {
 	note "refusing PR #$PR: $1 — nothing merged, nothing recorded"
 	exit 2
+}
+
+# A job is UNRUN when the forge cancelled it before a runner took it: its
+# conclusion is cancelled and it recorded no step (ADR-0057). It checked
+# nothing, so alone it neither passes nor fails a landing. UNRUN_ONE judges one
+# job record: `pass`, `unrun <name>`, `red`, or nothing for a skipped or
+# neutral job.
+UNRUN_ONE='if .conclusion == "success" then "pass"
+	elif .conclusion == "skipped" or .conclusion == "neutral" then empty
+	elif .conclusion == "cancelled" and ((.steps // []) | length) == 0 then "unrun \(.name)"
+	else "red" end'
+# unrun_only <what> — read UNRUN_ONE's words on stdin; exit 0 when none is
+# red, at least one job is unrun and at least one passed, naming each unrun
+# job on stderr. Any other mix, or nothing read, is exit 1: not excused.
+unrun_only() {
+	_uo=$(cat)
+	printf '%s\n' "$_uo" | grep -qx pass || return 1
+	printf '%s\n' "$_uo" | grep -q '^unrun ' || return 1
+	! printf '%s\n' "$_uo" | grep -Evq '^(pass|unrun .*)$' || return 1
+	printf '%s\n' "$_uo" | sed -n 's/^unrun //p' | while IFS= read -r _uo_name; do
+		note "$1: job '$_uo_name' was cancelled before a runner took it — read as neutral, not red (ADR-0057)"
+	done
+}
+# pr_checks_unrun_only — exit 0 when every check of the PR that did not pass
+# is skipped, or cancelled with its job unrun (read through the check's link
+# to its run and job), and one passed; exit 1 otherwise, or when the forge
+# cannot answer.
+pr_checks_unrun_only() {
+	_pc=$(gh pr checks "$PR" --json bucket,link --jq '.[] | "\(.bucket) \(.link)"' 2>/dev/null) || return 1
+	printf '%s\n' "$_pc" | while read -r _pc_bucket _pc_link; do
+		case $_pc_bucket in
+		pass) echo pass ;;
+		skipping | '') ;;
+		cancel)
+			_pc_ids=$(printf '%s\n' "$_pc_link" | sed -n 's|.*/actions/runs/\([0-9][0-9]*\)/job/\([0-9][0-9]*\).*|\1 \2|p')
+			[ -n "$_pc_ids" ] || {
+				echo red
+				continue
+			}
+			_pc_job=$(gh run view "${_pc_ids% *}" --json jobs \
+				--jq "[.jobs[] | select(.databaseId == ${_pc_ids#* })] | if length == 1 then (.[0] | $UNRUN_ONE) else \"red\" end" 2>/dev/null)
+			case $_pc_job in "unrun "*) printf '%s\n' "$_pc_job" ;; *) echo red ;; esac
+			;;
+		*) echo red ;;
+		esac
+	done | unrun_only "PR #$PR's checks"
 }
 
 PR=
@@ -540,13 +592,18 @@ field() { named "$STATE" "$1"; }
 [ "$(field reviewDecision)" != CHANGES_REQUESTED ] || refuse "a human review requests changes"
 [ "$(field mergeable)" = MERGEABLE ] || refuse "it is not mergeable ($(field mergeable)) — send it to /pr-iterate"
 case $(field mergeStateStatus) in
-CLEAN | HAS_HOOKS) ;;
+CLEAN | HAS_HOOKS | UNSTABLE) ;;
 BEHIND) refuse "it is behind its base — a train updates it through the forge first" ;;
 *) refuse "its merge state is $(field mergeStateStatus), not clean" ;;
 esac
+# A check that did not pass is excused only when its job never ran: the
+# forge cancelled it before a runner took it (ADR-0057). UNSTABLE — the
+# forge's word for a non-passing check — is clean on that excuse alone.
 gh pr checks "$PR" >/dev/null 2>&1
 case $? in
-0) ;;
+0) [ "$(field mergeStateStatus)" != UNSTABLE ] || pr_checks_unrun_only ||
+	refuse "its merge state is UNSTABLE, not clean" ;;
+1) pr_checks_unrun_only || refuse "its checks are not green" ;;
 8) refuse "its checks are still pending — not green yet" ;;
 *) refuse "its checks are not green" ;;
 esac
@@ -1009,7 +1066,9 @@ watch_run() {
 		[ "$POLL_SECONDS" -gt 0 ] && sleep "$POLL_SECONDS"
 	done
 	# Completed with no job stuck: the watch returns at once with the verdict.
-	gh run watch "$1" --exit-status >&3 2>&3
+	# A red verdict whose only red jobs never ran is excused (ADR-0057).
+	gh run watch "$1" --exit-status >&3 2>&3 && return 0
+	gh run view "$1" --json jobs --jq ".jobs[] | $UNRUN_ONE" 2>/dev/null | unrun_only "run $1"
 }
 
 # bounded_watch <run id> — the forge's watch, given the wait's bound: checked

@@ -117,6 +117,14 @@ case " $* " in
 		;;
 	esac
 	;;
+*" pr checks "*"--json"*)
+	# The checks one by one (T-202): under STUB_CHECKS_JSON the script's own
+	# --jq program runs over a canned answer; else nothing is listed.
+	if [ -n "${STUB_CHECKS_JSON:-}" ]; then
+		STUB_PR_JSON=$STUB_CHECKS_JSON
+		jq_answer "$@"
+	fi
+	;;
 *" pr checks "*) exit "${STUB_CHECKS_RC:-0}" ;;
 *" pr merge "*) exit "${STUB_MERGE_RC:-0}" ;;
 *" issue view "*)
@@ -3123,5 +3131,94 @@ l27_env refused "file://$L27_FEED_FILE"
 landed_with_root "$SCRATCH/no-root" 9604 STUB_CHECKS_RC=1 $L27_ENV
 expect_status 2 "R24: a PR that is not green is refused"
 expect_unsaid 'agentic-sdlc update' "R24: a refused landing merged nothing, and offers nothing"
+
+# ---------------------------------------------------------------------------
+banner "28. A job cancelled before a runner took it is neutral; one that ran and failed is not (T-202, ADR-0057)"
+# ---------------------------------------------------------------------------
+# The kit CI's macOS job queues for a runner, is cancelled with none, and its
+# record shows it: conclusion cancelled, no step run. On 2026-12-14 that
+# turned main red five times though no shell file failed to parse. The
+# landing reads such a job as neutral — on the PR's checks and on the base's
+# workflows after the merge — when every other job that did not pass is
+# skipped, and at least one passed. A job that ran and failed, or ran and was
+# cancelled, is red as before.
+if command -v jq >/dev/null 2>&1; then
+	# l28_run <file> <third job's conclusion> <its steps> — a completed run:
+	# two jobs that passed, and the third as named.
+	l28_run() {
+		cat >"$1" <<JSON
+{"status": "completed", "conclusion": "failure", "jobs": [
+ {"databaseId": 71, "name": "docs gate", "status": "completed", "conclusion": "success", "steps": [{"name": "Set up job"}]},
+ {"databaseId": 72, "name": "lint", "status": "completed", "conclusion": "skipped", "steps": []},
+ {"databaseId": 73, "name": "Every shell file parses under bash 3.2 and dash", "status": "completed", "conclusion": "$2", "steps": $3}]}
+JSON
+	}
+	l28_run "$SCRATCH/l28-unrun.json" cancelled '[]'
+	l28_run "$SCRATCH/l28-ran.json" cancelled '[{"name": "Set up job"}]'
+	l28_run "$SCRATCH/l28-failed.json" failure '[{"name": "Set up job"}]'
+	cat >"$SCRATCH/l28-none.json" <<'JSON'
+{"status": "completed", "conclusion": "cancelled", "jobs": [
+ {"databaseId": 73, "name": "Every shell file parses under bash 3.2 and dash", "status": "completed", "conclusion": "cancelled", "steps": []}]}
+JSON
+	iterated 9701 9702 9703 9704 9705 9706 9707 9708 9709 9710
+
+	# --- the base's workflows on the merge commit -------------------------------
+	land STUB_WATCH_RC=1 STUB_RUN_JSON="$SCRATCH/l28-unrun.json" 9701
+	expect_status 0 "a base run red only by a job cancelled before any runner took it lands: exit 0"
+	landing_of 9701 | grep -qF '"workflows":"success"' && pass "and merge.land records the workflows success" ||
+		fail "a no-runner cancellation was recorded as more than neutral: $(landing_of 9701)"
+	expect_err_has "Every shell file parses under bash 3.2 and dash" "stderr names the job it read as neutral"
+	expect_err_has "before a runner took it" "and says why"
+
+	land STUB_WATCH_RC=1 STUB_RUN_JSON="$SCRATCH/l28-ran.json" 9702
+	expect_status 1 "a job cancelled after a runner took it is still red: exit 1"
+	landing_of 9702 | grep -qF '"workflows":"failure"' && pass "and merge.land records the workflows failure" ||
+		fail "a job cancelled after it started was not recorded failure: $(landing_of 9702)"
+
+	land STUB_WATCH_RC=1 STUB_RUN_JSON="$SCRATCH/l28-failed.json" 9703
+	expect_status 1 "a job that ran and failed is still red: exit 1"
+	landing_of 9703 | grep -qF '"workflows":"failure"' && pass "and merge.land records the workflows failure" ||
+		fail "a job that ran and failed was not recorded failure: $(landing_of 9703)"
+
+	land STUB_WATCH_RC=1 STUB_RUN_JSON="$SCRATCH/l28-none.json" 9704
+	expect_status 1 "a run in which no job ran at all is no verdict: exit 1"
+	landing_of 9704 | grep -qF '"workflows":"failure"' && pass "and merge.land records the workflows failure" ||
+		fail "a run nothing ran in was recorded as more than red: $(landing_of 9704)"
+
+	# --- the PR's own checks ---------------------------------------------------
+	# l28_checks <file> <bucket of the third check> — the PR's checks, the
+	# third linked to job 73 of run 901.
+	l28_checks() {
+		cat >"$1" <<JSON
+[{"name": "docs gate", "bucket": "pass", "link": "https://github.com/o/r/actions/runs/901/job/71"},
+ {"name": "lint", "bucket": "skipping", "link": "https://github.com/o/r/actions/runs/901/job/72"},
+ {"name": "Every shell file parses under bash 3.2 and dash", "bucket": "$2", "link": "https://github.com/o/r/actions/runs/901/job/73"}]
+JSON
+	}
+	l28_checks "$SCRATCH/l28-checks-cancel.json" cancel
+	l28_checks "$SCRATCH/l28-checks-fail.json" fail
+
+	land STUB_CHECKS_RC=1 STUB_CHECKS_JSON="$SCRATCH/l28-checks-cancel.json" STUB_RUN_JSON="$SCRATCH/l28-unrun.json" 9705
+	expect_status 0 "a PR whose one non-passing check was cancelled before a runner took it lands: exit 0"
+	[ "$(merges)" = 1 ] && pass "and the forge is asked to merge it" || fail "the forge was asked to merge $(merges) time(s)"
+	expect_err_has "before a runner took it" "stderr says which check it read as neutral, and why"
+
+	land STUB_CHECKS_RC=1 STUB_CHECKS_JSON="$SCRATCH/l28-checks-cancel.json" STUB_RUN_JSON="$SCRATCH/l28-ran.json" 9706
+	not_landed 9706 "a PR check cancelled after a runner took it"
+
+	land STUB_CHECKS_RC=1 STUB_CHECKS_JSON="$SCRATCH/l28-checks-fail.json" STUB_RUN_JSON="$SCRATCH/l28-failed.json" 9707
+	not_landed 9707 "a PR check that ran and failed"
+
+	land STUB_MSS=UNSTABLE STUB_CHECKS_JSON="$SCRATCH/l28-checks-cancel.json" STUB_RUN_JSON="$SCRATCH/l28-unrun.json" 9708
+	expect_status 0 "a PR the forge calls UNSTABLE only for a no-runner cancellation lands: exit 0"
+
+	land STUB_MSS=UNSTABLE STUB_CHECKS_JSON="$SCRATCH/l28-checks-cancel.json" STUB_RUN_JSON="$SCRATCH/l28-ran.json" 9709
+	not_landed 9709 "an UNSTABLE PR whose cancelled check had started"
+
+	land STUB_MSS=UNSTABLE 9710
+	not_landed 9710 "an UNSTABLE PR whose checks list nothing to excuse it"
+else
+	skip "no jq on PATH — the script's own job-record programs are not run by this suite here"
+fi
 
 t_done "land one PR by hand"
