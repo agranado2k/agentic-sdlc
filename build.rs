@@ -87,7 +87,6 @@ fn main() {
         .expect("build.rs: cannot write the shared-layer history");
 }
 
-
 /// Every tagged release from FIRST_PROGRAM_RELEASE up to, not including, this
 /// tree's own, then this tree's own release.
 fn shared_layer_history(root: &Path, version_file: &str) -> History {
