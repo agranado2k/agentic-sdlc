@@ -118,9 +118,7 @@ fn shared_layer_history(root: &Path, version_file: &str) -> History {
             let mut meta = meta.split(' ');
             let (Some(mode), Some("blob"), Some(key)) = (meta.next(), meta.next(), meta.next()) else { continue };
             let mode = if mode == "100755" { 0o755 } else { 0o644 };
-            if !history.blobs.contains_key(key) {
-                history.blobs.insert(key.to_string(), git_bytes(root, &["cat-file", "blob", key]));
-            }
+            history.blobs.entry(key.to_string()).or_insert_with(|| git_bytes(root, &["cat-file", "blob", key]));
             files.push(Shipped { path: path.to_string(), mode, key: key.to_string() });
         }
         history.releases.push(Release { version, files });
