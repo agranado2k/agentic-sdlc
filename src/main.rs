@@ -11,11 +11,14 @@
 //! line on stderr (`nudge`), never touching its stdout or exit status; an
 //! emit runs from hooks many times a minute, so it asks no feed. `update`
 //! lists the releases since the project's and replaces the program on a
-//! `yes`.
+//! `yes`, then hands over to the new program's `update --migrate`, which
+//! commits each release's migration on a review branch.
 
 mod archive;
 mod ere;
+mod history;
 mod json;
+mod migrate;
 mod nudge;
 mod sha256;
 mod trace;
@@ -31,11 +34,12 @@ use std::process::{Command, ExitCode};
 
 const VERSION: &str = env!("AGENTIC_SDLC_VERSION");
 static KIT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/kit.bin"));
+static HISTORY: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/history.bin"));
 
 const USAGE: &str = "usage: agentic-sdlc version
        agentic-sdlc after-merge
        agentic-sdlc trace emit kind=<kind> [<field>=<value> …] [data.<key>=<value> …] [--blob <file>|-] [--dry-run]
-       agentic-sdlc update
+       agentic-sdlc update [--migrate]
        agentic-sdlc bootstrap [bootstrap.sh's options] [\"My Project\" [\"One line.\"]]";
 
 fn main() -> ExitCode {
@@ -54,6 +58,7 @@ fn main() -> ExitCode {
         Some("trace") if args.get(1).map(String::as_str) == Some("emit") => ExitCode::from(trace::emit(&args[2..])),
         // No newer-project warning here: `update` is its remedy.
         Some("update") if args.len() == 1 => update::run(),
+        Some("update") if args.len() == 2 && args[1] == "--migrate" => migrate::run(VERSION, HISTORY),
         Some("bootstrap") => {
             nudge::warn_newer_project(VERSION);
             let code = bootstrap(&args[1..]).unwrap_or_else(|why| {

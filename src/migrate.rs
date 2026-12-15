@@ -1,0 +1,183 @@
+//! `agentic-sdlc update --migrate` — each release's migration, on a review
+//! branch (distribution/R18, R19).
+//!
+//! `update` runs it through the program it has just put in its own place, so
+//! the migrations that run are the new release's code and the shared layers
+//! they copy are the ones the new program carries (`history.rs`). Run by
+//! hand, it migrates the project up to this program's own release.
+//!
+//! On a new branch `kit-update/v<this program's version>`, for each release
+//! after the project's, oldest first: the files that release changed — a
+//! file it ships whose bytes or bits differ from the release before it —
+//! are each checked against the copy the release before it shipped. Any
+//! that differs is named, its difference shown, and the migration stops
+//! with nothing written and nothing committed, the branch keeping the
+//! migrations before it. Otherwise the changed files and VERSION, which
+//! carries no project content, are written, the release's own step runs, and
+//! the migration is committed on its own. A file a release leaves as it was
+//! is never touched, edited or not.
+
+use crate::history::{self, History, Release, Shipped};
+use std::fs;
+use std::io::Write;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitCode, Stdio};
+
+/// A release's own changes beyond copying its shared layer, as code: none
+/// yet. A release that needs one adds its arm here.
+fn own_step(_version: &[u64], _root: &Path) -> Result<(), String> {
+    Ok(())
+}
+
+pub fn run(mine: &str, carried: &[u8]) -> ExitCode {
+    migrate(mine, carried).unwrap_or_else(|why| {
+        eprintln!("agentic-sdlc update --migrate: {why}");
+        ExitCode::FAILURE
+    })
+}
+
+fn migrate(mine: &str, carried: &[u8]) -> Result<ExitCode, String> {
+    let own = history::parse_version(mine).ok_or("this program names no version")?;
+    let history = history::decode(carried)?;
+    let root = toplevel()?;
+    let version_text = fs::read_to_string(root.join(history::VERSION_FILE))
+        .map_err(|_| "no project here — run update inside a project whose VERSION names its shared-layer version")?;
+    let project = history::shared_layer(&version_text).ok_or("this project's VERSION names no shared-layer version")?;
+    if project == own {
+        println!("this project is at v{mine}, this program's release — no migration to run");
+        return Ok(ExitCode::SUCCESS);
+    }
+    if project > own {
+        return Err(format!("this project is at v{}, newer than this program's v{mine}", history::show(&project)));
+    }
+    let start = history.release(&project).ok_or_else(|| {
+        format!(
+            "this program carries no copy of v{}'s shared layer, so it cannot check what the project edited — nothing changed",
+            history::show(&project)
+        )
+    })?;
+    let steps: Vec<&Release> = history.releases.iter().filter(|r| r.version > project && r.version <= own).collect();
+    if !git(&root, &["status", "--porcelain", "--untracked-files=no"])?.trim().is_empty() {
+        return Err("this project has uncommitted changes — commit or stash them, then run update again. Nothing changed".into());
+    }
+    let branch = format!("kit-update/v{mine}");
+    if git(&root, &["rev-parse", "-q", "--verify", &format!("refs/heads/{branch}")]).is_ok() {
+        return Err(format!("the branch {branch} already exists — review or delete it, then run update again. Nothing changed"));
+    }
+    git(&root, &["checkout", "-q", "-b", &branch])?;
+    println!("migrating this project from v{} to v{mine} on the branch {branch}", history::show(&project));
+
+    let mut before = start;
+    for release in steps {
+        let shown = history::show(&release.version);
+        let changed: Vec<&Shipped> = release.files.iter().filter(|f| before.file(&f.path) != Some(*f)).collect();
+        let edited: Vec<(&Shipped, Option<&Shipped>)> = changed
+            .iter()
+            .filter(|f| f.path != history::VERSION_FILE)
+            .map(|f| (*f, before.file(&f.path)))
+            .filter(|(f, old)| !holds(&root, &history, *old, f))
+            .collect();
+        if !edited.is_empty() {
+            println!(
+                "\nstopped before v{shown}'s migration: this project edited {} the migration would overwrite",
+                if edited.len() == 1 { "a shared-layer file" } else { "shared-layer files" }
+            );
+            for (file, old) in &edited {
+                println!("\n{} differs from the copy v{} shipped:", file.path, history::show(&before.version));
+                print!("{}", difference(&root, &history, *old, &file.path));
+            }
+            println!(
+                "\nnothing of v{shown}'s migration was written or committed; you are on {branch}, which keeps the \
+                 migrations before it. To go on: on your own branch, put back the copy the release shipped (keep \
+                 your change to re-apply after the update), delete {branch}, then run agentic-sdlc update --migrate"
+            );
+            return Ok(ExitCode::FAILURE);
+        }
+        for file in &changed {
+            write(&root, &history, file).map_err(|e| format!("cannot write {}: {e}", file.path))?;
+        }
+        own_step(&release.version, &root)?;
+        let mut add = vec!["add", "--"];
+        add.extend(changed.iter().map(|f| f.path.as_str()));
+        git(&root, &add)?;
+        git(&root, &["commit", "-q", "-m", &format!("chore(kit): migrate the shared layer to v{shown}")])?;
+        println!("committed v{shown}'s migration");
+        before = release;
+    }
+    println!("\nthe migrations are on the branch {branch} — review it, then merge it");
+    Ok(ExitCode::SUCCESS)
+}
+
+/// The project's file at `file.path` is the copy `old` names (absent when
+/// `old` is none), or already the copy `file` names.
+fn holds(root: &Path, history: &History, old: Option<&Shipped>, file: &Shipped) -> bool {
+    let path = root.join(&file.path);
+    let current = match fs::symlink_metadata(&path) {
+        Ok(meta) if meta.is_file() => fs::read(&path).ok(),
+        Ok(_) => return false,
+        Err(_) => None,
+    };
+    let expected = old.and_then(|o| history.bytes(o));
+    current.as_deref() == expected || current.as_deref() == history.bytes(file)
+}
+
+/// The project's file against the copy `old` names, as a unified diff:
+/// `-` the release's lines, `+` the project's.
+fn difference(root: &Path, history: &History, old: Option<&Shipped>, path: &str) -> String {
+    let scratch = std::env::temp_dir().join(format!("agentic-sdlc-migrate.{}", std::process::id()));
+    let shipped: PathBuf = match old.and_then(|o| history.bytes(o)) {
+        Some(bytes) if fs::write(&scratch, bytes).is_ok() => scratch.clone(),
+        _ => PathBuf::from("/dev/null"),
+    };
+    let ours = root.join(path);
+    let ours = if ours.exists() { ours } else { PathBuf::from("/dev/null") };
+    let out = Command::new("git")
+        .args(["diff", "--no-index", "--no-color", "--no-ext-diff", "--"])
+        .arg(&shipped)
+        .arg(&ours)
+        .stdin(Stdio::null())
+        .output();
+    let _ = fs::remove_file(&scratch);
+    let text = out.map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
+    // git's own header names the scratch copy; the hunks are what matters.
+    let hunks: String = text.lines().skip_while(|l| !l.starts_with("@@")).map(|l| format!("{l}\n")).collect();
+    format!("--- the copy the release shipped\n+++ this project's {path}\n{hunks}")
+}
+
+fn write(root: &Path, history: &History, file: &Shipped) -> std::io::Result<()> {
+    let path = root.join(&file.path);
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let bytes = history.bytes(file).ok_or_else(|| std::io::Error::other("no bytes carried"))?;
+    let mut out = fs::File::create(&path)?;
+    out.write_all(bytes)?;
+    fs::set_permissions(&path, fs::Permissions::from_mode(file.mode))
+}
+
+fn toplevel() -> Result<PathBuf, String> {
+    let out = Command::new("git")
+        .args(["rev-parse", "--show-toplevel"])
+        .stderr(Stdio::null())
+        .output()
+        .map_err(|e| format!("cannot run git: {e}"))?;
+    if !out.status.success() {
+        return Err("not inside a git repository".into());
+    }
+    Ok(PathBuf::from(String::from_utf8_lossy(&out.stdout).trim_end()))
+}
+
+fn git(root: &Path, args: &[&str]) -> Result<String, String> {
+    let out = Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(args)
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| format!("cannot run git: {e}"))?;
+    if !out.status.success() {
+        return Err(format!("git {} failed: {}", args.join(" "), String::from_utf8_lossy(&out.stderr).trim()));
+    }
+    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+}

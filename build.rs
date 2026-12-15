@@ -6,12 +6,23 @@
 //! files no ignore rule names — the same set `t_kit_tree` in tests/lib.sh
 //! copies, so `agentic-sdlc bootstrap` starts from the tree `sh bootstrap.sh`
 //! would run in.
+//!
+//! The history (`src/history.rs`) is the shared layer of every release from
+//! the first that ships the program up to this one: each older release read
+//! from its `v<version>` tag, this one from the tree. A checkout without the
+//! tags builds a program that can migrate only from its own release; with
+//! `AGENTIC_SDLC_HISTORY=required` in its environment, as the release
+//! workflow sets, such a build fails instead.
 
 #[path = "src/archive.rs"]
 #[allow(dead_code)]
 mod archive;
+#[path = "src/history.rs"]
+#[allow(dead_code)]
+mod history;
 
 use archive::Entry;
+use history::{History, Release, Shipped};
 use std::collections::BTreeSet;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
@@ -61,6 +72,85 @@ fn main() {
 
     let out = env::var("OUT_DIR").expect("cargo sets OUT_DIR");
     fs::write(Path::new(&out).join("kit.bin"), archive::encode(&entries)).expect("build.rs: cannot write the kit archive");
+
+    // A tag made or moved rebuilds the history.
+    for refs in ["refs/tags", "packed-refs"] {
+        let path = git(root, &["rev-parse", "--git-path", refs]);
+        println!("cargo:rerun-if-changed={}", root.join(path.trim()).display());
+    }
+    println!("cargo:rerun-if-env-changed=AGENTIC_SDLC_HISTORY");
+    let history = shared_layer_history(root, &version_file);
+    fs::write(Path::new(&out).join("history.bin"), history::encode(&history))
+        .expect("build.rs: cannot write the shared-layer history");
+}
+
+/// The first release that ships the program; src/update.rs's
+/// FIRST_PROGRAM_RELEASE names the same one.
+const FIRST_PROGRAM_RELEASE: [u64; 3] = [1, 0, 0];
+
+/// Every tagged release from FIRST_PROGRAM_RELEASE up to, not including, this
+/// tree's own, then this tree's own release.
+fn shared_layer_history(root: &Path, version_file: &str) -> History {
+    let own = history::shared_layer(version_file).expect("build.rs: VERSION names no shared-layer version");
+    let mut history = History::default();
+    let mut tags: Vec<(Vec<u64>, String)> = git(root, &["tag", "--list", "v*"])
+        .lines()
+        .filter_map(|t| history::parse_version(t).map(|v| (v, t.to_string())))
+        .filter(|(v, _)| v.as_slice() >= FIRST_PROGRAM_RELEASE.as_slice() && *v < own)
+        .collect();
+    tags.sort();
+    for (version, tag) in tags {
+        let text = git(root, &["show", &format!("{tag}:VERSION")]);
+        if history::shared_layer(&text).as_ref() != Some(&version) {
+            println!("cargo:warning=tag {tag}'s VERSION names another release; left out of the history");
+            continue;
+        }
+        let tree = git(root, &["ls-tree", "-r", "-z", &tag]);
+        let listed: BTreeSet<String> =
+            history::files_section(&text).into_iter().chain([history::VERSION_FILE.to_string()]).collect();
+        let mut files = Vec::new();
+        for item in tree.split('\0').filter(|i| !i.is_empty()) {
+            let Some((meta, path)) = item.split_once('\t') else { continue };
+            if !listed.contains(path) {
+                continue;
+            }
+            let mut meta = meta.split(' ');
+            let (Some(mode), Some("blob"), Some(key)) = (meta.next(), meta.next(), meta.next()) else { continue };
+            let mode = if mode == "100755" { 0o755 } else { 0o644 };
+            if !history.blobs.contains_key(key) {
+                history.blobs.insert(key.to_string(), git_bytes(root, &["cat-file", "blob", key]));
+            }
+            files.push(Shipped { path: path.to_string(), mode, key: key.to_string() });
+        }
+        history.releases.push(Release { version, files });
+    }
+    if env::var("AGENTIC_SDLC_HISTORY").as_deref() == Ok("required")
+        && own.as_slice() > FIRST_PROGRAM_RELEASE.as_slice()
+        && history.releases.first().map(|r| r.version.as_slice()) != Some(FIRST_PROGRAM_RELEASE.as_slice())
+    {
+        panic!(
+            "build.rs: AGENTIC_SDLC_HISTORY=required, but this checkout holds no tag v{} — fetch the tags \
+             (actions/checkout's fetch-depth: 0) so the program carries every release's shared layer",
+            history::show(&FIRST_PROGRAM_RELEASE)
+        );
+    }
+    // This tree's own release, from the working tree as the kit archive is.
+    let mut files = Vec::new();
+    let paths: Vec<String> =
+        history::files_section(version_file).into_iter().chain([history::VERSION_FILE.to_string()]).collect();
+    for path in paths {
+        let full = root.join(&path);
+        let Ok(data) = fs::read(&full) else {
+            println!("cargo:warning=VERSION lists {path}, which this tree does not hold");
+            continue;
+        };
+        let executable = fs::metadata(&full).map(|m| m.permissions().mode() & 0o111 != 0).unwrap_or(false);
+        let key = git(root, &["hash-object", "--", &path]).trim().to_string();
+        history.blobs.entry(key.clone()).or_insert(data);
+        files.push(Shipped { path, mode: if executable { 0o755 } else { 0o644 }, key });
+    }
+    history.releases.push(Release { version: own, files });
+    history
 }
 
 /// The `shared-layer:` value of a VERSION file's text.
@@ -69,6 +159,10 @@ fn shared_layer_version(text: &str) -> Option<&str> {
 }
 
 fn git(root: &Path, args: &[&str]) -> String {
+    String::from_utf8(git_bytes(root, args)).expect("build.rs: git printed a non-UTF-8 path")
+}
+
+fn git_bytes(root: &Path, args: &[&str]) -> Vec<u8> {
     let out = Command::new("git")
         .arg("-C")
         .arg(root)
@@ -76,5 +170,5 @@ fn git(root: &Path, args: &[&str]) -> String {
         .output()
         .expect("build.rs: git is required to list the kit's files");
     assert!(out.status.success(), "build.rs: git {} failed: {}", args.join(" "), String::from_utf8_lossy(&out.stderr));
-    String::from_utf8(out.stdout).expect("build.rs: git printed a non-UTF-8 path")
+    out.stdout
 }

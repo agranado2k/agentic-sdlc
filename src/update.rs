@@ -7,6 +7,10 @@
 //! kit's own forge releases over https, checks the one against the other in
 //! the program, and renames the checked file over its own. A project older
 //! than the first release that ships the program is sent to `UPDATING.md`.
+//! Once replaced, it hands over to the new program's `update --migrate`
+//! (`migrate.rs`), whose code and carried shared layers are the new
+//! release's, and exits with its status. A program from before the
+//! hand-over (1.0.0) stops at the replacement; the next `update` migrates.
 //!
 //! The release list is untrusted: it is read under the nudge's cap by a JSON
 //! reader that cannot panic, a version reaches the terminal as digits only,
@@ -78,8 +82,19 @@ fn update() -> Result<ExitCode, String> {
         println!("\nnothing changed");
         return Ok(ExitCode::FAILURE);
     }
-    replace(newest)?;
-    Ok(ExitCode::SUCCESS)
+    let program = replace(newest)?;
+    hand_over(&program)
+}
+
+/// Run the program just put in place as `update --migrate`, in this
+/// project, on this process's streams; its exit status is update's.
+fn hand_over(program: &Path) -> Result<ExitCode, String> {
+    let status = Command::new(program)
+        .args(["update", "--migrate"])
+        .stdin(Stdio::null())
+        .status()
+        .map_err(|e| format!("replaced the program, but cannot run it to migrate this project: {e}"))?;
+    Ok(status.code().map_or(ExitCode::FAILURE, |c| ExitCode::from(c as u8)))
 }
 
 /// The release list's answer: a `file://` URL read under the nudge's cap, an
@@ -156,7 +171,8 @@ fn answered_yes() -> bool {
     line.strip_suffix('\r').unwrap_or(line) == "yes"
 }
 
-fn replace(release: &Release) -> Result<(), String> {
+/// Replace this program's file with `release`'s checked program; its path.
+fn replace(release: &Release) -> Result<PathBuf, String> {
     let name = platform_asset()?;
     let shown = nudge::show(&release.version);
     let refuse = |why: String| format!("not replacing this program with {name} of v{shown}: {why} — nothing changed");
@@ -184,7 +200,7 @@ fn replace(release: &Release) -> Result<(), String> {
     }
     staged.commit(&target).map_err(|e| refuse(format!("cannot replace {}: {e}", target.display())))?;
     println!("replaced {} with v{shown}: {name}, its SHA-256 checked against {SUMS}", target.display());
-    Ok(())
+    Ok(target)
 }
 
 /// This machine's program in a release's names.

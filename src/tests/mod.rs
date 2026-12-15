@@ -346,3 +346,65 @@ fn a_download_over_its_cap_is_refused() {
     assert!(endless.len() <= 4097);
     assert!(!update::copy_capped(sh("printf abc; exit 22"), 10, &mut Vec::new()), "a failed writer is a failed download");
 }
+
+// distribution/R18: the files list is read in scripts/manifest.lib.sh's grammar —
+// the same paths the sh reader prints for this tree's VERSION.
+#[test]
+fn files_section_reads_the_manifest_as_the_sh_grammar_does() {
+    let root = env!("CARGO_MANIFEST_DIR");
+    let out = Command::new("sh")
+        .args(["-c", ". scripts/manifest.lib.sh && manifest_section files <VERSION"])
+        .current_dir(root)
+        .output()
+        .unwrap();
+    let want: Vec<String> = String::from_utf8(out.stdout).unwrap().lines().map(str::to_string).collect();
+    let text = fs::read_to_string(Path::new(root).join("VERSION")).unwrap();
+    assert!(!want.is_empty());
+    assert_eq!(history::files_section(&text), want);
+    let sample = "x\nfiles:\n  a.md  note\n\n  # c\n\tb.sh\n# top comment\n  c.md\nskills:\n  s\n";
+    assert_eq!(history::files_section(sample), ["a.md", "b.sh", "c.md"]);
+}
+
+// distribution/R18: a history survives its encoding, one blob for a file two releases ship alike.
+#[test]
+fn a_history_decodes_to_what_was_encoded() {
+    use history::{History, Release, Shipped};
+    let file = |path: &str, mode, key: &str| Shipped { path: path.into(), mode, key: key.into() };
+    let mut h = History::default();
+    h.blobs.insert("k1".into(), b"one\n".to_vec());
+    h.blobs.insert("k2".into(), b"#!/bin/sh\n".to_vec());
+    h.releases.push(Release { version: vec![1, 1, 0], files: vec![file("a.md", 0o644, "k1"), file("b c.sh", 0o755, "k2")] });
+    h.releases.push(Release { version: vec![1, 0, 0], files: vec![file("a.md", 0o644, "k1")] });
+    let back = history::decode(&history::encode(&h)).unwrap();
+    assert_eq!(back.releases.iter().map(|r| r.version.clone()).collect::<Vec<_>>(), [vec![1, 0, 0], vec![1, 1, 0]]);
+    assert_eq!(back.release(&[1, 1, 0]).unwrap().files, h.releases[0].files);
+    assert_eq!(back.blobs, h.blobs);
+}
+
+// distribution/R19: a manifest naming bytes the history does not hold is refused, never read as absent.
+#[test]
+fn a_history_missing_a_blob_is_refused() {
+    use history::{History, Release, Shipped};
+    let mut h = History::default();
+    h.releases.push(Release { version: vec![1, 0, 0], files: vec![Shipped { path: "a".into(), mode: 0o644, key: "gone".into() }] });
+    assert!(history::decode(&history::encode(&h)).is_err());
+}
+
+// distribution/R18: versions are three groups of digits, a leading v allowed.
+#[test]
+fn a_history_version_is_three_groups_of_digits() {
+    assert_eq!(history::parse_version("v1.2.3"), Some(vec![1, 2, 3]));
+    assert_eq!(history::parse_version("1.2.3"), Some(vec![1, 2, 3]));
+    for bad in ["1.2", "1.2.3.4", "v1..3", "1.2.x", "", "1.2.-3"] {
+        assert_eq!(history::parse_version(bad), None, "{bad}");
+    }
+}
+
+// distribution/R18: the program carries its own release's shared layer, VERSION among it.
+#[test]
+fn the_carried_history_holds_this_release() {
+    let h = history::decode(HISTORY).unwrap();
+    let mine = h.release(&history::parse_version(VERSION).unwrap()).expect("no own release in the history");
+    assert!(mine.file(history::VERSION_FILE).is_some());
+    assert!(mine.file("scripts/trace.sh").is_some_and(|f| f.mode == 0o755));
+}
