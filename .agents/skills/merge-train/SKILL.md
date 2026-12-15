@@ -165,7 +165,10 @@ Where it names one, a merge outside the landing script is not a landing —
 no helper of the train's own, no bare forge merge, and no `merge.land` the
 script did not write. A PR red only because it waits on a release
 lands only after the release is cut, through the script, never merged past
-its gate.
+its gate. Where the project batches releases per wave, a PR that moves the
+shared layer with no bump lands when its own fragment names every path it
+moved, and a release lands only once it has folded every fragment; the
+landing script refuses either otherwise, and the train never works around it.
 
 **With no landing script, record each PR's fate as the train decides it**,
 one event per PR (`<ticket>` is the ticket it implemented, as its handle:

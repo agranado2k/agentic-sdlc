@@ -22,4 +22,6 @@ triage_reds() {
 }
 ```
 
+One `release-bound:` red is the branch's own to answer, and it is answered before the split: a shared-layer file this PR itself moved, which the check names drifted past its release tag. Where the project batches its releases into a fragment per ticket (its root manual says so), that red means the PR's fragment is missing or does not name the file: add or extend the fragment — one `Moves: <path>` line per shared-layer path the PR moves — as a fix of this iteration, and the check then reports the file as unreleased, not red. Every other release-bound red — a pinned transcript, a file this PR did not move — is set aside as below.
+
 A set-aside red is **never fixed, never triaged and never re-run** — no commit aimed at it, no re-run of the job, no empty push to try it again — on this iteration or any later one: the next iteration's split sets it aside again. Every `triage` red goes through the classification table in `SKILL.md` step 3 exactly as before. When the set-aside reds are all that is left — nothing to triage, no open bot thread, no unanswered human thread — the iteration stops there (`SKILL.md` step 6), and the release-bound red is the operator's to carry to the release.

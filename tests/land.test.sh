@@ -75,6 +75,13 @@ case " $* " in
 *" pr view "*)
 	[ "${STUB_VIEW_RC:-0}" = 0 ] || { echo 'gh: HTTP 502 Bad Gateway' >&2; exit "$STUB_VIEW_RC"; }
 	jq_answer "$@"
+	# A state that moves between reads (T-197): STUB_MSS_SEQ and
+	# STUB_MERGEABLE_SEQ list one answer per read of this run, the last one
+	# kept once the list runs out; the read's number is its count in the log.
+	_rd=$(grep -c '^ARGV: pr view .*mergeStateStatus' "$STUB_LOG")
+	seq_at() { printf '%s\n' $1 | sed -n "$2p;\$p" | head -n 1; }
+	[ -z "${STUB_MSS_SEQ:-}" ] || STUB_MSS=$(seq_at "$STUB_MSS_SEQ" "$_rd")
+	[ -z "${STUB_MERGEABLE_SEQ:-}" ] || STUB_MERGEABLE=$(seq_at "$STUB_MERGEABLE_SEQ" "$_rd")
 	printf '%s\n' "state=${STUB_PRSTATE:-OPEN}" "isDraft=${STUB_DRAFT:-false}" "mergeable=${STUB_MERGEABLE:-MERGEABLE}" \
 		"mergeStateStatus=${STUB_MSS:-CLEAN}" "reviewDecision=${STUB_REVIEW-APPROVED}" baseRefName=main "ticket=${STUB_TICKET-77}" \
 		"headRefName=${STUB_BRANCH-feat/x}" "title=${STUB_TITLE:-feat(x): a slice}" | order
@@ -266,6 +273,9 @@ show)
 		[ "${STUB_PR_HEAD_SHOW_RC:-0}" = 0 ] || exit "$STUB_PR_HEAD_SHOW_RC"
 		pr_version "${STUB_PR_VER_HEAD:-0.1.0}" ${STUB_MANIFEST_HEAD_EXTRA:-}
 		;;
+	# A fragment at the PR's head (ADR-0053): its body is the file of that
+	# name in STUB_FRAGMENT_DIR, and one the directory lacks cannot be read.
+	"$_ho:.unreleased/"*) cat "${STUB_FRAGMENT_DIR:-/nonexistent}/${2##*/}" 2>/dev/null || exit 128 ;;
 	*'^1:VERSION') printf '# a note\nshared-layer: %s\n' "${STUB_VER_BEFORE:-0.1.0}" ;;
 	*':VERSION') printf '# a note\nshared-layer: %s\n' "${STUB_VER_AFTER:-0.1.0}" ;;
 	*':.github/workflows/'?*) cat "${STUB_WORKFLOWS:-/nonexistent}/${2##*/}" 2>/dev/null || exit 128 ;;
@@ -306,7 +316,16 @@ ls-remote)
 # The merge commit is held here unless STUB_CATFILE_RC says not; its
 # workflow directory is STUB_WORKFLOWS, a scratch tree, and absent without it.
 cat-file) exit "${STUB_CATFILE_RC:-0}" ;;
-ls-tree) [ -d "${STUB_WORKFLOWS:-/nonexistent}" ] || exit 128; ls "$STUB_WORKFLOWS" ;;
+# The fragments the PR's head holds (ADR-0053), STUB_HEAD_FRAGMENTS, one
+# path each; the merge commit's workflow directory otherwise.
+ls-tree)
+	case " $* " in *' .unreleased/ '*)
+		[ "${STUB_FRAG_LS_RC:-0}" = 0 ] || exit "$STUB_FRAG_LS_RC"
+		for _f in ${STUB_HEAD_FRAGMENTS:-}; do printf '%s\n' "$_f"; done
+		exit 0
+		;;
+	esac
+	[ -d "${STUB_WORKFLOWS:-/nonexistent}" ] || exit 128; ls "$STUB_WORKFLOWS" ;;
 tag) exit "${STUB_TAG_RC:-0}" ;;
 push) exit "${STUB_PUSH_RC:-0}" ;;
 esac
@@ -1693,6 +1712,78 @@ expect_err_has "reads empty" "stderr says the list read empty"
 land STUB_PR_DIFF_RC=128 715
 not_landed 715 "a PR whose diff git could not compute"
 expect_err_has "could not diff" "stderr names the failed diff"
+
+# ADR-0053 (T-185): a move lands unreleased when a fragment the PR's own
+# diff adds or changes, `.unreleased/<ticket id>.md`, names every listed path
+# it moves on a `Moves:` line, read with git at the head; and a bump is
+# refused while its head still holds any fragment. Still no override.
+FRAGS="$SCRATCH/fragments"
+mkdir -p "$FRAGS"
+printf '# T-1\nMoves: scripts/shared.sh\nMoves: UPDATING.md\nNon-manifest: /to-tickets rule 16\n\nWhat moved.\n' >"$FRAGS/T-1.md"
+printf 'Moves: scripts/shared.sh\n' >"$FRAGS/T-2.md"
+printf 'Moves: scripts/shared.sh\nMoves: docs/notes.md\n' >"$FRAGS/T-3.md"
+iterated 740 741 742 743 744 745 746 747 748
+land STUB_PR_FILES='scripts/shared.sh UPDATING.md' 740
+no_bump 740 "a move with no fragment"
+expect_err_has ".unreleased/" "the refusal names the fragment that would land it"
+
+land STUB_PR_FILES='scripts/shared.sh UPDATING.md .unreleased/T-1.md' STUB_HEAD_FRAGMENTS='.unreleased/T-1.md' STUB_FRAGMENT_DIR="$FRAGS" 741
+expect_status 0 "a fragment naming every moved listed path lands the move unbumped"
+[ "$(events 741 merge.land)" = 1 ] && pass "and records its merge.land" || fail "a named move left $(events 741 merge.land) merge.land"
+grep -qF 'ARGV: git show 1234567890123456789012345678901234567890:.unreleased/T-1.md' "$STUB_LOG" &&
+	pass "the fragment was read with git at the PR's head" || fail "the fragment was not read at the head: $(grep '^ARGV: git' "$STUB_LOG")"
+
+land STUB_PR_FILES='scripts/shared.sh UPDATING.md .unreleased/T-2.md' STUB_HEAD_FRAGMENTS='.unreleased/T-2.md' STUB_FRAGMENT_DIR="$FRAGS" 742
+no_bump 742 "a fragment naming some of the moved paths"
+expect_err_has "UPDATING.md" "the refusal names the path no fragment names"
+if printf '%s\n' "$T_ERR" | grep -qF 'scripts/shared.sh'; then
+	fail "the refusal names a path the fragment named: $T_ERR"
+else
+	pass "and not the path the fragment named"
+fi
+
+land STUB_PR_FILES='scripts/shared.sh .unreleased/T-9.md' STUB_HEAD_FRAGMENTS='.unreleased/T-9.md' STUB_FRAGMENT_DIR="$FRAGS" 743
+no_bump 743 "an unreadable fragment"
+expect_err_has ".unreleased/T-9.md could not be read" "the refusal names the unreadable fragment"
+
+land STUB_PR_FILES='scripts/shared.sh .unreleased/T-3.md' STUB_HEAD_FRAGMENTS='.unreleased/T-3.md' STUB_FRAGMENT_DIR="$FRAGS" 744
+no_bump 744 "a Moves: line naming a path that is not listed"
+expect_err_has "docs/notes.md" "the refusal names the unlisted path"
+expect_err_has "not on VERSION's files: list" "and says it is not listed"
+
+land STUB_PR_FILES='scripts/shared.sh' STUB_HEAD_FRAGMENTS='.unreleased/T-1.md' STUB_FRAGMENT_DIR="$FRAGS" 745
+no_bump 745 "a fragment the PR's own diff does not add or change"
+
+land STUB_PR_FILES='scripts/shared.sh VERSION UPDATING.md' STUB_PR_VER_HEAD=0.2.0 STUB_HEAD_FRAGMENTS='.unreleased/T-1.md .unreleased/T-2.md' STUB_FRAGMENT_DIR="$FRAGS" 746
+not_landed 746 "a bump whose head still holds fragments"
+[ "$(events 746 merge.land)" = 0 ] && pass "a bump with fragments left: no landing reached the trace" ||
+	fail "a bump with fragments left recorded a landing: $(show 'pr:#746')"
+expect_err_has ".unreleased/T-1.md" "the refusal names each fragment left"
+expect_err_has ".unreleased/T-2.md" "…every one of them"
+expect_err_has "ADR-0053" "and the record that makes a release fold them"
+
+land STUB_PR_FILES='scripts/shared.sh VERSION UPDATING.md .unreleased/T-1.md' STUB_PR_VER_HEAD=0.2.0 747
+expect_status 0 "a bump that folded every fragment lands"
+
+land STUB_PR_FILES='VERSION' STUB_PR_VER_HEAD=0.2.0 STUB_FRAG_LS_RC=128 748
+not_landed 748 "a bump whose head's fragments could not be listed"
+expect_err_has "could not be listed" "stderr says the fragments could not be listed"
+
+# How a fragment is parsed: a CRLF line still names its path, a Moves: line
+# holds one path and nothing after it, a fragment that names nothing vouches
+# for nothing, and only `.unreleased/<name>.md` is a fragment.
+printf 'Moves: scripts/shared.sh\r\n' >"$FRAGS/T-4.md"
+printf 'Moves: scripts/shared.sh extra\n' >"$FRAGS/T-5.md"
+printf '# T-6\n\nProse, and no Moves: line.\n' >"$FRAGS/T-6.md"
+iterated 749 750 751 752
+land STUB_PR_FILES='scripts/shared.sh .unreleased/T-4.md' STUB_HEAD_FRAGMENTS='.unreleased/T-4.md' STUB_FRAGMENT_DIR="$FRAGS" 749
+expect_status 0 "a fragment written with CRLF line ends still names its path"
+land STUB_PR_FILES='scripts/shared.sh .unreleased/T-5.md' STUB_HEAD_FRAGMENTS='.unreleased/T-5.md' STUB_FRAGMENT_DIR="$FRAGS" 750
+no_bump 750 "a Moves: line holding a path and more"
+land STUB_PR_FILES='scripts/shared.sh .unreleased/T-6.md' STUB_HEAD_FRAGMENTS='.unreleased/T-6.md' STUB_FRAGMENT_DIR="$FRAGS" 752
+no_bump 752 "a fragment with no Moves: line"
+land STUB_PR_FILES='scripts/shared.sh VERSION UPDATING.md' STUB_PR_VER_HEAD=0.2.0 STUB_HEAD_FRAGMENTS='.unreleased/README.txt' 751
+expect_status 0 "a bump whose .unreleased/ holds no <name>.md file lands"
 
 t_exec env TRACE_DIR= TRACE_CONFIG="$KIT/scripts/trace.config.sh" LAND_POLL_SECONDS=0 sh "$LAND" 711 </dev/null
 expect_status 0 "unconfigured, a PR moving nothing listed still lands"
@@ -3123,5 +3214,46 @@ l27_env refused "file://$L27_FEED_FILE"
 landed_with_root "$SCRATCH/no-root" 9604 STUB_CHECKS_RC=1 $L27_ENV
 expect_status 2 "R24: a PR that is not green is refused"
 expect_unsaid 'agentic-sdlc update' "R24: a refused landing merged nothing, and offers nothing"
+
+# ---------------------------------------------------------------------------
+banner "T-197 a merge state of UNKNOWN is read again for a bounded time"
+# ---------------------------------------------------------------------------
+# Right after a merge the forge recomputes the PRs left open and answers
+# UNKNOWN for a moment. The script reads the PR again, LAND_POLL_TRIES times
+# LAND_POLL_SECONDS apart, and goes on with what it then reads.
+state_reads() { grep -c '^ARGV: pr view .*mergeStateStatus' "$STUB_LOG" | tr -d ' '; }
+iterated 1971 1972
+land STUB_MSS_SEQ='UNKNOWN UNKNOWN CLEAN' 1971
+expect_status 0 "T-197: UNKNOWN, then CLEAN, lands"
+[ "$(merges)" = 1 ] && pass "T-197: the PR read CLEAN on its third read was merged" || fail "T-197: $(merges) merge calls"
+[ "$(state_reads)" = 3 ] && pass "T-197: it read the PR again until the state settled (3 reads)" ||
+	fail "T-197: $(state_reads) reads of the PR's state, not 3"
+
+land STUB_MSS_SEQ='UNKNOWN BEHIND' 1973
+not_landed 1973 "T-197: UNKNOWN, then BEHIND"
+expect_err_has 'behind its base' "T-197: the state read after the wait is the one judged"
+
+land STUB_MERGEABLE_SEQ='UNKNOWN MERGEABLE' 1972
+expect_status 0 "T-197: a mergeability of UNKNOWN, read again, lands too"
+
+# The bound, three reads again here: land() fixes only the wait between them.
+printf "STUB_MSS='UNKNOWN'\n" >"$STUB_KNOBS"
+: >"$STUB_LOG"
+t_exec env LAND_POLL_SECONDS=0 LAND_POLL_TRIES=3 sh "$LAND" 1974 </dev/null
+: >"$STUB_KNOBS"
+not_landed 1974 "T-197: UNKNOWN for the whole bound"
+[ "$(state_reads)" = 4 ] && pass "T-197: the bound held — one read, then LAND_POLL_TRIES (3) more" ||
+	fail "T-197: $(state_reads) reads of the PR's state, not 4"
+expect_err_has 'UNKNOWN' "T-197: the refusal names the state"
+expect_err_has 'waited 0s' "T-197: the refusal names how long it waited"
+expect_err_has '3 reads' "T-197: and how many times it read the PR again"
+
+for st in DIRTY BLOCKED UNSTABLE DRAFT; do
+	land STUB_MSS="$st" 1975
+	not_landed 1975 "T-197: $st"
+	[ "$(state_reads)" = 1 ] && pass "T-197: $st is refused at once, with no second read" ||
+		fail "T-197: $st was read $(state_reads) times"
+	expect_err_lacks 'waited' "T-197: a $st refusal names no wait"
+done
 
 t_done "land one PR by hand"

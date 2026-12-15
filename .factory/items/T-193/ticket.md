@@ -4,13 +4,16 @@ type: ticket
 title: "Release wave H: consumers ship with the local store off"
 parent: agentic-sdlc
 class: toil
-stage: proposed
+stage: ready
 created: 2026-12-11
-updated: 2026-12-11
+updated: 2026-12-15
 deps: [T-192, T-177]
 priority: 3
 stages:
   - {stage: proposed, at: 2026-12-11T23:30Z}
+  - {stage: ready, at: 2026-12-15T19:45Z}
+approved_by: "agranado"
+approved_at: 2026-12-15T19:44Z
 ---
 
 # T-193 · Release wave H: consumers ship with the local store off

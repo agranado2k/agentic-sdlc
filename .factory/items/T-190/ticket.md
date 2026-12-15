@@ -4,13 +4,16 @@ type: ticket
 title: "Release wave E: the evidence gates, the check table's evidence rows and bootstrap's evidence offer"
 parent: agentic-sdlc
 class: toil
-stage: proposed
+stage: ready
 created: 2026-12-11
-updated: 2026-12-11
+updated: 2026-12-15
 deps: [T-189, T-160, T-161, T-163]
 priority: 3
 stages:
   - {stage: proposed, at: 2026-12-11T23:30Z}
+  - {stage: ready, at: 2026-12-15T19:44Z}
+approved_by: "agranado"
+approved_at: 2026-12-15T19:44Z
 ---
 
 # T-190 · Release wave E: the evidence gates, the check table's evidence rows and bootstrap's evidence offer

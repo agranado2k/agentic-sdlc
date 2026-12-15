@@ -1248,6 +1248,15 @@ if [ -f "$TEMPLATE" ] && [ -f "$MANUAL" ] && grep -q "$KIT_OWN_SENTINEL" "$MANUA
 		rm -rf .factory
 		echo "  removed .factory/ (the kit's own software-factory items)"
 	fi
+	# The kit's unreleased-change fragments (the kit's ADR-0053): each one a
+	# note for the kit's next release, never a consumer's. Files, by name;
+	# the directory goes only once empty.
+	for f in .unreleased/*.md; do
+		[ -f "$f" ] || continue
+		rm -f "$f"
+		echo "  removed $f (the kit's own unreleased-change fragment)"
+	done
+	rmdir .unreleased 2>/dev/null || true
 	# Only if now empty. K4 re-creates all three (docs/specs/ with its
 	# starter), and a directory still holding something is holding a
 	# consumer's file — `rmdir` refuses, which is the behavior we want and

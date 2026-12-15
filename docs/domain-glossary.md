@@ -66,10 +66,31 @@ Grouped by the seam each term belongs to. Entry shape:
     the thing that decides what an entry is.
 - **Shared layer** — the files listed under `files:` in `VERSION`, copied
   verbatim into a consumer and not edited there. Changing one is a release
-  action: minor bump, an `UPDATING.md` entry, and re-captured transcripts.
-  Ref: `VERSION`.
+  action, taken once per wave: a ticket lands its change with a **fragment**,
+  and the wave's **release ticket** bumps the minor, writes the `UPDATING.md`
+  entry and re-captures the transcripts. Ref: `VERSION`, ADR-0053.
   - _Avoid_: "the core", "the framework files" — neither says the thing that
     matters, which is *copied verbatim and therefore diffable*.
+- **Fragment** — one file, `.unreleased/<ticket id>.md` (a branch slug where
+  there is no ticket), that a pull request moving a shared-layer path with no
+  bump adds: one `Moves: <path>` line per listed path it moves,
+  `Non-manifest: <item>` lines for the skills, wiring and templates it changes
+  outside the manifest, and prose saying what moved and how a consumer takes
+  it. The landing script accepts the unbumped move only when the PR's own
+  fragment names every moved listed path; self-host F3 reports the drift it
+  names `unreleased:`, not red. Kit-only: bootstrap strips `.unreleased/`.
+  Ref: ADR-0053.
+  - _Avoid_: "changeset", "release note" — a fragment is the input to a
+    release's notes, not the notes, and it names paths, not a change set.
+- **Release ticket** — the one ticket of a wave that bumps `VERSION`'s
+  `shared-layer:` line, stamped `Covers: none (release)`, blocked on the
+  wave's shared-layer tickets and on the previous wave's release ticket. It
+  folds every fragment on its base into `UPDATING.md` and the history note,
+  re-captures the pinned transcripts and deletes the fragments; the landing
+  script refuses a bump that leaves one. Release tickets run one at a time.
+  Ref: ADR-0053, `/to-tickets` rule 16.
+  - _Avoid_: "release PR" for any other bump-carrying PR — a standalone
+    release (a ticket stamped as its own release) folds the fragments too.
 - **Policy file** — a file the kit ships whose whole purpose is to be edited by
   the consumer, deliberately kept OUT of the shared layer:
   `scripts/docs-conformance/config.mjs`, `scripts/guards.config.sh`,

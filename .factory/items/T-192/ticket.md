@@ -4,13 +4,16 @@ type: ticket
 title: "Release wave G: the readers ask the central trace, and a consumer's /retro says so"
 parent: agentic-sdlc
 class: toil
-stage: proposed
+stage: ready
 created: 2026-12-11
-updated: 2026-12-11
+updated: 2026-12-15
 deps: [T-191, T-171, T-172, T-173, T-174, T-175, T-176, T-181]
 priority: 3
 stages:
   - {stage: proposed, at: 2026-12-11T23:30Z}
+  - {stage: ready, at: 2026-12-15T19:44Z}
+approved_by: "agranado"
+approved_at: 2026-12-15T19:44Z
 ---
 
 # T-192 · Release wave G: the readers ask the central trace, and a consumer's /retro says so

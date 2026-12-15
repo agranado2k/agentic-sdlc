@@ -4,13 +4,16 @@ type: ticket
 title: "Release wave A: the first tool ports and the gates schema"
 parent: agentic-sdlc
 class: toil
-stage: proposed
+stage: ready
 created: 2026-12-11
-updated: 2026-12-11
+updated: 2026-12-15
 deps: [T-185, T-111, T-115, T-119, T-120, T-123, T-125, T-127, T-129, T-133, T-137]
 priority: 3
 stages:
   - {stage: proposed, at: 2026-12-11T23:30Z}
+  - {stage: ready, at: 2026-12-15T19:44Z}
+approved_by: "agranado"
+approved_at: 2026-12-15T19:44Z
 ---
 
 # T-186 · Release wave A: the first tool ports and the gates schema
