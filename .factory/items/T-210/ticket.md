@@ -25,7 +25,7 @@ stages:
 ## Acceptance
 
 - A suite drives the records-only case red, then green: a records-only diff with no table converges; the same ticket with a code change and no table still stops.
-- This moves a shipped skill, so it ships as a release: a shared-layer bump and its update note.
+- This moves a shipped skill, so it ships with the wave's release: a fragment naming what it moved.
 
 Tier: implementer
 Confidence: medium
