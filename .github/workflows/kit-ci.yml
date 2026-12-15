@@ -958,6 +958,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Port inventory suite
         run: sh tests/port-inventory.test.sh
+      - name: Port inventory edges suite
+        run: sh tests/port-inventory-edges.test.sh
 
   update:
     name: agentic-sdlc update replaces the program on a yes, checking its checksum

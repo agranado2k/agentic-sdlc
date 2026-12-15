@@ -35,8 +35,11 @@
 # sourceable file. Each code line is either one function forward —
 #   <fn>() { command -v agentic-sdlc >/dev/null 2>&1 || { echo "x <stem>: …
 #   (UPDATING.md)" >&2; return 127; }; agentic-sdlc <subcommand> <fn> "$@"; }
-# — or a one-line assignment that runs no command (no backquote, no `$(`
-# but arithmetic `$((`): the patterns the requirement library keeps as data.
+# — or a one-line assignment that runs no command: its value one shell word
+# of single-quoted, double-quoted and bare parts, with no `;`, `&`, `|`,
+# redirection, blank or second word outside quotes, and, outside single
+# quotes, no backquote and no `$(` but arithmetic `$((`. These are the
+# patterns the requirement library keeps as data.
 #
 # Kit-only: bootstrap.sh's KIT_ONLY list deletes it. Its suite is
 # tests/port-inventory.test.sh.
@@ -113,14 +116,20 @@ is_forward() {
 	esac
 	PI_TOOL="$_guard exit 127; }; AGENTIC_SDLC_SCRIPT=\$0 exec agentic-sdlc $_sub \"\$@\"" \
 		PI_FN_HEAD="$_guard return 127; }; agentic-sdlc $_sub " \
+		PI_SQ="'[^']*'" \
+		PI_WORD="^('[^']*'|\"[^\"]*\"|[^ \t;&|<>'\"()\\\\]+)*\$" \
 		awk -v lib="$_lib" '
 		/^[ \t]*(#|$)/ { next }
 		{ code++ }
 		lib == 0 { if (code > 1 || $0 != ENVIRON["PI_TOOL"]) bad = 1; next }
-		# an assignment that runs no command
+		# an assignment that runs no command: its value is one shell word of
+		# single-quoted, double-quoted and bare parts, arithmetic `$((…))`
+		# read as a digit; outside single quotes, no `$(` and no backquote
 		/^[A-Za-z_][A-Za-z0-9_]*=/ {
-			v = $0
-			gsub(/[$][(][(]/, "", v)
+			v = substr($0, index($0, "=") + 1)
+			while (match(v, /[$][(][(][^()]*[)][)]/)) v = substr(v, 1, RSTART - 1) "0" substr(v, RSTART + RLENGTH)
+			if (v !~ ENVIRON["PI_WORD"]) { bad = 1; next }
+			gsub(ENVIRON["PI_SQ"], "", v)
 			if (index(v, "`") || index(v, "$(")) bad = 1
 			next
 		}
