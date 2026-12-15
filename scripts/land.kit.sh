@@ -76,9 +76,9 @@
 #      judged as a red check is (#850). A run the watch calls red whose only
 #      red jobs were cancelled before a runner took them, with one job
 #      passed, is green, each such job named on stderr (ADR-0057); a job that
-#      ran and failed, or ran and was cancelled, is red. Records it cannot read leave for the
-#      forge's watch, bounded by the wait: a watch that outlives it stops
-#      the wait, data.workflows=unknown, exit 1.
+#      ran and failed, or ran and was cancelled, is red. Records it cannot
+#      read leave for the forge's watch, bounded by the wait: a watch that
+#      outlives it stops the wait, data.workflows=unknown, exit 1.
 #   4. Emits merge.land (`landed`, the sha, the method, the wait, the
 #      workflows' result) on pr:#<N>, related to the ticket — and whether
 #      /implement opened the PR (data.implement=yes|no, with
@@ -234,21 +234,32 @@ refuse() {
 # A job is UNRUN when the forge cancelled it before a runner took it: its
 # conclusion is cancelled and it recorded no step (ADR-0057). It checked
 # nothing, so alone it neither passes nor fails a landing. UNRUN_ONE judges one
-# job record: `pass`, `unrun <name>`, `red`, or nothing for a skipped or
-# neutral job.
+# job record with a fixed word — `pass`, `unrun`, `red`, or nothing for a
+# skipped or neutral job — and never prints the job's name, which the
+# workflow's author writes: a name is read apart, by UNRUN_NAME, with each
+# control character a space, so no name can forge a verdict word or reach the
+# terminal raw.
+UNRUN_IS='(.conclusion == "cancelled" and ((.steps // []) | length) == 0)'
 UNRUN_ONE='if .conclusion == "success" then "pass"
 	elif .conclusion == "skipped" or .conclusion == "neutral" then empty
-	elif .conclusion == "cancelled" and ((.steps // []) | length) == 0 then "unrun \(.name)"
+	elif '"$UNRUN_IS"' then "unrun"
 	else "red" end'
-# unrun_only <what> — read UNRUN_ONE's words on stdin; exit 0 when none is
-# red, at least one job is unrun and at least one passed, naming each unrun
-# job on stderr. Any other mix, or nothing read, is exit 1: not excused.
+UNRUN_NAME='select('"$UNRUN_IS"') | .name | gsub("[[:cntrl:]]"; " ")'
+# unrun_only <what> <words> <names> — exit 0 when the words (UNRUN_ONE's, one
+# per line) hold no red, at least one unrun and at least one pass: each name is noted on
+# stderr. Any other mix, or
+# no words, is exit 1: not excused.
 unrun_only() {
-	_uo=$(cat)
-	printf '%s\n' "$_uo" | grep -qx pass || return 1
-	printf '%s\n' "$_uo" | grep -q '^unrun ' || return 1
-	! printf '%s\n' "$_uo" | grep -Evq '^(pass|unrun .*)$' || return 1
-	printf '%s\n' "$_uo" | sed -n 's/^unrun //p' | while IFS= read -r _uo_name; do
+	_uo_words=$(printf '%s\n' "$2" | sed '/^$/d')
+	printf '%s\n' "$_uo_words" | grep -qx pass || return 1
+	_uo_n=$(printf '%s\n' "$_uo_words" | grep -cx unrun)
+	[ "$_uo_n" -gt 0 ] || return 1
+	! printf '%s\n' "$_uo_words" | grep -Evq '^(pass|unrun)$' || return 1
+	[ -n "$3" ] || {
+		note "$1: $_uo_n job(s) cancelled before a runner took them — read as neutral, not red (ADR-0057)"
+		return 0
+	}
+	printf '%s\n' "$3" | while IFS= read -r _uo_name; do
 		note "$1: job '$_uo_name' was cancelled before a runner took it — read as neutral, not red (ADR-0057)"
 	done
 }
@@ -258,23 +269,32 @@ unrun_only() {
 # cannot answer.
 pr_checks_unrun_only() {
 	_pc=$(gh pr checks "$PR" --json bucket,link --jq '.[] | "\(.bucket) \(.link)"' 2>/dev/null) || return 1
-	printf '%s\n' "$_pc" | while read -r _pc_bucket _pc_link; do
+	_pc_words= _pc_names=
+	while read -r _pc_bucket _pc_link; do
 		case $_pc_bucket in
-		pass) echo pass ;;
-		skipping | '') ;;
+		pass) _pc_word=pass ;;
+		skipping | '') continue ;;
 		cancel)
+			_pc_word=red
 			_pc_ids=$(printf '%s\n' "$_pc_link" | sed -n 's|.*/actions/runs/\([0-9][0-9]*\)/job/\([0-9][0-9]*\).*|\1 \2|p')
-			[ -n "$_pc_ids" ] || {
-				echo red
-				continue
-			}
-			_pc_job=$(gh run view "${_pc_ids% *}" --json jobs \
-				--jq "[.jobs[] | select(.databaseId == ${_pc_ids#* })] | if length == 1 then (.[0] | $UNRUN_ONE) else \"red\" end" 2>/dev/null)
-			case $_pc_job in "unrun "*) printf '%s\n' "$_pc_job" ;; *) echo red ;; esac
+			if [ -n "$_pc_ids" ]; then
+				_pc_sel="[.jobs[] | select(.databaseId == ${_pc_ids#* })]"
+				if [ "$(gh run view "${_pc_ids% *}" --json jobs \
+					--jq "$_pc_sel | if length == 1 then (.[0] | $UNRUN_ONE) else \"red\" end" 2>/dev/null)" = unrun ]; then
+					_pc_word=unrun
+					_pc_names="$_pc_names$(gh run view "${_pc_ids% *}" --json jobs --jq "$_pc_sel | .[] | $UNRUN_NAME" 2>/dev/null)
+"
+				fi
+			fi
 			;;
-		*) echo red ;;
+		*) _pc_word=red ;;
 		esac
-	done | unrun_only "PR #$PR's checks"
+		_pc_words="$_pc_words$_pc_word
+"
+	done <<EOF_PC
+$_pc
+EOF_PC
+	unrun_only "PR #$PR's checks" "$_pc_words" "$(printf '%s' "$_pc_names" | sed '/^$/d')"
 }
 
 PR=
@@ -1068,7 +1088,8 @@ watch_run() {
 	# Completed with no job stuck: the watch returns at once with the verdict.
 	# A red verdict whose only red jobs never ran is excused (ADR-0057).
 	gh run watch "$1" --exit-status >&3 2>&3 && return 0
-	gh run view "$1" --json jobs --jq ".jobs[] | $UNRUN_ONE" 2>/dev/null | unrun_only "run $1"
+	_wr_words=$(gh run view "$1" --json jobs --jq ".jobs[] | $UNRUN_ONE" 2>/dev/null) || return 1
+	unrun_only "run $1" "$_wr_words" "$(gh run view "$1" --json jobs --jq ".jobs[] | $UNRUN_NAME" 2>/dev/null)"
 }
 
 # bounded_watch <run id> — the forge's watch, given the wait's bound: checked

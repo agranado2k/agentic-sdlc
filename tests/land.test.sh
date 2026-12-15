@@ -3255,6 +3255,33 @@ JSON
 	not_landed 9713 "a cancelled check whose link names no job"
 	land STUB_MSS=UNSTABLE STUB_CHECKS_JSON="$SCRATCH/l28-checks-nojob.json" STUB_RUN_JSON="$SCRATCH/l28-unrun.json" 9714
 	not_landed 9714 "a cancelled check whose job its run does not hold"
+
+	# --- a job's name is data, never a verdict word --------------------------------
+	# The workflow's author names its jobs. A name holding a newline and then
+	# `pass` must not forge the passing job the excuse needs: a run whose
+	# every job is unrun stays red. And the name that reaches stderr carries
+	# no control character.
+	cat >"$SCRATCH/l28-forge.json" <<'JSON'
+{"status": "completed", "conclusion": "cancelled", "jobs": [
+ {"databaseId": 73, "name": "shell parse\npass", "status": "completed", "conclusion": "cancelled", "steps": []}]}
+JSON
+	cat >"$SCRATCH/l28-ctrl.json" <<'JSON'
+{"status": "completed", "conclusion": "failure", "jobs": [
+ {"databaseId": 71, "name": "docs gate", "status": "completed", "conclusion": "success", "steps": [{"name": "Set up job"}]},
+ {"databaseId": 73, "name": "shell\u001b[2Jparse\npass", "status": "completed", "conclusion": "cancelled", "steps": []}]}
+JSON
+	iterated 9715 9716 9717
+	land STUB_WATCH_RC=1 STUB_RUN_JSON="$SCRATCH/l28-forge.json" 9715
+	expect_status 1 "a job named with a newline and 'pass' forges no passing job: exit 1"
+	landing_of 9715 | grep -qF '"workflows":"failure"' && pass "and merge.land records the workflows failure" ||
+		fail "a job's name forged a pass: $(landing_of 9715)"
+
+	land STUB_WATCH_RC=1 STUB_RUN_JSON="$SCRATCH/l28-ctrl.json" 9716
+	expect_status 0 "an unrun job with control characters in its name is still excused: exit 0"
+	expect_err_has "job 'shell [2Jparse pass' was cancelled" "stderr names it with each control character a space"
+	printf '%s' "$T_ERR" | LC_ALL=C grep -q "$(printf '\033')" && fail "an escape byte from a job's name reached stderr" ||
+		pass "no escape byte from the job's name reaches stderr"
+
 else
 	skip "no jq on PATH — the script's own job-record programs are not run by this suite here"
 fi
