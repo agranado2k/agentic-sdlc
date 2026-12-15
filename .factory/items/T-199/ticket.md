@@ -4,7 +4,7 @@ type: ticket
 title: The lens slicer gives the Rust program's sources to the security and API/CRUD lenses
 parent: agentic-sdlc
 class: toil
-stage: ready
+stage: done
 created: 2026-12-14
 updated: 2026-12-15
 deps: []
@@ -12,8 +12,23 @@ priority: 3
 stages:
   - {stage: proposed, at: 2026-12-14T20:09Z}
   - {stage: ready, at: 2026-12-15T19:45Z}
+  - {stage: build, at: 2026-12-15T21:58Z}
+  - {stage: review, at: 2026-12-15T21:58Z}
+  - {stage: qa, at: 2026-12-15T21:58Z}
+  - {stage: done, at: 2026-12-15T21:58Z}
 approved_by: "agranado"
 approved_at: 2026-12-15T19:45Z
+links:
+  pr: "#1092"
+review:
+  outcome: approved
+  commit: "4f1d0a5b1c55cca4c1ba39e3526d75fc228ffdf3"
+  by: "agranado"
+  at: 2026-12-15T21:58Z
+qa:
+  outcome: pass
+  by: "agranado"
+  at: 2026-12-15T21:58Z
 ---
 
 # T-199 · The lens slicer gives the Rust program's sources to the security and API/CRUD lenses
