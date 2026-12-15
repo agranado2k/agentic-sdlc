@@ -89,8 +89,9 @@ Chosen: **option 1.**
 7. **A job's name is data, never a verdict.** The workflow's author writes
    each job's name. The verdict on each job is read as one fixed word
    (`pass`, `unrun` or `red`), and the name is read separately with each
-   control character turned into a space, so no name can forge a passing
-   job or write raw control bytes to the operator's terminal.
+   control character and each backslash turned into a space. No name can
+   forge a passing job, and none can write control bytes to the operator's
+   terminal, raw or through an `echo` that expands backslash escapes.
 
 ## Consequences
 

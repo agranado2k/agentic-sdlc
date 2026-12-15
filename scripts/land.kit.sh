@@ -239,14 +239,14 @@ refuse() {
 # job record with a fixed word — `pass`, `unrun`, `red`, or nothing for a
 # skipped or neutral job — and never prints the job's name, which the
 # workflow's author writes: a name is read apart, by UNRUN_NAME, with each
-# control character a space, so no name can forge a verdict word or reach the
-# terminal raw.
+# control character and each backslash a space (dash's echo expands `\033`),
+# so no name can forge a verdict word or reach the terminal raw.
 UNRUN_IS='(.conclusion == "cancelled" and ((.steps // []) | length) == 0)'
 UNRUN_ONE='if .conclusion == "success" then "pass"
 	elif .conclusion == "skipped" or .conclusion == "neutral" then empty
 	elif '"$UNRUN_IS"' then "unrun"
 	else "red" end'
-UNRUN_NAME='select('"$UNRUN_IS"') | .name | gsub("[[:cntrl:]]"; " ")'
+UNRUN_NAME='select('"$UNRUN_IS"') | .name | gsub("[[:cntrl:]\\\\]"; " ")'
 # UNRUN — the jobs this landing excused, on the PR's checks and on the base's
 # runs; merge.land carries it as data.unrun when it is not 0.
 UNRUN=0

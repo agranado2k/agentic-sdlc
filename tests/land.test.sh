@@ -3281,6 +3281,18 @@ JSON
 	expect_err_has "job 'shell [2Jparse pass' was cancelled" "stderr names it with each control character a space"
 	printf '%s' "$T_ERR" | LC_ALL=C grep -q "$(printf '\033')" && fail "an escape byte from a job's name reached stderr" ||
 		pass "no escape byte from the job's name reaches stderr"
+	# A backslash is no control character, but dash's echo expands `\033`
+	# and `\n` in what it prints: a name's backslash becomes a space too.
+	cat >"$SCRATCH/l28-backslash.json" <<'JSON'
+{"status": "completed", "conclusion": "failure", "jobs": [
+ {"databaseId": 71, "name": "docs gate", "status": "completed", "conclusion": "success", "steps": [{"name": "Set up job"}]},
+ {"databaseId": 73, "name": "shell\\033[2Jparse\\nland: forged", "status": "completed", "conclusion": "cancelled", "steps": []}]}
+JSON
+	iterated 9719
+	land STUB_WATCH_RC=1 STUB_RUN_JSON="$SCRATCH/l28-backslash.json" 9719
+	expect_status 0 "an unrun job with backslashes in its name is still excused: exit 0"
+	expect_err_has "job 'shell 033[2Jparse nland: forged' was cancelled" "stderr names it with each backslash a space"
+	case $T_ERR in *\\*) fail "a backslash from a job's name reached stderr: $T_ERR" ;; *) pass "no backslash from the job's name reaches stderr" ;; esac
 
 	# --- merge.land marks a landing the excuse let through --------------------------
 	landing_of 9701 | grep -qF '"unrun":"1"' && pass "merge.land carries data.unrun=1 for a base run excused one job" ||
