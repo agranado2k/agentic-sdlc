@@ -3282,6 +3282,15 @@ JSON
 	printf '%s' "$T_ERR" | LC_ALL=C grep -q "$(printf '\033')" && fail "an escape byte from a job's name reached stderr" ||
 		pass "no escape byte from the job's name reaches stderr"
 
+	# --- merge.land marks a landing the excuse let through --------------------------
+	landing_of 9701 | grep -qF '"unrun":"1"' && pass "merge.land carries data.unrun=1 for a base run excused one job" ||
+		fail "an excused base run left no data.unrun: $(landing_of 9701)"
+	landing_of 9705 | grep -qF '"unrun":"1"' && pass "merge.land carries data.unrun=1 for a PR check excused" ||
+		fail "an excused PR check left no data.unrun: $(landing_of 9705)"
+	land 9717
+	expect_status 0 "a plain green landing lands"
+	landing_of 9717 | grep -qF '"unrun"' && fail "a landing nothing excused carries data.unrun: $(landing_of 9717)" ||
+		pass "a landing nothing excused carries no data.unrun"
 else
 	skip "no jq on PATH — the script's own job-record programs are not run by this suite here"
 fi

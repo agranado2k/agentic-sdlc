@@ -82,6 +82,15 @@ Chosen: **option 1.**
    ticket can apply clause 1 to the hold if the lane opens.
 5. **Explicit non-goal**: re-running the job. The landing does not re-run an
    unrun job. The next push to main or to the PR runs it again.
+6. **`merge.land` marks an excused landing.** When the landing excused any
+   unrun job, on the PR's checks or on the base's runs, `merge.land` carries
+   `data.unrun=<count>`, the number of jobs it excused. A landing that
+   excused none carries no such key.
+7. **A job's name is data, never a verdict.** The workflow's author writes
+   each job's name. The verdict on each job is read as one fixed word
+   (`pass`, `unrun` or `red`), and the name is read separately with each
+   control character turned into a space, so no name can forge a passing
+   job or write raw control bytes to the operator's terminal.
 
 ## Consequences
 
@@ -89,8 +98,9 @@ Chosen: **option 1.**
   file that fails to parse still stops both, because that job ran.
 - **Bad / trade-off**: a commit can land on main while its shell-parse job
   has not run. That commit is not checked for bash 3.2 and dash until the
-  next run. Stderr names the job, so the gap is visible, but `merge.land`
-  does not record it.
+  next run. Stderr names the job, and `merge.land` records the count as
+  `data.unrun` (clause 6), so `/retro` and the trace readers can find these
+  landings.
 - **Neutral**: every gh call the new reading makes happens only after the
   forge has already called a run red or the PR non-green. A green landing
   makes no new call.

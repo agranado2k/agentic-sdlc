@@ -84,7 +84,9 @@
 #      /implement opened the PR (data.implement=yes|no, with
 #      data.implement_tier when yes — a key of its own, never the event's
 #      top-level tier), read from the one line /implement writes in the PR
-#      body (#480).
+#      body (#480). When the landing excused any job no runner took, on the
+#      PR's checks or the base's runs, data.unrun carries their count
+#      (ADR-0057).
 #   5. Asks the verdict question when stdin is a terminal and emits feedback
 #      `hit|adjusted|missed`; with no terminal, or --unasked, it emits
 #      `unasked` with the reason — never a verdict nobody gave.
@@ -245,9 +247,12 @@ UNRUN_ONE='if .conclusion == "success" then "pass"
 	elif '"$UNRUN_IS"' then "unrun"
 	else "red" end'
 UNRUN_NAME='select('"$UNRUN_IS"') | .name | gsub("[[:cntrl:]]"; " ")'
+# UNRUN — the jobs this landing excused, on the PR's checks and on the base's
+# runs; merge.land carries it as data.unrun when it is not 0.
+UNRUN=0
 # unrun_only <what> <words> <names> — exit 0 when the words (UNRUN_ONE's, one
-# per line) hold no red, at least one unrun and at least one pass: each name is noted on
-# stderr. Any other mix, or
+# per line) hold no red, at least one unrun and at least one pass: the count
+# of unrun joins UNRUN, and each name is noted on stderr. Any other mix, or
 # no words, is exit 1: not excused.
 unrun_only() {
 	_uo_words=$(printf '%s\n' "$2" | sed '/^$/d')
@@ -255,6 +260,7 @@ unrun_only() {
 	_uo_n=$(printf '%s\n' "$_uo_words" | grep -cx unrun)
 	[ "$_uo_n" -gt 0 ] || return 1
 	! printf '%s\n' "$_uo_words" | grep -Evq '^(pass|unrun)$' || return 1
+	UNRUN=$((UNRUN + _uo_n))
 	[ -n "$3" ] || {
 		note "$1: $_uo_n job(s) cancelled before a runner took them — read as neutral, not red (ADR-0057)"
 		return 0
@@ -1269,6 +1275,7 @@ set -- "subject=pr:#$PR" "$@" outcome=landed data.method=merge "data.waited=$WAI
 [ -z "$IMPL_TIER" ] || set -- "$@" "data.implement_tier=$IMPL_TIER"
 [ -z "$SHA" ] || set -- "$@" "data.merge_sha=$SHA"
 [ -z "$NOTICE" ] || set -- "$@" "data.notice=$NOTICE"
+[ "$UNRUN" -eq 0 ] || set -- "$@" "data.unrun=$UNRUN"
 [ -z "$RELEASE" ] || set -- "$@" "data.release=$RELEASE" "data.tagged=$TAGGED" "data.reruns=$RERUNS"
 trace loud kind=merge.land "$@"
 
