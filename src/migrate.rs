@@ -61,11 +61,11 @@ fn migrate(mine: &str, carried: &[u8]) -> Result<ExitCode, String> {
     })?;
     let steps: Vec<&Release> = history.releases.iter().filter(|r| history::compare(&r.version, &project).is_gt() && history::compare(&r.version, &own).is_le()).collect();
     if !git(&root, &["status", "--porcelain", "--untracked-files=no"])?.trim().is_empty() {
-        return Err("this project has uncommitted changes — commit or stash them, then run update again. Nothing changed".into());
+        return Err("this project has uncommitted changes — commit or stash them, then run agentic-sdlc update --migrate".into());
     }
     let branch = format!("kit-update/v{mine}");
     if git(&root, &["rev-parse", "-q", "--verify", &format!("refs/heads/{branch}")]).is_ok() {
-        return Err(format!("the branch {branch} already exists — review or delete it, then run update again. Nothing changed"));
+        return Err(format!("the branch {branch} already exists — review or delete it, then run agentic-sdlc update --migrate"));
     }
     git(&root, &["checkout", "-q", "-b", &branch])?;
     println!("migrating this project from v{} to v{mine} on the branch {branch}", history::show(&project));
