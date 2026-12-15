@@ -179,10 +179,12 @@ golden() { printf '%s\n' "$GOLDEN" | awk -F '\t' -v f="$1" -v c="$2" '$1 == f { 
 # shapes the sh writer gave them are checked by shape_ok.
 norm() { sed -e 's/"ts":"[^"]*"/"ts":"TS"/' -e 's/"id":"[^"]*"/"id":"ID"/'; }
 
-# shape_ok <line> — 0 when its ts is a UTC second and its id the sortable
-# stamp, pid and hex the sh writer mints.
+# shape_ok <line> — 0 when its ts is a UTC second and its id one the trace's
+# own `id --check` accepts: the run id's shape is the trace's to spell, never
+# this suite's (runtime/R15).
 shape_ok() {
-	printf '%s\n' "$1" | grep -Eq '^\{"v":1,"ts":"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z","id":"[0-9]{8}T[0-9]{6}Z-[0-9]+-[0-9a-f]+",'
+	printf '%s\n' "$1" | grep -Eq '^\{"v":1,"ts":"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z","id":"[^"]+",' &&
+		sh "$TRACE" id --check "$(printf '%s\n' "$1" | sed -n 's/^{"v":1,"ts":"[^"]*","id":"\([^"]*\)".*/\1/p')"
 }
 
 # new_trace <name> — a fresh trace directory and the policy file naming it.
