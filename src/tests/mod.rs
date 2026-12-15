@@ -346,3 +346,26 @@ fn a_download_over_its_cap_is_refused() {
     assert!(endless.len() <= 4097);
     assert!(!update::copy_capped(sh("printf abc; exit 22"), 10, &mut Vec::new()), "a failed writer is a failed download");
 }
+
+// gates/R1: a gate's policy variable is GATE_ and its name, upper-cased, `-` as `_`.
+#[test]
+fn a_gates_variable_is_its_name_upper_cased() {
+    assert_eq!(gate::variable("commit-stamp"), "GATE_COMMIT_STAMP");
+    assert_eq!(gate::variable("root-guard-open"), "GATE_ROOT_GUARD_OPEN");
+}
+
+// gates/R3, gates/R4: no line is off; the three words are themselves; any other word is refused.
+#[test]
+fn a_mode_word_is_one_of_three_and_no_line_is_off() {
+    assert_eq!(gate::mode_of(None), Ok(gate::Mode::Off));
+    assert_eq!(gate::mode_of(Some("observe")), Ok(gate::Mode::Observe));
+    assert_eq!(gate::mode_of(Some("enforce")), Ok(gate::Mode::Enforce));
+    assert!(gate::mode_of(Some("audit")).is_err());
+    assert!(gate::mode_of(Some("")).is_err());
+}
+
+// gates/R6: the closed causes are the trace's own gate.block shape row.
+#[test]
+fn the_causes_are_the_traces_six() {
+    assert_eq!(gate::causes(), ["missing", "unknown", "unbacked", "unparsed", "unresolved", "unloaded"]);
+}
