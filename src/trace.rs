@@ -624,13 +624,10 @@ impl Policy {
     /// paired factory id. Err carries the form the value should have taken.
     fn check_subject(&self, v: &str) -> Result<(), String> {
         let mut form = String::from("<type>:<reference>");
-        if v.is_empty() || v.contains([' ', '"', '\\']) {
+        if !subject_form(v) {
             return Err(form);
         }
         let Some((ty, rf)) = v.split_once(':') else { return Err(form) };
-        if rf.is_empty() || ty.is_empty() || !ty.bytes().all(|b| b.is_ascii_lowercase()) {
-            return Err(form);
-        }
         if !self.numbered.iter().any(|n| n == ty) {
             return Ok(());
         }
@@ -705,6 +702,19 @@ pub fn json_str(v: &str) -> Option<String> {
 fn unconfigured_note() {
     if env::var("TRACE_QUIET").as_deref() != Ok("1") {
         eprintln!("!  trace: unconfigured — set TRACE_DIR in scripts/trace.config.sh to record decisions; nothing was written.");
+    }
+}
+
+/// A subject's plain form, `<type>:<reference>`: a lowercase type, a colon,
+/// then a non-empty reference with no space, quote or backslash. What a
+/// numbered type adds is the policy's, checked by `Policy::check_subject`.
+pub(crate) fn subject_form(v: &str) -> bool {
+    if v.is_empty() || v.contains([' ', '"', '\\']) {
+        return false;
+    }
+    match v.split_once(':') {
+        Some((ty, rf)) => !rf.is_empty() && !ty.is_empty() && ty.bytes().all(|b| b.is_ascii_lowercase()),
+        None => false,
     }
 }
 

@@ -110,7 +110,7 @@ fn parse(args: &[String]) -> Result<Call, String> {
     if !shape_ok("gate", &gate) {
         return Err(format!("gate: the gate '{gate}' is not {}", shape("gate")));
     }
-    if !subject_ok(&subject) {
+    if !trace::subject_form(&subject) {
         return Err(format!("gate: the subject '{subject}' is not <type>:<reference>"));
     }
     if !shape_ok("branch", &branch) {
@@ -136,20 +136,6 @@ fn shape(key: &str) -> &'static str {
 fn shape_ok(key: &str, value: &str) -> bool {
     let ere = shape(key);
     !ere.is_empty() && ere::matches(value, ere)
-}
-
-/// `<type>:<reference>` as the trace writes it: a lowercase type, a
-/// non-empty reference with no space, quote or backslash.
-fn subject_ok(s: &str) -> bool {
-    match s.split_once(':') {
-        Some((t, r)) => {
-            !t.is_empty()
-                && t.bytes().all(|c| c.is_ascii_lowercase())
-                && !r.is_empty()
-                && !r.contains([' ', '"', '\\'])
-        }
-        None => false,
-    }
 }
 
 /// The closed causes: the trace's own `gate.block=cause:` shape row, as the
