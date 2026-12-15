@@ -23,6 +23,7 @@ mod nudge;
 mod sha256;
 mod trace;
 mod update;
+mod version;
 #[cfg(test)]
 mod tests;
 

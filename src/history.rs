@@ -55,24 +55,13 @@ impl History {
     }
 }
 
-/// `major.minor.patch`, digits only; a leading `v` is allowed.
-pub fn parse_version(text: &str) -> Option<Vec<u64>> {
-    let text = text.strip_prefix('v').unwrap_or(text);
-    let parts: Vec<u64> = text
-        .split('.')
-        .map(|p| (!p.is_empty() && p.len() <= 9 && p.bytes().all(|b| b.is_ascii_digit())).then(|| p.parse().ok()).flatten())
-        .collect::<Option<_>>()?;
-    (parts.len() == 3).then_some(parts)
-}
+pub use crate::version::{compare, parse_version, shared_layer, show};
 
-pub fn show(version: &[u64]) -> String {
-    version.iter().map(u64::to_string).collect::<Vec<_>>().join(".")
-}
-
-/// The `shared-layer:` version a VERSION text names.
-pub fn shared_layer(version_text: &str) -> Option<Vec<u64>> {
-    version_text.lines().find_map(|l| l.strip_prefix("shared-layer:")).and_then(|v| parse_version(v.trim()))
-}
+/// The first release that ships the program: the major release that forwards
+/// `trace.sh emit` to it (PRD-17, T-112). Its `UPDATING.md` recipe, which
+/// installs the program, is the last one a person applies by hand, and the
+/// carried history starts there.
+pub const FIRST_PROGRAM_RELEASE: [u64; 3] = [1, 0, 0];
 
 /// The paths a VERSION text's `files:` list names, in scripts/manifest.lib.sh's
 /// grammar: an indented line's first word; comments and blank lines skipped;
@@ -150,7 +139,7 @@ pub fn decode(bytes: &[u8]) -> Result<History, String> {
             return Err(format!("the carried history holds an unknown entry '{path}'"));
         }
     }
-    history.releases.sort_by(|a, b| a.version.cmp(&b.version));
+    history.releases.sort_by(|a, b| compare(&a.version, &b.version));
     for release in &history.releases {
         if let Some(f) = release.files.iter().find(|f| !history.blobs.contains_key(&f.key)) {
             return Err(format!("release {}'s {} has no bytes in the carried history", show(&release.version), f.path));

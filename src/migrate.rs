@@ -18,6 +18,7 @@
 //! is never touched, edited or not.
 
 use crate::history::{self, History, Release, Shipped};
+use std::cmp::Ordering;
 use std::fs;
 use std::io::Write;
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
@@ -45,11 +46,11 @@ fn migrate(mine: &str, carried: &[u8]) -> Result<ExitCode, String> {
     let version_text = fs::read_to_string(root.join(history::VERSION_FILE))
         .map_err(|_| "no project here — run update inside a project whose VERSION names its shared-layer version")?;
     let project = history::shared_layer(&version_text).ok_or("this project's VERSION names no shared-layer version")?;
-    if project == own {
+    if history::compare(&project, &own) == Ordering::Equal {
         println!("this project is at v{mine}, this program's release — no migration to run");
         return Ok(ExitCode::SUCCESS);
     }
-    if project > own {
+    if history::compare(&project, &own) == Ordering::Greater {
         return Err(format!("this project is at v{}, newer than this program's v{mine}", history::show(&project)));
     }
     let start = history.release(&project).ok_or_else(|| {
@@ -58,7 +59,7 @@ fn migrate(mine: &str, carried: &[u8]) -> Result<ExitCode, String> {
             history::show(&project)
         )
     })?;
-    let steps: Vec<&Release> = history.releases.iter().filter(|r| r.version > project && r.version <= own).collect();
+    let steps: Vec<&Release> = history.releases.iter().filter(|r| history::compare(&r.version, &project).is_gt() && history::compare(&r.version, &own).is_le()).collect();
     if !git(&root, &["status", "--porcelain", "--untracked-files=no"])?.trim().is_empty() {
         return Err("this project has uncommitted changes — commit or stash them, then run update again. Nothing changed".into());
     }

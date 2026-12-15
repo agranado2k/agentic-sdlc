@@ -17,6 +17,9 @@
 #[path = "src/archive.rs"]
 #[allow(dead_code)]
 mod archive;
+#[path = "src/version.rs"]
+#[allow(dead_code)]
+mod version;
 #[path = "src/history.rs"]
 #[allow(dead_code)]
 mod history;
@@ -84,9 +87,7 @@ fn main() {
         .expect("build.rs: cannot write the shared-layer history");
 }
 
-/// The first release that ships the program; src/update.rs's
-/// FIRST_PROGRAM_RELEASE names the same one.
-const FIRST_PROGRAM_RELEASE: [u64; 3] = [1, 0, 0];
+use history::FIRST_PROGRAM_RELEASE;
 
 /// Every tagged release from FIRST_PROGRAM_RELEASE up to, not including, this
 /// tree's own, then this tree's own release.
@@ -96,9 +97,9 @@ fn shared_layer_history(root: &Path, version_file: &str) -> History {
     let mut tags: Vec<(Vec<u64>, String)> = git(root, &["tag", "--list", "v*"])
         .lines()
         .filter_map(|t| history::parse_version(t).map(|v| (v, t.to_string())))
-        .filter(|(v, _)| v.as_slice() >= FIRST_PROGRAM_RELEASE.as_slice() && *v < own)
+        .filter(|(v, _)| history::compare(v, &FIRST_PROGRAM_RELEASE).is_ge() && history::compare(v, &own).is_lt())
         .collect();
-    tags.sort();
+    tags.sort_by(|a, b| history::compare(&a.0, &b.0));
     for (version, tag) in tags {
         let text = git(root, &["show", &format!("{tag}:VERSION")]);
         if history::shared_layer(&text).as_ref() != Some(&version) {
@@ -125,8 +126,8 @@ fn shared_layer_history(root: &Path, version_file: &str) -> History {
         history.releases.push(Release { version, files });
     }
     if env::var("AGENTIC_SDLC_HISTORY").as_deref() == Ok("required")
-        && own.as_slice() > FIRST_PROGRAM_RELEASE.as_slice()
-        && history.releases.first().map(|r| r.version.as_slice()) != Some(FIRST_PROGRAM_RELEASE.as_slice())
+        && history::compare(&own, &FIRST_PROGRAM_RELEASE).is_gt()
+        && !history.releases.first().is_some_and(|r| history::compare(&r.version, &FIRST_PROGRAM_RELEASE).is_eq())
     {
         panic!(
             "build.rs: AGENTIC_SDLC_HISTORY=required, but this checkout holds no tag v{} — fetch the tags \

@@ -32,10 +32,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 pub const DEFAULT_RELEASES: &str = "https://api.github.com/repos/agranado2k/agentic-sdlc/releases?per_page=20";
 /// Every download `update` makes is under this prefix, byte for byte.
 pub const FORGE_DOWNLOADS: &str = "https://github.com/agranado2k/agentic-sdlc/releases/download/";
-/// The first release that ships the program: the major release that forwards
-/// `trace.sh emit` to it (PRD-17, T-112). Its `UPDATING.md` recipe, which
-/// installs the program, is the last one a person applies by hand.
-pub const FIRST_PROGRAM_RELEASE: [u64; 3] = [1, 0, 0];
+pub use crate::history::FIRST_PROGRAM_RELEASE;
 const SUMS: &str = "SHA256SUMS";
 const SUMS_CAP: u64 = 64 << 10;
 const PROGRAM_CAP: u64 = 256 << 20;

@@ -390,14 +390,15 @@ fn a_history_missing_a_blob_is_refused() {
     assert!(history::decode(&history::encode(&h)).is_err());
 }
 
-// distribution/R18: versions are three groups of digits, a leading v allowed.
+// distribution/R18: the history reads a version as the nudge does — one
+// grammar, so a VERSION the newer-project warning reads is one migrate reads.
 #[test]
-fn a_history_version_is_three_groups_of_digits() {
-    assert_eq!(history::parse_version("v1.2.3"), Some(vec![1, 2, 3]));
-    assert_eq!(history::parse_version("1.2.3"), Some(vec![1, 2, 3]));
-    for bad in ["1.2", "1.2.3.4", "v1..3", "1.2.x", "", "1.2.-3"] {
-        assert_eq!(history::parse_version(bad), None, "{bad}");
+fn the_history_reads_versions_as_the_nudge_does() {
+    for text in ["v1.2.3", "1.2.3", "1.2", "1", "1.2.3.4", "v1..3", "1.2.x", "", "1.2.-3", "999999999999999999.0.0"] {
+        assert_eq!(history::parse_version(text), nudge::parse_version(text), "{text}");
     }
+    assert_eq!(history::shared_layer("x\nshared-layer: 1.2\n"), Some(vec![1, 2]));
+    assert_eq!(history::FIRST_PROGRAM_RELEASE, update::FIRST_PROGRAM_RELEASE);
 }
 
 // distribution/R18: the program carries its own release's shared layer, VERSION among it.
