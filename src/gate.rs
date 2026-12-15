@@ -20,7 +20,7 @@ use std::env;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use crate::trace;
+use crate::{ere, trace};
 
 const USAGE: &str =
     "usage: agentic-sdlc gate check <gate> --subject <type:ref> --branch <name> --reason <cause> [--base <ref>]";
@@ -59,34 +59,27 @@ pub fn check(args: &[String]) -> u8 {
             Mode::Enforce
         }
     };
+    let record = |kind: &str, outcome: &str| {
+        emit(
+            top.as_deref(),
+            &[
+                format!("kind={kind}"),
+                format!("subject={}", call.subject),
+                format!("outcome={outcome}"),
+                format!("data.gate={}", call.gate),
+                format!("data.branch={}", call.branch),
+                format!("data.cause={}", call.cause),
+            ],
+        )
+    };
     match mode {
         Mode::Off => 0,
         Mode::Observe => {
-            emit(
-                top.as_deref(),
-                &[
-                    "kind=gate.observe".into(),
-                    format!("subject={}", call.subject),
-                    "outcome=observed".into(),
-                    format!("data.gate={}", call.gate),
-                    format!("data.branch={}", call.branch),
-                    format!("data.cause={}", call.cause),
-                ],
-            );
+            record("gate.observe", "observed");
             0
         }
         Mode::Enforce => {
-            emit(
-                top.as_deref(),
-                &[
-                    "kind=gate.block".into(),
-                    format!("subject={}", call.subject),
-                    "outcome=blocked".into(),
-                    format!("data.gate={}", call.gate),
-                    format!("data.branch={}", call.branch),
-                    format!("data.cause={}", call.cause),
-                ],
-            );
+            record("gate.block", "blocked");
             eprintln!("gate: {} blocked {} on {}", call.gate, call.cause, call.branch);
             1
         }
@@ -114,14 +107,14 @@ fn parse(args: &[String]) -> Result<Call, String> {
         (Some(s), Some(b), Some(c)) => (s, b, c),
         _ => return Err(USAGE.into()),
     };
-    if !gate_name_ok(&gate) {
-        return Err(format!("gate: the gate '{gate}' is not a lowercase word ([a-z][a-z0-9-]*)"));
+    if !shape_ok("gate", &gate) {
+        return Err(format!("gate: the gate '{gate}' is not {}", shape("gate")));
     }
     if !subject_ok(&subject) {
         return Err(format!("gate: the subject '{subject}' is not <type>:<reference>"));
     }
-    if branch.is_empty() || branch.bytes().any(|b| !(b'!'..=b'~').contains(&b)) {
-        return Err(format!("gate: the branch '{branch}' is empty or holds a space or a non-ASCII byte"));
+    if !shape_ok("branch", &branch) {
+        return Err(format!("gate: the branch '{branch}' is not {}", shape("branch")));
     }
     let causes = causes();
     if !causes.iter().any(|c| *c == cause) {
@@ -133,9 +126,16 @@ fn parse(args: &[String]) -> Result<Call, String> {
     Ok(Call { gate, subject, branch, cause, base })
 }
 
-fn gate_name_ok(g: &str) -> bool {
-    let mut b = g.bytes();
-    matches!(b.next(), Some(b'a'..=b'z')) && b.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
+/// The ERE the trace's `gate.block=<key>:` shape row holds a data key to, as
+/// the program was built — one table, never a copy.
+fn shape(key: &str) -> &'static str {
+    let prefix = format!("gate.block={key}:");
+    trace::table("TRACE_SHAPES").split(' ').find_map(|row| row.strip_prefix(prefix.as_str())).unwrap_or("")
+}
+
+fn shape_ok(key: &str, value: &str) -> bool {
+    let ere = shape(key);
+    !ere.is_empty() && ere::matches(value, ere)
 }
 
 /// `<type>:<reference>` as the trace writes it: a lowercase type, a
@@ -155,11 +155,7 @@ fn subject_ok(s: &str) -> bool {
 /// The closed causes: the trace's own `gate.block=cause:` shape row, as the
 /// program was built — one list, never a copy.
 pub fn causes() -> Vec<&'static str> {
-    trace::table("TRACE_SHAPES")
-        .split(' ')
-        .find_map(|row| row.strip_prefix("gate.block=cause:"))
-        .map(|alt| alt.split('|').collect())
-        .unwrap_or_default()
+    shape("cause").split('|').filter(|c| !c.is_empty()).collect()
 }
 
 /// The gate's policy variable: `GATE_` and its name upper-cased, `-` as `_`.
@@ -170,8 +166,7 @@ pub fn variable(gate: &str) -> String {
 /// A mode word, or why it is none.
 pub fn mode_of(word: Option<&str>) -> Result<Mode, String> {
     match word {
-        None => Ok(Mode::Off),
-        Some("off") => Ok(Mode::Off),
+        None | Some("off") => Ok(Mode::Off),
         Some("observe") => Ok(Mode::Observe),
         Some("enforce") => Ok(Mode::Enforce),
         Some(w) => Err(format!("the gates policy names the mode '{w}', not off, observe or enforce")),
