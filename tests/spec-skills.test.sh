@@ -1202,33 +1202,41 @@ for k in data.risk_proposed data.risk_confidence '`data.risk` as published'; do
 done
 
 # ---------------------------------------------------------------------------
-banner "The release frontier: one shared-layer ticket per frontier (#833)"
+banner "The release frontier: one release ticket per wave (#833, T-185)"
 # ---------------------------------------------------------------------------
 # Retro 20261022T135553Z: parallel PRs that each moved the shared layer
-# collided on VERSION and were re-cut one after another — eight conflict
-# iterations on seven PRs. The rule picks one of the ticket's two forms — at
-# most one such ticket per frontier, the rest chained — and names the other
-# as rejected, with the reason; the hand-off holds a started one back while
-# another release is open. The record behind it is the kit's ADR-0033.
-rel=$(printf '%s\n' "$rules" | grep '^[0-9]*\. \*\*One shared-layer ticket per frontier' | head -n 1)
-[ -n "$rel" ] && pass "/to-tickets carries the rule 'One shared-layer ticket per frontier'" ||
-	fail "/to-tickets has no 'One shared-layer ticket per frontier' rule — parallel release tickets collide on VERSION"
-t_text_has "$rel" "at most one ticket that moves the shared layer" "the chosen form: at most one per frontier" "the release-frontier rule"
+# collided on VERSION and were re-cut one after another, so ADR-0033 chained
+# every shared-layer ticket. The operator batched releases per wave instead
+# (the kit's ADR-0053): wave tickets share the frontier and land with a
+# fragment, one release ticket per wave bumps, and the hand-off still holds a
+# release ticket back while another release is open (ADR-0033 clause 3, kept
+# for release tickets only). The old rule's wording fails here.
+rel=$(printf '%s\n' "$rules" | grep '^[0-9]*\. \*\*One release ticket per wave' | head -n 1)
+[ -n "$rel" ] && pass "/to-tickets carries the rule 'One release ticket per wave'" ||
+	fail "/to-tickets has no 'One release ticket per wave' rule — the wave's releases are not batched"
+t_text_has "$rel" "Shared-layer tickets of one wave share the frontier" "wave tickets share the frontier" "the release-frontier rule"
+t_text_has "$rel" "none carries a \`Blocked by:\` edge only because both move the shared layer" "no edge for moving the shared layer alone" "the release-frontier rule"
 t_text_has "$rel" "file \`VERSION\` lists, or \`VERSION\` itself" "what counts as moving the shared layer" "the release-frontier rule"
-t_text_has "$rel" "\`Blocked by:\` edge" "two that would share a frontier are chained, not raced" "the release-frontier rule"
-t_text_has "$rel" "feedback-first" "the chain's order is the feedback-first rule's" "the release-frontier rule"
-t_text_has "$rel" "Deferring the bumps to one release ticket" "the rejected form is named" "the release-frontier rule"
-t_text_has "$rel" "with no bump" "…with the reason it is rejected: a move with no bump" "the release-frontier rule"
-t_text_has "$rel" "the kit's ADR-0033" "the rule cites its record as the kit's (ADR-0017)" "the release-frontier rule"
-t_text_has "$rel" "A ticket that moves no listed file is untouched by this rule" "the rule's scope: a ticket moving no listed file is untouched" "the release-frontier rule"
-[ -f "$ROOT/docs/adr/0033-a-frontier-holds-one-shared-layer-ticket.md" ] &&
-	grep -qF '0033-a-frontier-holds-one-shared-layer-ticket.md' "$ROOT/docs/adr/INDEX.md" &&
-	pass "ADR-0033 exists and the index lists it" ||
-	fail "docs/adr/0033-a-frontier-holds-one-shared-layer-ticket.md is missing or unindexed"
+t_text_has "$rel" "a fragment under \`.unreleased/\`" "a wave ticket lands with a fragment" "the release-frontier rule"
+t_text_has "$rel" "\`Covers: none (release)\`" "the release ticket's stamp" "the release-frontier rule"
+t_text_has "$rel" "blocked on the wave's shared-layer tickets and on the previous wave's release ticket" "the release ticket's edges" "the release-frontier rule"
+t_text_has "$rel" "A ticket's edges name only the tickets whose code it calls, sources or builds on" "edges are code dependencies" "the release-frontier rule"
+t_text_has "$rel" "the kit's ADR-0053" "the rule cites its record as the kit's (ADR-0017)" "the release-frontier rule"
+printf '%s\n' "$rules" | grep -q 'One shared-layer ticket per frontier' &&
+	fail "/to-tickets still carries the superseded rule 'One shared-layer ticket per frontier'" ||
+	pass "the superseded rule 'One shared-layer ticket per frontier' is gone"
+t_text_lacks_rel() { printf '%s\n' "$1" | grep -qF -- "$2" && fail "$3" || pass "$4"; }
+t_text_lacks_rel "$rel" "at most one ticket that moves the shared layer" \
+	"the release-frontier rule still holds a frontier to one shared-layer ticket" "the old one-per-frontier wording is gone"
+[ -f "$ROOT/docs/adr/0053-shared-layer-tickets-land-unreleased-and-one-release-ticket-per-wave-bumps.md" ] &&
+	grep -qF '0053-shared-layer-tickets-land-unreleased-and-one-release-ticket-per-wave-bumps.md' "$ROOT/docs/adr/INDEX.md" &&
+	pass "ADR-0053 exists and the index lists it" ||
+	fail "ADR-0053 is missing or unindexed"
 handoff=$(awk '/^## Procedure/ { on = 1; next } on && /^5\. / { print; exit }' "$TIX_ABS")
-t_text_has "$handoff" "One shared-layer ticket per frontier" "the hand-off names the rule its sequencing honours" "step 5"
-t_text_has "$handoff" "while another release's pull request is open" "a shared-layer ticket waits on another wave's open release too" "step 5"
-t_text_has "$handoff" "A held shared-layer ticket occupies no session" "a held release ticket takes no slot of the cap" "step 5"
+t_text_has "$handoff" "One release ticket per wave" "the hand-off names the rule its sequencing honours" "step 5"
+t_text_has "$handoff" "a release ticket on it is not named to start while another release's pull request is open" "a release ticket waits on another open release" "step 5"
+t_text_has "$handoff" "another wave's included" "…another wave's included (ADR-0033 clause 3)" "step 5"
+t_text_has "$handoff" "A held release ticket occupies no session" "a held release ticket takes no slot of the cap" "step 5"
 t_text_has "$handoff" "its slot goes to the next unblocked ticket" "…the slot passes to the next unblocked ticket" "step 5"
 
 # ---------------------------------------------------------------------------
