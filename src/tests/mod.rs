@@ -369,3 +369,27 @@ fn a_mode_word_is_one_of_three_and_no_line_is_off() {
 fn the_causes_are_the_traces_six() {
     assert_eq!(gate::causes(), ["missing", "unknown", "unbacked", "unparsed", "unresolved", "unloaded"]);
 }
+
+// gates/R6: a caller error is refused before any mode is read — exit 2's cases.
+#[test]
+fn gate_check_refuses_each_malformed_argument() {
+    let call = |a: &[&str]| gate::parse(&a.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+    let good = ["g", "--subject", "tree:abc", "--branch", "feat/x", "--reason", "missing"];
+    assert!(call(&good).is_ok());
+    assert!(call(&[]).is_err(), "no gate");
+    assert!(call(&["g", "--subject", "tree:abc", "--branch", "feat/x"]).is_err(), "no reason");
+    assert!(call(&["g", "--subject", "tree:abc", "--branch", "feat/x", "--reason"]).is_err(), "dangling flag");
+    assert!(call(&["g", "--colour", "x", "--subject", "tree:abc", "--branch", "b", "--reason", "missing"]).is_err(), "unknown flag");
+    let twice = call(&["g", "--subject", "tree:a", "--subject", "tree:b", "--branch", "b", "--reason", "missing"]);
+    assert!(twice.err().is_some_and(|e| e.contains("given twice")));
+    for (i, bad) in [(0, "Bad_Gate"), (2, "tree"), (2, "Tree:abc"), (4, "feat x"), (6, "bogus")] {
+        let mut a = good;
+        a[i] = bad;
+        let why = call(&a).err().unwrap_or_default();
+        assert!(why.contains(bad), "{bad}: {why}");
+        assert!(!why.contains("usage:"), "{bad}: the refusal is the value's, not the usage");
+    }
+    let mut empty_base = good.to_vec();
+    empty_base.extend(["--base", ""]);
+    assert!(call(&empty_base).is_err(), "empty --base");
+}

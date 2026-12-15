@@ -10,6 +10,10 @@
 # repository an inherited GIT_DIR points at. This holds gates/R2 (the mode is
 # read at the base, through the policy reader) under a hook's environment.
 #
+# It also holds two checkout gaps a consumer can hit: no policy reader runs the
+# gate as enforce (gates/R3), and no trace writer leaves the verdict's exit
+# status alone (gates/R5).
+#
 # THE SEAM: the BUILT program in a fixture repository A whose base says
 # `observe`, run with GIT_DIR (and GIT_WORK_TREE) naming a second fixture
 # repository B whose base says `enforce`. Exit status and trace events only.
@@ -77,5 +81,19 @@ in_a GIT_DIR="$B/.git" GIT_WORK_TREE="$B"
 expect_status 0 "gates/R2: GIT_DIR and GIT_WORK_TREE naming B still read A's base"
 in_a GIT_DIR=.git
 expect_status 0 "gates/R2: a hook's own relative GIT_DIR=.git reads A's base"
+
+banner "gates/R3 a checkout with no policy reader runs the gate as enforce and says so"
+rm "$A/scripts/policy.sh"
+in_a
+expect_status 1 "gates/R3: no scripts/policy.sh — the gate runs as enforce"
+expect_err_has "runs enforce" "gates/R3: and one stderr line says so"
+case $(events) in *'"kind":"gate.block"'*) pass "gates/R3: and the block is recorded" ;; *) fail "gates/R3: no gate.block: $(events)" ;; esac
+cp "$ROOT/scripts/policy.sh" "$A/scripts/policy.sh"
+
+banner "gates/R5 a checkout with no trace writer still lets an observed change through"
+rm "$A/scripts/trace.sh"
+in_a
+expect_status 0 "gates/R5: no scripts/trace.sh — observe still exits 0 (an emit is never load-bearing)"
+[ -z "$(events)" ] && pass "gates/R5: and nothing is written" || fail "gates/R5: an event was written with no writer: $(events)"
 
 t_done "gate-env"

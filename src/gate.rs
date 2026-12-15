@@ -33,7 +33,7 @@ pub enum Mode {
     Enforce,
 }
 
-struct Call {
+pub(crate) struct Call {
     gate: String,
     subject: String,
     branch: String,
@@ -86,7 +86,7 @@ pub fn check(args: &[String]) -> u8 {
     }
 }
 
-fn parse(args: &[String]) -> Result<Call, String> {
+pub(crate) fn parse(args: &[String]) -> Result<Call, String> {
     let mut it = args.iter();
     let gate = it.next().ok_or(USAGE)?.clone();
     let (mut subject, mut branch, mut cause, mut base) = (None, None, None, None);
