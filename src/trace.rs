@@ -624,13 +624,10 @@ impl Policy {
     /// paired factory id. Err carries the form the value should have taken.
     fn check_subject(&self, v: &str) -> Result<(), String> {
         let mut form = String::from("<type>:<reference>");
-        if v.is_empty() || v.contains([' ', '"', '\\']) {
+        if !subject_form(v) {
             return Err(form);
         }
         let Some((ty, rf)) = v.split_once(':') else { return Err(form) };
-        if rf.is_empty() || ty.is_empty() || !ty.bytes().all(|b| b.is_ascii_lowercase()) {
-            return Err(form);
-        }
         if !self.numbered.iter().any(|n| n == ty) {
             return Ok(());
         }
@@ -708,15 +705,28 @@ fn unconfigured_note() {
     }
 }
 
+/// A subject's plain form, `<type>:<reference>`: a lowercase type, a colon,
+/// then a non-empty reference with no space, quote or backslash. What a
+/// numbered type adds is the policy's, checked by `Policy::check_subject`.
+pub(crate) fn subject_form(v: &str) -> bool {
+    if v.is_empty() || v.contains([' ', '"', '\\']) {
+        return false;
+    }
+    match v.split_once(':') {
+        Some((ty, rf)) => !rf.is_empty() && !ty.is_empty() && ty.bytes().all(|b| b.is_ascii_lowercase()),
+        None => false,
+    }
+}
+
 /// git asked from where the caller stands, with the repository-selection
 /// variables a hook inherits scrubbed.
-fn git(args: &[&str]) -> Option<String> {
+pub(crate) fn git(args: &[&str]) -> Option<String> {
     let out = Command::new("git").args(args).env_remove("GIT_DIR").env_remove("GIT_WORK_TREE").stderr(Stdio::null()).output().ok()?;
     let s = String::from_utf8(out.stdout).ok()?.trim_end_matches('\n').to_string();
     (out.status.success() && !s.is_empty()).then_some(s)
 }
 
-fn toplevel() -> Option<PathBuf> {
+pub(crate) fn toplevel() -> Option<PathBuf> {
     git(&["rev-parse", "--show-toplevel"]).map(PathBuf::from)
 }
 

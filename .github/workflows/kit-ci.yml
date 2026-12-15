@@ -960,6 +960,19 @@ jobs:
       - name: Trace program suite
         run: sh tests/trace-program.test.sh
 
+  gate-mode:
+    name: A gate reads its mode from the gates policy at the base and records its verdict by mode
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      # cargo is on the runner. The suite builds the program from this tree and
+      # FAILS, never skips, when it cannot; the release feed is off.
+      - name: Gate mode suite
+        run: sh tests/gate-mode.test.sh
+      - name: Gate environment suite
+        run: sh tests/gate-env.test.sh
+
   port-inventory:
     name: The port inventory lists every shipped sh tool, and its checker names what drifts
     runs-on: ubuntu-latest
