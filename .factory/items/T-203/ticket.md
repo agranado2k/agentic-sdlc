@@ -4,13 +4,16 @@ type: ticket
 title: One parser for the trace's --blob argument
 parent: agentic-sdlc
 class: toil
-stage: proposed
+stage: ready
 created: 2026-12-15
 updated: 2026-12-15
 deps: []
 priority: 3
 stages:
   - {stage: proposed, at: 2026-12-15T13:43Z}
+  - {stage: ready, at: 2026-12-15T19:45Z}
+approved_by: "agranado"
+approved_at: 2026-12-15T19:45Z
 ---
 
 # T-203 · One parser for the trace's --blob argument
