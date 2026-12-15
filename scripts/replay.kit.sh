@@ -875,22 +875,36 @@ cmd_judge_label() {
 	echo "judge: $(grep -c . "$labels") pair(s) labelled in $labels"
 }
 
-cmd_judge_check() {
-	out=$(replay_dir)
-	labels="$out/judge/labels"
-	[ -s "$labels" ] || die "judge: no labels in $labels — run 'sh scripts/replay.kit.sh judge --label' first"
+# judge_setup <command> — the judge as the kit's tier policy maps it now:
+# $now, $value (`<harness>:<model>`), $hash (its question's) and $policy,
+# refusing a policy that maps no model and an agent harness with no confined
+# template. <command> names the caller in a refusal.
+judge_setup() {
 	now=$(judge_now)
-	[ -n "$now" ] || die "judge: the kit's tier policy names no model for 'mechanical judge'"
+	[ -n "$now" ] || die "$1: the kit's tier policy names no model for 'mechanical judge'"
 	value=${now% *} hash=${now#* }
 	policy="$KIT/$(cd "$KIT" && sh scripts/agents.kit.sh --policy)"
 	confined judge "${value%%:*}"
-	tmp=$(mktemp -d "${TMPDIR:-/tmp}/replay-judge.XXXXXX") || die "judge: no scratch directory"
+}
+
+# judge_scratch <command> — the scratch directory $tmp, removed on every way
+# out, its empty no-forge directory, and the spawn streak reset.
+judge_scratch() {
+	tmp=$(mktemp -d "${TMPDIR:-/tmp}/replay-$1.XXXXXX") || die "$1: no scratch directory"
 	trap 'rm -rf "$tmp"' EXIT
 	trap 'exit 130' INT
 	trap 'exit 143' TERM
 	mkdir -p "$tmp/no-forge"
-	judge_pairs "$out" >"$tmp/pairs"
 	last_sig='' streak=0 stop_file=''
+}
+
+cmd_judge_check() {
+	out=$(replay_dir)
+	labels="$out/judge/labels"
+	[ -s "$labels" ] || die "judge: no labels in $labels — run 'sh scripts/replay.kit.sh judge --label' first"
+	judge_setup judge
+	judge_scratch judge
+	judge_pairs "$out" >"$tmp/pairs"
 	agreed=0 labelled=0 n=0
 	tab=$(printf '\t')
 	: >"$tmp/answers"
@@ -942,13 +956,17 @@ judge_status() {
 
 # --- report (T-104) ----------------------------------------------------------
 
-# ratio <num> <den> — <num>/<den> with at most two decimals and no trailing
-# zero, then the counts: `0.6 3/5`; `- 0/0` with nothing to count.
+# FMT2 — the awk function every ratio is written with: at most two decimals
+# and no trailing zero, `0.6`, `0.25`, `0`.
+FMT2='function fmt2(x,   r) { r = sprintf("%.2f", x); sub(/0+$/, "", r); sub(/\.$/, "", r); return r }'
+
+# ratio <num> <den> — <num>/<den> as fmt2 writes it, then the counts:
+# `0.6 3/5`; `- 0/0` with nothing to count.
 ratio() {
-	awk -v a="$1" -v b="$2" 'BEGIN {
+	awk -v a="$1" -v b="$2" "$FMT2"'
+	BEGIN {
 		if (b + 0 == 0) { print "- 0/0"; exit }
-		r = sprintf("%.2f", a / b); sub(/0+$/, "", r); sub(/\.$/, "", r)
-		print r " " a "/" b
+		print fmt2(a / b) " " a "/" b
 	}'
 }
 
@@ -1009,18 +1027,9 @@ cmd_report() {
 	prs=$(sed -n 's/^cases: //p' "$run/run")
 	status=$(judge_status)
 	echo "run: $(basename "$run"), $trials trial(s) per case"
-	if [ "$status" = valid ]; then
-		now=$(judge_now)
-		value=${now% *}
-		policy="$KIT/$(cd "$KIT" && sh scripts/agents.kit.sh --policy)"
-		confined judge "${value%%:*}"
-	fi
-	tmp=$(mktemp -d "${TMPDIR:-/tmp}/replay-report.XXXXXX") || die "report: no scratch directory"
-	trap 'rm -rf "$tmp"' EXIT
-	trap 'exit 130' INT
-	trap 'exit 143' TERM
-	mkdir -p "$tmp/no-forge"
-	last_sig='' streak=0 stop_file='' asked=0
+	[ "$status" = valid ] && judge_setup report
+	judge_scratch report
+	asked=0
 	raw=0 confirmed=0 withv=0 dtrials=0 alarms=0 ctrials=0
 	: >"$tmp/hits"
 	for pr in $prs; do
@@ -1070,13 +1079,12 @@ cmd_report() {
 		echo "recall-with-verifier: $(ratio "$withv" "$dtrials")"
 		k=1
 		while [ "$k" -le "$trials" ]; do
-			awk -v k="$k" -v n="$trials" '
+			awk -v k="$k" -v n="$trials" "$FMT2"'
 				function choose(a, b,   r, i) { if (b > a) return 0; r = 1; for (i = 1; i <= b; i++) r = r * (a - b + i) / i; return r }
 				{ s += choose($1, k) / choose(n, k); m++ }
 				END {
 					if (!m) { print "pass^" k ": - 0 case(s)"; exit }
-					r = sprintf("%.2f", s / m); sub(/0+$/, "", r); sub(/\.$/, "", r)
-					print "pass^" k ": " r " " m " case(s)"
+					print "pass^" k ": " fmt2(s / m) " " m " case(s)"
 				}' "$tmp/hits"
 			k=$((k + 1))
 		done
