@@ -5,11 +5,15 @@ title: The port inventory lists every sh tool the kit ships, its wave and its st
 parent: PRD-18
 stage: ready
 created: 2026-12-05
-updated: 2026-12-11
+updated: 2026-12-15
 deps: [T-112]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+tests:
+  commit: "d078b5e05bdce31dc3cc6d4e216217f4c300c0fc"
+  by: "agranado"
+  at: 2026-12-15T19:45Z
 ---
 
 # T-113 · The port inventory lists every sh tool the kit ships, its wave and its state

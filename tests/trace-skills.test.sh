@@ -801,8 +801,11 @@ out=$(rb_iter named)
 	pass "a check's name, and the word without the marker, set nothing aside" ||
 	fail "the classifier set aside a red by its name or by the bare word: $out"
 
-# The kit's own release-bound reds say so in their output.
-grep -E 'fail "[^"]*'"$RB_MARK" tests/self-host.test.sh | grep -qF 'drifted past the tag' &&
+# The kit's own release-bound reds say so in their output. Self-host F3
+# prints its drift line, marker first, from f3_drift (the kit's ADR-0053),
+# and fails on each line that carries the marker.
+grep -qE "printf '$RB_MARK %s" tests/self-host.test.sh && grep -qF 'drifted past the tag with no bump' tests/self-host.test.sh &&
+	grep -qE "^[[:space:]]*$RB_MARK\\*\) fail " tests/self-host.test.sh &&
 	pass "self-host F3's drift red carries the marker" ||
 	fail "self-host F3's drift red does not print the release-bound marker — the kit's own release red is unmarked"
 grep -E 'fail "[^"]*'"$RB_MARK" tests/docs-demo.sh | grep -qF 'STALE' &&
