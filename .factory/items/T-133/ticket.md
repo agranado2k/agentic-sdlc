@@ -40,6 +40,16 @@ Test-tier: R3 suite
 Test-tier: R4 suite
 Test-tier: R5 suite
 Test-tier: R6 suite
+Accept-test: R1 tests/gate-mode.test.sh::R1 the-shipped-gates-policy-is-a-judging-file-whose-every-gate-line-names-one-of-the-three-modes
+Accept-test: R2 tests/gate-mode.test.sh::R2 the-mode-is-read-at-the-base-and-a-policy-changed-only-on-the-branch-does-not-change-it
+Accept-test: R2 tests/gate-mode.test.sh::R2 with-no-base-named-the-mode-is-read-at-POLICY_BASE-then-origin-HEAD-then-main-then-master
+Accept-test: R3 tests/gate-mode.test.sh::R3 a-policy-missing-unreadable-or-naming-a-bad-mode-runs-the-gate-as-enforce-and-says-so-on-stderr
+Accept-test: R4 tests/gate-mode.test.sh::R4 off-lets-the-change-through-and-records-nothing
+Accept-test: R4 tests/gate-mode.test.sh::R4 a-readable-policy-with-no-line-for-the-gate-runs-it-off
+Accept-test: R5 tests/gate-mode.test.sh::R5 observe-lets-the-change-through-and-records-one-gate-observe-naming-the-gate-the-subject-and-the-cause
+Accept-test: R5 tests/gate-mode.test.sh::R5 the-trace-accepts-each-new-kind-with-its-declared-outcomes-and-refuses-another-outcome
+Accept-test: R6 tests/gate-mode.test.sh::R6 enforce-refuses-the-change-and-records-one-gate-block-naming-the-gate-the-branch-and-the-cause
+Accept-test: R6 tests/gate-mode.test.sh::R6 a-cause-outside-the-closed-list-is-refused-exit-2-and-nothing-is-written
 Tier: planner
 Confidence: medium
 Label: none
