@@ -5,11 +5,15 @@ title: The replay reports recall at three stages, pass^k and false alarms
 parent: PRD-16
 stage: ready
 created: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-15
 deps: [T-103]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-04T21:38Z}
+tests:
+  commit: "87e1512fbcd42c79391f120b03f92f29519bd8d8"
+  by: "agranado"
+  at: 2026-12-15T19:45Z
 ---
 
 # T-104 · The replay reports recall at three stages, pass^k and false alarms
@@ -30,6 +34,12 @@ Covers: R18, R19, R20
 Test-tier: R18 suite
 Test-tier: R19 suite
 Test-tier: R20 suite
+Accept-test: R18 tests/replay-report.test.sh::replay/R18: with an unchecked or invalid judge, report prints judge: unchecked or judge: invalid and no recall
+Accept-test: R18 tests/replay-report.test.sh::replay/R18: report prints recall on the test set at three stages: raw, confirmed, and with the verifier's own findings
+Accept-test: R18 tests/replay-report.test.sh::replay/R18: a verifier dispute lowers the confirmed recall and leaves the raw recall
+Accept-test: R18 tests/replay-report.test.sh::replay/R18: a finding of the verifier's own raises the recall with the verifier's findings alone
+Accept-test: R19 tests/replay-report.test.sh::replay/R19: report prints pass^k for each k from 1 to the trials run
+Accept-test: R20 tests/replay-report.test.sh::replay/R20: report prints the share of control trials raising a CRITICAL or HIGH finding as the false-alarm rate
 Tier: implementer
 Confidence: high
 Label: ready-for-agent
