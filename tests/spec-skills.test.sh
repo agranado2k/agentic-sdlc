@@ -1222,12 +1222,16 @@ t_text_has "$rel" "\`Covers: none (release)\`" "the release ticket's stamp" "the
 t_text_has "$rel" "blocked on the wave's shared-layer tickets and on the previous wave's release ticket" "the release ticket's edges" "the release-frontier rule"
 t_text_has "$rel" "A ticket's edges name only the tickets whose code it calls, sources or builds on" "edges are code dependencies" "the release-frontier rule"
 t_text_has "$rel" "the kit's ADR-0053" "the rule cites its record as the kit's (ADR-0017)" "the release-frontier rule"
-printf '%s\n' "$rules" | grep -q 'One shared-layer ticket per frontier' &&
-	fail "/to-tickets still carries the superseded rule 'One shared-layer ticket per frontier'" ||
+if printf '%s\n' "$rules" | grep -q 'One shared-layer ticket per frontier'; then
+	fail "/to-tickets still carries the superseded rule 'One shared-layer ticket per frontier'"
+else
 	pass "the superseded rule 'One shared-layer ticket per frontier' is gone"
-t_text_lacks_rel() { printf '%s\n' "$1" | grep -qF -- "$2" && fail "$3" || pass "$4"; }
-t_text_lacks_rel "$rel" "at most one ticket that moves the shared layer" \
-	"the release-frontier rule still holds a frontier to one shared-layer ticket" "the old one-per-frontier wording is gone"
+fi
+if printf '%s\n' "$rel" | grep -qF -- "at most one ticket that moves the shared layer"; then
+	fail "the release-frontier rule still holds a frontier to one shared-layer ticket"
+else
+	pass "the old one-per-frontier wording is gone"
+fi
 [ -f "$ROOT/docs/adr/0053-shared-layer-tickets-land-unreleased-and-one-release-ticket-per-wave-bumps.md" ] &&
 	grep -qF '0053-shared-layer-tickets-land-unreleased-and-one-release-ticket-per-wave-bumps.md' "$ROOT/docs/adr/INDEX.md" &&
 	pass "ADR-0053 exists and the index lists it" ||

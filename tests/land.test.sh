@@ -1729,8 +1729,11 @@ grep -qF 'ARGV: git show 1234567890123456789012345678901234567890:.unreleased/T-
 land STUB_PR_FILES='scripts/shared.sh UPDATING.md .unreleased/T-2.md' STUB_HEAD_FRAGMENTS='.unreleased/T-2.md' STUB_FRAGMENT_DIR="$FRAGS" 742
 no_bump 742 "a fragment naming some of the moved paths"
 expect_err_has "UPDATING.md" "the refusal names the path no fragment names"
-printf '%s\n' "$T_ERR" | grep -qF 'scripts/shared.sh' && fail "the refusal names a path the fragment named: $T_ERR" ||
+if printf '%s\n' "$T_ERR" | grep -qF 'scripts/shared.sh'; then
+	fail "the refusal names a path the fragment named: $T_ERR"
+else
 	pass "and not the path the fragment named"
+fi
 
 land STUB_PR_FILES='scripts/shared.sh .unreleased/T-9.md' STUB_HEAD_FRAGMENTS='.unreleased/T-9.md' STUB_FRAGMENT_DIR="$FRAGS" 743
 no_bump 743 "an unreadable fragment"
@@ -1758,6 +1761,22 @@ expect_status 0 "a bump that folded every fragment lands"
 land STUB_PR_FILES='VERSION' STUB_PR_VER_HEAD=0.2.0 STUB_FRAG_LS_RC=128 748
 not_landed 748 "a bump whose head's fragments could not be listed"
 expect_err_has "could not be listed" "stderr says the fragments could not be listed"
+
+# How a fragment is parsed: a CRLF line still names its path, a Moves: line
+# holds one path and nothing after it, a fragment that names nothing vouches
+# for nothing, and only `.unreleased/<name>.md` is a fragment.
+printf 'Moves: scripts/shared.sh\r\n' >"$FRAGS/T-4.md"
+printf 'Moves: scripts/shared.sh extra\n' >"$FRAGS/T-5.md"
+printf '# T-6\n\nProse, and no Moves: line.\n' >"$FRAGS/T-6.md"
+iterated 749 750 751 752
+land STUB_PR_FILES='scripts/shared.sh .unreleased/T-4.md' STUB_HEAD_FRAGMENTS='.unreleased/T-4.md' STUB_FRAGMENT_DIR="$FRAGS" 749
+expect_status 0 "a fragment written with CRLF line ends still names its path"
+land STUB_PR_FILES='scripts/shared.sh .unreleased/T-5.md' STUB_HEAD_FRAGMENTS='.unreleased/T-5.md' STUB_FRAGMENT_DIR="$FRAGS" 750
+no_bump 750 "a Moves: line holding a path and more"
+land STUB_PR_FILES='scripts/shared.sh .unreleased/T-6.md' STUB_HEAD_FRAGMENTS='.unreleased/T-6.md' STUB_FRAGMENT_DIR="$FRAGS" 752
+no_bump 752 "a fragment with no Moves: line"
+land STUB_PR_FILES='scripts/shared.sh VERSION UPDATING.md' STUB_PR_VER_HEAD=0.2.0 STUB_HEAD_FRAGMENTS='.unreleased/README.txt' 751
+expect_status 0 "a bump whose .unreleased/ holds no <name>.md file lands"
 
 t_exec env TRACE_DIR= TRACE_CONFIG="$KIT/scripts/trace.config.sh" LAND_POLL_SECONDS=0 sh "$LAND" 711 </dev/null
 expect_status 0 "unconfigured, a PR moving nothing listed still lands"
