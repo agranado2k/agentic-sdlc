@@ -5,11 +5,15 @@ title: The replay reports recall at three stages, pass^k and false alarms
 parent: PRD-16
 stage: ready
 created: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-15
 deps: [T-103]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-04T21:38Z}
+tests:
+  commit: "87e1512fbcd42c79391f120b03f92f29519bd8d8"
+  by: "agranado"
+  at: 2026-12-15T19:45Z
 ---
 
 # T-104 · The replay reports recall at three stages, pass^k and false alarms

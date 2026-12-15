@@ -3,21 +3,32 @@ id: T-110
 type: ticket
 title: agentic-sdlc update replaces the program on a yes, checking its checksum
 parent: PRD-17
-stage: review
+stage: done
 created: 2026-12-05
-updated: 2026-12-14
+updated: 2026-12-15
 deps: [T-106, T-109]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:51Z}
   - {stage: build, at: 2026-12-14T17:11Z}
   - {stage: review, at: 2026-12-14T18:20Z}
+  - {stage: qa, at: 2026-12-15T19:44Z}
+  - {stage: done, at: 2026-12-15T19:44Z}
 tests:
   commit: "36152f00"
   by: "agranado"
   at: 2026-12-14T17:09Z
 links:
   pr: "#1080"
+review:
+  outcome: approved
+  commit: "beb1d11074ced1cf97544de1221e0094d82a226b"
+  by: "agranado"
+  at: 2026-12-15T19:44Z
+qa:
+  outcome: pass
+  by: "agranado"
+  at: 2026-12-15T19:44Z
 ---
 
 # T-110 · agentic-sdlc update replaces the program on a yes, checking its checksum
