@@ -41,7 +41,14 @@ command -v node >/dev/null 2>&1 && HAVE_NODE=1
 mk_project() {
 	PROJ="$SCRATCH/$1"
 	mkdir -p "$PROJ"
-	cp -R "$ROOT/." "$PROJ/"
+	# An untracked cargo build directory is no part of "Use this template", and
+	# a copy of it exhausts memory on a machine that has built (T-195): copy
+	# every top-level entry but it, never copy-then-delete.
+	for _mp_entry in "$ROOT"/* "$ROOT"/.[!.]* "$ROOT"/..?*; do
+		[ -e "$_mp_entry" ] || continue
+		[ "${_mp_entry##*/}" = target ] && continue
+		cp -R "$_mp_entry" "$PROJ/"
+	done
 	strip_nested_worktrees "$ROOT" "$PROJ"
 	rm -rf "$PROJ/.git"
 	git -C "$PROJ" init -q -b main
@@ -119,6 +126,7 @@ assert_file_has "bootstrap.sh" "--no-dogfood" "the non-interactive no"
 banner "3. bootstrap --with-dogfood — the skill lands and the manual names it"
 # ---------------------------------------------------------------------------
 mk_project with
+assert_absent "$PROJ/target" "the fixture does not carry the checkout's cargo build directory"
 expect_exit 0 "bootstrap --with-dogfood runs" -- \
 	sh -c "cd '$PROJ' && sh bootstrap.sh --with-dogfood 'Demo With' 'A project that has a surface.' </dev/null"
 
