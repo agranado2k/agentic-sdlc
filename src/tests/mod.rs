@@ -429,3 +429,18 @@ fn the_shipped_copy_is_written_privately_and_never_through_a_planted_path() {
     assert!(!dir.exists(), "the private copy outlived its use");
     fs::remove_dir_all(&parent).unwrap();
 }
+
+// distribution/R18: the project's VERSION is read under the nudge's cap, so a
+// FIFO named VERSION in a checkout is refused, never waited on.
+#[test]
+fn migrate_reads_the_project_version_under_the_cap() {
+    let root = scratch();
+    let made = Command::new("mkfifo").arg(root.join("VERSION")).status().unwrap();
+    assert!(made.success());
+    assert!(migrate::project_release(&root).is_err());
+    fs::remove_file(root.join("VERSION")).unwrap();
+    fs::write(root.join("VERSION"), "# m\nshared-layer: 1.2.3\n").unwrap();
+    assert_eq!(migrate::project_release(&root), Ok(vec![1, 2, 3]));
+    fs::remove_dir_all(&root).unwrap();
+}
+

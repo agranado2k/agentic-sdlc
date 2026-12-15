@@ -43,9 +43,7 @@ fn migrate(mine: &str, carried: &[u8]) -> Result<ExitCode, String> {
     let own = history::parse_version(mine).ok_or("this program names no version")?;
     let history = history::decode(carried)?;
     let root = toplevel()?;
-    let version_text = fs::read_to_string(root.join(history::VERSION_FILE))
-        .map_err(|_| "no project here — run update inside a project whose VERSION names its shared-layer version")?;
-    let project = history::shared_layer(&version_text).ok_or("this project's VERSION names no shared-layer version")?;
+    let project = project_release(&root)?;
     if history::compare(&project, &own) == Ordering::Equal {
         println!("this project is at v{mine}, this program's release — no migration to run");
         return Ok(ExitCode::SUCCESS);
@@ -111,9 +109,17 @@ fn migrate(mine: &str, carried: &[u8]) -> Result<ExitCode, String> {
     Ok(ExitCode::SUCCESS)
 }
 
+/// The shared-layer release the project's VERSION names, read as the nudge
+/// reads it: under its cap, a FIFO, a device or a huge file refused.
+pub fn project_release(root: &Path) -> Result<Vec<u64>, String> {
+    crate::nudge::shared_layer_at(root).ok_or_else(|| {
+        "no project here — run update inside a project whose VERSION is a file naming its shared-layer version".into()
+    })
+}
+
 /// The project's file at `file.path` is the copy `old` names (absent when
 /// `old` is none), or already the copy `file` names.
-fn holds(root: &Path, history: &History, old: Option<&Shipped>, file: &Shipped) -> bool {
+pub fn holds(root: &Path, history: &History, old: Option<&Shipped>, file: &Shipped) -> bool {
     let path = root.join(&file.path);
     let current = match fs::symlink_metadata(&path) {
         Ok(meta) if meta.is_file() => fs::read(&path).ok(),
@@ -177,7 +183,7 @@ impl Drop for PrivateCopy {
     }
 }
 
-fn write(root: &Path, history: &History, file: &Shipped) -> std::io::Result<()> {
+pub fn write(root: &Path, history: &History, file: &Shipped) -> std::io::Result<()> {
     let path = root.join(&file.path);
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
