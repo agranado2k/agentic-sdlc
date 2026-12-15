@@ -1,0 +1,109 @@
+# scripts/port-inventory.kit.txt — the port inventory (PRD-18, port/R7).
+#
+# One line per sh tool the kit ships: `<path> <wave> <state>`. The wave is
+# 1 to 6, or `keep` for a tool the port leaves in sh; the state is `sh` until
+# the tool's port lands, then `rust`, its file then the forward. A port
+# ticket changes its tool's state here in the diff that ports it.
+#
+# `sh scripts/port-inventory.kit.sh` holds this file to the tree: a tool the
+# discovery rule finds that no line names, a `rust` line over a file that is
+# not the forward, and a line for a file no longer there each fail it, named
+# (port/R8; tests/port-inventory.test.sh). Kit-only: bootstrap strips it.
+#
+# THE RULINGS (operator, 2026-12-15, on T-113's decision brief), recorded
+# here and in docs/specs/port.md:
+#
+# Q1  Each sourced library ports with its last sh sourcer: the guards library
+#     with the lens slicer (wave 4), the budget library with the agent
+#     dispatcher (wave 4), the tier resolver with its kit wrapper after both
+#     dispatchers (wave 4), the adapter's hook library with the adapter's
+#     hooks (wave 5), the requirement library with the docs gate (wave 5) and
+#     the manifest library with bootstrap (wave 5). behavior-delta.sh, which
+#     sources the guards library, moves to wave 1.
+# Q2  A library's port is a function forward: it stays a sourceable sh file,
+#     each function one line calling the program, so the suites that source
+#     it still pass unchanged.
+# Q3  The requirement library keeps its patterns as sh data — the docs
+#     harness's fixture tests hold them byte for byte — and only its
+#     functions port; a `rust` library may keep one-line assignments that
+#     run no command.
+# Q4  Everything the discovery rule finds is listed: the kit-only tools no
+#     PRD wave names in wave 6, the node-ts adapter's mutation scripts in
+#     wave 5, behavior-delta.sh and tdd-pairing-guard-ci.sh in wave 1, and
+#     install.sh `keep` — it installs the program, so it cannot forward to
+#     it. Policy files and templates are data, never tools.
+# Q5  A tool's forward is its shebang, comments, and one code line: with no
+#     program on PATH it prints the install line and exits 127, otherwise it
+#     runs `AGENTIC_SDLC_SCRIPT=$0 exec agentic-sdlc <subcommand> "$@"`, the
+#     subcommand being the file name minus `.sh`, dots turned into hyphens.
+#
+# The trace's file stays `sh` in wave 2: its writer forwards already (PRD-17),
+# and its readers port in wave 2.
+
+# Wave 1 — guards and gates
+scripts/tdd-pairing-guard.sh 1 sh
+scripts/tdd-pairing-guard-ci.sh 1 sh
+scripts/behavior-delta.sh 1 sh
+scripts/acceptance-guard.sh 1 sh
+scripts/vocab.sh 1 sh
+scripts/coverage.sh 1 sh
+scripts/check-table.sh 1 sh
+scripts/stamp.sh 1 sh
+scripts/policy.sh 1 sh
+scripts/failure-signature.sh 1 sh
+
+# Wave 2 — the trace's readers
+scripts/trace.sh 2 sh
+
+# Wave 3 — the chain's judges and landing
+scripts/risk.sh 3 sh
+scripts/ruling.sh 3 sh
+scripts/land.kit.sh 3 sh
+
+# Wave 4 — the resolver, the dispatchers, the broker, and their libraries
+scripts/agent-dispatch.sh 4 sh
+scripts/budget.lib.sh 4 sh
+scripts/skill-dispatch.kit.sh 4 sh
+scripts/forge-broker.kit.sh 4 sh
+scripts/lens-slice.sh 4 sh
+scripts/guards.lib.sh 4 sh
+scripts/agents.lib.sh 4 sh
+
+# Wave 5 — the hooks, the remaining tools, and bootstrap last
+.githooks/pre-commit 5 sh
+.githooks/pre-push 5 sh
+.githooks/post-merge 5 sh
+adapters/claude-code/hooks/hook.lib.sh 5 sh
+adapters/claude-code/hooks/root-guard.sh 5 sh
+adapters/claude-code/hooks/session-end.sh 5 sh
+adapters/claude-code/hooks/session-start.sh 5 sh
+adapters/claude-code/hooks/spawn-guard.sh 5 sh
+adapters/claude-code/hooks/subagent-stop.sh 5 sh
+adapters/claude-code/hooks/tool-post.sh 5 sh
+adapters/claude-code/hooks/tool-pre-guard.sh 5 sh
+adapters/claude-code/hooks/tool-pre.sh 5 sh
+adapters/node-ts/mutation/mutation-delta.sh 5 sh
+adapters/node-ts/mutation/mutation-delta-ci.sh 5 sh
+scripts/worktree-cleanup.sh 5 sh
+scripts/task.sh 5 sh
+scripts/catalogue.sh 5 sh
+scripts/check.sh 5 sh
+scripts/requirement.lib.sh 5 sh
+scripts/manifest.lib.sh 5 sh
+bootstrap.sh 5 sh
+
+# Wave 6 — the kit-only tail no earlier wave names
+scripts/agents.kit.sh 6 sh
+scripts/trace.kit.sh 6 sh
+scripts/guards.kit.sh 6 sh
+scripts/risk.kit.sh 6 sh
+scripts/ruling.kit.sh 6 sh
+scripts/worktree-cleanup.kit.sh 6 sh
+scripts/trace-prices.kit.sh 6 sh
+scripts/ruleset-drift.kit.sh 6 sh
+scripts/mutation.kit.sh 6 sh
+scripts/replay.kit.sh 6 sh
+scripts/port-inventory.kit.sh 6 sh
+
+# Never ported
+install.sh keep sh

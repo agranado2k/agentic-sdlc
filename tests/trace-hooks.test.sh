@@ -134,16 +134,33 @@ rollup() {
 		sed -n 's/.*"'"$1"'":\([0-9]*\).*/\1/p'
 }
 
-# no_node_path — PATH with every directory that holds a node executable
-# removed, and nothing else touched. Scrubbing PATH outright would take sed,
-# git and mkdir with it and prove only that a hook needs a shell.
+# no_node_path — PATH with node made unfindable, and nothing else touched.
+# Scrubbing PATH outright would take sed, git and mkdir with it and prove only
+# that a hook needs a shell. A directory that holds node is not dropped whole
+# either: on a host where node sits beside sh (/usr/bin), that would lose sh
+# too. It is replaced by a directory of symlinks to everything it held but
+# node, built once under $SCRATCH and reused.
 no_node_path() {
 	_nn=
+	_nn_i=0
 	_nn_ifs=$IFS
 	IFS=:
 	for _nn_d in $PATH; do
 		[ -n "$_nn_d" ] || continue
-		[ -x "$_nn_d/node" ] && continue
+		_nn_i=$((_nn_i + 1))
+		if [ -e "$_nn_d/node" ]; then
+			_nn_s="$SCRATCH/no-node-path/$_nn_i"
+			if [ ! -d "$_nn_s" ]; then
+				mkdir -p "$_nn_s.tmp"
+				for _nn_f in "$_nn_d"/*; do
+					[ -e "$_nn_f" ] || continue
+					[ "${_nn_f##*/}" = node ] && continue
+					ln -s "$_nn_f" "$_nn_s.tmp/${_nn_f##*/}" 2>/dev/null
+				done
+				mv "$_nn_s.tmp" "$_nn_s"
+			fi
+			_nn_d=$_nn_s
+		fi
 		_nn="${_nn:+$_nn:}$_nn_d"
 	done
 	IFS=$_nn_ifs
@@ -552,7 +569,10 @@ banner "10. The adapter stays dormant for a consumer"
 # earn it: the kit-only settings file, which is the wiring, and bootstrap.sh,
 # whose KIT_ONLY note explains why the scripts ship and the wiring does not. A
 # THIRD one is the thing to look at — it is how a dormant adapter quietly
-# acquires a caller. (That a CONSUMER receives no wiring is a different claim,
+# acquires a caller. The port inventory, scripts/port-inventory.kit.txt, is
+# the one more namer the list admits: kit-only data that lists each hook's
+# wave in the port to the program (PRD-18) and calls none of them.
+# (That a CONSUMER receives no wiring is a different claim,
 # and tests/adapters-demo.sh proves it against a real bootstrap.)
 #
 # THE TRACKED TREE, through `git grep`, not the working tree through `grep -r`:
@@ -571,7 +591,7 @@ namers=$(git -C "$KIT" grep -lF 'claude-code/hooks/' -- . 2>/dev/null |
 unexpected=0
 for f in $namers; do
 	case $f in
-	.claude/settings.json | bootstrap.sh) ;;
+	.claude/settings.json | bootstrap.sh | scripts/port-inventory.kit.txt) ;;
 	*)
 		fail "$f names a hook path, and only the settings file and bootstrap's note should"
 		unexpected=$((unexpected + 1))
