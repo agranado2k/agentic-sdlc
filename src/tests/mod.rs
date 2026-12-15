@@ -444,3 +444,26 @@ fn migrate_reads_the_project_version_under_the_cap() {
     fs::remove_dir_all(&root).unwrap();
 }
 
+// distribution/R19: a shared-layer path whose parent is a symlink is never
+// taken as held, so the migration stops there instead of writing outside the
+// project; the write itself refuses it too.
+#[test]
+fn a_path_through_a_symlinked_directory_is_never_held_or_written() {
+    use history::{History, Shipped};
+    let root = scratch();
+    let elsewhere = scratch();
+    symlink(&elsewhere, root.join("scripts")).unwrap();
+    let mut h = History::default();
+    h.blobs.insert("k".into(), b"shipped\n".to_vec());
+    let file = Shipped { path: "scripts/tool.sh".into(), mode: 0o755, key: "k".into() };
+    assert!(!migrate::holds(&root, &h, None, &file));
+    assert!(migrate::write(&root, &h, &file).is_err());
+    assert!(!elsewhere.join("tool.sh").exists(), "a release file was written outside the project");
+    fs::create_dir(root.join("own")).unwrap();
+    let inside = Shipped { path: "own/tool.sh".into(), mode: 0o755, key: "k".into() };
+    assert!(migrate::holds(&root, &h, None, &inside));
+    migrate::write(&root, &h, &inside).unwrap();
+    assert_eq!(fs::read(root.join("own/tool.sh")).unwrap(), b"shipped\n");
+    fs::remove_dir_all(&root).unwrap();
+    fs::remove_dir_all(&elsewhere).unwrap();
+}

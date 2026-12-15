@@ -117,9 +117,31 @@ pub fn project_release(root: &Path) -> Result<Vec<u64>, String> {
     })
 }
 
+/// `path` under `root` reaches its file through no symlinked directory, so a
+/// write there stays inside the project.
+fn no_linked_parent(root: &Path, path: &str) -> bool {
+    let mut at = root.to_path_buf();
+    let parts: Vec<&str> = path.split('/').collect();
+    for part in &parts[..parts.len().saturating_sub(1)] {
+        if part.is_empty() || *part == "." || *part == ".." {
+            return false;
+        }
+        at.push(part);
+        match fs::symlink_metadata(&at) {
+            Ok(meta) if meta.file_type().is_symlink() => return false,
+            _ => {}
+        }
+    }
+    true
+}
+
 /// The project's file at `file.path` is the copy `old` names (absent when
-/// `old` is none), or already the copy `file` names.
+/// `old` is none), or already the copy `file` names; never a file reached
+/// through a symlinked directory.
 pub fn holds(root: &Path, history: &History, old: Option<&Shipped>, file: &Shipped) -> bool {
+    if !no_linked_parent(root, &file.path) {
+        return false;
+    }
     let path = root.join(&file.path);
     let current = match fs::symlink_metadata(&path) {
         Ok(meta) if meta.is_file() => fs::read(&path).ok(),
@@ -184,6 +206,9 @@ impl Drop for PrivateCopy {
 }
 
 pub fn write(root: &Path, history: &History, file: &Shipped) -> std::io::Result<()> {
+    if !no_linked_parent(root, &file.path) {
+        return Err(std::io::Error::other("its path passes through a symlinked directory"));
+    }
     let path = root.join(&file.path);
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
