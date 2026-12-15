@@ -950,6 +950,17 @@ jobs:
       - name: Trace program suite
         run: sh tests/trace-program.test.sh
 
+  port-inventory:
+    name: The port inventory lists every shipped sh tool, and its checker names what drifts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Port inventory suite
+        run: sh tests/port-inventory.test.sh
+      - name: Port inventory edges suite
+        run: sh tests/port-inventory-edges.test.sh
+
   update:
     name: agentic-sdlc update replaces the program on a yes, checking its checksum
     runs-on: ubuntu-latest

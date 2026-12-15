@@ -1,0 +1,52 @@
+# Port
+
+The kit's living spec for the **port** area: moving every sh tool the kit
+ships into the `agentic-sdlc` program, one tool at a time, each behind its
+existing suite run unchanged, while every caller keeps its command line.
+ADR-0050 is the decision the program stands on; the file's format is the
+starter a consumer gets, `templates/docs/specs/README.md`.
+
+Seeded by T-113 from PRD-18's Requirements (factory item, D-05), keeping its
+numbers R1 to R10; each requirement joins this file with the ticket that
+delivers it. Outside this file a requirement is cited as `port/R<n>`, and the
+docs gate fails one that no suite under `tests/` names. The kit's own:
+bootstrap strips it, so no consumer inherits a spec whose tests it does not
+have.
+
+## The rulings every port ticket follows
+
+The operator ruled on T-113's decision brief (operator, 2026-12-15); the port
+inventory's header, `scripts/port-inventory.kit.txt`, records them too.
+
+1. **Libraries port with their last sh sourcer.** The guards library with the
+   lens slicer (wave 4), the budget library with the agent dispatcher (wave
+   4), the tier resolver with its kit wrapper after both dispatchers (wave 4),
+   the adapter's hook library with the adapter's hooks (wave 5), the
+   requirement library with the docs gate (wave 5), the manifest library with
+   bootstrap (wave 5). `scripts/behavior-delta.sh` moves to wave 1.
+2. **A library's port is a function forward.** It stays a sourceable sh file
+   and each function is one line calling the program, so the suites that
+   source it pass unchanged (port/R1).
+3. **The requirement library keeps its patterns as sh data.** The docs
+   harness's fixture tests hold them byte for byte; only its functions port.
+   A ported library may keep one-line assignments that run no command.
+4. **Everything is listed.** The inventory names every file git lists that is
+   `*.sh` or under `.githooks/`, minus `tests/`, `worktree/`, policy files
+   (`*.config.sh`, `*.example`) and templates (`*.template.sh`). The kit-only
+   tools no earlier wave names are wave 6, the node-ts adapter's mutation
+   scripts wave 5, `scripts/behavior-delta.sh` and
+   `scripts/tdd-pairing-guard-ci.sh` wave 1, and `install.sh` is `keep`: it
+   installs the program, so it cannot forward to it.
+5. **The forward is one guarded exec line.** After the shebang, comments and
+   blanks, one line: with no `agentic-sdlc` on PATH it prints
+   `x <stem>: the agentic-sdlc program is not installed — install it with the
+   kit's install.sh (UPDATING.md)` on stderr and exits 127; otherwise it runs
+   `AGENTIC_SDLC_SCRIPT=$0 exec agentic-sdlc <subcommand> "$@"`. `<stem>` is
+   the file name minus `.sh`, and `<subcommand>` is `<stem>` with its dots
+   turned into hyphens. A library's function forward is
+   `<fn>() { <the same guard, with return 127>; agentic-sdlc <subcommand> <fn> "$@"; }`.
+
+## Requirements
+
+R7. The kit SHALL keep one inventory listing every sh tool it ships with its wave and its state, `sh` or `rust`. [UC5 2]
+R8. IF a tool the inventory lists as `rust` still carries an sh body, or a shipped sh tool is missing from the inventory, THEN the inventory suite SHALL fail naming it. [UC5 2a]

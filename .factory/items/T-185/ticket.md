@@ -4,7 +4,7 @@ type: ticket
 title: Shared-layer tickets land unreleased with a fragment, and a release folds every fragment
 parent: agentic-sdlc
 class: toil
-stage: ready
+stage: done
 created: 2026-12-11
 updated: 2026-12-15
 deps: []
@@ -12,8 +12,23 @@ priority: 3
 stages:
   - {stage: proposed, at: 2026-12-11T23:30Z}
   - {stage: ready, at: 2026-12-15T19:44Z}
+  - {stage: build, at: 2026-12-15T21:58Z}
+  - {stage: review, at: 2026-12-15T21:58Z}
+  - {stage: qa, at: 2026-12-15T21:58Z}
+  - {stage: done, at: 2026-12-15T21:58Z}
 approved_by: "agranado"
 approved_at: 2026-12-15T19:44Z
+links:
+  pr: "#1087"
+review:
+  outcome: approved
+  commit: "119bb73109592daae39cadd05244a695f00e29b1"
+  by: "agranado"
+  at: 2026-12-15T21:58Z
+qa:
+  outcome: pass
+  by: "agranado"
+  at: 2026-12-15T21:58Z
 ---
 
 # T-185 · Shared-layer tickets land unreleased with a fragment, and a release folds every fragment
