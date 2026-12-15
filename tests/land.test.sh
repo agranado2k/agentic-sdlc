@@ -266,6 +266,9 @@ show)
 		[ "${STUB_PR_HEAD_SHOW_RC:-0}" = 0 ] || exit "$STUB_PR_HEAD_SHOW_RC"
 		pr_version "${STUB_PR_VER_HEAD:-0.1.0}" ${STUB_MANIFEST_HEAD_EXTRA:-}
 		;;
+	# A fragment at the PR's head (ADR-0053): its body is the file of that
+	# name in STUB_FRAGMENT_DIR, and one the directory lacks cannot be read.
+	"$_ho:.unreleased/"*) cat "${STUB_FRAGMENT_DIR:-/nonexistent}/${2##*/}" 2>/dev/null || exit 128 ;;
 	*'^1:VERSION') printf '# a note\nshared-layer: %s\n' "${STUB_VER_BEFORE:-0.1.0}" ;;
 	*':VERSION') printf '# a note\nshared-layer: %s\n' "${STUB_VER_AFTER:-0.1.0}" ;;
 	*':.github/workflows/'?*) cat "${STUB_WORKFLOWS:-/nonexistent}/${2##*/}" 2>/dev/null || exit 128 ;;
@@ -306,7 +309,16 @@ ls-remote)
 # The merge commit is held here unless STUB_CATFILE_RC says not; its
 # workflow directory is STUB_WORKFLOWS, a scratch tree, and absent without it.
 cat-file) exit "${STUB_CATFILE_RC:-0}" ;;
-ls-tree) [ -d "${STUB_WORKFLOWS:-/nonexistent}" ] || exit 128; ls "$STUB_WORKFLOWS" ;;
+# The fragments the PR's head holds (ADR-0053), STUB_HEAD_FRAGMENTS, one
+# path each; the merge commit's workflow directory otherwise.
+ls-tree)
+	case " $* " in *' .unreleased/ '*)
+		[ "${STUB_FRAG_LS_RC:-0}" = 0 ] || exit "$STUB_FRAG_LS_RC"
+		for _f in ${STUB_HEAD_FRAGMENTS:-}; do printf '%s\n' "$_f"; done
+		exit 0
+		;;
+	esac
+	[ -d "${STUB_WORKFLOWS:-/nonexistent}" ] || exit 128; ls "$STUB_WORKFLOWS" ;;
 tag) exit "${STUB_TAG_RC:-0}" ;;
 push) exit "${STUB_PUSH_RC:-0}" ;;
 esac
@@ -1693,6 +1705,59 @@ expect_err_has "reads empty" "stderr says the list read empty"
 land STUB_PR_DIFF_RC=128 715
 not_landed 715 "a PR whose diff git could not compute"
 expect_err_has "could not diff" "stderr names the failed diff"
+
+# ADR-0053 (T-185): a move lands unreleased when a fragment the PR's own
+# diff adds or changes, `.unreleased/<ticket id>.md`, names every listed path
+# it moves on a `Moves:` line, read with git at the head; and a bump is
+# refused while its head still holds any fragment. Still no override.
+FRAGS="$SCRATCH/fragments"
+mkdir -p "$FRAGS"
+printf '# T-1\nMoves: scripts/shared.sh\nMoves: UPDATING.md\nNon-manifest: /to-tickets rule 16\n\nWhat moved.\n' >"$FRAGS/T-1.md"
+printf 'Moves: scripts/shared.sh\n' >"$FRAGS/T-2.md"
+printf 'Moves: scripts/shared.sh\nMoves: docs/notes.md\n' >"$FRAGS/T-3.md"
+iterated 740 741 742 743 744 745 746 747 748
+land STUB_PR_FILES='scripts/shared.sh UPDATING.md' 740
+no_bump 740 "a move with no fragment"
+expect_err_has ".unreleased/" "the refusal names the fragment that would land it"
+
+land STUB_PR_FILES='scripts/shared.sh UPDATING.md .unreleased/T-1.md' STUB_HEAD_FRAGMENTS='.unreleased/T-1.md' STUB_FRAGMENT_DIR="$FRAGS" 741
+expect_status 0 "a fragment naming every moved listed path lands the move unbumped"
+[ "$(events 741 merge.land)" = 1 ] && pass "and records its merge.land" || fail "a named move left $(events 741 merge.land) merge.land"
+grep -qF 'ARGV: git show 1234567890123456789012345678901234567890:.unreleased/T-1.md' "$STUB_LOG" &&
+	pass "the fragment was read with git at the PR's head" || fail "the fragment was not read at the head: $(grep '^ARGV: git' "$STUB_LOG")"
+
+land STUB_PR_FILES='scripts/shared.sh UPDATING.md .unreleased/T-2.md' STUB_HEAD_FRAGMENTS='.unreleased/T-2.md' STUB_FRAGMENT_DIR="$FRAGS" 742
+no_bump 742 "a fragment naming some of the moved paths"
+expect_err_has "UPDATING.md" "the refusal names the path no fragment names"
+printf '%s\n' "$T_ERR" | grep -qF 'scripts/shared.sh' && fail "the refusal names a path the fragment named: $T_ERR" ||
+	pass "and not the path the fragment named"
+
+land STUB_PR_FILES='scripts/shared.sh .unreleased/T-9.md' STUB_HEAD_FRAGMENTS='.unreleased/T-9.md' STUB_FRAGMENT_DIR="$FRAGS" 743
+no_bump 743 "an unreadable fragment"
+expect_err_has ".unreleased/T-9.md could not be read" "the refusal names the unreadable fragment"
+
+land STUB_PR_FILES='scripts/shared.sh .unreleased/T-3.md' STUB_HEAD_FRAGMENTS='.unreleased/T-3.md' STUB_FRAGMENT_DIR="$FRAGS" 744
+no_bump 744 "a Moves: line naming a path that is not listed"
+expect_err_has "docs/notes.md" "the refusal names the unlisted path"
+expect_err_has "not on VERSION's files: list" "and says it is not listed"
+
+land STUB_PR_FILES='scripts/shared.sh' STUB_HEAD_FRAGMENTS='.unreleased/T-1.md' STUB_FRAGMENT_DIR="$FRAGS" 745
+no_bump 745 "a fragment the PR's own diff does not add or change"
+
+land STUB_PR_FILES='scripts/shared.sh VERSION UPDATING.md' STUB_PR_VER_HEAD=0.2.0 STUB_HEAD_FRAGMENTS='.unreleased/T-1.md .unreleased/T-2.md' STUB_FRAGMENT_DIR="$FRAGS" 746
+not_landed 746 "a bump whose head still holds fragments"
+[ "$(events 746 merge.land)" = 0 ] && pass "a bump with fragments left: no landing reached the trace" ||
+	fail "a bump with fragments left recorded a landing: $(show 'pr:#746')"
+expect_err_has ".unreleased/T-1.md" "the refusal names each fragment left"
+expect_err_has ".unreleased/T-2.md" "…every one of them"
+expect_err_has "ADR-0053" "and the record that makes a release fold them"
+
+land STUB_PR_FILES='scripts/shared.sh VERSION UPDATING.md .unreleased/T-1.md' STUB_PR_VER_HEAD=0.2.0 747
+expect_status 0 "a bump that folded every fragment lands"
+
+land STUB_PR_FILES='VERSION' STUB_PR_VER_HEAD=0.2.0 STUB_FRAG_LS_RC=128 748
+not_landed 748 "a bump whose head's fragments could not be listed"
+expect_err_has "could not be listed" "stderr says the fragments could not be listed"
 
 t_exec env TRACE_DIR= TRACE_CONFIG="$KIT/scripts/trace.config.sh" LAND_POLL_SECONDS=0 sh "$LAND" 711 </dev/null
 expect_status 0 "unconfigured, a PR moving nothing listed still lands"
