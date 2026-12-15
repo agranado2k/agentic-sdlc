@@ -3149,7 +3149,7 @@ land STUB_MSS_SEQ='UNKNOWN BEHIND' 1973
 not_landed 1973 "T-197: UNKNOWN, then BEHIND"
 expect_err_has 'behind its base' "T-197: the state read after the wait is the one judged"
 
-land STUB_MERGEABLE_SEQ='UNKNOWN MERGEABLE' STUB_MSS_SEQ='UNKNOWN CLEAN' 1972
+land STUB_MERGEABLE_SEQ='UNKNOWN MERGEABLE' 1972
 expect_status 0 "T-197: a mergeability of UNKNOWN, read again, lands too"
 
 # The bound, three reads again here: land() fixes only the wait between them.
