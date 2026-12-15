@@ -316,7 +316,12 @@ FENCE_SPELLINGS='```|~~~
 GRAMMAR_ALLOWED="$MODULE
 scripts/docs-conformance/validators/living-spec.mjs
 scripts/docs-conformance/test/living-spec.test.mjs
-tests/requirement-grammar.test.sh"
+tests/requirement-grammar.test.sh
+tests/port-inventory.test.sh"
+# tests/port-inventory.test.sh (T-113's held acceptance suite, the kit's
+# ADR-0046) spells `R[0-9]+` once, as the data of a fixture library whose
+# assignment lines the port inventory's checker must admit: a pattern copy
+# the checker reads as a string, never a grammar any reader runs.
 # The docs harness reads every fence through living-spec.mjs's fencedLines
 # (#571): claude-md-refs.mjs's stripFences (and the four validators that call
 # it) and banned-words.mjs's leftover pass once kept rules of their own — one

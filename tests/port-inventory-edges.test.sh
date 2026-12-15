@@ -69,7 +69,7 @@ done
 banner "port/R8 a library assignment that runs no command stays allowed"
 for line in \
 	"X='a; b | c && d'" \
-	'X="$Y/R[0-9]+ (a|b); c"' \
+	'X="$Y/x[a-c]+ (a|b); c"' \
 	'X=$((6 - 1))' \
 	'X="([a-z]{0,$((Y - 1))}/)?R"' \
 	'X=32' \
