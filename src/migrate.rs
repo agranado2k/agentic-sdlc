@@ -74,9 +74,16 @@ fn migrate(mine: &str, carried: &[u8]) -> Result<ExitCode, String> {
         let changed: Vec<&Shipped> = release.files.iter().filter(|f| before.file(&f.path) != Some(*f)).collect();
         let edited: Vec<(&Shipped, Option<&Shipped>)> = changed
             .iter()
-            .filter(|f| f.path != history::VERSION_FILE)
             .map(|f| (*f, before.file(&f.path)))
-            .filter(|(f, old)| !holds(&root, &history, *old, f))
+            .filter(|(f, old)| {
+                // VERSION carries no project content, so its bytes are never
+                // checked; that it is a plain file inside the project is.
+                if f.path == history::VERSION_FILE {
+                    !plain_inside(&root, &f.path)
+                } else {
+                    !holds(&root, &history, *old, f)
+                }
+            })
             .collect();
         if !edited.is_empty() {
             println!(
@@ -133,6 +140,16 @@ fn no_linked_parent(root: &Path, path: &str) -> bool {
         }
     }
     true
+}
+
+/// `path` under `root` is absent or a regular file, reached through no
+/// symlinked directory: a write there stays inside the project.
+pub fn plain_inside(root: &Path, path: &str) -> bool {
+    no_linked_parent(root, path)
+        && match fs::symlink_metadata(root.join(path)) {
+            Ok(meta) => meta.is_file(),
+            Err(_) => true,
+        }
 }
 
 /// The project's file at `file.path` is the copy `old` names (absent when
@@ -206,8 +223,8 @@ impl Drop for PrivateCopy {
 }
 
 pub fn write(root: &Path, history: &History, file: &Shipped) -> std::io::Result<()> {
-    if !no_linked_parent(root, &file.path) {
-        return Err(std::io::Error::other("its path passes through a symlinked directory"));
+    if !plain_inside(root, &file.path) {
+        return Err(std::io::Error::other("it is not a plain file inside the project"));
     }
     let path = root.join(&file.path);
     if let Some(parent) = path.parent() {

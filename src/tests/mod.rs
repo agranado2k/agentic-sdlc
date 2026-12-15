@@ -467,3 +467,27 @@ fn a_path_through_a_symlinked_directory_is_never_held_or_written() {
     fs::remove_dir_all(&root).unwrap();
     fs::remove_dir_all(&elsewhere).unwrap();
 }
+
+// distribution/R19: VERSION skips the edit check, never the symlink check: a
+// VERSION that is a symlink is not a plain project file, and no write follows
+// a symlink at a path's last part.
+#[test]
+fn a_symlinked_file_is_never_written_through() {
+    use history::{History, Shipped};
+    let root = scratch();
+    let elsewhere = scratch();
+    fs::write(elsewhere.join("target"), b"theirs\n").unwrap();
+    symlink(elsewhere.join("target"), root.join("VERSION")).unwrap();
+    assert!(!migrate::plain_inside(&root, "VERSION"));
+    let mut h = History::default();
+    h.blobs.insert("k".into(), b"shared-layer: 9.9.9\n".to_vec());
+    let file = Shipped { path: "VERSION".into(), mode: 0o644, key: "k".into() };
+    assert!(migrate::write(&root, &h, &file).is_err());
+    assert_eq!(fs::read(elsewhere.join("target")).unwrap(), b"theirs\n");
+    fs::remove_file(root.join("VERSION")).unwrap();
+    fs::write(root.join("VERSION"), b"shared-layer: 1.0.0\n").unwrap();
+    assert!(migrate::plain_inside(&root, "VERSION"));
+    assert!(migrate::plain_inside(&root, "absent.md"));
+    fs::remove_dir_all(&root).unwrap();
+    fs::remove_dir_all(&elsewhere).unwrap();
+}
