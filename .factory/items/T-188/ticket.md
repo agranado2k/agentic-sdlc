@@ -4,13 +4,16 @@ type: ticket
 title: "Release wave C: the pairing guards, the tier resolver and the commit gate"
 parent: agentic-sdlc
 class: toil
-stage: proposed
+stage: ready
 created: 2026-12-11
-updated: 2026-12-11
+updated: 2026-12-15
 deps: [T-187, T-118, T-126, T-134]
 priority: 3
 stages:
   - {stage: proposed, at: 2026-12-11T23:30Z}
+  - {stage: ready, at: 2026-12-15T19:44Z}
+approved_by: "agranado"
+approved_at: 2026-12-15T19:44Z
 ---
 
 # T-188 · Release wave C: the pairing guards, the tier resolver and the commit gate

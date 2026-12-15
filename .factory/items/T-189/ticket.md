@@ -4,13 +4,16 @@ type: ticket
 title: "Release wave D: the last ports, the retry budget, the run gates and trace identity"
 parent: agentic-sdlc
 class: toil
-stage: proposed
+stage: ready
 created: 2026-12-11
-updated: 2026-12-11
+updated: 2026-12-15
 deps: [T-188, T-122, T-130, T-131, T-145, T-148, T-149, T-155, T-159]
 priority: 3
 stages:
   - {stage: proposed, at: 2026-12-11T23:30Z}
+  - {stage: ready, at: 2026-12-15T19:44Z}
+approved_by: "agranado"
+approved_at: 2026-12-15T19:44Z
 ---
 
 # T-189 · Release wave D: the last ports, the retry budget, the run gates and trace identity

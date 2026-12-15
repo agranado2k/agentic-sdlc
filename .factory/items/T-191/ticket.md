@@ -4,13 +4,16 @@ type: ticket
 title: "Release wave F: the outbox, delivery and the local store switch"
 parent: agentic-sdlc
 class: toil
-stage: proposed
+stage: ready
 created: 2026-12-11
-updated: 2026-12-11
+updated: 2026-12-15
 deps: [T-190, T-166, T-167, T-168]
 priority: 3
 stages:
   - {stage: proposed, at: 2026-12-11T23:30Z}
+  - {stage: ready, at: 2026-12-15T19:44Z}
+approved_by: "agranado"
+approved_at: 2026-12-15T19:44Z
 ---
 
 # T-191 · Release wave F: the outbox, delivery and the local store switch
