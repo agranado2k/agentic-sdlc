@@ -75,6 +75,13 @@ case " $* " in
 *" pr view "*)
 	[ "${STUB_VIEW_RC:-0}" = 0 ] || { echo 'gh: HTTP 502 Bad Gateway' >&2; exit "$STUB_VIEW_RC"; }
 	jq_answer "$@"
+	# A state that moves between reads (T-197): STUB_MSS_SEQ and
+	# STUB_MERGEABLE_SEQ list one answer per read of this run, the last one
+	# kept once the list runs out; the read's number is its count in the log.
+	_rd=$(grep -c '^ARGV: pr view .*mergeStateStatus' "$STUB_LOG")
+	seq_at() { printf '%s\n' $1 | sed -n "$2p;\$p" | head -n 1; }
+	[ -z "${STUB_MSS_SEQ:-}" ] || STUB_MSS=$(seq_at "$STUB_MSS_SEQ" "$_rd")
+	[ -z "${STUB_MERGEABLE_SEQ:-}" ] || STUB_MERGEABLE=$(seq_at "$STUB_MERGEABLE_SEQ" "$_rd")
 	printf '%s\n' "state=${STUB_PRSTATE:-OPEN}" "isDraft=${STUB_DRAFT:-false}" "mergeable=${STUB_MERGEABLE:-MERGEABLE}" \
 		"mergeStateStatus=${STUB_MSS:-CLEAN}" "reviewDecision=${STUB_REVIEW-APPROVED}" baseRefName=main "ticket=${STUB_TICKET-77}" \
 		"headRefName=${STUB_BRANCH-feat/x}" "title=${STUB_TITLE:-feat(x): a slice}" | order
@@ -3207,5 +3214,46 @@ l27_env refused "file://$L27_FEED_FILE"
 landed_with_root "$SCRATCH/no-root" 9604 STUB_CHECKS_RC=1 $L27_ENV
 expect_status 2 "R24: a PR that is not green is refused"
 expect_unsaid 'agentic-sdlc update' "R24: a refused landing merged nothing, and offers nothing"
+
+# ---------------------------------------------------------------------------
+banner "T-197 a merge state of UNKNOWN is read again for a bounded time"
+# ---------------------------------------------------------------------------
+# Right after a merge the forge recomputes the PRs left open and answers
+# UNKNOWN for a moment. The script reads the PR again, LAND_POLL_TRIES times
+# LAND_POLL_SECONDS apart, and goes on with what it then reads.
+state_reads() { grep -c '^ARGV: pr view .*mergeStateStatus' "$STUB_LOG" | tr -d ' '; }
+iterated 1971 1972
+land STUB_MSS_SEQ='UNKNOWN UNKNOWN CLEAN' 1971
+expect_status 0 "T-197: UNKNOWN, then CLEAN, lands"
+[ "$(merges)" = 1 ] && pass "T-197: the PR read CLEAN on its third read was merged" || fail "T-197: $(merges) merge calls"
+[ "$(state_reads)" = 3 ] && pass "T-197: it read the PR again until the state settled (3 reads)" ||
+	fail "T-197: $(state_reads) reads of the PR's state, not 3"
+
+land STUB_MSS_SEQ='UNKNOWN BEHIND' 1973
+not_landed 1973 "T-197: UNKNOWN, then BEHIND"
+expect_err_has 'behind its base' "T-197: the state read after the wait is the one judged"
+
+land STUB_MERGEABLE_SEQ='UNKNOWN MERGEABLE' 1972
+expect_status 0 "T-197: a mergeability of UNKNOWN, read again, lands too"
+
+# The bound, three reads again here: land() fixes only the wait between them.
+printf "STUB_MSS='UNKNOWN'\n" >"$STUB_KNOBS"
+: >"$STUB_LOG"
+t_exec env LAND_POLL_SECONDS=0 LAND_POLL_TRIES=3 sh "$LAND" 1974 </dev/null
+: >"$STUB_KNOBS"
+not_landed 1974 "T-197: UNKNOWN for the whole bound"
+[ "$(state_reads)" = 4 ] && pass "T-197: the bound held — one read, then LAND_POLL_TRIES (3) more" ||
+	fail "T-197: $(state_reads) reads of the PR's state, not 4"
+expect_err_has 'UNKNOWN' "T-197: the refusal names the state"
+expect_err_has 'waited 0s' "T-197: the refusal names how long it waited"
+expect_err_has '3 reads' "T-197: and how many times it read the PR again"
+
+for st in DIRTY BLOCKED UNSTABLE DRAFT; do
+	land STUB_MSS="$st" 1975
+	not_landed 1975 "T-197: $st"
+	[ "$(state_reads)" = 1 ] && pass "T-197: $st is refused at once, with no second read" ||
+		fail "T-197: $st was read $(state_reads) times"
+	expect_err_lacks 'waited' "T-197: a $st refusal names no wait"
+done
 
 t_done "land one PR by hand"
