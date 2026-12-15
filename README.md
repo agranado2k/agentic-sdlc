@@ -258,7 +258,7 @@ under `files:` in `VERSION` are the **shared layer**, copied verbatim from the
 kit and deliberately not edited downstream. They carry no product name, no
 command, and no vendor, which is exactly what makes them copyable at all.
 
-`VERSION` pins which release of that layer you took (`shared-layer: 0.127.0`). When
+`VERSION` pins which release of that layer you took (`shared-layer: 1.0.0`). When
 the kit moves, you diff the kit's shared layer against yours and apply what
 changed — a manual, reviewable update rather than a dependency bump. That recipe
 is `UPDATING.md`, **Part 1**: read both manifests, read the upstream delta,
@@ -1164,6 +1164,7 @@ sh tests/program.test.sh                                # the agentic-sdlc progr
 sh tests/program-compare.test.sh                        # the program suite's comparator fails on each difference it names, and a consumer's .gitignore names no target
 sh tests/nudge.test.sh                                  # the agentic-sdlc program nudges once a day and after each merge on a newer release, warns on a newer shared layer, and is silent offline
 sh tests/nudge-off.test.sh                              # the release nudge is off in every suite (AGENTIC_SDLC_FEED=off), and its default feed fetches release metadata only
+sh tests/trace-program.test.sh                          # trace.sh emit forwards to agentic-sdlc trace emit, which writes the sh writer's event; absent, one line names install.sh
 sh tests/update.test.sh                                 # agentic-sdlc update lists the releases and their migrations, changes nothing before a yes, and replaces itself only on a matching checksum
 sh tests/release.test.sh                                # a version tag's release workflow builds four platforms with SHA256SUMS (both macOS on one runner; a dispatch republishes an existing tag), and cargo install at a tag carries that tag
 sh tests/release-runtime.test.sh                        # the built program, copied alone and run with no PATH, reports its version: no toolchain, no runtime

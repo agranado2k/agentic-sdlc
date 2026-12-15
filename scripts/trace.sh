@@ -61,6 +61,16 @@
 # still exits 0 and says so in its first line (the kit's ADR-0008 clause 4, as amended
 # 2026-09-28 for #271).
 #
+# THE WRITER IS THE PROGRAM. `emit` forwards its arguments, unchanged, to
+# `agentic-sdlc trace emit` (PRD-17, the kit's ADR-0056), which writes the
+# line this file's header describes; `begin`,
+# `end` and `outcomes` write theirs through that same forward, and every other
+# subcommand stays here. With no program on PATH, a configured emit prints one
+# line naming the install command and exits 127, writing nothing; an
+# unconfigured one needs no program. The tables below are the writer's too:
+# `emit` hands them to the program, so the lines this checkout writes and the
+# lines its readers judge are held to one table.
+#
 # UNCONFIGURED IS A WORKING STATE. The policy file scripts/trace.config.sh ships
 # with TRACE_DIR empty, and an empty TRACE_DIR means every emit exits 0 having
 # written nothing, after one note on stderr (TRACE_QUIET=1 silences it — hooks
@@ -285,7 +295,7 @@ TRACE_KINDS='session.start session.end session.usage agent.stop tool.use run.sta
 # it was made at, a commit sha, and who made it: the operator, a session or a
 # default; and an Axis-2 verdict's outward items are a comma-separated list
 # of A2-N:<surface> entries (the kit's ADR-0048 clause 7, #926). A
-# surface's WORD is the vocabulary checker's, asked by trace_check_ruling.
+# surface's WORD is the vocabulary checker's, asked by the writer (agentic-sdlc trace emit).
 # `verify` advises on a raise and on a lens count
 # written before its row (TRACE_AWK_RAISE and TRACE_AWK_LENS read the rows
 # from here).
@@ -303,7 +313,7 @@ TRACE_SHAPES='finding.raise=id:[CHML]-[0-9]+|V-[CHML]-[0-9]+ finding.triage=id:[
 # planner (PRD-09 slice 1); and a ruling names its outcome, item,
 # surface, head and maker (the kit's ADR-0048 clause 7, #926). An empty
 # value is no value. The VALUE stays the shape row's, the outcome table's, and for a raise's severity the
-# vocabulary checker's (trace_check_severity). `verify` advises on a line
+# vocabulary checker's, asked by the writer. `verify` advises on a line
 # already written without one (TRACE_AWK_REQUIRED reads this table).
 TRACE_REQUIRED='finding.raise=data.id finding.raise=data.severity review.verdict=outcome review.verdict=data.axis merge.outcome=outcome lane.escape=outcome verify.verdict=outcome finding.verify=outcome finding.verify=data.id finding.verify=data.where risk.judge=outcome ruling=outcome ruling=data.item ruling=data.surface ruling=data.head ruling=data.by'
 TRACE_STRING_FIELDS='skill subject related session run parent tier domain harness model outcome reason'
@@ -465,172 +475,6 @@ trace_is_kind() {
 	return 1
 }
 
-# trace_check_outcome <kind> <value> — the kind's own vocabulary, read from
-# TRACE_OUTCOMES. Returns 1 with TRACE_OUTCOME_WHY set to the refusal's tail,
-# in the vocabulary checker's shape: the kind, the value, then the words.
-trace_check_outcome() {
-	_co_v=" $TRACE_OUTCOMES "
-	case $_co_v in *" $1="*) ;; *) TRACE_OUTCOME_WHY="$1 has no row in TRACE_OUTCOMES — the table and the kind list have drifted" && return 1 ;; esac
-	_co_v=${_co_v#* "$1"=}
-	_co_v=${_co_v%% *}
-	case $_co_v in
-	'*')
-		case $2 in [!a-z]* | *[!a-z0-9-]*) TRACE_OUTCOME_WHY="$1: outcome '$2' is not one word — $1's outcome is open, held to [a-z][a-z0-9-]*" && return 1 ;; esac
-		return 0
-		;;
-	'') TRACE_OUTCOME_WHY="$1: outcome '$2' — $1 carries no outcome; drop it" && return 1 ;;
-	esac
-	# A `|` is never part of a word: the alternation the skills print, copied
-	# whole, holds only declared words and must not pass as one of them.
-	case $2 in *'|'*) ;; *) case "|$_co_v|" in *"|$2|"*) return 0 ;; esac ;; esac
-	TRACE_OUTCOME_WHY="$1: outcome '$2' is not one of $(printf '%s' "$_co_v" | tr '|' ' ')"
-	return 1
-}
-
-# trace_check_shapes <kind> <outcome> <key=value lines> — every row of
-# TRACE_SHAPES for the kind, read in order, the first refusal the answer. The
-# lines are the emit's data arguments in order, one per line (a value never
-# holds a newline: the escaper refuses control characters first), so a second
-# occurrence of a key is held too, and a row's condition holds when any
-# occurrence of its key matches. Returns 1 with TRACE_SHAPE_WHY set in the
-# vocabulary checker's shape: the kind, the key, the value, then the shape.
-# Globbing is off for the loop: a row is an ERE, and its brackets are not a
-# pattern for the shell to expand against the working directory.
-trace_check_shapes() {
-	trace_glob_off
-	for _cs_e in $TRACE_SHAPES; do
-		_cs_head=${_cs_e%%=*}
-		case $_cs_head in "$1" | "$1/"*) ;; *) continue ;; esac
-		_cs_e=${_cs_e#*=}
-		_cs_key=${_cs_e%%:*}
-		_cs_re=${_cs_e#*:}
-		_cs_when=
-		case $_cs_head in */*)
-			_cs_when=${_cs_head#*/}
-			trace_shape_holds "$_cs_when" "$2" "$3" || continue
-			_cs_when=" when ${_cs_when%%~*} is ${_cs_when#*~}"
-			;;
-		esac
-		_cs_req=0
-		case $_cs_key in *!) _cs_req=1 _cs_key=${_cs_key%!} ;; esac
-		_cs_seen=0
-		while IFS= read -r _cs_l; do
-			case $_cs_l in "$_cs_key="*) ;; *) continue ;; esac
-			_cs_seen=1
-			_cs_v=${_cs_l#*=}
-			trace_matches "$_cs_v" "$_cs_re" && continue
-			TRACE_SHAPE_WHY="$1: data.$_cs_key '$_cs_v' is not $_cs_re$_cs_when"
-			trace_glob_on
-			return 1
-		done <<EOF
-$3
-EOF
-		[ "$_cs_req" = 1 ] && [ "$_cs_seen" = 0 ] && {
-			TRACE_SHAPE_WHY="$1: data.$_cs_key is missing — required$_cs_when, $_cs_re"
-			trace_glob_on
-			return 1
-		}
-	done
-	trace_glob_on
-	return 0
-}
-
-# trace_check_required <kind> <outcome> <key=value lines> — every entry of
-# TRACE_REQUIRED for the kind is on the line, non-empty. Returns 1 with
-# TRACE_SHAPE_WHY naming the kind and the first key missing.
-trace_check_required() {
-	for _rq_e in $TRACE_REQUIRED; do
-		case $_rq_e in "$1="*) ;; *) continue ;; esac
-		_rq_f=${_rq_e#*=}
-		case $_rq_f in
-		outcome) [ -n "$2" ] && continue ;;
-		data.*) printf '%s\n' "$3" | grep -q "^${_rq_f#data.}=." && continue ;;
-		*) die "TRACE_REQUIRED: '$_rq_e' names neither outcome nor a data key" ;;
-		esac
-		TRACE_SHAPE_WHY="$1: $_rq_f is missing — every $1 carries one (the kit's ADR-0034)"
-		return 1
-	done
-	return 0
-}
-
-# trace_check_severity <key=value lines> — every data.severity on a raise is a
-# severity word the vocabulary checker beside this script declares, asked of
-# the checker itself (`Severity: <value>`), so a project's own words are the
-# ones held and the kit's are never copied here. No checker beside the script:
-# no words to hold a value to, and the rule is off. Returns 1 with
-# TRACE_SHAPE_WHY set to the checker's own refusal.
-trace_check_severity() {
-	[ -f "$_trace_here/vocab.sh" ] || return 0
-	while IFS= read -r _sv_l; do
-		case $_sv_l in severity=*) ;; *) continue ;; esac
-		# The checker trims a value's edges; the trace writes it as given, so
-		# a padded word is refused here rather than written padded.
-		case ${_sv_l#severity=} in *[[:space:]]*)
-			TRACE_SHAPE_WHY="finding.raise: data.severity '${_sv_l#severity=}' is not one word"
-			return 1
-			;;
-		esac
-		_sv_why=$(trace_severity_refusal "${_sv_l#severity=}") && continue
-		TRACE_SHAPE_WHY="finding.raise: data.severity — ${_sv_why#x vocab: }"
-		return 1
-	done <<EOF
-$1
-EOF
-	return 0
-}
-
-# trace_severity_refusal <value> — asks the checker of one word, one line:
-# exit 0 when it is a severity word, else 1 with the checker's refusal on
-# stdout. The positional form the checker's audit exempts (#337): one
-# argument, one line, a value the emit already held to one word.
-trace_severity_refusal() { sh "$_trace_here/vocab.sh" "Severity: $1" 2>&1 >/dev/null; }
-
-# trace_check_ruling <kind> <subject> <key=value lines> — the checks a
-# shape row cannot hold (the kit's ADR-0048 clause 7, runtime/R140-R141).
-# A ruling's subject is the PR it rules on, pr:#<N>, and its data.surface a
-# word of the vocabulary's surface field. An Axis-2 verdict's
-# data.outward_items holds one entry per item data.outward counts, each
-# surface a word of that field; the list sits on an Axis-2 verdict only. A
-# verdict with no list is history-shaped and passes. The surface words are
-# the checker's, asked as `Surface: <word>`; no checker beside the script,
-# and only the shape rows hold. Returns 1 with TRACE_SHAPE_WHY set.
-trace_check_ruling() {
-	_ru_lines=$3
-	if [ "$1" = ruling ]; then
-		trace_matches "$2" 'pr:#[0-9]+' || {
-			TRACE_SHAPE_WHY="ruling: subject '$2' is not pr:#<N> — a ruling names the PR it rules on"
-			return 1
-		}
-		_ru_surf=$(printf '%s\n' "$_ru_lines" | sed -n 's/^surface=//p')
-	else
-		_ru_list=$(printf '%s\n' "$_ru_lines" | sed -n 's/^outward_items=//p' | sed -n '$p')
-		[ -n "$_ru_list" ] || return 0
-		_ru_axis=$(printf '%s\n' "$_ru_lines" | sed -n 's/^axis=//p' | sed -n '$p')
-		[ "$_ru_axis" = 2 ] || {
-			TRACE_SHAPE_WHY="review.verdict: data.outward_items sits on an Axis-2 verdict only, not data.axis '$_ru_axis'"
-			return 1
-		}
-		_ru_out=$(printf '%s\n' "$_ru_lines" | sed -n 's/^outward=//p' | sed -n '$p')
-		_ru_n=$(printf '%s\n' "$_ru_list" | tr ',' '\n' | grep -c .)
-		[ "$_ru_n" = "$_ru_out" ] || {
-			TRACE_SHAPE_WHY="review.verdict: data.outward_items holds $_ru_n entries, data.outward is '$_ru_out' — one entry per outward item"
-			return 1
-		}
-		_ru_surf=$(printf '%s\n' "$_ru_list" | tr ',' '\n' | sed 's/^[^:]*://')
-	fi
-	[ -f "$_trace_here/vocab.sh" ] || return 0
-	for _ru_w in $_ru_surf; do
-		_ru_why=$(trace_surface_refusal "$_ru_w") && continue
-		TRACE_SHAPE_WHY="$1: surface — ${_ru_why#x vocab: }"
-		return 1
-	done
-	return 0
-}
-
-# trace_surface_refusal <value> — trace_severity_refusal's twin for one
-# surface word, already held to one token by its shape row.
-trace_surface_refusal() { sh "$_trace_here/vocab.sh" "Surface: $1" 2>&1 >/dev/null; }
-
 # trace_severity_words — the words verify holds a written raise's severity to:
 # the checker's `fields` line for severity, space-padded, or nothing when no
 # checker sits beside this script, it failed, or its policy leaves the field
@@ -640,28 +484,6 @@ trace_severity_words() {
 	_sw=$(sh "$_trace_here/vocab.sh" fields 2>/dev/null | sed -n 's/^severity: //p')
 	[ -n "$_sw" ] && printf ' %s ' "$_sw"
 	return 0
-}
-
-# trace_shape_holds <when>~<ERE> <outcome> <key=value lines> — a row's
-# condition: the outcome, or any occurrence of the data key, matches whole.
-# A condition naming neither is a table error, and dies (exit 2): a row
-# that silently stopped applying would fail open.
-trace_shape_holds() {
-	_sk_re=${1#*~}
-	case ${1%%~*} in
-	outcome) [ -n "$2" ] && trace_matches "$2" "$_sk_re" ;;
-	data.*)
-		_sk_k=${1%%~*}
-		_sk_k=${_sk_k#data.}
-		while IFS= read -r _sk_l; do
-			case $_sk_l in "$_sk_k="*) trace_matches "${_sk_l#*=}" "$_sk_re" && return 0 ;; esac
-		done <<EOF
-$3
-EOF
-		return 1
-		;;
-	*) die "TRACE_SHAPES: unknown condition '$1' — a row's condition is outcome~ or data.<key>~" ;;
-	esac
 }
 
 # trace_matches <value> <ERE> — the whole value matches the ERE, byte by
@@ -689,50 +511,12 @@ trace_model_ids() {
 		_tm_rc=0
 	else
 		# Asked again for its stderr alone: the failure is rare, and a second
-		# call beats a temporary file on every emit.
+		# call beats a temporary file on every read.
 		_tm_out=$(AGENTS_TIER_QUIET=1 sh "$_trace_here/agents.lib.sh" --ids 2>&1 >/dev/null | tr '\n' ' ')
 		TRACE_MODEL_WHY="the resolver could not list the agents policy's model ids: $_tm_out"
 		_tm_rc=2
 	fi
 	return "$_tm_rc"
-}
-
-# trace_check_spawn_model <model> — a spawn's present model is one id the
-# agents policy maps, whole: never the in-session spawn word a harness took
-# (`opus` for `claude-opus-5-5`), never a half-spelled id. The retrospective
-# of 2026-10-06 found two models recorded five ways, and spend per model
-# split one model into several rows. No vendor knowledge: membership in the
-# resolver's own list. A policy that maps nothing refuses every model — the
-# resolver printed nothing, so the spawn inherited, and an inherited spawn
-# carries no model. Returns 1 with TRACE_MODEL_WHY set.
-trace_check_spawn_model() {
-	_cm_rc=0
-	trace_model_ids || _cm_rc=$?
-	case $_cm_rc in
-	1) return 0 ;;
-	2)
-		TRACE_MODEL_WHY="spawn: model '$1' cannot be judged — $TRACE_MODEL_WHY"
-		return 1
-		;;
-	esac
-	if [ -z "$TRACE_MODEL_IDS" ]; then
-		TRACE_MODEL_WHY="spawn: model '$1' — the agents policy maps no model, so the resolver printed nothing and the spawn inherited its session's model; an inherited spawn carries no model"
-		return 1
-	fi
-	case $1 in
-	*' '*) ;;
-	*) case " $TRACE_MODEL_IDS " in *" $1 "*) return 0 ;; esac ;;
-	esac
-	TRACE_MODEL_WHY="spawn: model '$1' is not a model id the agents policy maps (${TRACE_MODEL_IDS% }) — record the resolver's answer, sh scripts/agents.lib.sh <tier> [domain], never the spawn word"
-	return 1
-}
-
-# trace_check_token <value> — a field or data key: [a-z][a-z0-9_]*. Checked
-# BEFORE any membership test or eval, so a key with a space in it is refused
-# as a key and never reaches the list or the assignment.
-trace_check_token() {
-	case $1 in '' | [!a-z]* | *[!a-z0-9_]*) return 1 ;; esac
-	return 0
 }
 
 # trace_check_subject <value> — `<type>:<reference>`: a lowercase type, a
@@ -794,20 +578,11 @@ trace_factory_digits() {
 	return 1
 }
 
-# trace_json_str <value> — prints the JSON string body, without the quotes.
-# Escapes backslash, double quote and tab; REFUSES (return 1) every other
-# control character, newline included. The awk alternative was rejected
-# because gsub's replacement-string backslash handling differs between awks;
-# POSIX sed's `s/\\/\\\\/g` does not.
+# A newline and a tab, for the checks that refuse a value of two lines and
+# the readers that split on tabs.
 _trace_nl=$(printf '\nx')
 _trace_nl=${_trace_nl%x}
 _trace_tab=$(printf '\t')
-trace_json_str() {
-	case $1 in *"$_trace_nl"*) return 1 ;; esac
-	_js_rest=$(printf '%s' "$1" | tr -d '\t')
-	case $_js_rest in *[[:cntrl:]]*) return 1 ;; esac
-	printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e "s/${_trace_tab}/\\\\t/g"
-}
 
 trace_id() {
 	_ti_rand=$(od -An -N4 -tx1 /dev/urandom 2>/dev/null | tr -d ' \n')
@@ -1151,10 +926,11 @@ trace_blob_store() {
 	return 0
 }
 
-# trace_blob <path|-> — the blob subcommand: the store with no event. The same
-# two functions an emit's payload goes through, so there is one writer of the
-# store and one name for a payload however it arrived. Unconfigured, the
-# payload is not even read — the reason trace_emit gives for its own --blob.
+# trace_blob <path|-> — the blob subcommand: the store with no event. An
+# emit's payload is landed by the program the same way — staged, named by
+# git's hash of the staged bytes, landed by one rename and never rewritten —
+# so a payload has one name however it arrived. Unconfigured, the
+# payload is not even read — the reason an emit gives for its own --blob.
 trace_blob() {
 	[ $# -eq 1 ] || usage
 	case $1 in -?*) usage ;; esac
@@ -1164,207 +940,61 @@ trace_blob() {
 	printf '%s %s\n' "$TRACE_BLOB" "$TRACE_BLOB_BYTES"
 }
 
-# trace_write_schema — the trace directory says which schema its lines are, so
-# a reader that does not know that schema can refuse instead of guessing. It is
-# written once, by rename, and never rewritten.
-trace_write_schema() {
-	# Content-based, not existence-based: an interrupted first write can leave
-	# a marker that names NOTHING, and a guard that only asked whether the file
-	# exists would decline to repair it for good.
-	[ -n "$(trace_first_line "$TRACE_ROOT_DIR/SCHEMA")" ] && return 0
-	_ws_stage=$(mktemp "$TRACE_ROOT_DIR/SCHEMA.XXXXXX") || die "cannot stage $TRACE_ROOT_DIR/SCHEMA"
-	printf '%s\n' "$TRACE_SCHEMA" >"$_ws_stage" && mv "$_ws_stage" "$TRACE_ROOT_DIR/SCHEMA" ||
-		die "cannot write $TRACE_ROOT_DIR/SCHEMA"
-	return 0
-}
-
 # ---------------------------------------------------------------------------
-# emit
+# emit — a forward to the agentic-sdlc program's `trace emit`.
+#
+# The program is the trace's one writer (PRD-17, the kit's ADR-0056): it
+# checks the line against the tables above and
+# appends it, as this file's own writer did. What stays here is what only sh
+# can answer — the policy file, sourced above, the run stack, which `begin`
+# and `end` keep, and the unconfigured no-op — handed to the program through
+# its environment: the resolved directory, the numbered types, the factory
+# ids, the agent types' directory, this directory for the checkers beside it,
+# the kind, outcome, shape and required-key tables above, and the session, run
+# and parent the stack answers. Its arguments go over
+# unchanged, and its exit status is the emit's — the script's own, so a
+# refused `begin` or `end` stops before its run stack is touched.
+#
+# UNCONFIGURED, an emit needs no program: the note and exit 0, as ever. A dry
+# run still goes to the program, which prints the line it would append.
+#
+# NO PROGRAM ON PATH: one line naming the install command on stderr, exit
+# 127, nothing written — never a second writer of the line.
+TRACE_EX_NO_PROGRAM=127
 
 trace_emit() {
 	_em_dry=0
-	_em_kind=
-	_em_data=
-	_em_dlines=
-	_em_blob_src=
-	_em_outcome=
-	_em_subject=
-	_em_model=
-	_em_tier=
-	_em_on=0
-	TRACE_BLOB=
-	TRACE_BLOB_BYTES=
-	for _em_f in $TRACE_STRING_FIELDS $TRACE_TOKEN_FIELDS; do eval "_em_v_$_em_f="; done
-	trace_arg_session "$@"
-
-	# A while loop rather than a `for`, because --blob takes the NEXT argument
-	# and a `for` cannot consume one.
-	while [ $# -gt 0 ]; do
-		_em_arg=$1
-		shift
-		case $_em_arg in
+	_em_skip=0
+	for _em_a in "$@"; do
+		if [ "$_em_skip" = 1 ]; then
+			_em_skip=0
+			continue
+		fi
+		case $_em_a in
 		--dry-run) _em_dry=1 ;;
-		--blob)
-			[ -z "$_em_blob_src" ] || die "one blob per event: a second --blob has nowhere to go"
-			[ $# -ge 1 ] || die "--blob needs a file, or - to read the payload from standard input"
-			_em_blob_src=$1
-			shift
-			;;
-		--blob=*)
-			[ -z "$_em_blob_src" ] || die "one blob per event: a second --blob has nowhere to go"
-			_em_blob_src=${_em_arg#--blob=}
-			[ -n "$_em_blob_src" ] || die "--blob needs a file, or - to read the payload from standard input"
-			;;
-		--*) usage ;;
-		*=*)
-			_em_key=${_em_arg%%=*}
-			_em_val=${_em_arg#*=}
-			case $_em_key in
-			data.*) trace_check_token "${_em_key#data.}" || die "data key '${_em_key#data.}' is not [a-z][a-z0-9_]*" ;;
-			*) trace_check_token "$_em_key" || die "field name '$_em_key' is not [a-z][a-z0-9_]*" ;;
-			esac
-			case $_em_key in
-			kind)
-				trace_is_kind "$_em_val" || die "unknown kind '$_em_val' — the vocabulary is closed: $TRACE_KINDS"
-				_em_kind=$_em_val
-				;;
-			data.*)
-				_em_sub=${_em_key#data.}
-				_em_esc=$(trace_json_str "$_em_val") || die "data.$_em_sub carries a control character; a multi-line value is a blob, not a field, and --blob is a later slice."
-				_em_data="${_em_data:+$_em_data,}\"$_em_sub\":\"$_em_esc\""
-				_em_dlines="${_em_dlines:+$_em_dlines
-}$_em_sub=$_em_val"
-				;;
-			*)
-				case " $TRACE_STRING_FIELDS " in
-				*" $_em_key "*)
-					case $_em_key in
-					subject) [ -z "$_em_val" ] || trace_check_subject "$_em_val" || die "subject '$_em_val' is not $TRACE_SUBJECT_FORM" ;;
-					related)
-						for _em_tok in $_em_val; do
-							trace_check_subject "$_em_tok" || die "related token '$_em_tok' is not $TRACE_SUBJECT_FORM"
-						done
-						;;
-					esac
-					_em_esc=$(trace_json_str "$_em_val") || die "$_em_key carries a control character; a multi-line value is a blob, not a field, and --blob is a later slice."
-					eval "_em_v_$_em_key=\$_em_esc"
-					[ "$_em_key" = outcome ] && _em_outcome=$_em_val
-					[ "$_em_key" = model ] && _em_model=$_em_val
-					[ "$_em_key" = subject ] && _em_subject=$_em_val
-					[ "$_em_key" = tier ] && _em_tier=$_em_val
-					;;
-				*)
-					case " $TRACE_TOKEN_FIELDS " in
-					*" $_em_key "*)
-						case $_em_val in '' | *[!0-9]* | 0?*) die "$_em_key='$_em_val' is not a JSON integer — digits only, no leading zero" ;; esac
-						eval "_em_v_$_em_key=\$_em_val"
-						;;
-					blob | blob_bytes) die "$_em_key is set by --blob <file>, never as a field — a blob's name is git's hash of what was stored, not the caller's claim" ;;
-					*) die "unknown field '$_em_key' — a free key belongs under data.<key>" ;;
-					esac
-					;;
-				esac
-				;;
-			esac
-			;;
-		*) usage ;;
+		--blob) _em_skip=1 ;;
 		esac
 	done
-	[ -n "$_em_kind" ] || die "emit needs kind=<kind>"
-	# Checked once the kind is known, which may be after the outcome on the
-	# command line. An empty value is no outcome: the line omits it.
-	[ -z "$_em_outcome" ] || trace_check_outcome "$_em_kind" "$_em_outcome" || die "$TRACE_OUTCOME_WHY"
-	trace_check_shapes "$_em_kind" "$_em_outcome" "$_em_dlines" || die "$TRACE_SHAPE_WHY"
-	trace_check_required "$_em_kind" "$_em_outcome" "$_em_dlines" || die "$TRACE_SHAPE_WHY"
-	if [ "$_em_kind" = finding.raise ]; then
-		trace_check_severity "$_em_dlines" || die "$TRACE_SHAPE_WHY"
-	fi
-	case $_em_kind in ruling | review.verdict)
-		trace_check_ruling "$_em_kind" "$_em_subject" "$_em_dlines" || die "$TRACE_SHAPE_WHY"
-		;;
-	esac
-	if [ "$_em_kind" = spawn ] && [ -n "$_em_model" ]; then
-		trace_check_spawn_model "$_em_model" || die "$TRACE_MODEL_WHY"
-	fi
-	# runtime/R30: a spawn carries the tool list of the agent type it ran as.
-	if [ "$_em_kind" = spawn ]; then
-		_em_type=$(printf '%s\n' "$_em_dlines" | sed -n 's/^agent_type=//p' | sed -n '$p')
-		if [ -n "$_em_type" ]; then
-			trace_agent_type_ok "$_em_type" || die "data.agent_type '$_em_type' is not [a-z][a-z0-9-]*"
-		else
-			_em_type=$_em_tier
-		fi
-		# A spawn on another agent harness ran as no type of this one's.
-		[ -z "$_em_v_harness" ] || _em_type=
-		case $_trace_nl$_em_dlines in
-		*"${_trace_nl}tools="*) ;;
-		*)
-			_em_tools=$(trace_agent_tools "$_em_type")
-			_em_data="${_em_data:+$_em_data,}\"tools\":\"$_em_tools\""
-			;;
-		esac
-	fi
-
-	# The directory first: identity's fallbacks and the blob store both live in
-	# it, and whether it resolves at all is what makes this emit a no-op.
-	trace_dir && _em_on=1
-
-	# Identity, least specific last: a field given on the command line stands,
-	# anything it left empty is answered by the environment, then by this
-	# working tree's pointer file and run stack.
-	trace_identity
-	for _em_f in session run parent; do
-		eval "_em_cur=\${_em_v_$_em_f}"
-		[ -n "$_em_cur" ] && continue
-		eval "_em_v=\$_id_$_em_f"
-		[ -n "$_em_v" ] || continue
-		_em_esc=$(trace_json_str "$_em_v") || die "the $_em_f id carries a control character: '$_em_v'"
-		eval "_em_v_$_em_f=\$_em_esc"
-	done
-
-	# A blob is READ only when something will come of it. A dry run needs the
-	# hash for the line it prints; an unconfigured emit needs nothing at all,
-	# and reading a payload there would hand a consumer who never opened the
-	# policy file a brand-new way for an emit to exit non-zero (the kit's ADR-0008
-	# clause 4: a trace error is never in an exit status a caller acts on).
-	if [ -n "$_em_blob_src" ]; then
-		if [ "$_em_dry" = 1 ]; then
-			trace_blob_name "$_em_blob_src" 0
-		elif [ "$_em_on" = 1 ]; then
-			trace_blob_name "$_em_blob_src" 1
-		fi
-	fi
-
-	_em_line="{\"v\":1,\"ts\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"id\":\"$(trace_id)\",\"kind\":\"$_em_kind\""
-	for _em_f in $TRACE_STRING_FIELDS; do
-		eval "_em_v=\${_em_v_$_em_f}"
-		[ -n "$_em_v" ] && _em_line="$_em_line,\"$_em_f\":\"$_em_v\""
-	done
-	for _em_f in $TRACE_TOKEN_FIELDS; do
-		eval "_em_v=\${_em_v_$_em_f}"
-		[ -n "$_em_v" ] && _em_line="$_em_line,\"$_em_f\":$_em_v"
-	done
-	[ -n "$TRACE_BLOB" ] && _em_line="$_em_line,\"blob\":\"$TRACE_BLOB\",\"blob_bytes\":$TRACE_BLOB_BYTES"
-	[ -n "$_em_data" ] && _em_line="$_em_line,\"data\":{$_em_data}"
-	_em_line="$_em_line}"
-
-	# The cap is craft §11's single write made checkable: a short line is one
-	# printf to an append-mode descriptor, which is what lets fifty parallel
-	# emits interleave without splitting one. Over it, the answer is a blob —
-	# never a truncated field, and never two writes.
-	_em_bytes=$(printf '%s\n' "$_em_line" | wc -c | tr -d ' ')
-	[ "$_em_bytes" -le "$TRACE_EVENT_CAP" ] ||
-		die "the event is $_em_bytes bytes and the cap is $TRACE_EVENT_CAP, so it would not be one write — move the payload into a blob: --blob <file> stores it once by content hash and the event carries the hash."
-
-	if [ "$_em_dry" = 1 ]; then
-		printf '%s\n' "$_em_line"
+	_em_dir=
+	if trace_dir; then
+		_em_dir=$TRACE_ROOT_DIR
+	elif [ "$_em_dry" = 0 ]; then
+		trace_unconfigured_note
 		return 0
 	fi
-	[ "$_em_on" = 1 ] || { trace_unconfigured_note; return 0; }
-	[ -n "$TRACE_BLOB" ] && trace_blob_store
-	mkdir -p "$TRACE_ROOT_DIR/events" || die "cannot create $TRACE_ROOT_DIR/events"
-	trace_write_schema
-	printf '%s\n' "$_em_line" >>"$TRACE_ROOT_DIR/events/$(date -u +%Y-%m-%d).jsonl"
+	if ! command -v agentic-sdlc >/dev/null 2>&1; then
+		echo "x trace: the agentic-sdlc program is not installed, so no event was written — install it with the kit's install.sh (sh <a clone of the kit>/install.sh; UPDATING.md)" >&2
+		exit "$TRACE_EX_NO_PROGRAM"
+	fi
+	trace_arg_session "$@"
+	trace_identity
+	_em_types=${TRACE_AGENT_TYPES_DIR:-}
+	case $_em_types in '' | /*) ;; *) _em_types="$_trace_here/../$_em_types" ;; esac
+	TRACE_DIR=$_em_dir TRACE_NUMBERED_TYPES=$TRACE_NUMBERED_TYPES TRACE_FACTORY_IDS=$TRACE_FACTORY_IDS \
+		TRACE_AGENT_TYPES_DIR=$_em_types TRACE_SCRIPTS_DIR=$_trace_here \
+		TRACE_KINDS=$TRACE_KINDS TRACE_OUTCOMES=$TRACE_OUTCOMES TRACE_SHAPES=$TRACE_SHAPES TRACE_REQUIRED=$TRACE_REQUIRED \
+		TRACE_SESSION=$_id_session TRACE_RUN=$_id_run TRACE_PARENT=$_id_parent \
+		agentic-sdlc trace emit "$@" || exit $?
 }
 
 # ---------------------------------------------------------------------------
@@ -1539,35 +1169,6 @@ trace_kit_version() {
 # trace_context_ok <value> — a model or agent harness name the environment gave.
 trace_context_ok() {
 	printf '%s\n' "$1" | grep -Eq "$TRACE_CONTEXT_ERE" && [ "$(printf '%s' "$1" | wc -l | tr -d ' ')" = 0 ]
-}
-
-# trace_agent_type_ok <type> — is it a [a-z][a-z0-9-]* token, safe to build
-# a path from? emit refuses a data.agent_type that is not; a tier that is not
-# names no agent type, so trace_agent_tools answers `undeclared` for it.
-trace_agent_type_ok() {
-	case $1 in '' | [!a-z]* | *[!a-z0-9-]*) return 1 ;; esac
-}
-
-# trace_agent_tools <type> — prints the type's tool list, or `undeclared`.
-trace_agent_tools() {
-	trace_agent_type_ok "$1" || { echo undeclared; return 0; }
-	_at_dir=${TRACE_AGENT_TYPES_DIR:-}
-	[ -n "$_at_dir" ] || { echo undeclared; return 0; }
-	case $_at_dir in /*) ;; *) _at_dir="$_trace_here/../$_at_dir" ;; esac
-	_at_list=
-	[ -f "$_at_dir/$1.md" ] && _at_list=$(awk '
-		NR == 1 { if ($0 != "---") exit; next }
-		/^---[[:space:]]*$/ { exit }
-		/^tools:/ { sub(/^tools:/, ""); gsub(/[[:space:]]/, ""); print; exit }
-	' "$_at_dir/$1.md" 2>/dev/null)
-	# One line (awk printed one), held by an ERE: a bracket expression with a
-	# backslash in it is undefined in a POSIX pattern, and a parenthesis in a
-	# case pattern is not a character every shell will take literally.
-	if [ -n "$_at_list" ] && printf '%s\n' "$_at_list" | grep -Eqx '[A-Za-z0-9_,*:.()-]+'; then
-		printf '%s\n' "$_at_list"
-	else
-		echo undeclared
-	fi
 }
 
 # ---------------------------------------------------------------------------
@@ -2086,7 +1687,7 @@ function spelled_scan(line,   env, d, m, i, tok) {
 
 # TRACE_AWK_OUTCOME — the awk half of the per-kind outcome rule (#348), shared
 # by verify's per-line advisory and the count `summary` and `export` say once.
-# outcome_ok is trace_check_outcome in awk; `outcomes` is TRACE_OUTCOMES,
+# outcome_ok is the writer's outcome check in awk; `outcomes` is TRACE_OUTCOMES,
 # handed over, so the two cannot read different tables. outcome_scan reads the
 # ENVELOPE only — a data key called outcome is never the event's — and calls
 # the caller's outcome_bad(kind, value) for a value its kind does not declare.
@@ -2426,7 +2027,7 @@ trace_verify() {
 # (root manual, "What this repo is"), and awk is in every POSIX box.
 #
 # WHY A HAND-ROLLED READER IS SAFE HERE, and would not be on arbitrary JSON:
-# every line was written by trace_emit, which escapes each string value so the
+# every line was written by the writer, which escapes each string value so the
 # only bare `"` characters in a line are the envelope's own. So the text
 # `,"<key>":"` cannot occur inside a value, and finding it IS finding the
 # field — the same argument that lets `show` cut the envelope at `,"data":{`.
@@ -2821,7 +2422,7 @@ trace_summary() {
 		e = tr_env($0)
 		# DECODED, so the row an operator reads is the value they would type —
 		# and, on --by model, the same string the price table is keyed by. The
-		# EMPTY key is the absent field and nothing else: trace_emit omits a
+		# EMPTY key is the absent field and nothing else: the writer omits a
 		# field whose value is empty, so no PRESENT value can ever be "", and an
 		# event whose skill literally reads "(none)" therefore keeps its own row
 		# instead of being merged into the absent one (M-2, review of PR #262).

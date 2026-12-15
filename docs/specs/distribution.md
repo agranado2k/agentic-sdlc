@@ -24,4 +24,7 @@ R15. IF the project's shared-layer version is newer than the program's, THEN the
 R16. WHEN the developer runs `agentic-sdlc update`, the program SHALL print the releases between the project's version and the newest, their notes and their migrations, and SHALL change nothing before the developer answers `yes`. [UC3 2, 3a]
 R17. WHEN the developer answers `yes`, the program SHALL download the new program, check its checksum, and replace itself only when it matches. [UC3 4, 4a]
 R20. IF the project is older than the first release that ships the program, THEN `update` SHALL name the last release whose `UPDATING.md` recipe applies by hand, and stop. [UC3 5b]
+R21. WHEN `sh scripts/trace.sh emit` runs, it SHALL forward its arguments to `agentic-sdlc trace emit`, which SHALL write the same event and exit with the same status the sh writer did. [UC5 2, 3]
+R22. IF the program is not installed, THEN `sh scripts/trace.sh emit` SHALL print one line naming the install command and exit non-zero, writing no event. [UC5 2a]
+R23. The trace's existing suite SHALL pass unchanged against the forwarding `trace.sh`. [UC5 Accept]
 R24. WHEN a merge lands on the project's default branch, the program SHALL check the release feed and, if a newer release exists, offer `agentic-sdlc update`, changing nothing before a `yes`. [UC2 1a]

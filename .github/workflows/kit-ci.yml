@@ -141,6 +141,13 @@ jobs:
         with:
           fetch-depth: 0
           fetch-tags: true
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
+      # a suite here records through a configured trace, so the program it
+      # forwards to goes on PATH, built from this tree.
+      - name: Put the agentic-sdlc program on PATH
+        run: |
+          cargo build --release --locked --quiet --bin agentic-sdlc
+          echo "$GITHUB_WORKSPACE/target/release" >> "$GITHUB_PATH"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -290,6 +297,13 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
+      # a suite here records through a configured trace, so the program it
+      # forwards to goes on PATH, built from this tree.
+      - name: Put the agentic-sdlc program on PATH
+        run: |
+          cargo build --release --locked --quiet --bin agentic-sdlc
+          echo "$GITHUB_WORKSPACE/target/release" >> "$GITHUB_PATH"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -305,6 +319,13 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
+      # a suite here records through a configured trace, so the program it
+      # forwards to goes on PATH, built from this tree.
+      - name: Put the agentic-sdlc program on PATH
+        run: |
+          cargo build --release --locked --quiet --bin agentic-sdlc
+          echo "$GITHUB_WORKSPACE/target/release" >> "$GITHUB_PATH"
       - name: Output-contract skill-text suite
         run: sh tests/review-pr-output.test.sh
 
@@ -314,6 +335,13 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
+      # a suite here records through a configured trace, so the program it
+      # forwards to goes on PATH, built from this tree.
+      - name: Put the agentic-sdlc program on PATH
+        run: |
+          cargo build --release --locked --quiet --bin agentic-sdlc
+          echo "$GITHUB_WORKSPACE/target/release" >> "$GITHUB_PATH"
       # No node: the broker is POSIX sh, git and gh, and the suite's forge is
       # a stub `gh` first on PATH — no account, no network, no live PR. What
       # this job holds is that every review payload carries event COMMENT and
@@ -327,6 +355,13 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
+      # a suite here records through a configured trace, so the program it
+      # forwards to goes on PATH, built from this tree.
+      - name: Put the agentic-sdlc program on PATH
+        run: |
+          cargo build --release --locked --quiet --bin agentic-sdlc
+          echo "$GITHUB_WORKSPACE/target/release" >> "$GITHUB_PATH"
       # No node: the landing script is POSIX sh and gh, and the suite's forge
       # is a stub `gh` first on PATH. What this job holds is that a PR not
       # green and mergeable is refused with nothing merged or recorded, and a
@@ -340,6 +375,13 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
+      # a suite here records through a configured trace, so the program it
+      # forwards to goes on PATH, built from this tree.
+      - name: Put the agentic-sdlc program on PATH
+        run: |
+          cargo build --release --locked --quiet --bin agentic-sdlc
+          echo "$GITHUB_WORKSPACE/target/release" >> "$GITHUB_PATH"
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
@@ -407,6 +449,13 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
+      # a suite here records through a configured trace, so the program it
+      # forwards to goes on PATH, built from this tree.
+      - name: Put the agentic-sdlc program on PATH
+        run: |
+          cargo build --release --locked --quiet --bin agentic-sdlc
+          echo "$GITHUB_WORKSPACE/target/release" >> "$GITHUB_PATH"
       # NO NETWORK: one fixture repository of merge commits, built locally.
       - name: Replay command-line suite
         run: sh tests/replay-cli.test.sh
@@ -416,6 +465,13 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
+      # a suite here records through a configured trace, so the program it
+      # forwards to goes on PATH, built from this tree.
+      - name: Put the agentic-sdlc program on PATH
+        run: |
+          cargo build --release --locked --quiet --bin agentic-sdlc
+          echo "$GITHUB_WORKSPACE/target/release" >> "$GITHUB_PATH"
       # NO NETWORK, NO MODEL: stub reviewer and verifier through the tier
       # policy's harness templates, a stub forge that records any call.
       - name: Replay run suite
@@ -426,6 +482,13 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
+      # a suite here records through a configured trace, so the program it
+      # forwards to goes on PATH, built from this tree.
+      - name: Put the agentic-sdlc program on PATH
+        run: |
+          cargo build --release --locked --quiet --bin agentic-sdlc
+          echo "$GITHUB_WORKSPACE/target/release" >> "$GITHUB_PATH"
       # NO NETWORK, NO MODEL: a stub judge through the tier policy's harness
       # template, answering from a fixed table; the operator on a named pipe.
       - name: Replay judge suite
@@ -436,6 +499,13 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
+      # a suite here records through a configured trace, so the program it
+      # forwards to goes on PATH, built from this tree.
+      - name: Put the agentic-sdlc program on PATH
+        run: |
+          cargo build --release --locked --quiet --bin agentic-sdlc
+          echo "$GITHUB_WORKSPACE/target/release" >> "$GITHUB_PATH"
       - name: Fixture-builder suite
         run: sh tests/fixture-builders.test.sh
   harness-helpers:
@@ -452,6 +522,13 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
+      # a suite here records through a configured trace, so the program it
+      # forwards to goes on PATH, built from this tree.
+      - name: Put the agentic-sdlc program on PATH
+        run: |
+          cargo build --release --locked --quiet --bin agentic-sdlc
+          echo "$GITHUB_WORKSPACE/target/release" >> "$GITHUB_PATH"
       # No node: the stub suites are sh. Where this runner offers no user
       # service manager the ladder falls to rlimits and the scope-rung legs
       # say they were skipped; the rlimit legs are the ones this job is for,
@@ -497,6 +574,13 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
+      # a suite here records through a configured trace, so the program it
+      # forwards to goes on PATH, built from this tree.
+      - name: Put the agentic-sdlc program on PATH
+        run: |
+          cargo build --release --locked --quiet --bin agentic-sdlc
+          echo "$GITHUB_WORKSPACE/target/release" >> "$GITHUB_PATH"
       # No node: the skill is a document, and the suite runs its documented
       # trace lines against a scratch trace with the POSIX script alone.
       - name: Retro skill-text suite
@@ -607,6 +691,13 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
+      # a suite here records through a configured trace, so the program it
+      # forwards to goes on PATH, built from this tree.
+      - name: Put the agentic-sdlc program on PATH
+        run: |
+          cargo build --release --locked --quiet --bin agentic-sdlc
+          echo "$GITHUB_WORKSPACE/target/release" >> "$GITHUB_PATH"
       - name: Risk rule suite
         run: sh tests/risk.test.sh
 
@@ -616,6 +707,13 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
+      # a suite here records through a configured trace, so the program it
+      # forwards to goes on PATH, built from this tree.
+      - name: Put the agentic-sdlc program on PATH
+        run: |
+          cargo build --release --locked --quiet --bin agentic-sdlc
+          echo "$GITHUB_WORKSPACE/target/release" >> "$GITHUB_PATH"
       - name: Ruling recorder suite
         run: sh tests/ruling.test.sh
 
@@ -643,6 +741,13 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
+      # a suite here records through a configured trace, so the program it
+      # forwards to goes on PATH, built from this tree.
+      - name: Put the agentic-sdlc program on PATH
+        run: |
+          cargo build --release --locked --quiet --bin agentic-sdlc
+          echo "$GITHUB_WORKSPACE/target/release" >> "$GITHUB_PATH"
       - name: Trace skills text suite
         run: sh tests/trace-skills.test.sh
 
@@ -652,6 +757,13 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
+      # a suite here records through a configured trace, so the program it
+      # forwards to goes on PATH, built from this tree.
+      - name: Put the agentic-sdlc program on PATH
+        run: |
+          cargo build --release --locked --quiet --bin agentic-sdlc
+          echo "$GITHUB_WORKSPACE/target/release" >> "$GITHUB_PATH"
       - name: Skill phase suite
         run: sh tests/skill-phase.test.sh
 
@@ -670,6 +782,13 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
+      # a suite here records through a configured trace, so the program it
+      # forwards to goes on PATH, built from this tree.
+      - name: Put the agentic-sdlc program on PATH
+        run: |
+          cargo build --release --locked --quiet --bin agentic-sdlc
+          echo "$GITHUB_WORKSPACE/target/release" >> "$GITHUB_PATH"
       - name: Skill cascade suite
         run: sh tests/skill-cascade.test.sh
 
@@ -697,6 +816,13 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
+      # a suite here records through a configured trace, so the program it
+      # forwards to goes on PATH, built from this tree.
+      - name: Put the agentic-sdlc program on PATH
+        run: |
+          cargo build --release --locked --quiet --bin agentic-sdlc
+          echo "$GITHUB_WORKSPACE/target/release" >> "$GITHUB_PATH"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -728,6 +854,13 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
+      # a suite here records through a configured trace, so the program it
+      # forwards to goes on PATH, built from this tree.
+      - name: Put the agentic-sdlc program on PATH
+        run: |
+          cargo build --release --locked --quiet --bin agentic-sdlc
+          echo "$GITHUB_WORKSPACE/target/release" >> "$GITHUB_PATH"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -805,6 +938,18 @@ jobs:
       - name: Nudge-off suite
         run: sh tests/nudge-off.test.sh
 
+  trace-program:
+    name: trace.sh emit forwards to the agentic-sdlc program, which writes the sh writer's event
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      # cargo and node are on the runner. The suite builds the program from this
+      # tree, FAILS, never skips, when it cannot, and runs the trace's existing
+      # suites against the forwarding trace.sh; the release feed is off.
+      - name: Trace program suite
+        run: sh tests/trace-program.test.sh
+
   update:
     name: agentic-sdlc update replaces the program on a yes, checking its checksum
     runs-on: ubuntu-latest
@@ -876,6 +1021,13 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
+      # a suite here records through a configured trace, so the program it
+      # forwards to goes on PATH, built from this tree.
+      - name: Put the agentic-sdlc program on PATH
+        run: |
+          cargo build --release --locked --quiet --bin agentic-sdlc
+          echo "$GITHUB_WORKSPACE/target/release" >> "$GITHUB_PATH"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
