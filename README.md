@@ -1109,6 +1109,7 @@ sh tests/replay.test.sh                                # the review replay build
 sh tests/replay-cli.test.sh                            # the replay's caller errors exit 2, and its files are replaced atomically
 sh tests/replay-run.test.sh                            # the replay's run reviews each case with stub reviewer and verifier, posting nothing
 sh tests/replay-judge.test.sh                          # the replay's judge is checked against the operator's labels before it counts
+sh tests/replay-report.test.sh                         # the replay's report prints recall at three stages, pass^k and false alarms
 sh tests/worktree-cleanup.test.sh                      # the pruning rule
 sh tests/exclusions.test.sh                            # EXCLUSIONS.md has not gone stale
 sh tests/agents-tiers.test.sh                          # the capability-tier resolver
