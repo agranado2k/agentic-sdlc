@@ -5,16 +5,16 @@ title: "Port the trace writer: trace.sh emit forwards to agentic-sdlc trace emit
 parent: PRD-17
 stage: build
 created: 2026-12-05
-updated: 2026-12-14
+updated: 2026-12-15
 deps: [T-107, T-108]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:51Z}
   - {stage: build, at: 2026-12-14T17:09Z}
 tests:
-  commit: "1701e264"
+  commit: "902307e828ecb844c0ac0bbf214a2cead4ce1fcf"
   by: "agranado"
-  at: 2026-12-14T16:51Z
+  at: 2026-12-15T13:04Z
 ---
 
 # T-112 · Port the trace writer: trace.sh emit forwards to agentic-sdlc trace emit
