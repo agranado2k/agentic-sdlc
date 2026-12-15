@@ -39,17 +39,18 @@ command -v node >/dev/null 2>&1 && HAVE_NODE=1
 # bootstrap. Sets PROJ. Same shape as tests/kit-demo.sh's setup, because it is
 # simulating the same thing: "Use this template", then a first run.
 mk_project() {
+	_mp_src=${2:-$ROOT}
 	PROJ="$SCRATCH/$1"
 	mkdir -p "$PROJ"
 	# An untracked cargo build directory is no part of "Use this template", and
 	# a copy of it exhausts memory on a machine that has built (T-195): copy
 	# every top-level entry but it, never copy-then-delete.
-	for _mp_entry in "$ROOT"/* "$ROOT"/.[!.]* "$ROOT"/..?*; do
+	for _mp_entry in "$_mp_src"/* "$_mp_src"/.[!.]* "$_mp_src"/..?*; do
 		[ -e "$_mp_entry" ] || continue
 		[ "${_mp_entry##*/}" = target ] && continue
 		cp -R "$_mp_entry" "$PROJ/"
 	done
-	strip_nested_worktrees "$ROOT" "$PROJ"
+	strip_nested_worktrees "$_mp_src" "$PROJ"
 	rm -rf "$PROJ/.git"
 	git -C "$PROJ" init -q -b main
 	git -C "$PROJ" config user.name "Dogfood Fixture"
@@ -126,7 +127,13 @@ assert_file_has "bootstrap.sh" "--no-dogfood" "the non-interactive no"
 banner "3. bootstrap --with-dogfood — the skill lands and the manual names it"
 # ---------------------------------------------------------------------------
 mk_project with
-assert_absent "$PROJ/target" "the fixture does not carry the checkout's cargo build directory"
+# A planted build directory, so the check can fail where no build has run (CI).
+_planted="$SCRATCH/planted-src"
+mkdir -p "$_planted/target" && : >"$_planted/target/marker" && : >"$_planted/kept"
+mk_project planted "$_planted"
+assert_absent "$PROJ/target" "the fixture does not carry a cargo build directory the source holds"
+assert_exists "$PROJ/kept" "the fixture still carries the source's other entries"
+mk_project with
 expect_exit 0 "bootstrap --with-dogfood runs" -- \
 	sh -c "cd '$PROJ' && sh bootstrap.sh --with-dogfood 'Demo With' 'A project that has a surface.' </dev/null"
 
