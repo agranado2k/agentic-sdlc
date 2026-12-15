@@ -3160,7 +3160,15 @@ JSON
 {"status": "completed", "conclusion": "cancelled", "jobs": [
  {"databaseId": 73, "name": "Every shell file parses under bash 3.2 and dash", "status": "completed", "conclusion": "cancelled", "steps": []}]}
 JSON
-	iterated 9701 9702 9703 9704 9705 9706 9707 9708 9709 9710
+	# A run where an unrun job sits beside one that ran and failed: the unrun
+	# job excuses nothing else.
+	cat >"$SCRATCH/l28-mixed.json" <<'JSON'
+{"status": "completed", "conclusion": "failure", "jobs": [
+ {"databaseId": 71, "name": "docs gate", "status": "completed", "conclusion": "success", "steps": [{"name": "Set up job"}]},
+ {"databaseId": 73, "name": "Every shell file parses under bash 3.2 and dash", "status": "completed", "conclusion": "cancelled", "steps": []},
+ {"databaseId": 74, "name": "suite (land)", "status": "completed", "conclusion": "failure", "steps": [{"name": "Set up job"}]}]}
+JSON
+	iterated 9701 9702 9703 9704 9705 9706 9707 9708 9709 9710 9711 9712
 
 	# --- the base's workflows on the merge commit -------------------------------
 	land STUB_WATCH_RC=1 STUB_RUN_JSON="$SCRATCH/l28-unrun.json" 9701
@@ -3185,6 +3193,11 @@ JSON
 	landing_of 9704 | grep -qF '"workflows":"failure"' && pass "and merge.land records the workflows failure" ||
 		fail "a run nothing ran in was recorded as more than red: $(landing_of 9704)"
 
+	land STUB_WATCH_RC=1 STUB_RUN_JSON="$SCRATCH/l28-mixed.json" 9711
+	expect_status 1 "an unrun job beside a job that ran and failed: still red, exit 1"
+	landing_of 9711 | grep -qF '"workflows":"failure"' && pass "and merge.land records the workflows failure" ||
+		fail "an unrun job excused a job that ran and failed: $(landing_of 9711)"
+
 	# --- the PR's own checks ---------------------------------------------------
 	# l28_checks <file> <bucket of the third check> — the PR's checks, the
 	# third linked to job 73 of run 901.
@@ -3197,6 +3210,11 @@ JSON
 	}
 	l28_checks "$SCRATCH/l28-checks-cancel.json" cancel
 	l28_checks "$SCRATCH/l28-checks-fail.json" fail
+	cat >"$SCRATCH/l28-checks-mixed.json" <<'JSON'
+[{"name": "docs gate", "bucket": "pass", "link": "https://github.com/o/r/actions/runs/901/job/71"},
+ {"name": "Every shell file parses under bash 3.2 and dash", "bucket": "cancel", "link": "https://github.com/o/r/actions/runs/901/job/73"},
+ {"name": "suite (land)", "bucket": "fail", "link": "https://github.com/o/r/actions/runs/901/job/74"}]
+JSON
 
 	land STUB_CHECKS_RC=1 STUB_CHECKS_JSON="$SCRATCH/l28-checks-cancel.json" STUB_RUN_JSON="$SCRATCH/l28-unrun.json" 9705
 	expect_status 0 "a PR whose one non-passing check was cancelled before a runner took it lands: exit 0"
@@ -3208,6 +3226,9 @@ JSON
 
 	land STUB_CHECKS_RC=1 STUB_CHECKS_JSON="$SCRATCH/l28-checks-fail.json" STUB_RUN_JSON="$SCRATCH/l28-failed.json" 9707
 	not_landed 9707 "a PR check that ran and failed"
+
+	land STUB_CHECKS_RC=1 STUB_CHECKS_JSON="$SCRATCH/l28-checks-mixed.json" STUB_RUN_JSON="$SCRATCH/l28-unrun.json" 9712
+	not_landed 9712 "a PR with an unrun check beside one that ran and failed"
 
 	land STUB_MSS=UNSTABLE STUB_CHECKS_JSON="$SCRATCH/l28-checks-cancel.json" STUB_RUN_JSON="$SCRATCH/l28-unrun.json" 9708
 	expect_status 0 "a PR the forge calls UNSTABLE only for a no-runner cancellation lands: exit 0"
