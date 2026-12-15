@@ -340,8 +340,15 @@ t_kit_copy "$PROJ"
 [ ! -e "$PROJ/worktree/self-host-probe.$$" ] &&
 	pass "an ignored directory in the checkout never reaches the fixture (#690)" ||
 	fail "the fixture took in an ignored directory: worktree/self-host-probe.$$"
+# The kit's ADR-0053: fragments are kit-only. A kit between releases holds
+# some; one is planted when this tree holds none, so the strip is always tried.
+ls "$PROJ"/.unreleased/*.md >/dev/null 2>&1 ||
+	{ mkdir -p "$PROJ/.unreleased" && printf 'Moves: UPDATING.md\n' >"$PROJ/.unreleased/T-0.md"; }
 expect_exit 0 "bootstrap runs on a tree that already holds the kit's own files" -- \
 	sh -c "cd '$PROJ' && sh bootstrap.sh --no-dogfood '$PROJECT_NAME' '$PROJECT_DESC'"
+[ ! -e "$PROJ/.unreleased" ] &&
+	pass "bootstrap strips .unreleased/, the kit's fragments (the kit's ADR-0053)" ||
+	fail "the kit's .unreleased/ fragments reached the stamped project: $(ls -A "$PROJ/.unreleased")"
 
 # The manual is the CONSUMER's, stamped from the template — not the kit's.
 grep -q "$PROJECT_NAME" "$PROJ/AGENTS.md" &&
@@ -924,28 +931,58 @@ fi
 # UPDATING.md's own copies are held equal to it by tests/manifest.test.sh.
 manifest_files() { manifest_section files <"$KIT/VERSION"; }
 
-if git -C "$KIT" rev-parse -q --verify "v$version_now^{commit}" >/dev/null 2>&1; then
-	pass "the declared shared layer has its tag (v$version_now)"
-	drift=0
-	while IFS= read -r f; do
-		[ -n "$f" ] || continue
-		if ! git -C "$KIT" cat-file -e "v$version_now:$f" 2>/dev/null; then
+# Between releases (the kit's ADR-0053 clause 4), a listed file that drifted
+# from the tag is not red when a fragment in the tree — `.unreleased/<id>.md`
+# — names it on a `Moves:` line: it is reported `unreleased: <path>
+# (<fragment>)`, the change the wave's release ticket will ship. Drift no
+# fragment names stays red and `release-bound:`. Written over a root and a
+# version, so the same code runs against a tree built to fail it.
+# f3_fragment_for <root> <path> — the first fragment under <root> naming
+# <path> on a Moves: line, printed; exit 1 when none does.
+f3_fragment_for() {
+	for _ff in "$1"/.unreleased/*.md; do
+		[ -f "$_ff" ] || continue
+		awk -v p="$2" '{ sub(/\r$/, "") } /^Moves:/ { m = $0; sub(/^Moves:[ \t]*/, "", m); sub(/[ \t]*$/, "", m); if (m == p) f = 1 }
+			END { exit !f }' "$_ff" && { printf '.unreleased/%s\n' "${_ff##*/}"; return 0; }
+	done
+	return 1
+}
+# f3_drift <root> <version> — one line per listed file of <root>'s VERSION
+# that is absent at, or differs from, v<version>: `unreleased: <path>
+# (<fragment>)` when a fragment names it, `release-bound: …` when none does.
+f3_drift() {
+	manifest_section files <"$1/VERSION" | while IFS= read -r _f3; do
+		[ -n "$_f3" ] || continue
+		if ! git -C "$1" cat-file -e "v$2:$_f3" 2>/dev/null; then
 			# Absent at the tag is its own failure, not "differs": a joined
 			# file — even an EMPTY one, which a bare cmp against empty stdin
 			# would wave through — is a layer change wearing an old number.
-			fail "release-bound: $f is manifest-listed but absent at v$version_now — a file joined the layer with no bump"
-			drift=$((drift + 1))
-		elif git -C "$KIT" show "v$version_now:$f" 2>/dev/null | cmp -s - "$KIT/$f"; then
-			:
+			_f3_why="is manifest-listed but absent at v$2 — a file joined the layer with no bump and no fragment naming it"
+		elif git -C "$1" show "v$2:$_f3" 2>/dev/null | cmp -s - "$1/$_f3"; then
+			continue
 		else
-			fail "release-bound: $f differs from v$version_now — shared content drifted past the tag with no bump (bump VERSION, or the change is unreachable)"
-			drift=$((drift + 1))
+			_f3_why="differs from v$2 — shared content drifted past the tag with no bump and no fragment naming it (add .unreleased/<ticket id>.md with 'Moves: $_f3', or bump VERSION)"
 		fi
+		if _f3_frag=$(f3_fragment_for "$1" "$_f3"); then
+			printf 'unreleased: %s (%s)\n' "$_f3" "$_f3_frag"
+		else
+			printf 'release-bound: %s %s\n' "$_f3" "$_f3_why"
+		fi
+	done
+}
+if git -C "$KIT" rev-parse -q --verify "v$version_now^{commit}" >/dev/null 2>&1; then
+	pass "the declared shared layer has its tag (v$version_now)"
+	f3_out=$(f3_drift "$KIT" "$version_now")
+	while IFS= read -r line; do
+		case $line in
+		release-bound:*) fail "$line" ;;
+		unreleased:*) printf '  --    %s\n' "$line" ;;
+		esac
 	done <<EOF
-$(manifest_files)
+$f3_out
 EOF
-	[ "$drift" = 0 ] &&
-		pass "every manifest-listed file is byte-identical to v$version_now"
+	printf '%s\n' "$f3_out" | grep -q '^release-bound:' ||
+		pass "every manifest-listed file is byte-identical to v$version_now, or named by a fragment"
 else
 	if [ "${GITHUB_EVENT_NAME:-}" = "push" ]; then
 		fail "shared-layer $version_now has NO tag — an untagged bump is a release no consumer can reach. Cut it: git tag -a v$version_now <merge sha> && git push origin v$version_now"
@@ -953,6 +990,37 @@ else
 		printf '  --    v%s does not exist yet — fine before the bump merges; on main this stays RED until the tag is cut\n' "$version_now"
 	fi
 fi
+
+# F3 (ii) can go red, and a fragment turns that red into a report: a fixture
+# with listed files tagged, then moved past the tag.
+F3B="$SCRATCH/f3-bait"
+mkdir -p "$F3B"
+t_git_identity "$F3B" "F3 Bait" f3@example.invalid
+printf 'shared-layer: 0.1.0\n\nfiles:\n  a.sh\n  b.sh\n' >"$F3B/VERSION"
+printf 'one\n' >"$F3B/a.sh"
+git -C "$F3B" add -A && git -C "$F3B" commit -qm base && git -C "$F3B" tag -a v0.1.0 -m v0.1.0
+printf 'two\n' >"$F3B/a.sh"
+printf 'joined\n' >"$F3B/b.sh"
+f3_bait=$(f3_drift "$F3B" 0.1.0)
+printf '%s\n' "$f3_bait" | grep -q '^release-bound: a\.sh differs' &&
+	pass "F3 (ii) goes red, release-bound, on drift no fragment names" ||
+	fail "F3 (ii) passed drift no fragment names — the check is vacuous: $f3_bait"
+printf '%s\n' "$f3_bait" | grep -q '^release-bound: b\.sh is manifest-listed but absent' &&
+	pass "…and on a joined file no fragment names" ||
+	fail "F3 (ii) passed a joined file no fragment names: $f3_bait"
+mkdir -p "$F3B/.unreleased"
+printf '# T-1\nMoves: a.sh\nMoves: b.sh\n' >"$F3B/.unreleased/T-1.md"
+f3_bait=$(f3_drift "$F3B" 0.1.0)
+[ "$f3_bait" = "unreleased: a.sh (.unreleased/T-1.md)
+unreleased: b.sh (.unreleased/T-1.md)" ] &&
+	pass "F3 (ii) reports drift a fragment names as unreleased: <path> (<fragment>), not red" ||
+	fail "F3 (ii) did not report the named drift as unreleased: $f3_bait"
+printf '# T-1\nMoves: a.sh\n' >"$F3B/.unreleased/T-1.md"
+printf 'Moves: b.sh.old\n' >"$F3B/.unreleased/T-2.md"
+f3_bait=$(f3_drift "$F3B" 0.1.0)
+printf '%s\n' "$f3_bait" | grep -q '^release-bound: b\.sh ' && printf '%s\n' "$f3_bait" | grep -qx 'unreleased: a.sh (.unreleased/T-1.md)' &&
+	pass "a fragment names only the paths its Moves: lines spell exactly" ||
+	fail "a near-miss Moves: line covered a path: $f3_bait"
 
 # --- F4: the skills manifest names exactly the shipped set ------------------
 #
