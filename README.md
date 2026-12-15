@@ -1166,6 +1166,8 @@ sh tests/nudge.test.sh                                  # the agentic-sdlc progr
 sh tests/nudge-off.test.sh                              # the release nudge is off in every suite (AGENTIC_SDLC_FEED=off), and its default feed fetches release metadata only
 sh tests/trace-program.test.sh                          # trace.sh emit forwards to agentic-sdlc trace emit, which writes the sh writer's event; absent, one line names install.sh
 sh tests/gate-mode.test.sh                              # a gate reads its mode from the gates policy at the base: off silent, observe records, enforce blocks, unreadable means enforce
+sh tests/port-inventory.test.sh                         # the port inventory lists every shipped sh tool with its wave and state; a rust tool with an sh body, or an unlisted tool, is named
+sh tests/port-inventory-edges.test.sh                   # the port inventory checker names a library assignment that runs a command, a bad line once, and refuses a caller error
 sh tests/update.test.sh                                 # agentic-sdlc update lists the releases and their migrations, changes nothing before a yes, and replaces itself only on a matching checksum
 sh tests/release.test.sh                                # a version tag's release workflow builds four platforms with SHA256SUMS (both macOS on one runner; a dispatch republishes an existing tag), and cargo install at a tag carries that tag
 sh tests/release-runtime.test.sh                        # the built program, copied alone and run with no PATH, reports its version: no toolchain, no runtime

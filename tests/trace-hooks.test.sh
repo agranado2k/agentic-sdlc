@@ -569,7 +569,10 @@ banner "10. The adapter stays dormant for a consumer"
 # earn it: the kit-only settings file, which is the wiring, and bootstrap.sh,
 # whose KIT_ONLY note explains why the scripts ship and the wiring does not. A
 # THIRD one is the thing to look at — it is how a dormant adapter quietly
-# acquires a caller. (That a CONSUMER receives no wiring is a different claim,
+# acquires a caller. The port inventory, scripts/port-inventory.kit.txt, is
+# the one more namer the list admits: kit-only data that lists each hook's
+# wave in the port to the program (PRD-18) and calls none of them.
+# (That a CONSUMER receives no wiring is a different claim,
 # and tests/adapters-demo.sh proves it against a real bootstrap.)
 #
 # THE TRACKED TREE, through `git grep`, not the working tree through `grep -r`:
@@ -588,7 +591,7 @@ namers=$(git -C "$KIT" grep -lF 'claude-code/hooks/' -- . 2>/dev/null |
 unexpected=0
 for f in $namers; do
 	case $f in
-	.claude/settings.json | bootstrap.sh) ;;
+	.claude/settings.json | bootstrap.sh | scripts/port-inventory.kit.txt) ;;
 	*)
 		fail "$f names a hook path, and only the settings file and bootstrap's note should"
 		unexpected=$((unexpected + 1))

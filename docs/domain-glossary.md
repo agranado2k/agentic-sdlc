@@ -118,6 +118,26 @@ Grouped by the seam each term belongs to. Entry shape:
     (`KIT_ONLY`: the tests and CI, removed at the END of the run). The two are
     different sets removed at different times for different reasons.
 
+- **Forward** — an sh tool's file once its port to the `agentic-sdlc` program
+  lands: the shebang, comments, and one line that runs the program's
+  subcommand for the tool (the file name minus `.sh`, dots turned into
+  hyphens), or prints one line naming `install.sh` and exits 127 when no
+  program is on PATH. Every `sh scripts/<tool>.sh` caller keeps its command line. A sourced
+  library's forward is a **function forward**: still a sourceable file, each
+  function one line calling the program. Ref: PRD-18, `docs/specs/port.md`.
+  - _Avoid_: "wrapper", "shim" — a kit wrapper adds a policy, and a shim is
+    the one-import manual file; a forward adds nothing.
+- **Port inventory** — `scripts/port-inventory.kit.txt`, one line per sh tool
+  the kit ships with its wave and its state, `sh` or `rust`: where the port to
+  the program stands. `sh scripts/port-inventory.kit.sh` holds it to the tree.
+  Kit-only. Ref: `docs/specs/port.md` (port/R7, port/R8).
+- **Policy-file parser** — the program's reader of a kit policy file
+  (`scripts/*.config.sh`): comments, blanks and variable assignments read to
+  the values sh sourcing gives them, and any other line refused, naming the
+  file and the line. Ref: PRD-18 (port/R5, port/R6, not yet built).
+  - _Avoid_: "sourcing" for the program's read — the program runs no line of
+    the file.
+
 ## Enforcement — what keeps the documents honest
 
 - **Gate** — a check that must pass before a push lands, run by
