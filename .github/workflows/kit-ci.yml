@@ -138,6 +138,9 @@ jobs:
       # "NO tag" on every commit after the tagged one — observed live on the
       # first post-tag push. Depth 0 fetches the history the tag points into.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
       # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
       # a suite here records through a configured trace, so the program it
       # forwards to goes on PATH, built from this tree.
@@ -145,9 +148,6 @@ jobs:
         run: |
           cargo build --release --locked --quiet --bin agentic-sdlc
           echo "$GITHUB_WORKSPACE/target/release" >> "$GITHUB_PATH"
-        with:
-          fetch-depth: 0
-          fetch-tags: true
       - uses: actions/setup-node@v4
         with:
           node-version: 22
