@@ -408,3 +408,23 @@ fn the_carried_history_holds_this_release() {
     assert!(mine.file(history::VERSION_FILE).is_some());
     assert!(mine.file("scripts/trace.sh").is_some_and(|f| f.mode == 0o755));
 }
+
+// distribution/R19: the release's copy a stop diffs against is written into a
+// fresh private directory, never through a path someone planted first.
+#[test]
+fn the_shipped_copy_is_written_privately_and_never_through_a_planted_path() {
+    let parent = scratch();
+    let target = parent.join("victim");
+    fs::write(&target, b"untouched\n").unwrap();
+    symlink(&target, parent.join("planted")).unwrap();
+    assert!(migrate::PrivateCopy::create_in(&parent, "planted", b"shipped\n").is_err());
+    assert_eq!(fs::read(&target).unwrap(), b"untouched\n");
+
+    let copy = migrate::PrivateCopy::create_in(&parent, "fresh", b"shipped\n").unwrap();
+    assert_eq!(fs::read(copy.path()).unwrap(), b"shipped\n");
+    let dir = parent.join("fresh");
+    assert_eq!(fs::metadata(&dir).unwrap().permissions().mode() & 0o777, 0o700);
+    drop(copy);
+    assert!(!dir.exists(), "the private copy outlived its use");
+    fs::remove_dir_all(&parent).unwrap();
+}

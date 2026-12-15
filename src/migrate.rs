@@ -20,9 +20,10 @@
 use crate::history::{self, History, Release, Shipped};
 use std::fs;
 use std::io::Write;
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 /// A release's own changes beyond copying its shared layer, as code: none
 /// yet. A release that needs one adds its arm here.
@@ -125,11 +126,12 @@ fn holds(root: &Path, history: &History, old: Option<&Shipped>, file: &Shipped) 
 /// The project's file against the copy `old` names, as a unified diff:
 /// `-` the release's lines, `+` the project's.
 fn difference(root: &Path, history: &History, old: Option<&Shipped>, path: &str) -> String {
-    let scratch = std::env::temp_dir().join(format!("agentic-sdlc-migrate.{}", std::process::id()));
-    let shipped: PathBuf = match old.and_then(|o| history.bytes(o)) {
-        Some(bytes) if fs::write(&scratch, bytes).is_ok() => scratch.clone(),
-        _ => PathBuf::from("/dev/null"),
-    };
+    let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+    let name = format!("agentic-sdlc-migrate.{}.{nanos}", std::process::id());
+    let copy = old
+        .and_then(|o| history.bytes(o))
+        .and_then(|bytes| PrivateCopy::create_in(&std::env::temp_dir(), &name, bytes).ok());
+    let shipped = copy.as_ref().map_or_else(|| PathBuf::from("/dev/null"), |c| c.path().to_path_buf());
     let ours = root.join(path);
     let ours = if ours.exists() { ours } else { PathBuf::from("/dev/null") };
     let out = Command::new("git")
@@ -138,11 +140,40 @@ fn difference(root: &Path, history: &History, old: Option<&Shipped>, path: &str)
         .arg(&ours)
         .stdin(Stdio::null())
         .output();
-    let _ = fs::remove_file(&scratch);
+    drop(copy);
     let text = out.map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
     // git's own header names the scratch copy; the hunks are what matters.
     let hunks: String = text.lines().skip_while(|l| !l.starts_with("@@")).map(|l| format!("{l}\n")).collect();
     format!("--- the copy the release shipped\n+++ this project's {path}\n{hunks}")
+}
+
+/// A release's copy of a file, written for `git diff` into a directory of
+/// its own: created fresh with mode 0700, so a path planted in a shared
+/// temporary directory is refused rather than followed, and the file inside
+/// created exclusively. Removed, directory and all, when dropped.
+pub struct PrivateCopy {
+    dir: PathBuf,
+    file: PathBuf,
+}
+
+impl PrivateCopy {
+    pub fn create_in(parent: &Path, name: &str, bytes: &[u8]) -> std::io::Result<PrivateCopy> {
+        let dir = parent.join(name);
+        fs::DirBuilder::new().mode(0o700).create(&dir)?;
+        let copy = PrivateCopy { file: dir.join("shipped"), dir };
+        fs::OpenOptions::new().write(true).create_new(true).open(&copy.file)?.write_all(bytes)?;
+        Ok(copy)
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.file
+    }
+}
+
+impl Drop for PrivateCopy {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.dir);
+    }
 }
 
 fn write(root: &Path, history: &History, file: &Shipped) -> std::io::Result<()> {
