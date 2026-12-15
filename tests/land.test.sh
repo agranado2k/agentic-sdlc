@@ -3287,6 +3287,21 @@ JSON
 		fail "an excused base run left no data.unrun: $(landing_of 9701)"
 	landing_of 9705 | grep -qF '"unrun":"1"' && pass "merge.land carries data.unrun=1 for a PR check excused" ||
 		fail "an excused PR check left no data.unrun: $(landing_of 9705)"
+	# The count adds up across the gate and the wait: one PR check excused,
+	# then a base run with two unrun jobs, is three.
+	cat >"$SCRATCH/l28-two.json" <<'JSON'
+{"status": "completed", "conclusion": "failure", "jobs": [
+ {"databaseId": 71, "name": "docs gate", "status": "completed", "conclusion": "success", "steps": [{"name": "Set up job"}]},
+ {"databaseId": 73, "name": "Every shell file parses under bash 3.2 and dash", "status": "completed", "conclusion": "cancelled", "steps": []},
+ {"databaseId": 75, "name": "macos build", "status": "completed", "conclusion": "cancelled", "steps": []}]}
+JSON
+	iterated 9718
+	land STUB_CHECKS_RC=1 STUB_CHECKS_JSON="$SCRATCH/l28-checks-cancel.json" STUB_WATCH_RC=1 STUB_RUN_JSON="$SCRATCH/l28-two.json" 9718
+	expect_status 0 "a landing excused at the gate and in the wait lands: exit 0"
+	landing_of 9718 | grep -qF '"unrun":"3"' && pass "merge.land carries data.unrun=3: one at the gate, two in the wait" ||
+		fail "the excused jobs did not add up to 3: $(landing_of 9718)"
+	expect_err_has "job 'macos build' was cancelled" "stderr names the second unrun job of the run"
+
 	land 9717
 	expect_status 0 "a plain green landing lands"
 	landing_of 9717 | grep -qF '"unrun"' && fail "a landing nothing excused carries data.unrun: $(landing_of 9717)" ||
