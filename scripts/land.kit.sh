@@ -43,7 +43,12 @@
 #      names — at its merge base or its head — with no new version on the
 #      shared-layer line (#728, ADR-0025): a shared-layer change is a release
 #      (hard rule 3). The diff is the PR's own, read with git from its merge
-#      base; one that cannot be read refuses too. No override.
+#      base; one that cannot be read refuses too. No override. The one
+#      allowance (ADR-0053): every moved listed path named on a `Moves:` line
+#      of a fragment, `.unreleased/<name>.md`, the PR's own diff adds or
+#      changes, read at the head — an unreadable fragment, or one naming an
+#      unlisted path, refuses. A bump whose head still holds any fragment
+#      refuses too, naming each.
 #   1d. Writes pr.open on pr:#<N> (data.via=land, related to the ticket and
 #      the head branch) when the trace holds none for it: a PR opened outside
 #      /implement still joins its ticket for /retro (#638).
@@ -668,9 +673,53 @@ _sl_listed=$({ printf '%s\n' "$_sl_before" | manifest_section files; printf '%s\
 _sl_hit=$(printf '%s\n' "$_sl_moved" | while IFS= read -r _sl_p; do
 	[ -n "$_sl_p" ] && printf '%s\n' "$_sl_listed" | grep -qxF -- "$_sl_p" && printf '%s\n' "$_sl_p"
 done)
-if [ -n "$_sl_hit" ] && ! bumped "$_sl_before" "$_sl_after" >/dev/null; then
-	_sl_was=$(layer_version "$_sl_before") _sl_now=$(layer_version "$_sl_after")
-	refuse "it moves the shared layer — $(printf '%s\n' "$_sl_hit" | tr '\n' ' ')— with no new version on VERSION's shared-layer line (${_sl_was:-no version} at its merge base, ${_sl_now:-no version} at its head); a shared-layer change is a release (AGENTS.md hard rule 3): bump the minor in VERSION, record it in UPDATING.md, re-capture the pinned transcripts"
+# The fragments at the head (ADR-0053): each `.unreleased/<name>.md` its tree
+# holds, read only when the PR moves the shared layer or bumps it.
+_sl_bump=$(bumped "$_sl_before" "$_sl_after") || _sl_bump=
+if [ -n "$_sl_hit" ] || [ -n "$_sl_bump" ]; then
+	_sl_frags=$(git -C "$ROOT" ls-tree --name-only "$HEAD_OID" -- .unreleased/ 2>/dev/null) ||
+		refuse "the fragments under .unreleased/ at its head $HEAD_OID could not be listed, so $_sl_unread"
+	_sl_frags=$(printf '%s\n' "$_sl_frags" | grep -E '^\.unreleased/[^/]+\.md$' || :)
+fi
+# --- the release refusal (ADR-0053 clause 3) ---
+# A release folds every fragment on its base into its notes and deletes it,
+# so a bump whose head still holds one would ship a move its notes miss.
+if [ -n "$_sl_bump" ] && [ -n "$_sl_frags" ]; then
+	refuse "it bumps the shared layer to $_sl_bump while its head still holds fragments — $(printf '%s\n' "$_sl_frags" | tr '\n' ' ')— and a release folds every fragment into UPDATING.md and VERSION's history note, then deletes it (the kit's ADR-0053)"
+fi
+# --- the unreleased allowance (ADR-0025 clause 4, amended by ADR-0053 clause 2) ---
+# An unbumped move lands when every moved listed path is on a `Moves:` line
+# of a fragment the PR's own diff adds or changes. A fragment that cannot be
+# read, or a `Moves:` line naming a path the list does not, refuses.
+if [ -n "$_sl_hit" ] && [ -z "$_sl_bump" ]; then
+	_sl_named= _sl_bad=
+	while IFS= read -r _sl_f; do
+		# Only a fragment the PR's own diff adds or changes vouches for it.
+		[ -n "$_sl_f" ] && printf '%s\n' "$_sl_moved" | grep -qxF -- "$_sl_f" || continue
+		if ! _sl_body=$(git -C "$ROOT" show "$HEAD_OID:$_sl_f" 2>/dev/null); then
+			_sl_bad="${_sl_bad}fragment $_sl_f could not be read at the head; "
+			continue
+		fi
+		_sl_moves=$(printf '%s\n' "$_sl_body" | tr -d '\r' | sed -n 's/^Moves:[[:space:]]*\([^[:space:]]*\)[[:space:]]*$/\1/p')
+		while IFS= read -r _sl_m; do
+			[ -n "$_sl_m" ] || continue
+			printf '%s\n' "$_sl_listed" | grep -qxF -- "$_sl_m" ||
+				_sl_bad="${_sl_bad}$_sl_f names $_sl_m, a path not on VERSION's files: list; "
+		done <<-EOF
+			$_sl_moves
+		EOF
+		_sl_named="$_sl_named
+$_sl_moves"
+	done <<-EOF
+		$_sl_frags
+	EOF
+	_sl_unnamed=$(printf '%s\n' "$_sl_hit" | grep -vxF -- "$(printf '%s\n' "$_sl_named" | grep . || echo '/')" || :)
+	if [ -n "$_sl_unnamed" ] || [ -n "$_sl_bad" ]; then
+		_sl_was=$(layer_version "$_sl_before") _sl_now=$(layer_version "$_sl_after")
+		_sl_why=
+		[ -z "$_sl_unnamed" ] || _sl_why="it moves the shared layer — $(printf '%s\n' "$_sl_unnamed" | tr '\n' ' ')— with no new version on VERSION's shared-layer line (${_sl_was:-no version} at its merge base, ${_sl_now:-no version} at its head) and no fragment of its own naming it; "
+		refuse "$_sl_why${_sl_bad}a shared-layer change is a release (AGENTS.md hard rule 3), taken once per wave: add .unreleased/<ticket id>.md with one 'Moves: <path>' line per listed path the PR moves (the kit's ADR-0053), or bump the minor in VERSION, record it in UPDATING.md, re-capture the pinned transcripts"
+	fi
 fi
 
 # --- 1c. the landing line ---------------------------------------------------------
