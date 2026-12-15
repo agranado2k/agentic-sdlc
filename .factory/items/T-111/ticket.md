@@ -30,6 +30,8 @@ Blocked by: T-110
 Covers: R18, R19
 Test-tier: R18 suite
 Test-tier: R19 suite
+Accept-test: R18 tests/update-migrate.test.sh::R18 update-commits-each-release-migration-in-order-on-a-new-branch
+Accept-test: R19 tests/update-migrate.test.sh::R19 update-stops-at-an-edited-shared-layer-file-naming-it-and-its-difference
 Tier: implementer
 Confidence: medium
 Label: none
