@@ -130,6 +130,19 @@ impl Line {
     }
 }
 
+/// Take one `--blob` argument, in either spelling: refuse a second blob, and
+/// a missing file (`None`, or the empty `--blob=`).
+fn set_blob(slot: &mut Option<String>, src: Option<String>) -> Result<(), Stop> {
+    if slot.is_some() {
+        return die("one blob per event: a second --blob has nowhere to go");
+    }
+    let Some(src) = src else {
+        return die("--blob needs a file, or - to read the payload from standard input");
+    };
+    *slot = Some(src);
+    Ok(())
+}
+
 fn run(args: &[String], staged: &mut Staged) -> Result<(), Stop> {
     let string_fields: Vec<&str> = table("TRACE_STRING_FIELDS").split(' ').collect();
     let token_fields: Vec<&str> = table("TRACE_TOKEN_FIELDS").split(' ').collect();
@@ -143,21 +156,9 @@ fn run(args: &[String], staged: &mut Staged) -> Result<(), Stop> {
         if arg == "--dry-run" {
             dry = true;
         } else if arg == "--blob" {
-            if blob_src.is_some() {
-                return die("one blob per event: a second --blob has nowhere to go");
-            }
-            let Some(src) = it.next() else {
-                return die("--blob needs a file, or - to read the payload from standard input");
-            };
-            blob_src = Some(src.clone());
+            set_blob(&mut blob_src, it.next().cloned())?;
         } else if let Some(src) = arg.strip_prefix("--blob=") {
-            if blob_src.is_some() {
-                return die("one blob per event: a second --blob has nowhere to go");
-            }
-            if src.is_empty() {
-                return die("--blob needs a file, or - to read the payload from standard input");
-            }
-            blob_src = Some(src.to_string());
+            set_blob(&mut blob_src, Some(src).filter(|s| !s.is_empty()).map(str::to_string))?;
         } else if arg.starts_with("--") {
             return Err(Stop::Usage);
         } else if let Some((key, val)) = arg.split_once('=') {

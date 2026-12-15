@@ -5,11 +5,15 @@ title: A gate reads its mode from the gates policy at the base and records its v
 parent: PRD-19
 stage: ready
 created: 2026-12-05
-updated: 2026-12-11
+updated: 2026-12-15
 deps: [T-112, T-185]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+tests:
+  commit: "eb042bce73d394429b127f37443ecf863eff9cfd"
+  by: "agranado"
+  at: 2026-12-15T20:11Z
 ---
 
 # T-133 · A gate reads its mode from the gates policy at the base and records its verdict by mode

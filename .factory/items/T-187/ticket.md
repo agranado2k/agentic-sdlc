@@ -4,13 +4,16 @@ type: ticket
 title: "Release wave B: the second ports, the stamp reader and the first evidence kinds"
 parent: agentic-sdlc
 class: toil
-stage: proposed
+stage: ready
 created: 2026-12-11
-updated: 2026-12-11
+updated: 2026-12-15
 deps: [T-186, T-116, T-117, T-121, T-124, T-128, T-139, T-147, T-157]
 priority: 3
 stages:
   - {stage: proposed, at: 2026-12-11T23:30Z}
+  - {stage: ready, at: 2026-12-15T19:44Z}
+approved_by: "agranado"
+approved_at: 2026-12-15T19:44Z
 ---
 
 # T-187 · Release wave B: the second ports, the stamp reader and the first evidence kinds
