@@ -1,0 +1,170 @@
+#!/bin/sh
+# scripts/port-inventory.kit.sh — hold the port inventory to the tree
+# (PRD-18, port/R7 and port/R8; T-113).
+#
+# The port inventory, scripts/port-inventory.kit.txt, lists every sh tool the
+# kit ships with its wave and its state, `sh` or `rust`: where the port of the
+# kit's tools into the agentic-sdlc program stands. This checker reads it
+# against the tree at <root> (the kit's root when none is given) and prints one
+# line per finding, sorted:
+#
+#   unlisted: <path>   a tool the discovery rule finds and no line names
+#   sh-body: <path>    a line says `rust`, and the file is not the forward
+#   stale: <path>      a line names a file that is not in the tree
+#   bad-row: <n>       line <n> is not `<path> <1-6|keep> <sh|rust>`, names a
+#                      path an earlier line named, or reads `keep rust`
+#
+# Exit 0 when it printed nothing, 1 when it printed a finding, 2 a caller
+# error: no inventory at <root>, or <root> not the top of a git work tree.
+#
+# THE DISCOVERY RULE: every file git lists at <root> (tracked, or untracked and
+# not ignored) named `*.sh` or under `.githooks/`, minus `tests/`, `worktree/`,
+# `*.config.sh`, `*.example` and `*.template.sh` — suites, policy files and
+# templates are not tools.
+#
+# THE FORWARD (operator, 2026-12-15, Q5): a ported tool's file is a shebang,
+# comments and blanks, and ONE code line —
+#   command -v agentic-sdlc >/dev/null 2>&1 || { echo "x <stem>: the
+#   agentic-sdlc program is not installed — install it with the kit's
+#   install.sh (UPDATING.md)" >&2; exit 127; }; AGENTIC_SDLC_SCRIPT=$0 exec
+#   agentic-sdlc <subcommand> "$@"
+# on one line, where <stem> is the file name minus `.sh` and <subcommand> is
+# <stem> with its dots turned into hyphens.
+#
+# A LIBRARY'S FORWARD (Q2, Q3): a `*.lib.sh` is sourced, so it stays a
+# sourceable file. Each code line is either one function forward —
+#   <fn>() { command -v agentic-sdlc >/dev/null 2>&1 || { echo "x <stem>: …
+#   (UPDATING.md)" >&2; return 127; }; agentic-sdlc <subcommand> <fn> "$@"; }
+# — or a one-line assignment that runs no command: its value one shell word
+# of single-quoted, double-quoted and bare parts, with no `;`, `&`, `|`,
+# redirection, blank or second word outside quotes, and, outside single
+# quotes, no backquote and no `$(` but arithmetic `$((`. These are the
+# patterns the requirement library keeps as data.
+#
+# Kit-only: bootstrap.sh's KIT_ONLY list deletes it. Its suite is
+# tests/port-inventory.test.sh.
+#
+# Usage: sh scripts/port-inventory.kit.sh [<root>]
+
+set -u
+export LC_ALL=C
+
+say() { echo "x port-inventory: $*" >&2; }
+
+[ $# -le 1 ] || {
+	say "usage: sh scripts/port-inventory.kit.sh [<root>]"
+	exit 2
+}
+root=${1:-$(dirname "$0")/..}
+root=$(cd "$root" 2>/dev/null && pwd -P) || {
+	say "'${1:-}' is no directory"
+	exit 2
+}
+top=$(git -C "$root" rev-parse --show-toplevel 2>/dev/null) &&
+	[ "$(cd "$top" && pwd -P)" = "$root" ] || {
+	say "$root is not the top of a git work tree"
+	exit 2
+}
+inv=$root/scripts/port-inventory.kit.txt
+[ -f "$inv" ] || {
+	say "no inventory at $inv"
+	exit 2
+}
+
+found=$(mktemp) || exit 2
+trap 'rm -f "$found"' EXIT
+
+# The rows: `bad-row:` findings, and `row <path> <state>` per good one, and
+# `named <path>` for every line that names a path at all, good or bad — a bad
+# line is reported as itself, never again as an unlisted tool.
+rows=$(awk '
+	/^[ \t]*(#|$)/ { next }
+	{
+		if (NF >= 1) print "named " $1
+		ok = NF == 3 && $2 ~ /^([1-6]|keep)$/ && $3 ~ /^(sh|rust)$/ && !($2 == "keep" && $3 == "rust") && !($1 in seen)
+		if (NF >= 1) seen[$1] = 1
+		if (ok) print "row " $1 " " $3
+		else print "bad-row: " NR
+	}
+' "$inv")
+printf '%s\n' "$rows" | grep '^bad-row: ' >>"$found"
+
+# is_named <path> — 0 when some inventory line names it.
+named=$(printf '%s\n' "$rows" | sed -n 's/^named //p')
+is_named() { printf '%s\n' "$named" | grep -qxF -- "$1"; }
+
+# The discovered tools: unlisted unless named.
+git -C "$root" ls-files --cached --others --exclude-standard |
+	grep -E '(\.sh$|^\.githooks/[^/]+$)' |
+	grep -vE '^(tests|worktree)/|\.config\.sh$|\.example$|\.template\.sh$' |
+	sort -u |
+	while IFS= read -r p; do
+		[ -f "$root/$p" ] || continue
+		is_named "$p" || echo "unlisted: $p"
+	done >>"$found"
+
+# is_forward <path> — 0 when the file at <path> is the forward its name asks.
+is_forward() {
+	_stem=$(basename "$1")
+	_stem=${_stem%.sh}
+	_sub=$(printf '%s' "$_stem" | tr . -)
+	_note="echo \"x $_stem: the agentic-sdlc program is not installed — install it with the kit's install.sh (UPDATING.md)\" >&2"
+	_guard="command -v agentic-sdlc >/dev/null 2>&1 || { $_note;"
+	case $1 in
+	*.lib.sh) _lib=1 ;;
+	*) _lib=0 ;;
+	esac
+	PI_TOOL="$_guard exit 127; }; AGENTIC_SDLC_SCRIPT=\$0 exec agentic-sdlc $_sub \"\$@\"" \
+		PI_FN_HEAD="$_guard return 127; }; agentic-sdlc $_sub " \
+		PI_WORD="^('[^']*'|\"[^\"]*\"|[^ \t;&|<>'\"()\\\\]+)*\$" \
+		awk -v lib="$_lib" '
+		/^[ \t]*(#|$)/ { next }
+		{ code++ }
+		lib == 0 { if ($0 != ENVIRON["PI_TOOL"]) bad = 1; next }
+		# an assignment that runs no command: its value is one shell word of
+		# single-quoted, double-quoted and bare parts, arithmetic `$((…))`
+		# read as a digit; outside single quotes, no `$(` and no backquote
+		/^[A-Za-z_][A-Za-z0-9_]*=/ {
+			v = substr($0, index($0, "=") + 1)
+			while (match(v, /[$][(][(][^()]*[)][)]/)) v = substr(v, 1, RSTART - 1) "0" substr(v, RSTART + RLENGTH)
+			if (v !~ ENVIRON["PI_WORD"]) { bad = 1; next }
+			# one pass, left to right: a single-quoted part runs nothing, and
+			# a double-quoted or bare part runs nothing only with no `$(` and
+			# no backquote — a quote inside the other kind is a literal
+			while (v != "") {
+				c = substr(v, 1, 1)
+				if (c == "\047" || c == "\"") {
+					e = index(substr(v, 2), c)
+					part = substr(v, 2, e - 1)
+					v = substr(v, e + 2)
+				} else {
+					match(v, /^[^\047"]+/)
+					part = substr(v, 1, RLENGTH)
+					v = substr(v, RLENGTH + 1)
+				}
+				if (c != "\047" && (index(part, "`") || index(part, "$("))) bad = 1
+			}
+			next
+		}
+		# a function forward under its own name
+		match($0, /^[A-Za-z_][A-Za-z0-9_]*[(][)] [{] /) {
+			fn = substr($0, 1, index($0, "(") - 1)
+			if ($0 != fn "() { " ENVIRON["PI_FN_HEAD"] fn " \"$@\"; }") bad = 1
+			next
+		}
+		{ bad = 1 }
+		END { exit (bad || (lib == 0 && code != 1)) ? 1 : 0 }
+	' "$root/$1"
+}
+
+printf '%s\n' "$rows" | sed -n 's/^row //p' | while read -r p state; do
+	if [ ! -f "$root/$p" ]; then
+		echo "stale: $p"
+	elif [ "$state" = rust ] && ! is_forward "$p"; then
+		echo "sh-body: $p"
+	fi
+done >>"$found"
+
+[ -s "$found" ] || exit 0
+sort "$found"
+exit 1
