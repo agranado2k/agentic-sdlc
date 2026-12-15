@@ -125,6 +125,8 @@ assert_slice "$OUT" security "build.rs src/main.rs"
 assert_slice "$OUT" api-crud "build.rs src/main.rs"
 assert_slice "$OUT" test-hygiene ""
 assert_slice "$OUT" pattern "build.rs src/main.rs"
+assert_slice "$OUT" simplicity "build.rs src/main.rs"
+assert_slice "$OUT" reuse-dry "build.rs src/main.rs"
 
 banner "a path with glob characters is matched literally"
 base_repo
