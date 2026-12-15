@@ -506,6 +506,15 @@ grep "^KIT_ONLY=" "$KIT/bootstrap.sh" | grep -q " tests/factory-no-mirror.test.s
 	pass "process/R243: bootstrap strips tests/factory-no-mirror.test.sh, the stop's kit-only suite" ||
 	fail "process/R243: tests/factory-no-mirror.test.sh is not on KIT_ONLY, or survived bootstrap"
 
+# port/R7: the port inventory and its checker say where the KIT's own tools
+# stand in the port to the program, so they are the kit's and never a
+# consumer's — gone after a bootstrap (T-113).
+for f in scripts/port-inventory.kit.txt scripts/port-inventory.kit.sh; do
+	[ -e "$PROJ/$f" ] &&
+		fail "port/R7: $f, the kit's port inventory, survived bootstrap" ||
+		pass "port/R7: bootstrap strips $f, the kit's port inventory"
+done
+
 # Idempotency is unchanged: the strip must not turn "already bootstrapped" into
 # a silent re-stamp. It is guarded on the kit's own sentinel, and a stamped
 # project carries neither that nor the template.

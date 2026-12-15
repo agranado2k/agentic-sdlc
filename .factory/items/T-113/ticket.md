@@ -37,6 +37,16 @@ Blocked by: T-112
 Covers: R7, R8
 Test-tier: R7 suite
 Test-tier: R8 suite
+Accept-test: R7 tests/port-inventory.test.sh::R7 the-kit-inventory-lists-every-shipped-sh-tool-and-the-checker-passes
+Accept-test: R7 tests/port-inventory.test.sh::R7 every-row-names-a-wave-1-to-6-or-keep-and-a-state-sh-or-rust
+Accept-test: R7 tests/port-inventory.test.sh::R7 the-rulings-place-each-named-tool-in-its-wave
+Accept-test: R7 tests/port-inventory.test.sh::R7 a-listed-tool-no-longer-in-the-tree-is-named-stale
+Accept-test: R7 tests/port-inventory.test.sh::R7 the-inventory-its-checker-and-its-suite-are-kit-only
+Accept-test: R8 tests/port-inventory.test.sh::R8 a-rust-tool-that-still-carries-an-sh-body-is-named
+Accept-test: R8 tests/port-inventory.test.sh::R8 a-rust-tool-whose-file-is-the-forward-passes
+Accept-test: R8 tests/port-inventory.test.sh::R8 a-rust-library-of-function-forwards-and-assignments-passes
+Accept-test: R8 tests/port-inventory.test.sh::R8 an-unlisted-shipped-sh-tool-is-named
+Accept-test: R8 tests/port-inventory.test.sh::R8 policy-files-templates-suites-and-ignored-files-need-no-row
 Tier: planner
 Confidence: high
 Label: none
