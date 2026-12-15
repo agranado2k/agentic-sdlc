@@ -710,13 +710,13 @@ fn unconfigured_note() {
 
 /// git asked from where the caller stands, with the repository-selection
 /// variables a hook inherits scrubbed.
-fn git(args: &[&str]) -> Option<String> {
+pub(crate) fn git(args: &[&str]) -> Option<String> {
     let out = Command::new("git").args(args).env_remove("GIT_DIR").env_remove("GIT_WORK_TREE").stderr(Stdio::null()).output().ok()?;
     let s = String::from_utf8(out.stdout).ok()?.trim_end_matches('\n').to_string();
     (out.status.success() && !s.is_empty()).then_some(s)
 }
 
-fn toplevel() -> Option<PathBuf> {
+pub(crate) fn toplevel() -> Option<PathBuf> {
     git(&["rev-parse", "--show-toplevel"]).map(PathBuf::from)
 }
 

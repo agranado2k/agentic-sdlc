@@ -17,7 +17,7 @@
 //! local `main`, then `master` (operator ruling, 2026-12-15).
 
 use std::env;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 
 use crate::{ere, trace};
@@ -51,7 +51,7 @@ pub fn check(args: &[String]) -> u8 {
             return 2;
         }
     };
-    let top = toplevel();
+    let top = trace::toplevel();
     let mode = match read_mode(top.as_deref(), &call) {
         Ok(m) => m,
         Err(why) => {
@@ -183,7 +183,7 @@ fn read_mode(top: Option<&Path>, call: &Call) -> Result<Mode, String> {
     if !reader.is_file() {
         return Err("no policy reader at scripts/policy.sh".into());
     }
-    let out = Command::new("sh")
+    let out = scrubbed("sh")
         .arg(&reader)
         .args(["read", POLICY, "--base", &base])
         .current_dir(top)
@@ -200,7 +200,7 @@ fn read_mode(top: Option<&Path>, call: &Call) -> Result<Mode, String> {
 /// The policy copy's value for one variable, evaluated in a child sh as the
 /// policy reader evaluates a shell judging file: `None` when it is unset.
 fn value(copy: &Path, var: &str) -> Result<Option<String>, String> {
-    let out = Command::new("sh")
+    let out = scrubbed("sh")
         .arg("-c")
         .arg(r#". "$1" >/dev/null 2>&1 || exit 3; eval "set -- \${$2+set} \"\${$2-}\""; printf '%s\n%s' "$1" "$2""#)
         .arg("sh")
@@ -225,20 +225,17 @@ fn default_base(top: &Path) -> Option<String> {
     }
     ["refs/remotes/origin/HEAD", "refs/heads/main", "refs/heads/master"]
         .into_iter()
-        .find(|r| {
-            Command::new("git")
-                .args(["rev-parse", "--verify", "--quiet", &format!("{r}^{{commit}}")])
-                .current_dir(top)
-                .output()
-                .map(|o| o.status.success())
-                .unwrap_or(false)
-        })
+        .find(|r| trace::git(&["-C", &top.to_string_lossy(), "rev-parse", "--verify", "--quiet", &format!("{r}^{{commit}}")]).is_some())
         .map(str::to_string)
 }
 
-fn toplevel() -> Option<PathBuf> {
-    let out = Command::new("git").args(["rev-parse", "--show-toplevel"]).output().ok()?;
-    out.status.success().then(|| PathBuf::from(String::from_utf8_lossy(&out.stdout).trim_end()))
+/// A child command with the repository-selection variables a hook inherits
+/// scrubbed, as the trace's own git calls are: the gate judges the checkout
+/// it stands in, never a repository an inherited GIT_DIR names.
+fn scrubbed(program: &str) -> Command {
+    let mut cmd = Command::new(program);
+    cmd.env_remove("GIT_DIR").env_remove("GIT_WORK_TREE");
+    cmd
 }
 
 /// One event through the checkout's `scripts/trace.sh`; its status is never
@@ -249,7 +246,7 @@ fn emit(top: Option<&Path>, fields: &[String]) {
     if !writer.is_file() {
         return;
     }
-    let _ = Command::new("sh")
+    let _ = scrubbed("sh")
         .arg(&writer)
         .arg("emit")
         .args(fields)
