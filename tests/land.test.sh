@@ -124,6 +124,14 @@ case " $* " in
 		;;
 	esac
 	;;
+*" pr checks "*"--json"*)
+	# The checks one by one (T-202): under STUB_CHECKS_JSON the script's own
+	# --jq program runs over a canned answer; else nothing is listed.
+	if [ -n "${STUB_CHECKS_JSON:-}" ]; then
+		STUB_PR_JSON=$STUB_CHECKS_JSON
+		jq_answer "$@"
+	fi
+	;;
 *" pr checks "*) exit "${STUB_CHECKS_RC:-0}" ;;
 *" pr merge "*) exit "${STUB_MERGE_RC:-0}" ;;
 *" issue view "*)
@@ -3214,6 +3222,196 @@ l27_env refused "file://$L27_FEED_FILE"
 landed_with_root "$SCRATCH/no-root" 9604 STUB_CHECKS_RC=1 $L27_ENV
 expect_status 2 "R24: a PR that is not green is refused"
 expect_unsaid 'agentic-sdlc update' "R24: a refused landing merged nothing, and offers nothing"
+
+# ---------------------------------------------------------------------------
+banner "28. A job cancelled before a runner took it is neutral; one that ran and failed is not (T-202, ADR-0057)"
+# ---------------------------------------------------------------------------
+# The kit CI's macOS job queues for a runner, is cancelled with none, and its
+# record shows it: conclusion cancelled, no step run. On 2026-12-14 that
+# turned main red five times though no shell file failed to parse. The
+# landing reads such a job as neutral — on the PR's checks and on the base's
+# workflows after the merge — when every other job that did not pass is
+# skipped, and at least one passed. A job that ran and failed, or ran and was
+# cancelled, is red as before.
+if command -v jq >/dev/null 2>&1; then
+	# l28_run <file> <third job's conclusion> <its steps> — a completed run:
+	# two jobs that passed, and the third as named.
+	l28_run() {
+		cat >"$1" <<JSON
+{"status": "completed", "conclusion": "failure", "jobs": [
+ {"databaseId": 71, "name": "docs gate", "status": "completed", "conclusion": "success", "steps": [{"name": "Set up job"}]},
+ {"databaseId": 72, "name": "lint", "status": "completed", "conclusion": "skipped", "steps": []},
+ {"databaseId": 73, "name": "Every shell file parses under bash 3.2 and dash", "status": "completed", "conclusion": "$2", "steps": $3}]}
+JSON
+	}
+	l28_run "$SCRATCH/l28-unrun.json" cancelled '[]'
+	l28_run "$SCRATCH/l28-ran.json" cancelled '[{"name": "Set up job"}]'
+	l28_run "$SCRATCH/l28-failed.json" failure '[{"name": "Set up job"}]'
+	cat >"$SCRATCH/l28-none.json" <<'JSON'
+{"status": "completed", "conclusion": "cancelled", "jobs": [
+ {"databaseId": 73, "name": "Every shell file parses under bash 3.2 and dash", "status": "completed", "conclusion": "cancelled", "steps": []}]}
+JSON
+	# A run where an unrun job sits beside one that ran and failed: the unrun
+	# job excuses nothing else.
+	cat >"$SCRATCH/l28-mixed.json" <<'JSON'
+{"status": "completed", "conclusion": "failure", "jobs": [
+ {"databaseId": 71, "name": "docs gate", "status": "completed", "conclusion": "success", "steps": [{"name": "Set up job"}]},
+ {"databaseId": 73, "name": "Every shell file parses under bash 3.2 and dash", "status": "completed", "conclusion": "cancelled", "steps": []},
+ {"databaseId": 74, "name": "suite (land)", "status": "completed", "conclusion": "failure", "steps": [{"name": "Set up job"}]}]}
+JSON
+	iterated 9701 9702 9703 9704 9705 9706 9707 9708 9709 9710 9711 9712
+
+	# --- the base's workflows on the merge commit -------------------------------
+	land STUB_WATCH_RC=1 STUB_RUN_JSON="$SCRATCH/l28-unrun.json" 9701
+	expect_status 0 "a base run red only by a job cancelled before any runner took it lands: exit 0"
+	landing_of 9701 | grep -qF '"workflows":"success"' && pass "and merge.land records the workflows success" ||
+		fail "a no-runner cancellation was recorded as more than neutral: $(landing_of 9701)"
+	expect_err_has "Every shell file parses under bash 3.2 and dash" "stderr names the job it read as neutral"
+	expect_err_has "before a runner took it" "and says why"
+
+	land STUB_WATCH_RC=1 STUB_RUN_JSON="$SCRATCH/l28-ran.json" 9702
+	expect_status 1 "a job cancelled after a runner took it is still red: exit 1"
+	landing_of 9702 | grep -qF '"workflows":"failure"' && pass "and merge.land records the workflows failure" ||
+		fail "a job cancelled after it started was not recorded failure: $(landing_of 9702)"
+
+	land STUB_WATCH_RC=1 STUB_RUN_JSON="$SCRATCH/l28-failed.json" 9703
+	expect_status 1 "a job that ran and failed is still red: exit 1"
+	landing_of 9703 | grep -qF '"workflows":"failure"' && pass "and merge.land records the workflows failure" ||
+		fail "a job that ran and failed was not recorded failure: $(landing_of 9703)"
+
+	land STUB_WATCH_RC=1 STUB_RUN_JSON="$SCRATCH/l28-none.json" 9704
+	expect_status 1 "a run in which no job ran at all is no verdict: exit 1"
+	landing_of 9704 | grep -qF '"workflows":"failure"' && pass "and merge.land records the workflows failure" ||
+		fail "a run nothing ran in was recorded as more than red: $(landing_of 9704)"
+
+	land STUB_WATCH_RC=1 STUB_RUN_JSON="$SCRATCH/l28-mixed.json" 9711
+	expect_status 1 "an unrun job beside a job that ran and failed: still red, exit 1"
+	landing_of 9711 | grep -qF '"workflows":"failure"' && pass "and merge.land records the workflows failure" ||
+		fail "an unrun job excused a job that ran and failed: $(landing_of 9711)"
+
+	# --- the PR's own checks ---------------------------------------------------
+	# l28_checks <file> <bucket of the third check> — the PR's checks, the
+	# third linked to job 73 of run 901.
+	l28_checks() {
+		cat >"$1" <<JSON
+[{"name": "docs gate", "bucket": "pass", "link": "https://github.com/o/r/actions/runs/901/job/71"},
+ {"name": "lint", "bucket": "skipping", "link": "https://github.com/o/r/actions/runs/901/job/72"},
+ {"name": "Every shell file parses under bash 3.2 and dash", "bucket": "$2", "link": "https://github.com/o/r/actions/runs/901/job/73"}]
+JSON
+	}
+	l28_checks "$SCRATCH/l28-checks-cancel.json" cancel
+	l28_checks "$SCRATCH/l28-checks-fail.json" fail
+	cat >"$SCRATCH/l28-checks-mixed.json" <<'JSON'
+[{"name": "docs gate", "bucket": "pass", "link": "https://github.com/o/r/actions/runs/901/job/71"},
+ {"name": "Every shell file parses under bash 3.2 and dash", "bucket": "cancel", "link": "https://github.com/o/r/actions/runs/901/job/73"},
+ {"name": "suite (land)", "bucket": "fail", "link": "https://github.com/o/r/actions/runs/901/job/74"}]
+JSON
+
+	land STUB_CHECKS_RC=1 STUB_CHECKS_JSON="$SCRATCH/l28-checks-cancel.json" STUB_RUN_JSON="$SCRATCH/l28-unrun.json" 9705
+	expect_status 0 "a PR whose one non-passing check was cancelled before a runner took it lands: exit 0"
+	[ "$(merges)" = 1 ] && pass "and the forge is asked to merge it" || fail "the forge was asked to merge $(merges) time(s)"
+	expect_err_has "before a runner took it" "stderr says which check it read as neutral, and why"
+
+	land STUB_CHECKS_RC=1 STUB_CHECKS_JSON="$SCRATCH/l28-checks-cancel.json" STUB_RUN_JSON="$SCRATCH/l28-ran.json" 9706
+	not_landed 9706 "a PR check cancelled after a runner took it"
+
+	land STUB_CHECKS_RC=1 STUB_CHECKS_JSON="$SCRATCH/l28-checks-fail.json" STUB_RUN_JSON="$SCRATCH/l28-failed.json" 9707
+	not_landed 9707 "a PR check that ran and failed"
+
+	land STUB_CHECKS_RC=1 STUB_CHECKS_JSON="$SCRATCH/l28-checks-mixed.json" STUB_RUN_JSON="$SCRATCH/l28-unrun.json" 9712
+	not_landed 9712 "a PR with an unrun check beside one that ran and failed"
+
+	land STUB_MSS=UNSTABLE STUB_CHECKS_JSON="$SCRATCH/l28-checks-cancel.json" STUB_RUN_JSON="$SCRATCH/l28-unrun.json" 9708
+	expect_status 0 "a PR the forge calls UNSTABLE only for a no-runner cancellation lands: exit 0"
+
+	land STUB_MSS=UNSTABLE STUB_CHECKS_JSON="$SCRATCH/l28-checks-cancel.json" STUB_RUN_JSON="$SCRATCH/l28-ran.json" 9709
+	not_landed 9709 "an UNSTABLE PR whose cancelled check had started"
+
+	land STUB_MSS=UNSTABLE 9710
+	not_landed 9710 "an UNSTABLE PR whose checks list nothing to excuse it"
+
+	# A cancelled check the script cannot tie to a job record fails closed:
+	# a link with no run and job ids, and a job id its run does not hold.
+	# l28_cancel_at <file> <link> — one passing check and one cancelled at <link>.
+	l28_cancel_at() {
+		cat >"$1" <<JSON
+[{"name": "docs gate", "bucket": "pass", "link": "https://github.com/o/r/actions/runs/901/job/71"},
+ {"name": "Every shell file parses under bash 3.2 and dash", "bucket": "cancel", "link": "$2"}]
+JSON
+	}
+	l28_cancel_at "$SCRATCH/l28-checks-nolink.json" "https://github.com/o/r/pull/1/checks"
+	l28_cancel_at "$SCRATCH/l28-checks-nojob.json" "https://github.com/o/r/actions/runs/901/job/99"
+	iterated 9713 9714
+	land STUB_MSS=UNSTABLE STUB_CHECKS_JSON="$SCRATCH/l28-checks-nolink.json" STUB_RUN_JSON="$SCRATCH/l28-unrun.json" 9713
+	not_landed 9713 "a cancelled check whose link names no job"
+	land STUB_MSS=UNSTABLE STUB_CHECKS_JSON="$SCRATCH/l28-checks-nojob.json" STUB_RUN_JSON="$SCRATCH/l28-unrun.json" 9714
+	not_landed 9714 "a cancelled check whose job its run does not hold"
+
+	# --- a job's name is data, never a verdict word --------------------------------
+	# The workflow's author names its jobs. A name holding a newline and then
+	# `pass` must not forge the passing job the excuse needs: a run whose
+	# every job is unrun stays red. And the name that reaches stderr carries
+	# no control character.
+	cat >"$SCRATCH/l28-forge.json" <<'JSON'
+{"status": "completed", "conclusion": "cancelled", "jobs": [
+ {"databaseId": 73, "name": "shell parse\npass", "status": "completed", "conclusion": "cancelled", "steps": []}]}
+JSON
+	cat >"$SCRATCH/l28-ctrl.json" <<'JSON'
+{"status": "completed", "conclusion": "failure", "jobs": [
+ {"databaseId": 71, "name": "docs gate", "status": "completed", "conclusion": "success", "steps": [{"name": "Set up job"}]},
+ {"databaseId": 73, "name": "shell\u001b[2Jparse\npass", "status": "completed", "conclusion": "cancelled", "steps": []}]}
+JSON
+	iterated 9715 9716 9717
+	land STUB_WATCH_RC=1 STUB_RUN_JSON="$SCRATCH/l28-forge.json" 9715
+	expect_status 1 "a job named with a newline and 'pass' forges no passing job: exit 1"
+	landing_of 9715 | grep -qF '"workflows":"failure"' && pass "and merge.land records the workflows failure" ||
+		fail "a job's name forged a pass: $(landing_of 9715)"
+
+	land STUB_WATCH_RC=1 STUB_RUN_JSON="$SCRATCH/l28-ctrl.json" 9716
+	expect_status 0 "an unrun job with control characters in its name is still excused: exit 0"
+	expect_err_has "job 'shell [2Jparse pass' was cancelled" "stderr names it with each control character a space"
+	printf '%s' "$T_ERR" | LC_ALL=C grep -q "$(printf '\033')" && fail "an escape byte from a job's name reached stderr" ||
+		pass "no escape byte from the job's name reaches stderr"
+	# A backslash is no control character, but dash's echo expands `\033`
+	# and `\n` in what it prints: a name's backslash becomes a space too.
+	cat >"$SCRATCH/l28-backslash.json" <<'JSON'
+{"status": "completed", "conclusion": "failure", "jobs": [
+ {"databaseId": 71, "name": "docs gate", "status": "completed", "conclusion": "success", "steps": [{"name": "Set up job"}]},
+ {"databaseId": 73, "name": "shell\\033[2Jparse\\nland: forged", "status": "completed", "conclusion": "cancelled", "steps": []}]}
+JSON
+	iterated 9719
+	land STUB_WATCH_RC=1 STUB_RUN_JSON="$SCRATCH/l28-backslash.json" 9719
+	expect_status 0 "an unrun job with backslashes in its name is still excused: exit 0"
+	expect_err_has "job 'shell 033[2Jparse nland: forged' was cancelled" "stderr names it with each backslash a space"
+	case $T_ERR in *\\*) fail "a backslash from a job's name reached stderr: $T_ERR" ;; *) pass "no backslash from the job's name reaches stderr" ;; esac
+
+	# --- merge.land marks a landing the excuse let through --------------------------
+	landing_of 9701 | grep -qF '"unrun":"1"' && pass "merge.land carries data.unrun=1 for a base run excused one job" ||
+		fail "an excused base run left no data.unrun: $(landing_of 9701)"
+	landing_of 9705 | grep -qF '"unrun":"1"' && pass "merge.land carries data.unrun=1 for a PR check excused" ||
+		fail "an excused PR check left no data.unrun: $(landing_of 9705)"
+	# The count adds up across the gate and the wait: one PR check excused,
+	# then a base run with two unrun jobs, is three.
+	cat >"$SCRATCH/l28-two.json" <<'JSON'
+{"status": "completed", "conclusion": "failure", "jobs": [
+ {"databaseId": 71, "name": "docs gate", "status": "completed", "conclusion": "success", "steps": [{"name": "Set up job"}]},
+ {"databaseId": 73, "name": "Every shell file parses under bash 3.2 and dash", "status": "completed", "conclusion": "cancelled", "steps": []},
+ {"databaseId": 75, "name": "macos build", "status": "completed", "conclusion": "cancelled", "steps": []}]}
+JSON
+	iterated 9718
+	land STUB_CHECKS_RC=1 STUB_CHECKS_JSON="$SCRATCH/l28-checks-cancel.json" STUB_WATCH_RC=1 STUB_RUN_JSON="$SCRATCH/l28-two.json" 9718
+	expect_status 0 "a landing excused at the gate and in the wait lands: exit 0"
+	landing_of 9718 | grep -qF '"unrun":"3"' && pass "merge.land carries data.unrun=3: one at the gate, two in the wait" ||
+		fail "the excused jobs did not add up to 3: $(landing_of 9718)"
+	expect_err_has "job 'macos build' was cancelled" "stderr names the second unrun job of the run"
+
+	land 9717
+	expect_status 0 "a plain green landing lands"
+	landing_of 9717 | grep -qF '"unrun"' && fail "a landing nothing excused carries data.unrun: $(landing_of 9717)" ||
+		pass "a landing nothing excused carries no data.unrun"
+else
+	skip "no jq on PATH — the script's own job-record programs are not run by this suite here"
+fi
 
 # ---------------------------------------------------------------------------
 banner "T-197 a merge state of UNKNOWN is read again for a bounded time"
