@@ -118,15 +118,17 @@ t_write "$REPO" src/main.rs 'fn main() {}
 '
 t_write "$REPO" build.rs 'fn main() {}
 '
+t_write "$REPO" src/tests/mod.rs 'fn m() {}
+'
 t_commit "$REPO" "feat: rust" >/dev/null
 OUT="$SCRATCH/out1d"
 slice "$REPO" "$OUT"
-assert_slice "$OUT" security "build.rs src/main.rs"
-assert_slice "$OUT" api-crud "build.rs src/main.rs"
+assert_slice "$OUT" security "build.rs src/main.rs src/tests/mod.rs"
+assert_slice "$OUT" api-crud "build.rs src/main.rs src/tests/mod.rs"
 assert_slice "$OUT" test-hygiene ""
-assert_slice "$OUT" pattern "build.rs src/main.rs"
-assert_slice "$OUT" simplicity "build.rs src/main.rs"
-assert_slice "$OUT" reuse-dry "build.rs src/main.rs"
+assert_slice "$OUT" pattern "build.rs src/main.rs src/tests/mod.rs"
+assert_slice "$OUT" simplicity "build.rs src/main.rs src/tests/mod.rs"
+assert_slice "$OUT" reuse-dry "build.rs src/main.rs src/tests/mod.rs"
 
 banner "a Rust file outside the program's sources stays out of security and api-crud"
 base_repo
@@ -134,12 +136,14 @@ t_write "$REPO" tests/probe.rs 'fn t() {}
 '
 t_write "$REPO" docs/example.rs 'fn d() {}
 '
+t_write "$REPO" src/notes.md 'n
+'
 t_commit "$REPO" "docs: stray rust" >/dev/null
 OUT="$SCRATCH/out1e"
 slice "$REPO" "$OUT"
 assert_slice "$OUT" security ""
 assert_slice "$OUT" api-crud ""
-assert_slice "$OUT" pattern "docs/example.rs tests/probe.rs"
+assert_slice "$OUT" pattern "docs/example.rs src/notes.md tests/probe.rs"
 
 banner "a path with glob characters is matched literally"
 base_repo

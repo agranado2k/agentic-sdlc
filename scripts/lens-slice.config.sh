@@ -22,8 +22,7 @@
 #
 # Defaults (#590): security and api-crud read code that runs — scripts, hooks,
 # workflows, the bootstrap entry point, adapters and Rust sources (src/ and
-# build.rs) — and the
-# agent-facing surfaces an agent obeys: skills, prompts, the manual and its
+# build.rs) — and the agent-facing surfaces an agent obeys: skills, prompts, the manual and its
 # shims, the constitution, templates and setup; test-hygiene reads the suites, the docs
 # harness's own included; pattern, simplicity and reuse-dry read everything but generated
 # fixtures and transcripts, which no author wrote by hand.
