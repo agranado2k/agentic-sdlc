@@ -970,6 +970,7 @@ jobs:
       # FAILS, never skips, when it cannot; the release feed is off.
       - name: Gate mode suite
         run: sh tests/gate-mode.test.sh
+
   port-inventory:
     name: The port inventory lists every shipped sh tool, and its checker names what drifts
     runs-on: ubuntu-latest
