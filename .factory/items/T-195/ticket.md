@@ -4,13 +4,16 @@ type: ticket
 title: The dogfood opt-in suite does not copy an untracked cargo build directory
 parent: agentic-sdlc
 class: toil
-stage: proposed
+stage: ready
 created: 2026-12-14
-updated: 2026-12-14
+updated: 2026-12-15
 deps: []
 priority: 3
 stages:
   - {stage: proposed, at: 2026-12-14T20:09Z}
+  - {stage: ready, at: 2026-12-15T19:45Z}
+approved_by: "agranado"
+approved_at: 2026-12-15T19:45Z
 ---
 
 # T-195 · The dogfood opt-in suite does not copy an untracked cargo build directory
