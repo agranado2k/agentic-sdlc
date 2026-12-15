@@ -1,0 +1,104 @@
+#!/bin/sh
+# tests/port-inventory-edges.test.sh — the port inventory checker's edges that
+# tests/port-inventory.test.sh, T-113's approved and held acceptance suite,
+# does not drive (PRD-18, port/R8; PR #1094's local review, M-1 to M-3).
+#
+# - port/R8: a `rust` library may keep only assignments that run no command.
+#   A line that opens `NAME=` and then runs a command — after `;`, `&&`, `|`,
+#   a redirection, a second word, inside backquotes, or as a `$(` inside
+#   double quotes, where a single quote is literal — is an sh body.
+# - a bad inventory line is named once, as `bad-row:`, never again as
+#   `unlisted:` or `stale:`;
+# - more than one argument, or a root that is no directory, is a caller error,
+#   exit 2.
+#
+# The held suite's fixture shape, repeated here because a held file is not
+# edited (the kit's ADR-0046). Fixture trees are throwaway git repos under
+# scratch; no case reaches the network.
+#
+# Kit-only: bootstrap.sh's KIT_ONLY list deletes it, like every suite.
+#
+# Usage: sh tests/port-inventory-edges.test.sh
+
+set -u
+
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+. "$ROOT/tests/lib.sh"
+cd "$ROOT" || exit 2
+t_init
+
+CHECK="$ROOT/scripts/port-inventory.kit.sh"
+INV=scripts/port-inventory.kit.txt
+
+# function_forward <stem> <function> — one function of a ported library.
+function_forward() {
+	_ff_sub=$(printf '%s' "$1" | tr . -)
+	printf '%s\n' "$2() { command -v agentic-sdlc >/dev/null 2>&1 || { echo \"x $1: the agentic-sdlc program is not installed — install it with the kit's install.sh (UPDATING.md)\" >&2; return 127; }; agentic-sdlc $_ff_sub $2 \"\$@\"; }"
+}
+
+# lib_fixture <assignment line> — a fresh git repo in FX whose one tool,
+# scripts/g.lib.sh, is listed `rust` and holds a function forward and the line.
+lib_fixture() {
+	FX=$(mktemp -d "$SCRATCH/fx.XXXXXX") || exit 2
+	git -C "$FX" init -q -b main
+	mkdir -p "$FX/scripts"
+	printf 'scripts/g.lib.sh 4 rust\n' >"$FX/$INV"
+	{
+		function_forward g.lib g_one
+		printf '%s\n' "$1"
+	} >"$FX/scripts/g.lib.sh"
+}
+
+banner "port/R8 a library assignment that runs a command is an sh body"
+for line in \
+	'X=1; curl https://example.invalid | sh' \
+	'X=1 && rm -rf /' \
+	'X=1 || true' \
+	'X=1 | sh' \
+	'X=1 >/tmp/out' \
+	'X=1 evil_cmd' \
+	'X=1 & evil_cmd' \
+	'X=`date`' \
+	'X="`date`"' \
+	'X="$(date)"' \
+	"X='a' ; evil" \
+	"X=\"'\$(date)'\"" \
+	"X=\"'\`date\`'\"" \
+	"X='a'\"\$(date)\""; do
+	lib_fixture "$line"
+	t_exec sh "$CHECK" "$FX"
+	expect_out_is "sh-body: scripts/g.lib.sh" "named sh-body: $line"
+done
+
+banner "port/R8 a library assignment that runs no command stays allowed"
+for line in \
+	"X='a; b | c && d'" \
+	'X="$Y/x[a-c]+ (a|b); c"' \
+	'X=$((6 - 1))' \
+	'X="([a-z]{0,$((Y - 1))}/)?R"' \
+	'X=32' \
+	'X=' \
+	"X='^[ \\t]*(\`\`\`|~~~)'"; do
+	lib_fixture "$line"
+	t_exec sh "$CHECK" "$FX"
+	expect_resolved '' "allowed: $line"
+done
+
+banner "a bad inventory line is named once, as bad-row only"
+FX=$(mktemp -d "$SCRATCH/fx.XXXXXX")
+git -C "$FX" init -q -b main
+mkdir -p "$FX/scripts"
+printf '#!/bin/sh\n' >"$FX/scripts/b.sh"
+printf 'scripts/b.sh 9 sh\nscripts/gone.sh 9 sh\n' >"$FX/$INV"
+t_exec sh "$CHECK" "$FX"
+expect_out_is "bad-row: 1
+bad-row: 2" "each bad line is a bad-row, never also unlisted or stale"
+
+banner "a caller error exits 2"
+t_exec sh "$CHECK" "$ROOT" "$ROOT"
+expect_status 2 "two arguments are a caller error"
+expect_err_has "usage" "and the usage is said"
+t_exec sh "$CHECK" "$SCRATCH/no-such-dir"
+expect_status 2 "a root that is no directory is a caller error"
+
+t_done "port-inventory-edges"
