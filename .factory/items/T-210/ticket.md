@@ -1,0 +1,35 @@
+---
+id: T-210
+type: ticket
+title: A records-only PR converges without a check table
+parent: agentic-sdlc
+class: toil
+stage: proposed
+created: 2026-12-15
+updated: 2026-12-15
+deps: []
+priority: 3
+stages:
+  - {stage: proposed, at: 2026-12-15T22:41Z}
+---
+
+# T-210 · A records-only PR converges without a check table
+
+## Behaviour
+
+`/pr-iterate`'s check-table step reads the PR body's check table against its ticket's `Covers:` lines. On a PR that changes only the factory's records — a stage move, a gate, a proposed ticket — the ticket's `Covers:` makes "no table" read as every row missing, so the iteration stops short of green on a PR with nothing to check. Seen on #1093 and #1097.
+
+- WHEN a PR's diff changes only the factory's records, the check-table step reads as not applicable and does not hold the iteration short of green.
+- WHEN the diff changes anything else, a missing or short table still holds it, as today.
+
+## Acceptance
+
+- A suite drives the records-only case red, then green: a records-only diff with no table converges; the same ticket with a code change and no table still stops.
+- This moves a shipped skill, so it ships as a release: a shared-layer bump and its update note.
+
+Tier: implementer
+Confidence: medium
+Class: toil
+Label: none
+Risk: high shared-layer
+Risk-confidence: high
