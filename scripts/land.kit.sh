@@ -20,7 +20,9 @@
 #      emitted, unless it is open, not a draft, mergeable, CLEAN against its
 #      base, carries no human "changes requested", and every check is green.
 #      A PR behind its base is refused too: the train's update-branch step
-#      is the train's to take.
+#      is the train's to take. A merge state or mergeability of UNKNOWN —
+#      the forge still recomputing it — is read again for a bounded time
+#      first, and refused naming the wait when it never settles (T-197).
 #   1b. REFUSES the same way a PR with no /pr-iterate iteration at its head
 #      commit: no pr.iterate event on pr:#<N> in the trace stamped at or
 #      after the head commit's committed date (#630, ADR-0019). The operator
@@ -187,7 +189,8 @@ set -u
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 
 # How long step 3 looks for the merge commit's runs to appear: the forge
-# registers them a moment after the merge. The suite sets the wait to 0.
+# registers them a moment after the merge. Step 1 reads a merge state of
+# UNKNOWN again for the same bound (T-197). The suite sets the wait to 0.
 POLL_TRIES=${LAND_POLL_TRIES:-12}
 POLL_SECONDS=${LAND_POLL_SECONDS:-10}
 
@@ -527,22 +530,38 @@ fi
 # One `name=value` line per field, every value folded onto one line, and each
 # read back by its name (#684): reordering the query, or a forge answering the
 # fields in another order, never shifts one field into another.
-STATE=$(gh pr view "$PR" --json state,isDraft,mergeable,mergeStateStatus,reviewDecision,baseRefName,closingIssuesReferences,headRefName,title \
-	--jq '{state, isDraft, mergeable, mergeStateStatus, reviewDecision: (.reviewDecision // ""), baseRefName,
-		ticket: ((.closingIssuesReferences // []) | map(.number|tostring) | first // ""), headRefName: (.headRefName // ""), title}
-		| to_entries[] | "\(.key)=\(.value | tostring | gsub("[\r\n]"; " "))"') ||
-	refuse "the forge did not answer for it"
+read_state() {
+	STATE=$(gh pr view "$PR" --json state,isDraft,mergeable,mergeStateStatus,reviewDecision,baseRefName,closingIssuesReferences,headRefName,title \
+		--jq '{state, isDraft, mergeable, mergeStateStatus, reviewDecision: (.reviewDecision // ""), baseRefName,
+			ticket: ((.closingIssuesReferences // []) | map(.number|tostring) | first // ""), headRefName: (.headRefName // ""), title}
+			| to_entries[] | "\(.key)=\(.value | tostring | gsub("[\r\n]"; " "))"') ||
+		refuse "the forge did not answer for it"
+}
 # named <answer> <name> — the value of the one line named <name>, or nothing.
 named() { printf '%s\n' "$1" | sed -n "s/^$2=//p" | head -n 1; }
 field() { named "$STATE" "$1"; }
+# Right after a merge the forge recomputes the PRs left open, and answers
+# UNKNOWN for their merge state and mergeability meanwhile (T-197). Such an
+# answer is read again, LAND_POLL_TRIES times LAND_POLL_SECONDS apart, and the
+# state then read is the one judged; any other state is judged at once.
+read_state
+REREADS=0
+while { [ "$(field mergeStateStatus)" = UNKNOWN ] || [ "$(field mergeable)" = UNKNOWN ]; } &&
+	[ "$REREADS" -lt "$POLL_TRIES" ]; do
+	[ "$POLL_SECONDS" -gt 0 ] && sleep "$POLL_SECONDS"
+	REREADS=$((REREADS + 1))
+	read_state
+done
+WAITED_NOTE=
+[ "$REREADS" = 0 ] || WAITED_NOTE=" after it waited $((REREADS * POLL_SECONDS))s ($REREADS reads again, ${POLL_SECONDS}s apart)"
 [ "$(field state)" = OPEN ] || refuse "it is $(field state), not open"
 [ "$(field isDraft)" = false ] || refuse "it is a draft"
 [ "$(field reviewDecision)" != CHANGES_REQUESTED ] || refuse "a human review requests changes"
-[ "$(field mergeable)" = MERGEABLE ] || refuse "it is not mergeable ($(field mergeable)) — send it to /pr-iterate"
+[ "$(field mergeable)" = MERGEABLE ] || refuse "it is not mergeable ($(field mergeable))$WAITED_NOTE — send it to /pr-iterate"
 case $(field mergeStateStatus) in
 CLEAN | HAS_HOOKS) ;;
 BEHIND) refuse "it is behind its base — a train updates it through the forge first" ;;
-*) refuse "its merge state is $(field mergeStateStatus), not clean" ;;
+*) refuse "its merge state is $(field mergeStateStatus), not clean$WAITED_NOTE" ;;
 esac
 gh pr checks "$PR" >/dev/null 2>&1
 case $? in
