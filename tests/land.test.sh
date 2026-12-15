@@ -3238,6 +3238,23 @@ JSON
 
 	land STUB_MSS=UNSTABLE 9710
 	not_landed 9710 "an UNSTABLE PR whose checks list nothing to excuse it"
+
+	# A cancelled check the script cannot tie to a job record fails closed:
+	# a link with no run and job ids, and a job id its run does not hold.
+	# l28_cancel_at <file> <link> — one passing check and one cancelled at <link>.
+	l28_cancel_at() {
+		cat >"$1" <<JSON
+[{"name": "docs gate", "bucket": "pass", "link": "https://github.com/o/r/actions/runs/901/job/71"},
+ {"name": "Every shell file parses under bash 3.2 and dash", "bucket": "cancel", "link": "$2"}]
+JSON
+	}
+	l28_cancel_at "$SCRATCH/l28-checks-nolink.json" "https://github.com/o/r/pull/1/checks"
+	l28_cancel_at "$SCRATCH/l28-checks-nojob.json" "https://github.com/o/r/actions/runs/901/job/99"
+	iterated 9713 9714
+	land STUB_MSS=UNSTABLE STUB_CHECKS_JSON="$SCRATCH/l28-checks-nolink.json" STUB_RUN_JSON="$SCRATCH/l28-unrun.json" 9713
+	not_landed 9713 "a cancelled check whose link names no job"
+	land STUB_MSS=UNSTABLE STUB_CHECKS_JSON="$SCRATCH/l28-checks-nojob.json" STUB_RUN_JSON="$SCRATCH/l28-unrun.json" 9714
+	not_landed 9714 "a cancelled check whose job its run does not hold"
 else
 	skip "no jq on PATH — the script's own job-record programs are not run by this suite here"
 fi
