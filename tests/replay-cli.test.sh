@@ -13,6 +13,8 @@
 # - `judge --check` exits 1 on an invalid judge and 2 with no labels or on a
 #   failed judge spawn, recording no check, and `judge --label` prints no
 #   control byte of a finding to the operator's terminal.
+# - `report` (T-104) with an argument exits 2, and before any `cases` it
+#   exits 2 naming the missing split, writing nothing.
 #
 # Usage: sh tests/replay-cli.test.sh
 
@@ -68,6 +70,15 @@ expect_err_has "usage:" "and prints the usage"
 cases cases --bogus
 expect_status 2 "an unknown flag to cases exits 2"
 [ ! -e "$R/.replay" ] && pass "and none of them wrote .replay/" || fail "a caller error wrote $(ls -R "$R/.replay" | tr '\n' ' ')"
+
+banner "report: an argument is a caller error, and with no split it exits 2, writing nothing"
+cases report --bogus
+expect_status 2 "an argument to report exits 2"
+expect_err_has "usage:" "and prints the usage"
+cases report
+expect_status 2 "report before any cases exits 2"
+expect_err_has "no split" "and says there is no split to read"
+[ ! -e "$R/.replay" ] && pass "and neither wrote .replay/" || fail "report wrote $(ls -R "$R/.replay" | tr '\n' ' ')"
 
 banner "outside a git repository, cases exits 2 and writes nothing"
 NOGIT=$(mktemp -d "$SCRATCH/nogit.XXXXXX")

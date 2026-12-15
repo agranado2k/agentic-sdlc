@@ -37,13 +37,13 @@ command -v node >/dev/null 2>&1 && HAVE_NODE=1
 
 # mk_project <name> — a throwaway copy of the kit as a fresh git repo, ready to
 # bootstrap. Sets PROJ. Same shape as tests/kit-demo.sh's setup, because it is
-# simulating the same thing: "Use this template", then a first run.
+# simulating the same thing: "Use this template", then a first run. The copy is
+# t_kit_tree's, what git would hand over: an ignored directory such as the
+# cargo build directory never arrives, and a copy of that one exhausts memory
+# on a machine that has built (T-195).
 mk_project() {
 	PROJ="$SCRATCH/$1"
-	mkdir -p "$PROJ"
-	cp -R "$ROOT/." "$PROJ/"
-	strip_nested_worktrees "$ROOT" "$PROJ"
-	rm -rf "$PROJ/.git"
+	t_kit_tree "$ROOT" "$PROJ"
 	git -C "$PROJ" init -q -b main
 	git -C "$PROJ" config user.name "Dogfood Fixture"
 	git -C "$PROJ" config user.email "fixture@example.invalid"
