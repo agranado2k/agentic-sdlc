@@ -3,13 +3,14 @@ id: T-111
 type: ticket
 title: update runs each release's migration on a review branch and stops on an edited shared-layer file
 parent: PRD-17
-stage: ready
+stage: build
 created: 2026-12-05
 updated: 2026-12-15
 deps: [T-110]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:51Z}
+  - {stage: build, at: 2026-12-15T20:19Z}
 tests:
   commit: "be219f002073c21e46327878244717cd4b8c8e6a"
   by: "agranado"
