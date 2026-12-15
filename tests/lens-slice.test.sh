@@ -112,6 +112,20 @@ slice "$REPO" "$OUT"
 assert_slice "$OUT" security ".agents/skills/x/SKILL.md scripts/café.sh"
 assert_slice "$OUT" behavior ".agents/skills/x/SKILL.md scripts/café.sh"
 
+banner "a Rust source reaches security and api-crud, and no lens it did not already"
+base_repo
+t_write "$REPO" src/main.rs 'fn main() {}
+'
+t_write "$REPO" build.rs 'fn main() {}
+'
+t_commit "$REPO" "feat: rust" >/dev/null
+OUT="$SCRATCH/out1d"
+slice "$REPO" "$OUT"
+assert_slice "$OUT" security "build.rs src/main.rs"
+assert_slice "$OUT" api-crud "build.rs src/main.rs"
+assert_slice "$OUT" test-hygiene ""
+assert_slice "$OUT" pattern "build.rs src/main.rs"
+
 banner "a path with glob characters is matched literally"
 base_repo
 t_write "$REPO" 'docs/a[1].md' 'bracket, changed
