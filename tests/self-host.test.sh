@@ -531,7 +531,7 @@ banner "D. The stamped result is byte-identical to a kit without kit-own files"
 BASE="$SCRATCH/baseline"
 t_kit_copy "$BASE"
 for f in $KIT_OWN; do rm -rf "${BASE:?}/$f"; done
-rm -rf "$BASE/docs" "$BASE/.factory"
+rm -rf "$BASE/docs" "$BASE/.factory" "$BASE/.unreleased"
 expect_exit 0 "bootstrap runs on a tree with the kit-own files pre-removed" -- \
 	sh -c "cd '$BASE' && sh bootstrap.sh --no-dogfood '$PROJECT_NAME' '$PROJECT_DESC'"
 
