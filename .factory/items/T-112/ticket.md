@@ -3,14 +3,17 @@ id: T-112
 type: ticket
 title: "Port the trace writer: trace.sh emit forwards to agentic-sdlc trace emit"
 parent: PRD-17
-stage: build
+stage: review
 created: 2026-12-05
 updated: 2026-12-15
 deps: [T-107, T-108]
 priority: 3
+links:
+  pr: "#1083"
 stages:
   - {stage: ready, at: 2026-12-05T20:51Z}
   - {stage: build, at: 2026-12-14T17:09Z}
+  - {stage: review, at: 2026-12-15T13:16Z}
 tests:
   commit: "902307e828ecb844c0ac0bbf214a2cead4ce1fcf"
   by: "agranado"
