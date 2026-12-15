@@ -1,0 +1,242 @@
+//! `agentic-sdlc gate check` — the mode switch every kit gate hands a change
+//! it would block to (PRD-19 R1 to R6, the kit's ADR-0058).
+//!
+//! The gate's mode is its line in the gates policy, `scripts/gates.config.sh`,
+//! read AS THE BASE HAS IT through the policy reader, `scripts/policy.sh`, of
+//! the checkout the caller stands in — so no branch loosens the gate that
+//! judges it. `off` lets the change through and records nothing; `observe`
+//! lets it through and records one `gate.observe`; `enforce` refuses it,
+//! exit 1, and records one `gate.block`. A readable policy with no line for
+//! the gate is `off` (the gate is not adopted yet); a policy the reader
+//! cannot give, a mode word outside the three, or no base at all is
+//! `enforce`, said in one stderr line. The events are written through the
+//! checkout's `scripts/trace.sh`, which reads the trace policy; an emit is
+//! never load-bearing, so its status never reaches this command's.
+//!
+//! With no `--base`, the base is `POLICY_BASE`, then `origin/HEAD`, then a
+//! local `main`, then `master` (operator ruling, 2026-12-15).
+
+use std::env;
+use std::path::Path;
+use std::process::Command;
+
+use crate::{ere, trace};
+
+const USAGE: &str =
+    "usage: agentic-sdlc gate check <gate> --subject <type:ref> --branch <name> --reason <cause> [--base <ref>]";
+const POLICY: &str = "scripts/gates.config.sh";
+
+#[derive(Debug, PartialEq)]
+pub enum Mode {
+    Off,
+    Observe,
+    Enforce,
+}
+
+pub(crate) struct Call {
+    gate: String,
+    subject: String,
+    branch: String,
+    cause: String,
+    base: Option<String>,
+}
+
+/// `gate check <argument…>` — the exit status: 0 through, 1 blocked, 2 a
+/// caller error.
+pub fn check(args: &[String]) -> u8 {
+    let call = match parse(args) {
+        Ok(c) => c,
+        Err(why) => {
+            eprintln!("{why}");
+            return 2;
+        }
+    };
+    let top = trace::toplevel();
+    let mode = match read_mode(top.as_deref(), &call) {
+        Ok(m) => m,
+        Err(why) => {
+            eprintln!("gate: {} runs enforce: {why}", call.gate);
+            Mode::Enforce
+        }
+    };
+    let record = |kind: &str, outcome: &str| {
+        emit(
+            top.as_deref(),
+            &[
+                format!("kind={kind}"),
+                format!("subject={}", call.subject),
+                format!("outcome={outcome}"),
+                format!("data.gate={}", call.gate),
+                format!("data.branch={}", call.branch),
+                format!("data.cause={}", call.cause),
+            ],
+        )
+    };
+    match mode {
+        Mode::Off => 0,
+        Mode::Observe => {
+            record("gate.observe", "observed");
+            0
+        }
+        Mode::Enforce => {
+            record("gate.block", "blocked");
+            eprintln!("gate: {} blocked {} on {}", call.gate, call.cause, call.branch);
+            1
+        }
+    }
+}
+
+pub(crate) fn parse(args: &[String]) -> Result<Call, String> {
+    let mut it = args.iter();
+    let gate = it.next().ok_or(USAGE)?.clone();
+    let (mut subject, mut branch, mut cause, mut base) = (None, None, None, None);
+    while let Some(flag) = it.next() {
+        let slot = match flag.as_str() {
+            "--subject" => &mut subject,
+            "--branch" => &mut branch,
+            "--reason" => &mut cause,
+            "--base" => &mut base,
+            _ => return Err(USAGE.into()),
+        };
+        if slot.is_some() {
+            return Err(format!("gate: {flag} given twice"));
+        }
+        *slot = Some(it.next().ok_or(USAGE)?.clone());
+    }
+    let (subject, branch, cause) = match (subject, branch, cause) {
+        (Some(s), Some(b), Some(c)) => (s, b, c),
+        _ => return Err(USAGE.into()),
+    };
+    if !shape_ok("gate", &gate) {
+        return Err(format!("gate: the gate '{gate}' is not {}", shape("gate")));
+    }
+    if !trace::subject_form(&subject) {
+        return Err(format!("gate: the subject '{subject}' is not <type>:<reference>"));
+    }
+    if !shape_ok("branch", &branch) {
+        return Err(format!("gate: the branch '{branch}' is not {}", shape("branch")));
+    }
+    let causes = causes();
+    if !causes.iter().any(|c| *c == cause) {
+        return Err(format!("gate: the cause '{cause}' is not one of {}", causes.join(" ")));
+    }
+    if base.as_deref() == Some("") {
+        return Err("gate: --base names no ref".into());
+    }
+    Ok(Call { gate, subject, branch, cause, base })
+}
+
+/// The ERE the trace's `gate.block=<key>:` shape row holds a data key to, as
+/// the program was built — one table, never a copy.
+fn shape(key: &str) -> &'static str {
+    let prefix = format!("gate.block={key}:");
+    trace::table("TRACE_SHAPES").split(' ').find_map(|row| row.strip_prefix(prefix.as_str())).unwrap_or("")
+}
+
+fn shape_ok(key: &str, value: &str) -> bool {
+    let ere = shape(key);
+    !ere.is_empty() && ere::matches(value, ere)
+}
+
+/// The closed causes: the trace's own `gate.block=cause:` shape row, as the
+/// program was built — one list, never a copy.
+pub fn causes() -> Vec<&'static str> {
+    shape("cause").split('|').filter(|c| !c.is_empty()).collect()
+}
+
+/// The gate's policy variable: `GATE_` and its name upper-cased, `-` as `_`.
+pub fn variable(gate: &str) -> String {
+    format!("GATE_{}", gate.to_ascii_uppercase().replace('-', "_"))
+}
+
+/// A mode word, or why it is none.
+pub fn mode_of(word: Option<&str>) -> Result<Mode, String> {
+    match word {
+        None | Some("off") => Ok(Mode::Off),
+        Some("observe") => Ok(Mode::Observe),
+        Some("enforce") => Ok(Mode::Enforce),
+        Some(w) => Err(format!("the gates policy names the mode '{w}', not off, observe or enforce")),
+    }
+}
+
+fn read_mode(top: Option<&Path>, call: &Call) -> Result<Mode, String> {
+    let top = top.ok_or("not inside a git repository")?;
+    let base = match &call.base {
+        Some(b) => b.clone(),
+        None => default_base(top).ok_or("no base: no --base, no POLICY_BASE, and no origin/HEAD, main or master")?,
+    };
+    let reader = top.join("scripts/policy.sh");
+    if !reader.is_file() {
+        return Err("no policy reader at scripts/policy.sh".into());
+    }
+    let out = scrubbed("sh")
+        .arg(&reader)
+        .args(["read", POLICY, "--base", &base])
+        .current_dir(top)
+        .output()
+        .map_err(|e| format!("cannot run the policy reader: {e}"))?;
+    let said = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    if !out.status.success() {
+        let line = said.lines().next().unwrap_or("").to_string();
+        return Err(if line.is_empty() { format!("the policy reader exited {}", out.status) } else { line });
+    }
+    mode_of(value(Path::new(&said), &variable(&call.gate))?.as_deref())
+}
+
+/// The policy copy's value for one variable, evaluated in a child sh as the
+/// policy reader evaluates a shell judging file: `None` when it is unset.
+fn value(copy: &Path, var: &str) -> Result<Option<String>, String> {
+    let out = scrubbed("sh")
+        .arg("-c")
+        .arg(r#". "$1" >/dev/null 2>&1 || exit 3; eval "set -- \${$2+set} \"\${$2-}\""; printf '%s\n%s' "$1" "$2""#)
+        .arg("sh")
+        .arg(copy)
+        .arg(var)
+        .output()
+        .map_err(|e| format!("cannot run sh: {e}"))?;
+    if !out.status.success() {
+        return Err(format!("the gates policy at the base cannot be sourced ({})", out.status));
+    }
+    let text = String::from_utf8_lossy(&out.stdout).to_string();
+    let (set, val) = text.split_once('\n').unwrap_or((text.as_str(), ""));
+    Ok((set == "set").then(|| val.to_string()))
+}
+
+/// POLICY_BASE, then origin/HEAD, then a local main, then master.
+fn default_base(top: &Path) -> Option<String> {
+    if let Ok(b) = env::var("POLICY_BASE") {
+        if !b.is_empty() {
+            return Some(b);
+        }
+    }
+    ["refs/remotes/origin/HEAD", "refs/heads/main", "refs/heads/master"]
+        .into_iter()
+        .find(|r| trace::git(&["-C", &top.to_string_lossy(), "rev-parse", "--verify", "--quiet", &format!("{r}^{{commit}}")]).is_some())
+        .map(str::to_string)
+}
+
+/// A child command with the repository-selection variables a hook inherits
+/// scrubbed, as the trace's own git calls are: the gate judges the checkout
+/// it stands in, never a repository an inherited GIT_DIR names.
+fn scrubbed(program: &str) -> Command {
+    let mut cmd = Command::new(program);
+    cmd.env_remove("GIT_DIR").env_remove("GIT_WORK_TREE");
+    cmd
+}
+
+/// One event through the checkout's `scripts/trace.sh`; its status is never
+/// this command's (an emit is not load-bearing).
+fn emit(top: Option<&Path>, fields: &[String]) {
+    let Some(top) = top else { return };
+    let writer = top.join("scripts/trace.sh");
+    if !writer.is_file() {
+        return;
+    }
+    let _ = scrubbed("sh")
+        .arg(&writer)
+        .arg("emit")
+        .args(fields)
+        .current_dir(top)
+        .stdout(std::process::Stdio::null())
+        .status();
+}

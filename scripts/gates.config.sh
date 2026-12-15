@@ -1,0 +1,23 @@
+# gates.config.sh — the GATES POLICY: each kit gate's mode (PRD-19;
+# the kit's ADR-0058).
+#
+# One line per gate, GATE_<NAME>=<mode>, the gate's name upper-cased with
+# `-` written `_` (the gate `commit-stamp` is GATE_COMMIT_STAMP). The mode is
+# one of three:
+#
+#   off      the gate does not run, and records nothing
+#   observe  the gate runs and lets the change through, recording one
+#            gate.observe per change it would have blocked
+#   enforce  the gate refuses the change it judges blocked, recording one
+#            gate.block
+#
+# A judging file: every gate reads it AS THE BASE BRANCH HAS IT, through the
+# policy reader (scripts/policy.sh), so a branch cannot loosen the gate that
+# judges it — promote or relax a gate by a reviewed pull request here. A gate
+# this file names no line for is off: it is not adopted yet. A policy the
+# reader cannot give at the base, or a mode word outside the three, runs
+# the gate as enforce and says so on stderr.
+#
+# Ships FILLED with the kit's defaults, and has no kit twin: the same file
+# here and in a consumer. Yours to edit. Each gate that joins the modes adds
+# its line here, at observe first.

@@ -491,3 +491,50 @@ fn a_symlinked_file_is_never_written_through() {
     fs::remove_dir_all(&root).unwrap();
     fs::remove_dir_all(&elsewhere).unwrap();
 }
+
+// gates/R1: a gate's policy variable is GATE_ and its name, upper-cased, `-` as `_`.
+#[test]
+fn a_gates_variable_is_its_name_upper_cased() {
+    assert_eq!(gate::variable("commit-stamp"), "GATE_COMMIT_STAMP");
+    assert_eq!(gate::variable("root-guard-open"), "GATE_ROOT_GUARD_OPEN");
+}
+
+// gates/R3, gates/R4: no line is off; the three words are themselves; any other word is refused.
+#[test]
+fn a_mode_word_is_one_of_three_and_no_line_is_off() {
+    assert_eq!(gate::mode_of(None), Ok(gate::Mode::Off));
+    assert_eq!(gate::mode_of(Some("observe")), Ok(gate::Mode::Observe));
+    assert_eq!(gate::mode_of(Some("enforce")), Ok(gate::Mode::Enforce));
+    assert!(gate::mode_of(Some("audit")).is_err());
+    assert!(gate::mode_of(Some("")).is_err());
+}
+
+// gates/R6: the closed causes are the trace's own gate.block shape row.
+#[test]
+fn the_causes_are_the_traces_six() {
+    assert_eq!(gate::causes(), ["missing", "unknown", "unbacked", "unparsed", "unresolved", "unloaded"]);
+}
+
+// gates/R6: a caller error is refused before any mode is read — exit 2's cases.
+#[test]
+fn gate_check_refuses_each_malformed_argument() {
+    let call = |a: &[&str]| gate::parse(&a.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+    let good = ["g", "--subject", "tree:abc", "--branch", "feat/x", "--reason", "missing"];
+    assert!(call(&good).is_ok());
+    assert!(call(&[]).is_err(), "no gate");
+    assert!(call(&["g", "--subject", "tree:abc", "--branch", "feat/x"]).is_err(), "no reason");
+    assert!(call(&["g", "--subject", "tree:abc", "--branch", "feat/x", "--reason"]).is_err(), "dangling flag");
+    assert!(call(&["g", "--colour", "x", "--subject", "tree:abc", "--branch", "b", "--reason", "missing"]).is_err(), "unknown flag");
+    let twice = call(&["g", "--subject", "tree:a", "--subject", "tree:b", "--branch", "b", "--reason", "missing"]);
+    assert!(twice.err().is_some_and(|e| e.contains("given twice")));
+    for (i, bad) in [(0, "Bad_Gate"), (2, "tree"), (2, "Tree:abc"), (4, "feat x"), (6, "bogus")] {
+        let mut a = good;
+        a[i] = bad;
+        let why = call(&a).err().unwrap_or_default();
+        assert!(why.contains(bad), "{bad}: {why}");
+        assert!(!why.contains("usage:"), "{bad}: the refusal is the value's, not the usage");
+    }
+    let mut empty_base = good.to_vec();
+    empty_base.extend(["--base", ""]);
+    assert!(call(&empty_base).is_err(), "empty --base");
+}

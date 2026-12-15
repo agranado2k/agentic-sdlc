@@ -7,15 +7,18 @@
 //! feed whatever the day, for the post-merge hook and the landing script.
 //! `trace emit` is the decision trace's writer, the first ported tool: it
 //! writes the event `scripts/trace.sh emit` forwards to it (PRD-17 R21).
-//! Every command but a usage error and `trace emit` may print one release
+//! Every command but a usage error, `trace emit` and `gate check` may print one release
 //! line on stderr (`nudge`), never touching its stdout or exit status; an
-//! emit runs from hooks many times a minute, so it asks no feed. `update`
+//! emit runs from hooks many times a minute, so it asks no feed, and nor
+//! does `gate check`, the mode switch a kit gate hands a would-block case to
+//! (PRD-19, the kit's ADR-0058). `update`
 //! lists the releases since the project's and replaces the program on a
 //! `yes`, then hands over to the new program's `update --migrate`, which
 //! commits each release's migration on a review branch.
 
 mod archive;
 mod ere;
+mod gate;
 mod history;
 mod json;
 mod migrate;
@@ -40,6 +43,7 @@ static HISTORY: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/history.bin"))
 const USAGE: &str = "usage: agentic-sdlc version
        agentic-sdlc after-merge
        agentic-sdlc trace emit kind=<kind> [<field>=<value> …] [data.<key>=<value> …] [--blob <file>|-] [--dry-run]
+       agentic-sdlc gate check <gate> --subject <type:ref> --branch <name> --reason <cause> [--base <ref>]
        agentic-sdlc update [--migrate]
        agentic-sdlc bootstrap [bootstrap.sh's options] [\"My Project\" [\"One line.\"]]";
 
@@ -57,6 +61,8 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         Some("trace") if args.get(1).map(String::as_str) == Some("emit") => ExitCode::from(trace::emit(&args[2..])),
+        // A gate runs from hooks on every change, so it asks no feed either.
+        Some("gate") if args.get(1).map(String::as_str) == Some("check") => ExitCode::from(gate::check(&args[2..])),
         // No newer-project warning here: `update` is its remedy.
         Some("update") if args.len() == 1 => update::run(),
         Some("update") if args.len() == 2 && args[1] == "--migrate" => migrate::run(VERSION, HISTORY),

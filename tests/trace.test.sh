@@ -1405,6 +1405,13 @@ worktree.prune removed kept
 grill.decision accepted overridden
 feedback hit adjusted missed unasked
 ruling keep change
+gate.observe observed
+gate.block blocked
+gate.pass passed
+gate.escape escaped
+gate.ruling right wrong
+commit.stamp stamped missing unknown
+suite.run pass fail
 note *
 '
 OV="$SCRATCH/outcome-vocab"; OVON=$(policy "$OV")
@@ -1458,6 +1465,11 @@ ov_held() {
 		surface) echo data.surface=other ;;
 		head) echo data.head=0123456789abcdef0123456789abcdef01234567 ;;
 		by) echo data.by=operator ;;
+		gate) echo data.gate=fixture-gate ;;
+		cause) echo data.cause=missing ;;
+		branch) echo data.branch=feat/x ;;
+		blocks) echo data.blocks=20261215T000000Z-1-aaaaaaaa,20261215T000001Z-1-bbbbbbbb ;;
+		event) echo data.event=20261215T000000Z-1-aaaaaaaa ;;
 		*) echo "data.$_oh_k=no-fixture-value-for-a-required-key" ;;
 		esac
 	done
