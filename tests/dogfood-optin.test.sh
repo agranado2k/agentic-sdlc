@@ -126,7 +126,6 @@ assert_file_has "bootstrap.sh" "--no-dogfood" "the non-interactive no"
 # ---------------------------------------------------------------------------
 banner "3. bootstrap --with-dogfood — the skill lands and the manual names it"
 # ---------------------------------------------------------------------------
-mk_project with
 # A planted build directory, so the check can fail where no build has run (CI).
 _planted="$SCRATCH/planted-src"
 mkdir -p "$_planted/target" && : >"$_planted/target/marker" && : >"$_planted/kept"
