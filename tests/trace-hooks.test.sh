@@ -134,16 +134,33 @@ rollup() {
 		sed -n 's/.*"'"$1"'":\([0-9]*\).*/\1/p'
 }
 
-# no_node_path — PATH with every directory that holds a node executable
-# removed, and nothing else touched. Scrubbing PATH outright would take sed,
-# git and mkdir with it and prove only that a hook needs a shell.
+# no_node_path — PATH with node made unfindable, and nothing else touched.
+# Scrubbing PATH outright would take sed, git and mkdir with it and prove only
+# that a hook needs a shell. A directory that holds node is not dropped whole
+# either: on a host where node sits beside sh (/usr/bin), that would lose sh
+# too. It is replaced by a directory of symlinks to everything it held but
+# node, built once under $SCRATCH and reused.
 no_node_path() {
 	_nn=
+	_nn_i=0
 	_nn_ifs=$IFS
 	IFS=:
 	for _nn_d in $PATH; do
 		[ -n "$_nn_d" ] || continue
-		[ -x "$_nn_d/node" ] && continue
+		_nn_i=$((_nn_i + 1))
+		if [ -e "$_nn_d/node" ]; then
+			_nn_s="$SCRATCH/no-node-path/$_nn_i"
+			if [ ! -d "$_nn_s" ]; then
+				mkdir -p "$_nn_s.tmp"
+				for _nn_f in "$_nn_d"/*; do
+					[ -e "$_nn_f" ] || continue
+					[ "${_nn_f##*/}" = node ] && continue
+					ln -s "$_nn_f" "$_nn_s.tmp/${_nn_f##*/}" 2>/dev/null
+				done
+				mv "$_nn_s.tmp" "$_nn_s"
+			fi
+			_nn_d=$_nn_s
+		fi
 		_nn="${_nn:+$_nn:}$_nn_d"
 	done
 	IFS=$_nn_ifs
