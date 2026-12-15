@@ -128,6 +128,19 @@ assert_slice "$OUT" pattern "build.rs src/main.rs"
 assert_slice "$OUT" simplicity "build.rs src/main.rs"
 assert_slice "$OUT" reuse-dry "build.rs src/main.rs"
 
+banner "a Rust file outside the program's sources stays out of security and api-crud"
+base_repo
+t_write "$REPO" tests/probe.rs 'fn t() {}
+'
+t_write "$REPO" docs/example.rs 'fn d() {}
+'
+t_commit "$REPO" "docs: stray rust" >/dev/null
+OUT="$SCRATCH/out1e"
+slice "$REPO" "$OUT"
+assert_slice "$OUT" security ""
+assert_slice "$OUT" api-crud ""
+assert_slice "$OUT" pattern "docs/example.rs tests/probe.rs"
+
 banner "a path with glob characters is matched literally"
 base_repo
 t_write "$REPO" 'docs/a[1].md' 'bracket, changed
