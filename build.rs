@@ -25,7 +25,7 @@ mod version;
 mod history;
 
 use archive::Entry;
-use history::{History, Release, Shipped};
+use history::{History, Release, Shipped, FIRST_PROGRAM_RELEASE};
 use std::collections::BTreeSet;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
@@ -87,7 +87,6 @@ fn main() {
         .expect("build.rs: cannot write the shared-layer history");
 }
 
-use history::FIRST_PROGRAM_RELEASE;
 
 /// Every tagged release from FIRST_PROGRAM_RELEASE up to, not including, this
 /// tree's own, then this tree's own release.
