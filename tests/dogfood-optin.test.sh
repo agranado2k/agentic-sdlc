@@ -35,8 +35,10 @@ t_init
 HAVE_NODE=0
 command -v node >/dev/null 2>&1 && HAVE_NODE=1
 
-# mk_project <name> — a throwaway copy of the kit as a fresh git repo, ready to
-# bootstrap. Sets PROJ. Same shape as tests/kit-demo.sh's setup, because it is
+# mk_project <name> [<source>] — a throwaway copy of the kit as a fresh git
+# repo, ready to bootstrap. Sets PROJ. <source> is the tree to copy, the kit's
+# root when omitted; a test names a planted tree there to prove what the copy
+# leaves out. Same shape as tests/kit-demo.sh's setup, because it is
 # simulating the same thing: "Use this template", then a first run.
 mk_project() {
 	_mp_src=${2:-$ROOT}
