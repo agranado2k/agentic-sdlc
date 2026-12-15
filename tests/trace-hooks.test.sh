@@ -148,7 +148,7 @@ no_node_path() {
 	for _nn_d in $PATH; do
 		[ -n "$_nn_d" ] || continue
 		_nn_i=$((_nn_i + 1))
-		if [ -x "$_nn_d/node" ] || [ -e "$_nn_d/node" ]; then
+		if [ -e "$_nn_d/node" ]; then
 			_nn_s="$SCRATCH/no-node-path/$_nn_i"
 			if [ ! -d "$_nn_s" ]; then
 				mkdir -p "$_nn_s.tmp"
