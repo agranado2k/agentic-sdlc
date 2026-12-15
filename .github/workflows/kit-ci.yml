@@ -493,6 +493,16 @@ jobs:
       # template, answering from a fixed table; the operator on a named pipe.
       - name: Replay judge suite
         run: sh tests/replay-judge.test.sh
+  replay-report:
+    name: The review replay reports recall, pass^k and false alarms
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      # NO NETWORK, NO MODEL: a stub judge through the tier policy's harness
+      # template, answering from a fixed table; hand-written run directories.
+      - name: Replay report suite
+        run: sh tests/replay-report.test.sh
   fixture-builders:
     name: The harness's fixture builders
     runs-on: ubuntu-latest
