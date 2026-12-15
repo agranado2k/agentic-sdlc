@@ -30,6 +30,12 @@ Covers: R18, R19, R20
 Test-tier: R18 suite
 Test-tier: R19 suite
 Test-tier: R20 suite
+Accept-test: R18 tests/replay-report.test.sh::replay/R18: with an unchecked or invalid judge, report prints judge: unchecked or judge: invalid and no recall
+Accept-test: R18 tests/replay-report.test.sh::replay/R18: report prints recall on the test set at three stages: raw, confirmed, and with the verifier's own findings
+Accept-test: R18 tests/replay-report.test.sh::replay/R18: a verifier dispute lowers the confirmed recall and leaves the raw recall
+Accept-test: R18 tests/replay-report.test.sh::replay/R18: a finding of the verifier's own raises the recall with the verifier's findings alone
+Accept-test: R19 tests/replay-report.test.sh::replay/R19: report prints pass^k for each k from 1 to the trials run
+Accept-test: R20 tests/replay-report.test.sh::replay/R20: report prints the share of control trials raising a CRITICAL or HIGH finding as the false-alarm rate
 Tier: implementer
 Confidence: high
 Label: ready-for-agent
