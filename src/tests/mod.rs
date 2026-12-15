@@ -397,7 +397,7 @@ fn the_history_reads_versions_as_the_nudge_does() {
     for text in ["v1.2.3", "1.2.3", "1.2", "1", "1.2.3.4", "v1..3", "1.2.x", "", "1.2.-3", "999999999999999999.0.0"] {
         assert_eq!(history::parse_version(text), nudge::parse_version(text), "{text}");
     }
-    assert_eq!(history::shared_layer("x\nshared-layer: 1.2\n"), Some(vec![1, 2]));
+    assert_eq!(version::shared_layer("x\nshared-layer: 1.2\n"), Some(vec![1, 2]));
     assert_eq!(history::FIRST_PROGRAM_RELEASE, update::FIRST_PROGRAM_RELEASE);
 }
 

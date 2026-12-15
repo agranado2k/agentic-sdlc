@@ -91,7 +91,7 @@ fn main() {
 /// Every tagged release from FIRST_PROGRAM_RELEASE up to, not including, this
 /// tree's own, then this tree's own release.
 fn shared_layer_history(root: &Path, version_file: &str) -> History {
-    let own = history::shared_layer(version_file).expect("build.rs: VERSION names no shared-layer version");
+    let own = version::shared_layer(version_file).expect("build.rs: VERSION names no shared-layer version");
     let mut history = History::default();
     let mut tags: Vec<(Vec<u64>, String)> = git(root, &["tag", "--list", "v*"])
         .lines()
@@ -101,7 +101,7 @@ fn shared_layer_history(root: &Path, version_file: &str) -> History {
     tags.sort_by(|a, b| history::compare(&a.0, &b.0));
     for (version, tag) in tags {
         let text = git(root, &["show", &format!("{tag}:VERSION")]);
-        if history::shared_layer(&text).as_ref() != Some(&version) {
+        if version::shared_layer(&text).as_ref() != Some(&version) {
             println!("cargo:warning=tag {tag}'s VERSION names another release; left out of the history");
             continue;
         }

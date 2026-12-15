@@ -55,7 +55,7 @@ impl History {
     }
 }
 
-pub use crate::version::{compare, parse_version, shared_layer, show};
+pub use crate::version::{compare, parse_version, show};
 
 /// The first release that ships the program: the major release that forwards
 /// `trace.sh emit` to it (PRD-17, T-112). Its `UPDATING.md` recipe, which
