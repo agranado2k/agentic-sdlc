@@ -5,7 +5,8 @@
 #
 # - port/R8: a `rust` library may keep only assignments that run no command.
 #   A line that opens `NAME=` and then runs a command — after `;`, `&&`, `|`,
-#   a redirection, a second word, or inside backquotes — is an sh body.
+#   a redirection, a second word, inside backquotes, or as a `$(` inside
+#   double quotes, where a single quote is literal — is an sh body.
 # - a bad inventory line is named once, as `bad-row:`, never again as
 #   `unlisted:` or `stale:`;
 # - more than one argument, or a root that is no directory, is a caller error,
@@ -60,7 +61,10 @@ for line in \
 	'X=`date`' \
 	'X="`date`"' \
 	'X="$(date)"' \
-	"X='a' ; evil"; do
+	"X='a' ; evil" \
+	"X=\"'\$(date)'\"" \
+	"X=\"'\`date\`'\"" \
+	"X='a'\"\$(date)\""; do
 	lib_fixture "$line"
 	t_exec sh "$CHECK" "$FX"
 	expect_out_is "sh-body: scripts/g.lib.sh" "named sh-body: $line"

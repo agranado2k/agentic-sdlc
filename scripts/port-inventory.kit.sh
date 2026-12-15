@@ -116,12 +116,11 @@ is_forward() {
 	esac
 	PI_TOOL="$_guard exit 127; }; AGENTIC_SDLC_SCRIPT=\$0 exec agentic-sdlc $_sub \"\$@\"" \
 		PI_FN_HEAD="$_guard return 127; }; agentic-sdlc $_sub " \
-		PI_SQ="'[^']*'" \
 		PI_WORD="^('[^']*'|\"[^\"]*\"|[^ \t;&|<>'\"()\\\\]+)*\$" \
 		awk -v lib="$_lib" '
 		/^[ \t]*(#|$)/ { next }
 		{ code++ }
-		lib == 0 { if (code > 1 || $0 != ENVIRON["PI_TOOL"]) bad = 1; next }
+		lib == 0 { if ($0 != ENVIRON["PI_TOOL"]) bad = 1; next }
 		# an assignment that runs no command: its value is one shell word of
 		# single-quoted, double-quoted and bare parts, arithmetic `$((…))`
 		# read as a digit; outside single quotes, no `$(` and no backquote
@@ -129,8 +128,22 @@ is_forward() {
 			v = substr($0, index($0, "=") + 1)
 			while (match(v, /[$][(][(][^()]*[)][)]/)) v = substr(v, 1, RSTART - 1) "0" substr(v, RSTART + RLENGTH)
 			if (v !~ ENVIRON["PI_WORD"]) { bad = 1; next }
-			gsub(ENVIRON["PI_SQ"], "", v)
-			if (index(v, "`") || index(v, "$(")) bad = 1
+			# one pass, left to right: a single-quoted part runs nothing, and
+			# a double-quoted or bare part runs nothing only with no `$(` and
+			# no backquote — a quote inside the other kind is a literal
+			while (v != "") {
+				c = substr(v, 1, 1)
+				if (c == "\047" || c == "\"") {
+					e = index(substr(v, 2), c)
+					part = substr(v, 2, e - 1)
+					v = substr(v, e + 2)
+				} else {
+					match(v, /^[^\047"]+/)
+					part = substr(v, 1, RLENGTH)
+					v = substr(v, RLENGTH + 1)
+				}
+				if (c != "\047" && (index(part, "`") || index(part, "$("))) bad = 1
+			}
 			next
 		}
 		# a function forward under its own name
