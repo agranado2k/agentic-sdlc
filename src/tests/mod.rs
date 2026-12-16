@@ -404,6 +404,17 @@ fn a_version_is_one_to_six_groups_of_digits() {
     assert_eq!(version::shared_layer("x\nshared-layer: 1.2-beta\n"), None);
 }
 
+// distribution/R18: migrate's git asks the repository the caller stands in,
+// never one an inherited GIT_DIR or GIT_WORK_TREE names.
+#[test]
+fn migrates_git_scrubs_the_repository_variables_a_hook_inherits() {
+    let cmd = migrate::git_command(Path::new("/nowhere"), &["status"]);
+    let removed: Vec<_> = cmd.get_envs().filter(|(_, v)| v.is_none()).map(|(k, _)| k.to_owned()).collect();
+    for var in ["GIT_DIR", "GIT_WORK_TREE"] {
+        assert!(removed.iter().any(|k| k == var), "{var} is not scrubbed");
+    }
+}
+
 // distribution/R18: the program carries its own release's shared layer, VERSION among it.
 #[test]
 fn the_carried_history_holds_this_release() {

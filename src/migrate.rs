@@ -237,25 +237,19 @@ pub fn write(root: &Path, history: &History, file: &Shipped) -> std::io::Result<
 }
 
 fn toplevel() -> Result<PathBuf, String> {
-    let out = Command::new("git")
-        .args(["rev-parse", "--show-toplevel"])
-        .stderr(Stdio::null())
-        .output()
-        .map_err(|e| format!("cannot run git: {e}"))?;
-    if !out.status.success() {
-        return Err("not inside a git repository".into());
-    }
-    Ok(PathBuf::from(String::from_utf8_lossy(&out.stdout).trim_end()))
+    crate::trace::toplevel().ok_or_else(|| "not inside a git repository".into())
+}
+
+/// git run in `root`, with the repository-selection variables a hook
+/// inherits scrubbed, as the trace's own git is.
+pub fn git_command(root: &Path, args: &[&str]) -> Command {
+    let mut cmd = Command::new("git");
+    cmd.arg("-C").arg(root).args(args).env_remove("GIT_DIR").env_remove("GIT_WORK_TREE").stdin(Stdio::null());
+    cmd
 }
 
 fn git(root: &Path, args: &[&str]) -> Result<String, String> {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(root)
-        .args(args)
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|e| format!("cannot run git: {e}"))?;
+    let out = git_command(root, args).output().map_err(|e| format!("cannot run git: {e}"))?;
     if !out.status.success() {
         return Err(format!("git {} failed: {}", args.join(" "), String::from_utf8_lossy(&out.stderr).trim()));
     }
