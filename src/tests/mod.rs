@@ -552,3 +552,27 @@ fn gate_check_refuses_each_malformed_argument() {
     empty_base.extend(["--base", ""]);
     assert!(call(&empty_base).is_err(), "empty --base");
 }
+
+// distribution/R19: the stop's difference is data from an untrusted checkout:
+// control characters never reach the terminal, and a file that is not a
+// regular file is named, never read.
+#[test]
+fn the_stop_difference_prints_no_control_character_and_reads_no_fifo() {
+    use history::{History, Shipped};
+    let root = scratch();
+    let mut h = History::default();
+    h.blobs.insert("k".into(), b"one\n".to_vec());
+    let old = Shipped { path: "a.md".into(), mode: 0o644, key: "k".into() };
+    fs::write(root.join("a.md"), b"one\n\x1b[31mred\x07\n").unwrap();
+    let shown = migrate::difference(&root, &h, Some(&old), "a.md");
+    assert!(shown.contains("+[31mred"), "{shown}");
+    assert!(!shown.chars().any(|c| c.is_control() && c != '\n' && c != '\t'), "{shown:?}");
+
+    assert!(Command::new("mkfifo").arg(root.join("b.md")).status().unwrap().success());
+    let (tx, rx) = std::sync::mpsc::channel();
+    let (r, hh, o) = (root.clone(), h.clone(), old.clone());
+    std::thread::spawn(move || tx.send(migrate::difference(&r, &hh, Some(&o), "b.md")).ok());
+    let shown = rx.recv_timeout(std::time::Duration::from_secs(10)).expect("the difference waited on a FIFO");
+    assert!(shown.contains("b.md is not a regular file"), "{shown}");
+    fs::remove_dir_all(&root).unwrap();
+}

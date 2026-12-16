@@ -26,7 +26,7 @@ pub struct Shipped {
     pub key: String,
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Release {
     pub version: Vec<u64>,
     pub files: Vec<Shipped>,
@@ -38,7 +38,7 @@ impl Release {
     }
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub struct History {
     /// Oldest first.
     pub releases: Vec<Release>,

@@ -170,28 +170,39 @@ pub fn holds(root: &Path, history: &History, old: Option<&Shipped>, file: &Shipp
 }
 
 /// The project's file against the copy `old` names, as a unified diff:
-/// `-` the release's lines, `+` the project's.
-fn difference(root: &Path, history: &History, old: Option<&Shipped>, path: &str) -> String {
+/// `-` the release's lines, `+` the project's. The checkout is untrusted: a
+/// path that is not a regular file is named and never read, git's output is
+/// read under a cap, and its control characters are dropped, as update drops
+/// them from release notes.
+pub fn difference(root: &Path, history: &History, old: Option<&Shipped>, path: &str) -> String {
+    let ours = root.join(path);
+    let header = format!("--- the copy the release shipped\n+++ this project's {path}\n");
+    let ours = match fs::symlink_metadata(&ours) {
+        Ok(meta) if meta.is_file() && no_linked_parent(root, path) => ours,
+        Ok(_) => return format!("{header}{path} is not a regular file inside the project\n"),
+        Err(_) => PathBuf::from("/dev/null"),
+    };
     let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos());
     let name = format!("agentic-sdlc-migrate.{}.{nanos}", std::process::id());
     let copy = old
         .and_then(|o| history.bytes(o))
         .and_then(|bytes| PrivateCopy::create_in(&std::env::temp_dir(), &name, bytes).ok());
     let shipped = copy.as_ref().map_or_else(|| PathBuf::from("/dev/null"), |c| c.path().to_path_buf());
-    let ours = root.join(path);
-    let ours = if ours.exists() { ours } else { PathBuf::from("/dev/null") };
-    let out = Command::new("git")
-        .args(["diff", "--no-index", "--no-color", "--no-ext-diff", "--"])
-        .arg(&shipped)
-        .arg(&ours)
-        .stdin(Stdio::null())
-        .output();
+    let mut git = Command::new("git");
+    git.args(["diff", "--no-index", "--no-color", "--no-ext-diff", "--"]).arg(&shipped).arg(&ours);
+    let mut out = Vec::new();
+    // git exits 1 when the two differ, so its status says nothing here; what
+    // it printed within the cap is the difference.
+    crate::update::copy_capped(git, DIFF_CAP, &mut out);
     drop(copy);
-    let text = out.map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
+    let text = crate::update::printable(&String::from_utf8_lossy(&out));
     // git's own header names the scratch copy; the hunks are what matters.
     let hunks: String = text.lines().skip_while(|l| !l.starts_with("@@")).map(|l| format!("{l}\n")).collect();
-    format!("--- the copy the release shipped\n+++ this project's {path}\n{hunks}")
+    format!("{header}{hunks}")
 }
+
+/// The most of one file's difference a stop prints.
+const DIFF_CAP: u64 = 1 << 20;
 
 /// A release's copy of a file, written for `git diff` into a directory of
 /// its own: created fresh with mode 0700, so a path planted in a shared
