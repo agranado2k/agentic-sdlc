@@ -390,15 +390,18 @@ fn a_history_missing_a_blob_is_refused() {
     assert!(history::decode(&history::encode(&h)).is_err());
 }
 
-// distribution/R18: the history reads a version as the nudge does — one
-// grammar, so a VERSION the newer-project warning reads is one migrate reads.
+// distribution/R18: one version grammar — v optional, one to six groups of
+// digits — read by the nudge, update, the history and the build script alike.
 #[test]
-fn the_history_reads_versions_as_the_nudge_does() {
-    for text in ["v1.2.3", "1.2.3", "1.2", "1", "1.2.3.4", "v1..3", "1.2.x", "", "1.2.-3", "999999999999999999.0.0"] {
-        assert_eq!(history::parse_version(text), nudge::parse_version(text), "{text}");
+fn a_version_is_one_to_six_groups_of_digits() {
+    assert_eq!(version::parse_version("v1.2.3"), Some(vec![1, 2, 3]));
+    assert_eq!(version::parse_version("1.2"), Some(vec![1, 2]));
+    assert_eq!(version::parse_version("1.2.3.4.5.6"), Some(vec![1, 2, 3, 4, 5, 6]));
+    for bad in ["1.2.3.4.5.6.7", "v1..3", "1.2.x", "", "1.2.-3", "1.2.3-rc1", "1234567890123456789.0"] {
+        assert_eq!(version::parse_version(bad), None, "{bad}");
     }
     assert_eq!(version::shared_layer("x\nshared-layer: 1.2\n"), Some(vec![1, 2]));
-    assert_eq!(history::FIRST_PROGRAM_RELEASE, update::FIRST_PROGRAM_RELEASE);
+    assert_eq!(version::shared_layer("x\nshared-layer: 1.2-beta\n"), None);
 }
 
 // distribution/R18: the program carries its own release's shared layer, VERSION among it.
