@@ -347,6 +347,165 @@ fn a_download_over_its_cap_is_refused() {
     assert!(!update::copy_capped(sh("printf abc; exit 22"), 10, &mut Vec::new()), "a failed writer is a failed download");
 }
 
+// distribution/R18: the files list is read in scripts/manifest.lib.sh's grammar —
+// the same paths the sh reader prints for this tree's VERSION.
+#[test]
+fn files_section_reads_the_manifest_as_the_sh_grammar_does() {
+    let root = env!("CARGO_MANIFEST_DIR");
+    let out = Command::new("sh")
+        .args(["-c", ". scripts/manifest.lib.sh && manifest_section files <VERSION"])
+        .current_dir(root)
+        .output()
+        .unwrap();
+    let want: Vec<String> = String::from_utf8(out.stdout).unwrap().lines().map(str::to_string).collect();
+    let text = fs::read_to_string(Path::new(root).join("VERSION")).unwrap();
+    assert!(!want.is_empty());
+    assert_eq!(history::files_section(&text), want);
+    let sample = "x\nfiles:\n  a.md  note\n\n  # c\n\tb.sh\n# top comment\n  c.md\nskills:\n  s\n";
+    assert_eq!(history::files_section(sample), ["a.md", "b.sh", "c.md"]);
+}
+
+// distribution/R18: a history survives its encoding, one blob for a file two releases ship alike.
+#[test]
+fn a_history_decodes_to_what_was_encoded() {
+    use history::{History, Release, Shipped};
+    let file = |path: &str, mode, key: &str| Shipped { path: path.into(), mode, key: key.into() };
+    let mut h = History::default();
+    h.blobs.insert("k1".into(), b"one\n".to_vec());
+    h.blobs.insert("k2".into(), b"#!/bin/sh\n".to_vec());
+    h.releases.push(Release { version: vec![1, 1, 0], files: vec![file("a.md", 0o644, "k1"), file("b c.sh", 0o755, "k2")] });
+    h.releases.push(Release { version: vec![1, 0, 0], files: vec![file("a.md", 0o644, "k1")] });
+    let back = history::decode(&history::encode(&h)).unwrap();
+    assert_eq!(back.releases.iter().map(|r| r.version.clone()).collect::<Vec<_>>(), [vec![1, 0, 0], vec![1, 1, 0]]);
+    assert_eq!(back.release(&[1, 1, 0]).unwrap().files, h.releases[0].files);
+    assert_eq!(back.blobs, h.blobs);
+}
+
+// distribution/R19: a manifest naming bytes the history does not hold is refused, never read as absent.
+#[test]
+fn a_history_missing_a_blob_is_refused() {
+    use history::{History, Release, Shipped};
+    let mut h = History::default();
+    h.releases.push(Release { version: vec![1, 0, 0], files: vec![Shipped { path: "a".into(), mode: 0o644, key: "gone".into() }] });
+    assert!(history::decode(&history::encode(&h)).is_err());
+}
+
+// distribution/R18: one version grammar — v optional, one to six groups of
+// digits — read by the nudge, update, the history and the build script alike.
+#[test]
+fn a_version_is_one_to_six_groups_of_digits() {
+    assert_eq!(version::parse_version("v1.2.3"), Some(vec![1, 2, 3]));
+    assert_eq!(version::parse_version("1.2"), Some(vec![1, 2]));
+    assert_eq!(version::parse_version("1.2.3.4.5.6"), Some(vec![1, 2, 3, 4, 5, 6]));
+    for bad in ["1.2.3.4.5.6.7", "v1..3", "1.2.x", "", "1.2.-3", "1.2.3-rc1", "1234567890123456789.0"] {
+        assert_eq!(version::parse_version(bad), None, "{bad}");
+    }
+    assert_eq!(version::shared_layer("x\nshared-layer: 1.2\n"), Some(vec![1, 2]));
+    assert_eq!(version::shared_layer("x\nshared-layer: 1.2-beta\n"), None);
+}
+
+// distribution/R18: migrate's git asks the repository the caller stands in,
+// never one an inherited GIT_DIR or GIT_WORK_TREE names.
+#[test]
+fn migrates_git_scrubs_the_repository_variables_a_hook_inherits() {
+    let cmd = migrate::git_command(Path::new("/nowhere"), &["status"]);
+    let removed: Vec<_> = cmd.get_envs().filter(|(_, v)| v.is_none()).map(|(k, _)| k.to_owned()).collect();
+    for var in ["GIT_DIR", "GIT_WORK_TREE"] {
+        assert!(removed.iter().any(|k| k == var), "{var} is not scrubbed");
+    }
+}
+
+// distribution/R18: the program carries its own release's shared layer, VERSION among it.
+#[test]
+fn the_carried_history_holds_this_release() {
+    let h = history::decode(HISTORY).unwrap();
+    let mine = h.release(&history::parse_version(VERSION).unwrap()).expect("no own release in the history");
+    assert!(mine.file(history::VERSION_FILE).is_some());
+    assert!(mine.file("scripts/trace.sh").is_some_and(|f| f.mode == 0o755));
+}
+
+// distribution/R19: the release's copy a stop diffs against is written into a
+// fresh private directory, never through a path someone planted first.
+#[test]
+fn the_shipped_copy_is_written_privately_and_never_through_a_planted_path() {
+    let parent = scratch();
+    let target = parent.join("victim");
+    fs::write(&target, b"untouched\n").unwrap();
+    symlink(&target, parent.join("planted")).unwrap();
+    assert!(migrate::PrivateCopy::create_in(&parent, "planted", b"shipped\n").is_err());
+    assert_eq!(fs::read(&target).unwrap(), b"untouched\n");
+
+    let copy = migrate::PrivateCopy::create_in(&parent, "fresh", b"shipped\n").unwrap();
+    assert_eq!(fs::read(copy.path()).unwrap(), b"shipped\n");
+    let dir = parent.join("fresh");
+    assert_eq!(fs::metadata(&dir).unwrap().permissions().mode() & 0o777, 0o700);
+    drop(copy);
+    assert!(!dir.exists(), "the private copy outlived its use");
+    fs::remove_dir_all(&parent).unwrap();
+}
+
+// distribution/R18: the project's VERSION is read under the nudge's cap, so a
+// FIFO named VERSION in a checkout is refused, never waited on.
+#[test]
+fn migrate_reads_the_project_version_under_the_cap() {
+    let root = scratch();
+    let made = Command::new("mkfifo").arg(root.join("VERSION")).status().unwrap();
+    assert!(made.success());
+    assert!(migrate::project_release(&root).is_err());
+    fs::remove_file(root.join("VERSION")).unwrap();
+    fs::write(root.join("VERSION"), "# m\nshared-layer: 1.2.3\n").unwrap();
+    assert_eq!(migrate::project_release(&root), Ok(vec![1, 2, 3]));
+    fs::remove_dir_all(&root).unwrap();
+}
+
+// distribution/R19: a shared-layer path whose parent is a symlink is never
+// taken as held, so the migration stops there instead of writing outside the
+// project; the write itself refuses it too.
+#[test]
+fn a_path_through_a_symlinked_directory_is_never_held_or_written() {
+    use history::{History, Shipped};
+    let root = scratch();
+    let elsewhere = scratch();
+    symlink(&elsewhere, root.join("scripts")).unwrap();
+    let mut h = History::default();
+    h.blobs.insert("k".into(), b"shipped\n".to_vec());
+    let file = Shipped { path: "scripts/tool.sh".into(), mode: 0o755, key: "k".into() };
+    assert!(!migrate::holds(&root, &h, None, &file));
+    assert!(migrate::write(&root, &h, &file).is_err());
+    assert!(!elsewhere.join("tool.sh").exists(), "a release file was written outside the project");
+    fs::create_dir(root.join("own")).unwrap();
+    let inside = Shipped { path: "own/tool.sh".into(), mode: 0o755, key: "k".into() };
+    assert!(migrate::holds(&root, &h, None, &inside));
+    migrate::write(&root, &h, &inside).unwrap();
+    assert_eq!(fs::read(root.join("own/tool.sh")).unwrap(), b"shipped\n");
+    fs::remove_dir_all(&root).unwrap();
+    fs::remove_dir_all(&elsewhere).unwrap();
+}
+
+// distribution/R19: VERSION skips the edit check, never the symlink check: a
+// VERSION that is a symlink is not a plain project file, and no write follows
+// a symlink at a path's last part.
+#[test]
+fn a_symlinked_file_is_never_written_through() {
+    use history::{History, Shipped};
+    let root = scratch();
+    let elsewhere = scratch();
+    fs::write(elsewhere.join("target"), b"theirs\n").unwrap();
+    symlink(elsewhere.join("target"), root.join("VERSION")).unwrap();
+    assert!(!migrate::plain_inside(&root, "VERSION"));
+    let mut h = History::default();
+    h.blobs.insert("k".into(), b"shared-layer: 9.9.9\n".to_vec());
+    let file = Shipped { path: "VERSION".into(), mode: 0o644, key: "k".into() };
+    assert!(migrate::write(&root, &h, &file).is_err());
+    assert_eq!(fs::read(elsewhere.join("target")).unwrap(), b"theirs\n");
+    fs::remove_file(root.join("VERSION")).unwrap();
+    fs::write(root.join("VERSION"), b"shared-layer: 1.0.0\n").unwrap();
+    assert!(migrate::plain_inside(&root, "VERSION"));
+    assert!(migrate::plain_inside(&root, "absent.md"));
+    fs::remove_dir_all(&root).unwrap();
+    fs::remove_dir_all(&elsewhere).unwrap();
+}
+
 // gates/R1: a gate's policy variable is GATE_ and its name, upper-cased, `-` as `_`.
 #[test]
 fn a_gates_variable_is_its_name_upper_cased() {
@@ -392,4 +551,28 @@ fn gate_check_refuses_each_malformed_argument() {
     let mut empty_base = good.to_vec();
     empty_base.extend(["--base", ""]);
     assert!(call(&empty_base).is_err(), "empty --base");
+}
+
+// distribution/R19: the stop's difference is data from an untrusted checkout:
+// control characters never reach the terminal, and a file that is not a
+// regular file is named, never read.
+#[test]
+fn the_stop_difference_prints_no_control_character_and_reads_no_fifo() {
+    use history::{History, Shipped};
+    let root = scratch();
+    let mut h = History::default();
+    h.blobs.insert("k".into(), b"one\n".to_vec());
+    let old = Shipped { path: "a.md".into(), mode: 0o644, key: "k".into() };
+    fs::write(root.join("a.md"), b"one\n\x1b[31mred\x07\n").unwrap();
+    let shown = migrate::difference(&root, &h, Some(&old), "a.md");
+    assert!(shown.contains("+[31mred"), "{shown}");
+    assert!(!shown.chars().any(|c| c.is_control() && c != '\n' && c != '\t'), "{shown:?}");
+
+    assert!(Command::new("mkfifo").arg(root.join("b.md")).status().unwrap().success());
+    let (tx, rx) = std::sync::mpsc::channel();
+    let (r, hh, o) = (root.clone(), h.clone(), old.clone());
+    std::thread::spawn(move || tx.send(migrate::difference(&r, &hh, Some(&o), "b.md")).ok());
+    let shown = rx.recv_timeout(std::time::Duration::from_secs(10)).expect("the difference waited on a FIFO");
+    assert!(shown.contains("b.md is not a regular file"), "{shown}");
+    fs::remove_dir_all(&root).unwrap();
 }

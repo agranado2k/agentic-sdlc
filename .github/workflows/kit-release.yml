@@ -10,6 +10,11 @@
 # which runs the default branch's definition against a checkout of the tag.
 # The tag itself is never moved or re-created.
 #
+# The program also carries the shared layer of every release since v1.0.0,
+# read from their tags (build.rs, T-111), for update's migrations to copy and
+# check against: each build job checks out with fetch-depth: 0, which brings
+# the tags, and AGENTIC_SDLC_HISTORY=required fails a build that finds none.
+#
 # Held by tests/release.test.sh, which reads this definition. Kit-only:
 # bootstrap.sh's KIT_ONLY list deletes it.
 name: Kit release
@@ -33,6 +38,7 @@ permissions:
 # by the tag job before anything is checked out.
 env:
   TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+  AGENTIC_SDLC_HISTORY: required
 
 jobs:
   tag:
@@ -74,6 +80,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: refs/tags/${{ env.TAG }}
+          fetch-depth: 0
       - name: Install musl-tools
         timeout-minutes: 5
         run: sudo apt-get update -q && sudo apt-get install -y -q musl-tools
@@ -101,6 +108,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: refs/tags/${{ env.TAG }}
+          fetch-depth: 0
       - name: Build
         run: |
           rustup target add x86_64-apple-darwin aarch64-apple-darwin
