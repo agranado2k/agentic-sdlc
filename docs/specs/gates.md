@@ -22,3 +22,34 @@ R3. IF the gates policy cannot be read at the base, or names a mode outside the 
 R4. WHILE a gate is `off`, it SHALL let every change through and record nothing. [UC1 1a]
 R5. WHILE a gate is `observe`, it SHALL let every change through, and SHALL record one `gate.observe` event naming the gate, the subject and the reason for each change it would have blocked. [UC1 3; UC3 3]
 R6. WHILE a gate is `enforce`, it SHALL refuse each change it judges blocked and record one `gate.block` event naming the gate, the branch and the reason. [UC2 2, 3; UC3 1a]
+R21. WHEN `agentic-sdlc suite` runs, it SHALL run every script in `tests/` and record one `suite.run` event naming the tree it ran on and the outcome `pass` or `fail`. [UC2 2a]
+R22. IF the working tree differs from the index when `agentic-sdlc suite` runs, THEN the `suite.run` event SHALL name the working tree's content, so that a claim is backed only for the tree the suite saw. [UC2 2a]
+
+## The suite runner's rulings
+
+The operator ruled on T-135's decision brief (operator, 2026-12-15):
+
+1. **Every `tests/*.sh` is a script of the suite**, `tests/lib.sh` included:
+   the set the kit's documented loop, `for t in tests/*.sh`, runs. Nothing
+   below `tests/` and nothing not ending `.sh` runs.
+2. **The tree is taken once, before the first script runs**, so a script
+   that writes into the tree, or an edit made during the run, does not move
+   the tree the run names.
+3. **`agentic-sdlc suite` takes no argument**: any argument is exit 2 with
+   nothing run and nothing recorded, so a pass never stands for part of the
+   suite.
+4. **No suite is exit 2 with nothing recorded**: outside a git repository,
+   with no `tests/` directory, or with no `*.sh` in it.
+5. **A tree's latest `suite.run` must be `pass` to back a `suite` claim** —
+   the commit gate's rule (gates/R13, T-136): a later fail on the same tree
+   withdraws the claim. The runner records every run, either outcome.
+6. **Its output**: each script's own output passes through; after each
+   script one line, `pass tests/<name>.sh` or `fail tests/<name>.sh (exit
+   <n>)`; the last line `suite: pass|fail tree:<id>`. Every script runs, in
+   name order, from the repository's top, never stopping at a failure; exit
+   0 when every script passed, 1 when any failed, 2 a caller error.
+
+The tree is named through a throwaway copy of the index: every change and
+every untracked file git does not ignore is added to the copy, and the copy's
+tree is the one named — the index's own tree when the working tree matches
+it. The checkout's index is never written.
