@@ -5,11 +5,15 @@ title: agentic-sdlc suite runs every test script and records the tree it ran on
 parent: PRD-19
 stage: ready
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-20
 deps: [T-133]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+tests:
+  commit: "c13530e3d845b71e9663bc2a2c5a3e690fa81e45"
+  by: "agranado"
+  at: 2026-12-20T16:13Z
 ---
 
 # T-135 · agentic-sdlc suite runs every test script and records the tree it ran on
@@ -31,6 +35,17 @@ Blocked by: T-133
 Covers: R21, R22
 Test-tier: R21 suite
 Test-tier: R22 suite
+Accept-test: R21 tests/suite-run.test.sh::R21 a-passing-suite-on-a-clean-tree-records-one-suite-run-pass-naming-the-index-tree
+Accept-test: R21 tests/suite-run.test.sh::R21 every-tests-sh-script-runs-in-name-order-from-the-top-lib-sh-included-and-nothing-else
+Accept-test: R21 tests/suite-run.test.sh::R21 one-failing-script-is-a-non-zero-exit-and-one-suite-run-fail-and-every-script-still-runs
+Accept-test: R21 tests/suite-run.test.sh::R21 a-staged-change-with-a-matching-working-tree-names-the-index-tree-a-commit-would-carry
+Accept-test: R21 tests/suite-run.test.sh::R21 the-tree-is-taken-before-the-first-script-runs
+Accept-test: R21 tests/suite-run.test.sh::R21 an-argument-is-exit-2-with-nothing-run-and-nothing-recorded
+Accept-test: R21 tests/suite-run.test.sh::R21 no-git-repository-no-tests-directory-or-no-script-in-it-is-exit-2-with-nothing-recorded
+Accept-test: R21 tests/suite-run.test.sh::R21 an-unconfigured-trace-still-runs-the-suite-and-exits-by-its-outcome
+Accept-test: R22 tests/suite-run.test.sh::R22 a-dirty-working-tree-names-its-content-not-the-index-tree-and-leaves-the-index-unchanged
+Accept-test: R22 tests/suite-run.test.sh::R22 an-ignored-file-alone-leaves-the-tree-the-index-tree
+Accept-test: R22 tests/suite-run.test.sh::R22 a-dirty-linked-worktree-names-its-content-and-leaves-its-index-unchanged
 Tier: implementer
 Confidence: high
 Label: ready-for-agent
