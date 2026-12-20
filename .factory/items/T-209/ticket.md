@@ -17,7 +17,7 @@ stages:
 approved_by: "agranado"
 approved_at: 2026-12-20T16:13Z
 links:
-  pr: "#1104"
+  pr: "#1106"
 ---
 
 # T-209 · The landing script reads an excused job's record directly
