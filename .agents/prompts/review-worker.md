@@ -215,6 +215,8 @@ become table cells.
     ↳ fix: <the concrete change>
 
     The first line is the finding's what/where line.
+    A finding that spans lines may cite them as `<file>:<first>-<last>`;
+    its inline comment is anchored on the first.
 
     IDs are C-1, H-1, M-1, L-1 …, numbered from 1 within each severity.
 

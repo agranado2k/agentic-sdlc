@@ -45,7 +45,8 @@
 #      line, a `VERDICT:` line, both axis headings, the four severity headings
 #      in order with an empty one STATING its absence, findings in the
 #      `**ID** \`path:line\` — text` / `↳ fix:` shape with an ID whose letter
-#      matches its section, and a confirm-list whose items open with their
+#      matches its section — a `path:first-last` range read as its first
+#      line (T-212) — and a confirm-list whose items open with their
 #      tag. A VERDICT opening with BLOCKED is the no-lens verdict (#817),
 #      `BLOCKED — no lens ran; this is not a review` exactly, over a report
 #      carrying no finding; any other VERDICT opens with `not blocking`,
@@ -387,6 +388,11 @@ sev != "" && sev != "done" && /^([-*][ \t]+)?\*\*[CHML]-[0-9]+\*\*/ {
 		for (i = length(loc); i > 0; i--) if (substr(loc, i, 1) == ":") { k = i; break }
 		if (k > 1 && k < length(loc)) {
 			path = substr(loc, 1, k - 1); lno = substr(loc, k + 1)
+			# A range, <first>-<last>, is anchored on its first line (T-212).
+			if (lno ~ /^[0-9]+-[0-9]+$/) {
+				last = lno; sub(/^[0-9]+-/, "", last); sub(/-[0-9]+$/, "", lno)
+				if (last + 0 < lno + 0) lno = ""
+			}
 			if (lno !~ /^[0-9]+$/ || lno + 0 == 0) { path = ""; lno = "" }
 		}
 	}
