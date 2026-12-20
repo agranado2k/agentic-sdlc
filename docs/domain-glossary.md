@@ -143,9 +143,41 @@ Grouped by the seam each term belongs to. Entry shape:
 - **Gate** — a check that must pass before a push lands, run by
   `.githooks/pre-push` and re-run in CI. The kit has two: the **docs gate**
   (`scripts/check.sh`) and the **TDD pairing guard**
-  (`scripts/tdd-pairing-guard.sh`). Every gate has a loud, logged bypass.
+  (`scripts/tdd-pairing-guard.sh`). Every gate has a loud, logged bypass. A
+  gate with a **gate mode** hands each change it would block to the mode
+  switch, `agentic-sdlc gate check`, and blocks only in `enforce` (ADR-0058,
+  PRD-19).
   - _Avoid_: "linter" — a gate checks that documents and reality still describe
     each other, not that code is formatted.
+- **Gate mode** — how a gate acts on a change it would block, one of three:
+  `off` (it does not run, and records nothing), `observe` (it lets the change
+  through and records one `gate.observe`) or `enforce` (it refuses the change
+  and records one `gate.block`). Read from the **gates policy** at the base;
+  an unreadable policy, a word outside the three or no base is `enforce`
+  (ADR-0058).
+  - _Avoid_: "warn mode", "audit mode" — `observe` is the one word.
+- **Gates policy** — `scripts/gates.config.sh`, one `GATE_<NAME>=<mode>` line
+  per gate, read at the base through the policy reader, so a branch cannot
+  loosen the gate that judges it. Ships filled, no kit twin; a gate it names
+  no line for is `off` — not adopted yet (ADR-0058).
+- **Gate escape** — in `enforce`, the third consecutive attempt of a gate on
+  one branch after two blocks, let through and recorded as one `gate.escape`
+  naming both blocks; a `gate.pass` between blocks restarts the count
+  (ADR-0058, PRD-19 R7, R8).
+  - _Avoid_: "escape" alone — that is the **low-risk lane**'s **Escape**, a
+    post-merge outcome; and "bypass", which leaves no record.
+- **Verification stamp** — the one `Verified-by:` trailer a commit carries,
+  its words from a closed list (`suite`, `acceptance`, `review`, `verifier`,
+  `manual`, `none`), recorded per commit as one `commit.stamp` naming the
+  commit's tree, `tree:<tree object id>` (PRD-19).
+  - _Avoid_: "stamp" alone — bootstrap's **Stamp** makes a file from a
+    template, and a ticket's stamp is its `Tier:`, `Confidence:` lines.
+- **Commit gate** — the `commit-msg` hook that judges each commit's
+  **verification stamp**, in its **gate mode**, whether or not an
+  agent-harness marker is set (PRD-19).
+- **Suite runner** — `agentic-sdlc suite`, which runs every script in
+  `tests/` and records one `suite.run`, `pass` or `fail`, naming the tree it
+  ran on: the evidence a `suite` stamp is checked against (PRD-19).
 - **Guard** — a rule about a *diff* rather than about the tree: the pairing
   guard, the behavior-delta guard. Guards read git history and produce a
   verdict about a range. The **root guard** is the one about *where* a change

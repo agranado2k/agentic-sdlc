@@ -4,7 +4,7 @@ type: ticket
 title: One parser for the trace's --blob argument
 parent: agentic-sdlc
 class: toil
-stage: ready
+stage: done
 created: 2026-12-15
 updated: 2026-12-15
 deps: []
@@ -12,8 +12,23 @@ priority: 3
 stages:
   - {stage: proposed, at: 2026-12-15T13:43Z}
   - {stage: ready, at: 2026-12-15T19:45Z}
+  - {stage: build, at: 2026-12-15T21:58Z}
+  - {stage: review, at: 2026-12-15T21:58Z}
+  - {stage: qa, at: 2026-12-15T21:58Z}
+  - {stage: done, at: 2026-12-15T21:58Z}
 approved_by: "agranado"
 approved_at: 2026-12-15T19:45Z
+links:
+  pr: "#1088"
+review:
+  outcome: approved
+  commit: "67460941da045639507e8edaea2b7e8cf8d79898"
+  by: "agranado"
+  at: 2026-12-15T21:58Z
+qa:
+  outcome: pass
+  by: "agranado"
+  at: 2026-12-15T21:58Z
 ---
 
 # T-203 · One parser for the trace's --blob argument

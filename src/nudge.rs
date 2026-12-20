@@ -163,27 +163,7 @@ pub fn latest_tag(body: &str) -> Option<String> {
     Some(rest[..rest.find('"')?].to_string())
 }
 
-/// `v1.2.3` or `1.2.3` as its numbers; anything else — a pre-release suffix
-/// included — is no version.
-pub fn parse_version(s: &str) -> Option<Vec<u64>> {
-    let parts: Vec<&str> = s.strip_prefix('v').unwrap_or(s).split('.').collect();
-    if parts.len() > 6 {
-        return None;
-    }
-    parts
-        .iter()
-        .map(|p| if !p.is_empty() && p.len() <= 18 && p.bytes().all(|b| b.is_ascii_digit()) { p.parse().ok() } else { None })
-        .collect()
-}
-
-pub fn compare(a: &[u64], b: &[u64]) -> Ordering {
-    let at = |v: &[u64], i: usize| v.get(i).copied().unwrap_or(0);
-    (0..a.len().max(b.len())).map(|i| at(a, i).cmp(&at(b, i))).find(|o| o.is_ne()).unwrap_or(Ordering::Equal)
-}
-
-pub fn show(v: &[u64]) -> String {
-    v.iter().map(u64::to_string).collect::<Vec<_>>().join(".")
-}
+pub use crate::version::{compare, parse_version, show};
 
 /// The `shared-layer:` version of the VERSION file at the root of the git
 /// repository the caller stands in.
@@ -199,6 +179,5 @@ pub fn project_shared_layer() -> Option<Vec<u64>> {
 /// feed's cap: a checkout is untrusted, and a VERSION that is a FIFO, a device
 /// or a huge file must not stall or exhaust the command it warns from.
 pub fn shared_layer_at(root: &Path) -> Option<Vec<u64>> {
-    let text = read_capped(root.join("VERSION").to_str()?)?;
-    text.lines().find_map(|l| l.strip_prefix("shared-layer:")).and_then(|v| parse_version(v.trim()))
+    crate::version::shared_layer(&read_capped(root.join("VERSION").to_str()?)?)
 }

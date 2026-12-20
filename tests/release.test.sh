@@ -22,7 +22,10 @@
 #   trigger with a required `tag` input publishes an existing tag — its shape
 #   held to `^v[0-9]+\.[0-9]+\.[0-9]+$` before anything is checked out, its
 #   `refs/tags/` ref checked out, compared with VERSION, and no step reading
-#   GITHUB_REF_NAME, which a dispatched run sets to its branch. Indentation- and
+#   GITHUB_REF_NAME, which a dispatched run sets to its branch. Since T-111,
+#   each job that builds checks out every tag (fetch-depth: 0), so build.rs
+#   carries each release's shared layer, and AGENTIC_SDLC_HISTORY=required
+#   fails a build that finds none. Indentation- and
 #   text-based on purpose, like its prior art: a tripwire, not a YAML parser.
 #   The checker is driven red on a mutated model workflow for every finding it
 #   names before it judges the real one. The release page itself is R2's
@@ -198,6 +201,23 @@ release_findings() {
 		fi
 		printf '%s\n' "$_rf_text" | grep -qE '\$\{?GITHUB_REF_NAME' &&
 			echo "dispatch: a step reads GITHUB_REF_NAME, the branch on a dispatched run, not the tag"
+		# The shared-layer history (T-111): build.rs reads every release since
+		# v1.0.0 from its tag, so each job that builds checks out every tag
+		# (fetch-depth: 0), and a build that finds none fails, not ships.
+		printf '%s\n' "$_rf_text" | grep -qE '^[[:space:]]*AGENTIC_SDLC_HISTORY:[[:space:]]*required[[:space:]]*$' ||
+			echo "history: AGENTIC_SDLC_HISTORY is never set to required, so a build without the tags ships"
+		printf '%s\n' "$_rf_text" | awk '
+			/^jobs:/ { j = 1; next }
+			j && /^[^[:space:]]/ { j = 0 }
+			!j { next }
+			/^  [A-Za-z0-9_-]+:/ { name = $1; sub(/:$/, "", name); order[++n] = name; next }
+			/(cargo|cross)[[:space:]][^#]*build/ { builds[name] = 1 }
+			/^[[:space:]]*fetch-depth:[[:space:]]*0[[:space:]]*$/ { deep[name] = 1 }
+			END {
+				for (i = 1; i <= n; i++)
+					if ((order[i] in builds) && !(order[i] in deep))
+						print "history: job " order[i] " builds from a checkout without the tags (no fetch-depth: 0)"
+			}'
 	} | grep . && return 1
 	return 0
 }
@@ -222,6 +242,7 @@ permissions:
   contents: read
 env:
   TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+  AGENTIC_SDLC_HISTORY: required
 jobs:
   tag:
     runs-on: ubuntu-latest
@@ -251,6 +272,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: refs/tags/${{ env.TAG }}
+          fetch-depth: 0
       - name: Build
         run: |
           rustup target add ${{ matrix.target }}
@@ -269,6 +291,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: refs/tags/${{ env.TAG }}
+          fetch-depth: 0
       - name: Build
         run: |
           rustup target add x86_64-apple-darwin aarch64-apple-darwin
@@ -350,6 +373,9 @@ mutant version-not-tag 'version: the tag is never compared with VERSION' sed 's/
 mutant build-not-needing-tag 'dispatch: job build checks out the tag without needing the job that checks its shape' sed '/^  build:/,/^  build-macos:/{/needs: tag/d;}'
 mutant write-all-jobs 'permissions: the workflow-level permissions grant write' sed 's/^  contents: read/  contents: write/'
 mutant write-in-build 'permissions: contents: write granted 2 times' awk '{ print } /^  build-macos:/ { print "    permissions:"; print "      contents: write" }'
+mutant no-history-required 'history: AGENTIC_SDLC_HISTORY is never set to required' sed '/AGENTIC_SDLC_HISTORY: required/d'
+mutant shallow-build 'history: job build builds from a checkout without the tags' awk '/^  build:/ { b = 1 } /^  build-macos:/ { b = 0 } !(b && /fetch-depth: 0/)'
+mutant shallow-macos 'history: job build-macos builds from a checkout without the tags' awk '/^  build-macos:/ { b = 1 } /^  publish:/ { b = 0 } !(b && /fetch-depth: 0/)'
 
 # A gnu target with crt-static is static: the other arm of the rule, green.
 sed -e 's/x86_64-unknown-linux-musl/x86_64-unknown-linux-gnu/' \

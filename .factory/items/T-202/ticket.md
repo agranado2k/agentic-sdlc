@@ -4,7 +4,7 @@ type: ticket
 title: The macOS CI jobs do not block the train on a runner shortage
 parent: agentic-sdlc
 class: toil
-stage: review
+stage: done
 created: 2026-12-14
 updated: 2026-12-15
 deps: []
@@ -14,10 +14,21 @@ stages:
   - {stage: ready, at: 2026-12-15T19:45Z}
   - {stage: build, at: 2026-12-15T20:19Z}
   - {stage: review, at: 2026-12-15T20:19Z}
+  - {stage: qa, at: 2026-12-15T21:58Z}
+  - {stage: done, at: 2026-12-15T21:58Z}
 approved_by: "agranado"
 approved_at: 2026-12-15T19:45Z
 links:
   pr: "#1086"
+review:
+  outcome: approved
+  commit: "2a8bb4738e47ed678c2f5f45f5b1efd6043e9192"
+  by: "agranado"
+  at: 2026-12-15T21:58Z
+qa:
+  outcome: pass
+  by: "agranado"
+  at: 2026-12-15T21:58Z
 ---
 
 # T-202 · The macOS CI jobs do not block the train on a runner shortage

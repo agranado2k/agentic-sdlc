@@ -5,11 +5,15 @@ title: The program reads policy files as sh does, and a forward runs it or names
 parent: PRD-18
 stage: ready
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-20
 deps: [T-113]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+tests:
+  commit: "bf9477ed5422bc59fc1f84907693d41381d4ec83"
+  by: "agranado"
+  at: 2026-12-20T16:13Z
 ---
 
 # T-114 · The program reads policy files as sh does, and a forward runs it or names the install command

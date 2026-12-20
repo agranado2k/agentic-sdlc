@@ -6,6 +6,7 @@
 #   sh scripts/replay.kit.sh cases [--refreeze]
 #   sh scripts/replay.kit.sh run [--trials <1..5>] [--set test|tuning] [--dry-run]
 #   sh scripts/replay.kit.sh judge --label|--check|--status
+#   sh scripts/replay.kit.sh report
 #
 # `cases` (T-100) builds the replay's cases from git history, run from any
 # checkout of the repository:
@@ -124,6 +125,25 @@
 #   failed — or `judge: unchecked`: no check yet, or the question's hash or
 #   the judge's model differs from the last passing check's.
 #
+# `report` (T-104) reads the newest stored run on the fixed test set:
+#
+# - With a valid judge (`judge --status`) it prints `recall-raw:`,
+#   `recall-confirmed:` and `recall-with-verifier:` — the share of the defect
+#   cases' trials in which the judge matched a kit finding to the key, one
+#   the verifier also confirmed, or such a one or a finding of the
+#   verifier's own — and `pass^<k>:` for k from 1 to the run's trials, the
+#   chance that k of a case's trials drawn without replacement all matched
+#   raw, C(c,k)/C(n,k) averaged over the defect cases. The judge is asked as
+#   `judge --check` asks it, the finding and the key as state.
+# - With an unchecked or invalid judge those lines give way to
+#   `judge: unchecked` or `judge: invalid`.
+# - Either way it prints `false-alarm:`, the share of the control cases'
+#   trials whose kit review raised a CRITICAL or HIGH finding.
+#
+# A ratio is written with at most two decimals and no trailing zero, then its
+# counts (`0.6 3/5`). A trial whose report the broker did not find valid
+# found nothing.
+#
 # The replay records no trace event: its own files are its record (PRD-16 §7).
 
 set -u
@@ -134,6 +154,7 @@ usage() {
 	echo "usage: sh scripts/replay.kit.sh cases [--refreeze]" >&2
 	echo "       sh scripts/replay.kit.sh run [--trials <1..5>] [--set test|tuning] [--dry-run]" >&2
 	echo "       sh scripts/replay.kit.sh judge --label|--check|--status" >&2
+	echo "       sh scripts/replay.kit.sh report" >&2
 	exit 2
 }
 die() {
@@ -794,6 +815,25 @@ judge_answer() {
 		}' "$1"
 }
 
+# judge_ask <n> <pr> — ask the judge one pair, the finding on stdin
+# (`<id>\t<severity>\t<path:line>\t<text>`) with case <pr>'s key, and print
+# its answer, `match`, `no-match` or `none`; exit non-zero on a failed spawn.
+# The state: the finding and the key, each a file of its own in a directory
+# of this pair alone; the question names the directory and holds no text of
+# either (R17). Reads $out, $tmp, $value and the spawn's streak state; <n>
+# names the pair's files under $tmp, so no two asks of one run share one.
+judge_ask() {
+	_ja_stage="$tmp/pair-$1"
+	mkdir -p "$_ja_stage" "$tmp/out-$1"
+	tr '\t' ' ' >"$_ja_stage/finding"
+	judge_key "$out" "$2" >"$_ja_stage/key"
+	awk -v s="State: $_ja_stage" '$0 == "%%STATE%%" { print s; next } { print }' "$KIT/scripts/replay-judge.kit.md" >"$tmp/prompt-$1"
+	spawn_policy "$value" "$tmp/judge.policy" "$_ja_stage" AGENT_TIER_MECHANICAL_JUDGE
+	td="$tmp/out-$1" spawn_what="pair $1" spawn_cwd=$_ja_stage
+	spawn judge "$tmp/judge.policy" "$tmp/prompt-$1" mechanical judge >&2 || return 1
+	judge_answer "$td/judge.report"
+}
+
 cmd_judge_label() {
 	out=$(replay_dir)
 	[ -f "$out/split" ] || die "judge: no split under $out — run 'sh scripts/replay.kit.sh cases' first"
@@ -835,22 +875,36 @@ cmd_judge_label() {
 	echo "judge: $(grep -c . "$labels") pair(s) labelled in $labels"
 }
 
-cmd_judge_check() {
-	out=$(replay_dir)
-	labels="$out/judge/labels"
-	[ -s "$labels" ] || die "judge: no labels in $labels — run 'sh scripts/replay.kit.sh judge --label' first"
+# judge_setup <command> — the judge as the kit's tier policy maps it now:
+# $now, $value (`<harness>:<model>`), $hash (its question's) and $policy,
+# refusing a policy that maps no model and an agent harness with no confined
+# template. <command> names the caller in a refusal.
+judge_setup() {
 	now=$(judge_now)
-	[ -n "$now" ] || die "judge: the kit's tier policy names no model for 'mechanical judge'"
+	[ -n "$now" ] || die "$1: the kit's tier policy names no model for 'mechanical judge'"
 	value=${now% *} hash=${now#* }
 	policy="$KIT/$(cd "$KIT" && sh scripts/agents.kit.sh --policy)"
 	confined judge "${value%%:*}"
-	tmp=$(mktemp -d "${TMPDIR:-/tmp}/replay-judge.XXXXXX") || die "judge: no scratch directory"
+}
+
+# judge_scratch <command> — the scratch directory $tmp, removed on every way
+# out, its empty no-forge directory, and the spawn streak reset.
+judge_scratch() {
+	tmp=$(mktemp -d "${TMPDIR:-/tmp}/replay-$1.XXXXXX") || die "$1: no scratch directory"
 	trap 'rm -rf "$tmp"' EXIT
 	trap 'exit 130' INT
 	trap 'exit 143' TERM
 	mkdir -p "$tmp/no-forge"
-	judge_pairs "$out" >"$tmp/pairs"
 	last_sig='' streak=0 stop_file=''
+}
+
+cmd_judge_check() {
+	out=$(replay_dir)
+	labels="$out/judge/labels"
+	[ -s "$labels" ] || die "judge: no labels in $labels — run 'sh scripts/replay.kit.sh judge --label' first"
+	judge_setup judge
+	judge_scratch judge
+	judge_pairs "$out" >"$tmp/pairs"
 	agreed=0 labelled=0 n=0
 	tab=$(printf '\t')
 	: >"$tmp/answers"
@@ -861,20 +915,8 @@ cmd_judge_check() {
 		n=$((n + 1))
 		_where=$(printf '%s\n' "$_line" | cut -f6)
 		if judge_inside "$out" "$_pr" "$_where"; then
-			# The state: the finding and the key, each a file of its own in a
-			# directory of this pair alone; the question names the directory
-			# and holds no text of either (R17).
-			stage="$tmp/pair-$n"
-			mkdir -p "$stage" "$tmp/out-$n"
-			printf '%s\n' "$_line" | cut -f4- | tr '\t' ' ' >"$stage/finding"
-			judge_key "$out" "$_pr" >"$stage/key"
-			awk -v s="State: $stage" '$0 == "%%STATE%%" { print s; next } { print }' "$KIT/scripts/replay-judge.kit.md" >"$tmp/prompt-$n"
-			spawn_policy "$value" "$tmp/judge.policy" "$stage" AGENT_TIER_MECHANICAL_JUDGE
-			td="$tmp/out-$n" spawn_what="pair $n" spawn_cwd=$stage
-			spawn judge "$tmp/judge.policy" "$tmp/prompt-$n" mechanical judge ||
+			_said=$(printf '%s\n' "$_line" | cut -f4- | judge_ask "$n" "$_pr") ||
 				die "judge: the judge's spawn failed on pair $n — no check recorded"
-			envelope_split judge
-			_said=$(judge_answer "$td/judge.report")
 			_how=asked
 		else
 			_said=no-match _how=outside-key
@@ -912,6 +954,146 @@ judge_status() {
 	fi
 }
 
+# --- report (T-104) ----------------------------------------------------------
+
+# FMT2 — the awk function every ratio is written with: at most two decimals
+# and no trailing zero, `0.6`, `0.25`, `0`.
+FMT2='function fmt2(x,   r) { r = sprintf("%.2f", x); sub(/0+$/, "", r); sub(/\.$/, "", r); return r }'
+
+# ratio <num> <den> — <num>/<den> as fmt2 writes it, then the counts:
+# `0.6 3/5`; `- 0/0` with nothing to count.
+ratio() {
+	awk -v a="$1" -v b="$2" "$FMT2"'
+	BEGIN {
+		if (b + 0 == 0) { print "- 0/0"; exit }
+		print fmt2(a / b) " " a "/" b
+	}'
+}
+
+# verdict_of <verifier report> <id> — the verifier's word on kit finding <id>,
+# from its `finding: <id> — <word> — …` line; empty when it wrote none.
+verdict_of() {
+	awk -v id="$2" '
+		/^[ \t]*([-*][ \t]+)?finding:/ {
+			x = $0; sub(/^[ \t]*([-*][ \t]+)?finding:[ \t]*/, "", x)
+			k = index(x, " — "); if (!k) next
+			i = substr(x, 1, k - 1); gsub(/^[ \t]+|[ \t]+$/, "", i)
+			if (i != id) next
+			x = substr(x, k + length(" — ")); k = index(x, " — ")
+			w = k ? substr(x, 1, k - 1) : x; gsub(/^[ \t]+|[ \t]+$/, "", w)
+			print w; exit
+		}' "$1"
+}
+
+# report_matched <pr> <report> — the ids of the report's findings the judge
+# matches to case <pr>'s key, one per line; a finding citing no file of the
+# key is no-match, with no spawn. Counts the asks in $asked.
+report_matched() {
+	findings_of "$2" >"$tmp/findings"
+	while IFS= read -r _rm_line <&5; do
+		_rm_where=$(printf '%s\n' "$_rm_line" | cut -f3)
+		judge_inside "$out" "$1" "$_rm_where" || continue
+		asked=$((asked + 1))
+		_rm_said=$(printf '%s\n' "$_rm_line" | judge_ask "$asked" "$1") ||
+			die "report: the judge's spawn failed on #$1 — no report"
+		[ "$_rm_said" = match ] && printf '%s\n' "$_rm_line" | cut -f1
+	done 5<"$tmp/findings"
+	return 0
+}
+
+# report reads the newest stored run on the fixed test set and prints, for
+# its defect cases, recall at three stages — a trial counts when the judge
+# matched one of the kit review's findings to the case's key (raw), one the
+# verifier also confirmed (confirmed), or such a one or one of the verifier's
+# own findings (with-verifier) — and pass^k for k from 1 to the run's trials,
+# the chance that k of a case's trials drawn without replacement all matched
+# raw, C(c,k)/C(n,k) averaged over the defect cases; and, for its control
+# cases, the share of trials whose kit review raised a CRITICAL or HIGH
+# finding (false-alarm). With an unchecked or invalid judge the recall and
+# pass^k lines give way to `judge: unchecked` or `judge: invalid`: both are
+# read through the judge. A trial whose report the broker did not find valid
+# counts as one that found nothing.
+cmd_report() {
+	[ $# -eq 0 ] || usage
+	out=$(replay_dir)
+	[ -f "$out/split" ] || die "report: no split under $out — run 'sh scripts/replay.kit.sh cases' first"
+	run=''
+	for _r in "$out"/runs/*/; do
+		grep -qx 'set: test' "$_r/run" 2>/dev/null && run=${_r%/}
+	done
+	[ -n "$run" ] || die "report: no stored run on the test set — run 'sh scripts/replay.kit.sh run' first"
+	trials=$(sed -n 's/^trials: //p' "$run/run")
+	case $trials in [1-5]) ;; *) die "report: $run/run names no number of trials from 1 to 5" ;; esac
+	prs=$(sed -n 's/^cases: //p' "$run/run")
+	status=$(judge_status)
+	echo "run: $(basename "$run"), $trials trial(s) per case"
+	[ "$status" = valid ] && judge_setup report
+	judge_scratch report
+	asked=0
+	raw=0 confirmed=0 withv=0 dtrials=0 alarms=0 ctrials=0
+	: >"$tmp/hits"
+	for pr in $prs; do
+		kind=$(sed -n 's/^kind: //p' "$out/cases/pr-$pr" 2>/dev/null)
+		c=0 k=1
+		while [ "$k" -le "$trials" ]; do
+			td_k="$run/pr-$pr/trial-$k"
+			r_ok=no v_ok=no
+			[ "$(cat "$td_k/reviewer.check" 2>/dev/null)" = valid ] && r_ok=yes
+			[ "$(cat "$td_k/verifier.check" 2>/dev/null)" = valid ] && v_ok=yes
+			case $kind in
+			control)
+				ctrials=$((ctrials + 1))
+				[ "$r_ok" = yes ] && findings_of "$td_k/reviewer.report" | cut -f2 | grep -qxE 'critical|high' &&
+					alarms=$((alarms + 1))
+				;;
+			defect)
+				dtrials=$((dtrials + 1))
+				[ "$status" = valid ] || { k=$((k + 1)) && continue; }
+				h1=no h2=no h3=no
+				if [ "$r_ok" = yes ]; then
+					report_matched "$pr" "$td_k/reviewer.report" >"$tmp/matched"
+					[ -s "$tmp/matched" ] && h1=yes
+					if [ "$v_ok" = yes ]; then
+						while IFS= read -r _id; do
+							[ "$(verdict_of "$td_k/verifier.report" "$_id")" = confirmed ] && h2=yes
+						done <"$tmp/matched"
+					fi
+				fi
+				h3=$h2
+				if [ "$h3" = no ] && [ "$v_ok" = yes ]; then
+					report_matched "$pr" "$td_k/verifier.report" >"$tmp/matched"
+					[ -s "$tmp/matched" ] && h3=yes
+				fi
+				[ "$h1" = yes ] && raw=$((raw + 1)) c=$((c + 1))
+				[ "$h2" = yes ] && confirmed=$((confirmed + 1))
+				[ "$h3" = yes ] && withv=$((withv + 1))
+				;;
+			esac
+			k=$((k + 1))
+		done
+		[ "$kind" = defect ] && echo "$c" >>"$tmp/hits"
+	done
+	if [ "$status" = valid ]; then
+		echo "recall-raw: $(ratio "$raw" "$dtrials")"
+		echo "recall-confirmed: $(ratio "$confirmed" "$dtrials")"
+		echo "recall-with-verifier: $(ratio "$withv" "$dtrials")"
+		k=1
+		while [ "$k" -le "$trials" ]; do
+			awk -v k="$k" -v n="$trials" "$FMT2"'
+				function choose(a, b,   r, i) { if (b > a) return 0; r = 1; for (i = 1; i <= b; i++) r = r * (a - b + i) / i; return r }
+				{ s += choose($1, k) / choose(n, k); m++ }
+				END {
+					if (!m) { print "pass^" k ": - 0 case(s)"; exit }
+					print "pass^" k ": " fmt2(s / m) " " m " case(s)"
+				}' "$tmp/hits"
+			k=$((k + 1))
+		done
+	else
+		echo "judge: $status"
+	fi
+	echo "false-alarm: $(ratio "$alarms" "$ctrials")"
+}
+
 cmd_judge() {
 	case "${1:-} ${2:-x}" in
 	'--label x') cmd_judge_label ;;
@@ -933,6 +1115,10 @@ run)
 judge)
 	shift
 	cmd_judge "$@"
+	;;
+report)
+	shift
+	cmd_report "$@"
 	;;
 *) usage ;;
 esac

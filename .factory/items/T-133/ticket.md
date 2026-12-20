@@ -3,17 +3,32 @@ id: T-133
 type: ticket
 title: A gate reads its mode from the gates policy at the base and records its verdict by mode
 parent: PRD-19
-stage: ready
+stage: done
 created: 2026-12-05
-updated: 2026-12-15
+updated: 2026-12-20
 deps: [T-112, T-185]
 priority: 3
+links:
+  pr: "#1099"
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+  - {stage: build, at: 2026-12-15T22:24Z}
+  - {stage: review, at: 2026-12-15T23:04Z}
+  - {stage: qa, at: 2026-12-20T16:13Z}
+  - {stage: done, at: 2026-12-20T16:13Z}
 tests:
   commit: "eb042bce73d394429b127f37443ecf863eff9cfd"
   by: "agranado"
   at: 2026-12-15T20:11Z
+review:
+  outcome: approved
+  commit: "e3a1ae97c402af1b39beba41e9fbf61eb9063670"
+  by: "agranado"
+  at: 2026-12-20T16:13Z
+qa:
+  outcome: pass
+  by: "agranado"
+  at: 2026-12-20T16:13Z
 ---
 
 # T-133 · A gate reads its mode from the gates policy at the base and records its verdict by mode

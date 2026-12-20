@@ -3,18 +3,32 @@ id: T-113
 type: ticket
 title: The port inventory lists every sh tool the kit ships, its wave and its state
 parent: PRD-18
-stage: build
+stage: done
 created: 2026-12-05
-updated: 2026-12-15
+updated: 2026-12-20
 deps: [T-112]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
   - {stage: build, at: 2026-12-15T20:19Z}
+  - {stage: review, at: 2026-12-20T16:12Z}
+  - {stage: qa, at: 2026-12-20T16:12Z}
+  - {stage: done, at: 2026-12-20T16:12Z}
 tests:
   commit: "d078b5e05bdce31dc3cc6d4e216217f4c300c0fc"
   by: "agranado"
   at: 2026-12-15T19:45Z
+links:
+  pr: "#1094"
+review:
+  outcome: approved
+  commit: "4f78f1a4048ee7d99f5881ca8d1ca0d809596be9"
+  by: "agranado"
+  at: 2026-12-20T16:12Z
+qa:
+  outcome: pass
+  by: "agranado"
+  at: 2026-12-20T16:12Z
 ---
 
 # T-113 · The port inventory lists every sh tool the kit ships, its wave and its state

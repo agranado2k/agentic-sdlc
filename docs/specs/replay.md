@@ -14,8 +14,11 @@ defect case of each, and defects and controls are split separately.
 T-102 added R8 to R13, the `run` step; R8 carries the operator's `--set tuning`
 widening of 2026-12-04.
 T-103 added R14 to R17, the judge: `judge --label`, `judge --check` and
-`judge --status`; R15's and R16's `report` clauses bind when T-104 builds it,
-and until then `judge --status` is the question `report` will ask.
+`judge --status`. T-104 added R18 to R20, `report`, which asks
+`judge --status` before it prints a recall, so R15's and R16's `report`
+clauses bind with it. R19 reads pass^k as the unbiased estimator over a
+case's trials, by the operator's ruling of 2026-12-15: PRD-16's "each of its
+first k trials" gave a single case's pass^1 only 0 or 1.
 A known residual of R8: a linked worktree's history reaches the case's fix
 commit, so a worker holding a shell could read the answer key — the spawns
 hold no shell: on Claude Code the replay's template takes the adapter's
@@ -45,4 +48,7 @@ R14. WHEN the operator runs `replay.kit.sh judge --check`, the replay SHALL ask 
 R15. IF the judge agrees with fewer than 90% of the labels, THEN the replay SHALL print `judge: invalid <agreed>/<labelled>` and `report` SHALL print no recall. [UC2 4a]
 R16. IF the judge's prompt hash or model differs from the last passing check, THEN `report` SHALL print `judge: unchecked` and no recall. [UC2 4b]
 R17. The replay SHALL pass a finding and an answer key to the judge as state, never spliced into the judge's question. [UC2 3]
+R18. WHEN the operator runs `report` with a valid judge, the replay SHALL print recall on the test set at three stages: the kit review's findings, those the verifier confirmed, and those plus the verifier's own findings. [UC3 6]
+R19. The replay SHALL print pass^k for each k from 1 to the number of trials run: for each defect case, the chance that k of its n trials drawn without replacement all had a kit finding the judge matched to its defect, C(c,k)/C(n,k) for c such trials, averaged over the defect cases. [UC3 6]
+R20. The replay SHALL print the share of control-case trials that raised a CRITICAL or HIGH finding as the false-alarm rate. [UC3 6]
 R25. The replay SHALL be kit-only: bootstrap SHALL strip it, and no file a consumer receives SHALL name it. [UC3]
