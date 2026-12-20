@@ -5,11 +5,15 @@ title: The program reads policy files as sh does, and a forward runs it or names
 parent: PRD-18
 stage: ready
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-20
 deps: [T-113]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+tests:
+  commit: "bf9477ed5422bc59fc1f84907693d41381d4ec83"
+  by: "agranado"
+  at: 2026-12-20T16:13Z
 ---
 
 # T-114 · The program reads policy files as sh does, and a forward runs it or names the install command
@@ -34,6 +38,18 @@ Test-tier: R3 suite
 Test-tier: R4 suite
 Test-tier: R5 suite
 Test-tier: R6 suite
+Accept-test: R3 tests/policy-forward.test.sh::R3 a-forward-passes-arguments-through-unchanged
+Accept-test: R3 tests/policy-forward.test.sh::R3 a-forward-passes-standard-input-through-unchanged
+Accept-test: R3 tests/policy-forward.test.sh::R3 a-forward-prints-the-programs-streams-and-exits-with-its-status
+Accept-test: R4 tests/policy-forward.test.sh::R4 a-forward-with-no-program-prints-the-install-line-and-exits-127
+Accept-test: R4 tests/policy-forward.test.sh::R4 the-trace-writers-forward-says-the-same-install-line
+Accept-test: R5 tests/policy-forward.test.sh::R5 every-policy-file-the-kit-ships-reads-to-the-values-sh-sourcing-gives
+Accept-test: R5 tests/policy-forward.test.sh::R5 the-shells-quoting-rules-give-the-values-sh-gives
+Accept-test: R5 tests/policy-forward.test.sh::R5 standard-input-is-the-file-named-dash
+Accept-test: R5 tests/policy-forward.test.sh::R5 a-name-the-environment-holds-and-the-file-does-not-assign-is-not-read
+Accept-test: R6 tests/policy-forward.test.sh::R6 a-policy-file-holding-a-command-fails-closed-naming-that-line
+Accept-test: R6 tests/policy-forward.test.sh::R6 every-other-kind-of-line-fails-closed-naming-its-line
+Accept-test: R6 tests/policy-forward.test.sh::R6 a-refused-file-on-standard-input-is-named-dash
 Tier: planner
 Confidence: medium
 Label: none

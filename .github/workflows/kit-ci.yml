@@ -996,6 +996,18 @@ jobs:
       - name: Update suite
         run: sh tests/update.test.sh
 
+  update-migrate:
+    name: agentic-sdlc update commits each release's migration on a review branch, stopping at an edited file
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      # cargo is on the runner. The suite builds the program from this tree and
+      # from a fixture copy of it at three releases, and FAILS, never skips,
+      # when it cannot; the feed is a local file and every download a stub curl.
+      - name: Update migrations suite
+        run: sh tests/update-migrate.test.sh
+
   release:
     name: A version tag publishes the program, and cargo install at a tag carries that tag
     runs-on: ubuntu-latest
