@@ -168,6 +168,24 @@ case " $* " in
 	# A refused re-run says why on stderr, as the forge's CLI does.
 	[ "${STUB_RERUN_RC:-0}" = 0 ] || { printf '%s\n' "${STUB_RERUN_ERR:-run cannot be rerun}" >&2; exit "$STUB_RERUN_RC"; }
 	;;
+*" api "*"/actions/jobs/"*)
+	# One job's record, read by its id (T-209): the job of that id in
+	# STUB_RUN_JSON, keyed as the REST endpoint keys it — `id`, and the
+	# `run_id` STUB_JOB_RUN names (901 unless a case says otherwise) — with
+	# the script's own --jq program run over it. STUB_API_502 answers that
+	# many reads of the endpoint, the first ones, with a server error, `always`
+	# every read; a job the run does not hold is a 404.
+	_n=$(grep -c '^ARGV: api .*/actions/jobs/' "$STUB_LOG")
+	case ${STUB_API_502:-0} in always) _n=0 STUB_API_502=1 ;; esac
+	[ "$_n" -gt "${STUB_API_502:-0}" ] || { echo 'gh: Server Error (HTTP 502)' >&2; exit 1; }
+	_jid=$(printf '%s\n' "$*" | sed -n 's|.*/actions/jobs/\([0-9][0-9]*\).*|\1|p')
+	jq --argjson id "$_jid" --argjson run "${STUB_JOB_RUN:-901}" \
+		'.jobs[] | select(.databaseId == $id) | del(.databaseId) + {id: $id, run_id: $run}' \
+		"${STUB_RUN_JSON:-/dev/null}" >"$STUB_LOG.job" 2>/dev/null
+	[ -s "$STUB_LOG.job" ] || { echo 'gh: Not Found (HTTP 404)' >&2; exit 1; }
+	STUB_PR_JSON=$STUB_LOG.job
+	jq_answer "$@"
+	;;
 *" run view "*"jobs"*)
 	# The wait's job records (#850): the run's status, then one "<id> <name>"
 	# line per job stuck in progress. STUB_STALL is the stuck job before any
@@ -3409,6 +3427,49 @@ JSON
 	expect_status 0 "a plain green landing lands"
 	landing_of 9717 | grep -qF '"unrun"' && fail "a landing nothing excused carries data.unrun: $(landing_of 9717)" ||
 		pass "a landing nothing excused carries no data.unrun"
+else
+	skip "no jq on PATH — the script's own job-record programs are not run by this suite here"
+fi
+
+# ---------------------------------------------------------------------------
+banner "T-209 an excused PR check's job is read by its id, with a bounded retry"
+# ---------------------------------------------------------------------------
+# To excuse a cancelled check, the landing read the whole run's job list. On
+# a 73-job run the forge answered that list with HTTP 502 for over an hour,
+# and a green PR could not land (#1091). The landing reads the one job the
+# check links to, by its id, and reads it again on a server error — a bounded
+# number of times, then it fails closed and says which read failed.
+if command -v jq >/dev/null 2>&1; then
+	# api_reads — how many times this landing read a job by its id.
+	api_reads() { grep -c '^ARGV: api .*/actions/jobs/' "$STUB_LOG" | tr -d ' '; }
+	iterated 9721 9722 9723 9724 9725
+
+	land STUB_JOBS_RC=1 STUB_CHECKS_RC=1 STUB_CHECKS_JSON="$SCRATCH/l28-checks-cancel.json" STUB_RUN_JSON="$SCRATCH/l28-unrun.json" 9721
+	expect_status 0 "a run whose job list the forge cannot answer still lets its unrun check be excused: exit 0"
+	[ "$(merges)" = 1 ] && pass "and the forge is asked to merge it" || fail "the forge was asked to merge $(merges) time(s)"
+	grep -q '^ARGV: api repos/{owner}/{repo}/actions/jobs/73 ' "$STUB_LOG" && pass "the landing read job 73 by its id" ||
+		fail "the landing did not read job 73 by its id: $(grep '^ARGV: api' "$STUB_LOG")"
+	grep -q '^ARGV: run view 901 --json jobs' "$STUB_LOG" && fail "the gate still listed the whole run's jobs" ||
+		pass "the gate lists no run's jobs to excuse one check"
+
+	land STUB_API_502=2 STUB_CHECKS_RC=1 STUB_CHECKS_JSON="$SCRATCH/l28-checks-cancel.json" STUB_RUN_JSON="$SCRATCH/l28-unrun.json" 9722
+	expect_status 0 "a job read the forge answers 502 twice, then answers: exit 0"
+	[ "$(api_reads)" = 3 ] && pass "it read the job three times: two server errors, then the answer" ||
+		fail "it read the job $(api_reads) time(s), not 3"
+
+	land STUB_API_502=always STUB_CHECKS_RC=1 STUB_CHECKS_JSON="$SCRATCH/l28-checks-cancel.json" STUB_RUN_JSON="$SCRATCH/l28-unrun.json" 9723
+	not_landed 9723 "a job read the forge always answers 502"
+	[ "$(api_reads)" = 3 ] && pass "the retry is bounded: three reads, then it stops" ||
+		fail "it read the job $(api_reads) time(s), not 3"
+	expect_err_has "could not read job 73 of run 901" "stderr says which read failed"
+
+	land STUB_MSS=UNSTABLE STUB_CHECKS_JSON="$SCRATCH/l28-checks-nojob.json" STUB_RUN_JSON="$SCRATCH/l28-unrun.json" 9724
+	not_landed 9724 "a cancelled check whose job the forge does not know"
+	[ "$(api_reads)" = 1 ] && pass "a job the forge does not know (404) is read once, not retried" ||
+		fail "a 404 was read $(api_reads) time(s), not once"
+
+	land STUB_JOB_RUN=902 STUB_MSS=UNSTABLE STUB_CHECKS_JSON="$SCRATCH/l28-checks-cancel.json" STUB_RUN_JSON="$SCRATCH/l28-unrun.json" 9725
+	not_landed 9725 "a cancelled check whose job belongs to another run than its link names"
 else
 	skip "no jq on PATH — the script's own job-record programs are not run by this suite here"
 fi

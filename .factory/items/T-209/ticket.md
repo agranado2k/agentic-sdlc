@@ -4,7 +4,7 @@ type: ticket
 title: The landing script reads an excused job's record directly
 parent: agentic-sdlc
 class: toil
-stage: ready
+stage: review
 created: 2026-12-15
 updated: 2026-12-20
 deps: []
@@ -12,8 +12,12 @@ priority: 3
 stages:
   - {stage: proposed, at: 2026-12-15T22:41Z}
   - {stage: ready, at: 2026-12-20T16:13Z}
+  - {stage: build, at: 2026-12-20T22:43Z}
+  - {stage: review, at: 2026-12-20T23:06Z}
 approved_by: "agranado"
 approved_at: 2026-12-20T16:13Z
+links:
+  pr: "#1106"
 ---
 
 # T-209 · The landing script reads an excused job's record directly
