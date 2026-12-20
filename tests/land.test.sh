@@ -3442,7 +3442,7 @@ banner "T-209 an excused PR check's job is read by its id, with a bounded retry"
 if command -v jq >/dev/null 2>&1; then
 	# api_reads — how many times this landing read a job by its id.
 	api_reads() { grep -c '^ARGV: api .*/actions/jobs/' "$STUB_LOG" | tr -d ' '; }
-	iterated 9721 9722 9723 9724 9725 9726
+	iterated 9721 9722 9723 9724 9725
 
 	land STUB_JOBS_RC=1 STUB_CHECKS_RC=1 STUB_CHECKS_JSON="$SCRATCH/l28-checks-cancel.json" STUB_RUN_JSON="$SCRATCH/l28-unrun.json" 9721
 	expect_status 0 "a run whose job list the forge cannot answer still lets its unrun check be excused: exit 0"
