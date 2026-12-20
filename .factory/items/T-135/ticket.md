@@ -3,13 +3,14 @@ id: T-135
 type: ticket
 title: agentic-sdlc suite runs every test script and records the tree it ran on
 parent: PRD-19
-stage: ready
+stage: build
 created: 2026-12-05
 updated: 2026-12-20
 deps: [T-133]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+  - {stage: build, at: 2026-12-20T22:43Z}
 tests:
   commit: "c13530e3d845b71e9663bc2a2c5a3e690fa81e45"
   by: "agranado"
