@@ -3,9 +3,9 @@ id: T-135
 type: ticket
 title: agentic-sdlc suite runs every test script and records the tree it ran on
 parent: PRD-19
-stage: review
+stage: done
 created: 2026-12-05
-updated: 2026-12-20
+updated: 2026-12-21
 deps: [T-133]
 priority: 3
 links:
@@ -14,10 +14,21 @@ stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
   - {stage: build, at: 2026-12-20T22:43Z}
   - {stage: review, at: 2026-12-20T23:57Z}
+  - {stage: qa, at: 2026-12-21T00:54Z}
+  - {stage: done, at: 2026-12-21T00:54Z}
 tests:
   commit: "c13530e3d845b71e9663bc2a2c5a3e690fa81e45"
   by: "agranado"
   at: 2026-12-20T16:13Z
+review:
+  outcome: approved
+  commit: "63daa9104e79e7ceb0da4c0a9490d47e7ac5131c"
+  by: "agranado"
+  at: 2026-12-21T00:54Z
+qa:
+  outcome: pass
+  by: "agranado"
+  at: 2026-12-21T00:54Z
 ---
 
 # T-135 · agentic-sdlc suite runs every test script and records the tree it ran on
