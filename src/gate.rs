@@ -226,7 +226,7 @@ fn scrubbed(program: &str) -> Command {
 
 /// One event through the checkout's `scripts/trace.sh`; its status is never
 /// this command's (an emit is not load-bearing).
-fn emit(top: Option<&Path>, fields: &[String]) {
+pub(crate) fn emit(top: Option<&Path>, fields: &[String]) {
     let Some(top) = top else { return };
     let writer = top.join("scripts/trace.sh");
     if !writer.is_file() {
