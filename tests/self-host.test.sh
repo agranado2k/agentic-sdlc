@@ -507,6 +507,13 @@ t_assert_no_kit_record_cite "$KIT/.agents/skills/dogfood" "the optional /dogfood
 	fail "tests/ survived bootstrap — a suite is missing from KIT_ONLY: $(ls "$PROJ/tests")" ||
 	pass "tests/ is gone — every suite is on bootstrap's KIT_ONLY list"
 
+# The program's sources are the kit's alone (ADR-0050), each named on KIT_ONLY,
+# so src/ must be gone too — the assertion that catches a NEW source file
+# somebody forgot to add to that list.
+[ -e "$PROJ/src" ] &&
+	fail "src/ survived bootstrap — a program source is missing from KIT_ONLY: $(find "$PROJ/src" -type f | sed "s|^$PROJ/||")" ||
+	pass "src/ is gone — every program source is on bootstrap's KIT_ONLY list"
+
 # process/R243: the stop's suite holds this repository's own factory tickets, so
 # it is the kit's and never a consumer's — named on KIT_ONLY, gone after a bootstrap.
 grep "^KIT_ONLY=" "$KIT/bootstrap.sh" | grep -q " tests/factory-no-mirror.test.sh " && [ ! -e "$PROJ/tests/factory-no-mirror.test.sh" ] &&
