@@ -4,9 +4,9 @@ type: ticket
 title: The review worker contract and the broker agree on how a finding cites a line
 parent: agentic-sdlc
 class: toil
-stage: review
+stage: done
 created: 2026-12-15
-updated: 2026-12-20
+updated: 2026-12-21
 deps: []
 priority: 3
 stages:
@@ -14,10 +14,21 @@ stages:
   - {stage: ready, at: 2026-12-20T16:13Z}
   - {stage: build, at: 2026-12-20T22:43Z}
   - {stage: review, at: 2026-12-20T23:01Z}
+  - {stage: qa, at: 2026-12-21T00:54Z}
+  - {stage: done, at: 2026-12-21T00:54Z}
 approved_by: "agranado"
 approved_at: 2026-12-20T16:13Z
 links:
   pr: "#1105"
+review:
+  outcome: approved
+  commit: "125b800ef9022d1a77c4a591030193cb93a709cb"
+  by: "agranado"
+  at: 2026-12-21T00:54Z
+qa:
+  outcome: pass
+  by: "agranado"
+  at: 2026-12-21T00:54Z
 ---
 
 # T-212 · The review worker contract and the broker agree on how a finding cites a line
