@@ -4362,6 +4362,11 @@ case $(dr_line review.verdict parent-said-none) in *'"parent"'*) fail "TRACE_PAR
 DR_ELSEWHERE=$(dr_run id 2>/dev/null)
 dr_run TRACE_RUN="$DR_ELSEWHERE" emit kind=review.verdict subject=pr:#1087 outcome=pass data.axis=1 data.lenses=1 reason=no-entry 2>/dev/null
 case $(dr_line review.verdict no-entry) in *'"parent"'*) fail "a run with no registry entry took a parent" ;; *) pass "a run with no registry entry takes no parent" ;; esac
+# A TRACE_RUN off the run-id shape names no registry entry, whatever file a
+# path built from it would reach: here `../x` would read $DR/x.
+printf 'run=x\nparent=%s\n' "$DR_ITER" >"$DR/x"
+case $(dr_run TRACE_RUN=../x current 2>/dev/null) in *"$DR_ITER"*) fail "a TRACE_RUN off the run-id shape read a parent through a path" ;; *) pass "a TRACE_RUN off the run-id shape takes no parent" ;; esac
+rm -f "$DR/x"
 t_exec dr_run end "$DR_REVIEW" outcome=ok reason=pass
 expect_status 0 "the review ends its run by id"
 t_exec dr_run end "$DR_ITER" outcome=ok
