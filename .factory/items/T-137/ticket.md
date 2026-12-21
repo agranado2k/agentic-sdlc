@@ -32,6 +32,11 @@ Blocked by: T-133
 Covers: R7, R8
 Test-tier: R7 suite
 Test-tier: R8 suite
+Accept-test: R7 tests/gate-escape.test.sh::R7 two-blocks-then-a-third-attempt-exits-0-with-exactly-one-gate-escape-naming-both-blocks
+Accept-test: R7 tests/gate-escape.test.sh::R7 blocks-on-another-branch-or-of-another-gate-do-not-count
+Accept-test: R7 tests/gate-escape.test.sh::R7 after-an-escape-the-count-starts-again
+Accept-test: R8 tests/gate-escape.test.sh::R8 block-pass-block-block-the-fourth-attempt-is-refused-not-escaped
+Accept-test: R8 tests/gate-escape.test.sh::R8 a-pass-that-ends-no-run-of-blocks-records-nothing
 Tier: implementer
 Confidence: high
 Label: ready-for-agent

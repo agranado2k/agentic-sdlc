@@ -1175,6 +1175,7 @@ sh tests/nudge.test.sh                                  # the agentic-sdlc progr
 sh tests/nudge-off.test.sh                              # the release nudge is off in every suite (AGENTIC_SDLC_FEED=off), and its default feed fetches release metadata only
 sh tests/trace-program.test.sh                          # trace.sh emit forwards to agentic-sdlc trace emit, which writes the sh writer's event; absent, one line names install.sh
 sh tests/gate-mode.test.sh                              # a gate reads its mode from the gates policy at the base: off silent, observe records, enforce blocks, unreadable means enforce
+sh tests/gate-escape.test.sh                            # an enforce gate lets the third consecutive attempt on a branch through with one gate.escape naming both blocks; a pass between blocks restarts the count
 sh tests/gate-env.test.sh                               # the mode switch reads the policy of the checkout it stands in, whatever GIT_DIR a hook hands it; no policy reader is enforce, no trace writer changes no exit
 sh tests/suite-run.test.sh                              # agentic-sdlc suite runs every tests/*.sh from the top and records one suite.run naming the tree it ran on, the working tree's content when it differs from the index
 sh tests/port-inventory.test.sh                         # the port inventory lists every shipped sh tool with its wave and state; a rust tool with an sh body, or an unlisted tool, is named
