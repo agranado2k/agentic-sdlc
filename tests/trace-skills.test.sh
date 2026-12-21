@@ -2163,26 +2163,39 @@ banner "/review-pr begun detached carries its own run on every trace line (T-207
 # PR #1087: /pr-iterate's re-reviewer began its review-pr run detached, and
 # its lens spawns, raises and verdicts named the iteration's run — the line
 # to carry TRACE_RUN lived only in the spawn prompt, while the lines it typed
-# were /review-pr's own. The skill the reviewer follows says it, at its begin.
-# detached_run_missing <review-pr file> — one word per claim the begin step drops.
+# were /review-pr's own. The skill the reviewer follows says it at its begin,
+# and its DETACHED.md branch says it whole.
+# detached_run_missing <review-pr SKILL.md> <its DETACHED.md> — one word per claim dropped.
 detached_run_missing() {
-	_dr_b=$(grep -F 'open the review'"'"'s run' "$1" | head -n 1)
+	grep -F 'open the review'"'"'s run' "$1" | head -n 1 |
+		grep -qF '**Detached?** Other trace lines start `TRACE_RUN=`: [`DETACHED.md`](DETACHED.md)' || echo skill-points
+	_dr_b=$(tr '\n' ' ' <"$2")
 	printf '%s\n' "$_dr_b" | grep -qF '`sh scripts/trace.sh begin --detached review-pr subject=pr:#<N> || :`, in place of this `begin`, never as well as it' || echo begins-detached
 	printf '%s\n' "$_dr_b" | grep -qF 'on no run stack' || echo on-no-stack
 	printf '%s\n' "$_dr_b" | grep -qF 'Every other trace line of this review, each `emit` and the `end`, starts `TRACE_RUN=<the run id that begin printed>`' || echo carries-its-run
 	printf '%s\n' "$_dr_b" | grep -qF 'PR #1087' || echo names-1087
+	printf '%s\n' "$_dr_b" | grep -qF 'never the `Trace-Run:` line' || echo not-the-parents-id
 }
 RP=$(skill_md review-pr)
-_dr=$(detached_run_missing "$RP")
+RPD="$(dirname "$RP")/DETACHED.md"
+_dr=$(detached_run_missing "$RP" "$RPD")
 [ -z "$_dr" ] && pass "/review-pr says a detached review's every trace line carries its own run by TRACE_RUN" ||
-	fail "/review-pr's begin step drops: $(echo $_dr)"
+	fail "/review-pr's detached run drops: $(echo $_dr)"
+cp "$RPD" "$SCRATCH/bait-t207-detached.md"
+sed 's/\*\*Detached?\*\* Other trace lines start `TRACE_RUN=`/**Detached?** See/' "$RP" >"$SCRATCH/bait-t207.md"
+if ! cmp -s "$SCRATCH/bait-t207.md" "$RP" && [ -n "$(detached_run_missing "$SCRATCH/bait-t207.md" "$RPD")" ]; then
+	pass "bait: the skill's pointer without TRACE_RUN goes red"
+else
+	fail "bait: the skill's pointer without TRACE_RUN was not caught — or planted nothing"
+fi
 for b in \
 	's/, in place of this `begin`, never as well as it/, beside this `begin`/' \
 	's/on no run stack/on the run stack/' \
 	's/starts `TRACE_RUN=<the run id that begin printed>`/carries the run/' \
-	's/(PR #1087)//'; do
-	sed "$b" "$RP" >"$SCRATCH/bait-t207.md"
-	if ! cmp -s "$SCRATCH/bait-t207.md" "$RP" && [ -n "$(detached_run_missing "$SCRATCH/bait-t207.md")" ]; then
+	's/(PR #1087)//' \
+	's/never the `Trace-Run:` line/or the `Trace-Run:` line/'; do
+	sed "$b" "$RPD" >"$SCRATCH/bait-t207-detached.md"
+	if ! cmp -s "$SCRATCH/bait-t207-detached.md" "$RPD" && [ -n "$(detached_run_missing "$RP" "$SCRATCH/bait-t207-detached.md")" ]; then
 		pass "bait: '$b' goes red"
 	else
 		fail "bait: '$b' was not caught — or planted nothing"

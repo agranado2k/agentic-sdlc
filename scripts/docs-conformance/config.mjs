@@ -430,16 +430,12 @@ const livingSpec = {
  * /to-tickets' rose 500 bytes for the risk stamp (PRD-09, T-48, #911): it
  * sat 60 bytes under 35000; the rubric lives in its RISK.md, and what stays
  * is rule 17's pointer, the quiz's check and line, and ticket.write's keys.
- * /review-pr's rose 500 bytes for the detached run's line at its begin
- * (T-207): it sat 14 bytes under 40500, and a review begun detached that
- * read the rule only in its spawn prompt filed its lines under its
- * spawner's run (PR #1087) — the rule belongs where its lines are typed.
  *
  * KEEP IT LITERAL — one `"<repo-relative path>": <bytes>,` per line. The
  * gate's POSIX twin in scripts/check.sh reads this block by text.
  */
 const skillCeilings = {
-  ".agents/skills/review-pr/SKILL.md": 41000,
+  ".agents/skills/review-pr/SKILL.md": 40500,
   ".agents/skills/to-tickets/SKILL.md": 35500,
   ".agents/skills/pr-iterate/SKILL.md": 38500,
   ".agents/skills/implement/SKILL.md": 27500,
