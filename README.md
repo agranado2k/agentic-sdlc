@@ -949,6 +949,12 @@ skeleton (K0).
   resolve to their trees, and a consumer bootstrapped from a tree with one
   commit. The demo suites are the builders' oracle in the large — the docs
   demo's pinned transcripts did not move when it adopted them.
+- `sh tests/git-isolation.test.sh` holds that every suite's git reads
+  `tests/fixtures/suite.gitconfig` in place of the running user's global and
+  system config, and can never open an editor: under a config that signs every
+  commit and tag with a missing key, a suite still commits and tags, and a
+  suite under `tests/` that commits or tags without sourcing `tests/lib.sh` is
+  named.
 
 - `sh tests/budget-lib.test.sh` drives `scripts/budget.lib.sh` through its
   four functions on a fake host, never a private one: the derived record and
@@ -1144,6 +1150,7 @@ sh tests/trace-prices.test.sh                          # the price table's stale
 sh tests/trace-skills.test.sh                          # every chain skill emits at its decision points, and none reads the trace
 sh tests/fixture-builders.test.sh                      # the test harness's fixture builders
 sh tests/harness-helpers.test.sh                       # the test harness's folded assertion helpers
+sh tests/git-isolation.test.sh                         # no suite's git reads the user's global or system config, and none can open an editor
 sh tests/harness-fixture-cleanup.test.sh               # a full docs-harness run leaves no fixture behind
 sh tests/design-brief-skill.test.sh                    # the /design-brief contract
 sh tests/housekeeping-skill.test.sh                    # the /housekeeping contract

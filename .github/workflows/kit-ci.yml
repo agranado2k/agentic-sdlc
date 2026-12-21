@@ -518,6 +518,14 @@ jobs:
           echo "$GITHUB_WORKSPACE/target/release" >> "$GITHUB_PATH"
       - name: Fixture-builder suite
         run: sh tests/fixture-builders.test.sh
+  git-isolation:
+    name: No suite's git reads the user's config or opens an editor
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Git-isolation suite
+        run: sh tests/git-isolation.test.sh
   harness-helpers:
     name: The harness's folded assertion helpers
     runs-on: ubuntu-latest

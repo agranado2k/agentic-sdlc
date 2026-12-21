@@ -1,0 +1,7 @@
+# tests/fixtures/suite.gitconfig — the global git config every suite reads in
+# place of the running user's (tests/lib.sh exports GIT_CONFIG_GLOBAL here).
+# A fallback identity for a repo that names none, and nothing else: no signing,
+# no editor, no hooks. tests/git-isolation.test.sh holds it to that.
+[user]
+	name = Suite Harness
+	email = suite@example.invalid

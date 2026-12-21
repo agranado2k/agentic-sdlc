@@ -66,6 +66,26 @@ unset TRACE_SESSION TRACE_RUN TRACE_PARENT TRACE_DIR TRACE_CONFIG TRACE_QUIET TR
 # helper below anchors on it rather than on the working directory.
 T_ROOT=$(cd "$(dirname "$0")/.." && pwd)
 
+# Every suite's git reads the harness's own config, never the running user's
+# global or system files, and can never open an editor (T-215). A developer
+# with `tag.gpgsign true` globally saw a fixture's plain `git tag pb` become a
+# signed tag that needs a message: git opened the editor and gate-mode hung
+# with no output, while CI — whose runners carry no global config — stayed
+# green. t_git_identity's per-repo switches cover only the repos built through
+# it; these exports cover every git call a suite and the programs it runs
+# make. tests/fixtures/suite.gitconfig holds a fallback identity and nothing
+# else; GIT_EDITOR=false turns an editor git would wait on into a failure,
+# and GIT_MERGE_AUTOEDIT=no keeps a merge from asking for one on a terminal,
+# as it never does in CI. Exported here, at source time, above the budget, for
+# the reason the pins above are; the developer's own git outside a suite is
+# untouched. A suite that means its own config sets GIT_CONFIG_GLOBAL itself,
+# as setup-demo does. tests/git-isolation.test.sh holds these lines.
+GIT_CONFIG_GLOBAL="$T_ROOT/tests/fixtures/suite.gitconfig"
+GIT_CONFIG_NOSYSTEM=1
+GIT_EDITOR=false
+GIT_MERGE_AUTOEDIT=no
+export GIT_CONFIG_GLOBAL GIT_CONFIG_NOSYSTEM GIT_EDITOR GIT_MERGE_AUTOEDIT
+
 # --- the budget --------------------------------------------------------------
 # EVERY SUITE RUNS INSIDE THE BUDGET A DISPATCHED WORKER GETS (ADR-0006, #209):
 # a task ceiling and a memory ceiling on its whole process tree, derived from
