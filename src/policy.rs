@@ -15,7 +15,7 @@
 use std::io::{Read, Write};
 
 /// The exit status of a refused file: EX_CONFIG.
-pub const EX_CONFIG: u8 = 78;
+const EX_CONFIG: u8 = 78;
 
 const USAGE: &str = "usage: agentic-sdlc policy-values <file|->";
 
@@ -118,8 +118,8 @@ impl Parser<'_> {
         self.s.get(self.i).copied()
     }
 
-    fn at(&self, k: usize) -> Option<u8> {
-        self.s.get(self.i + k).copied()
+    fn peek2(&self) -> Option<u8> {
+        self.s.get(self.i + 1).copied()
     }
 
     /// Step over one byte, counting the line it ends.
@@ -139,7 +139,7 @@ impl Parser<'_> {
                 Some(c) if is_blank(c) => {
                     self.bump();
                 }
-                Some(b'\\') if self.at(1) == Some(b'\n') => {
+                Some(b'\\') if self.peek2() == Some(b'\n') => {
                     self.bump();
                     self.bump();
                 }
@@ -173,7 +173,7 @@ impl Parser<'_> {
                     // else glued on (`X='a';`) is refused by the next turn.
                     match self.peek() {
                         None | Some(b'\n') => {}
-                        Some(c) if is_blank(c) || (c == b'\\' && self.at(1) == Some(b'\n')) => self.skip_blanks(),
+                        Some(c) if is_blank(c) || (c == b'\\' && self.peek2() == Some(b'\n')) => self.skip_blanks(),
                         Some(_) => return Err(self.line),
                     }
                 }
