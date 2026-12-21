@@ -576,3 +576,31 @@ fn the_stop_difference_prints_no_control_character_and_reads_no_fifo() {
     assert!(shown.contains("b.md is not a regular file"), "{shown}");
     fs::remove_dir_all(&root).unwrap();
 }
+
+// port/R5: a policy file's assignments read to sh's values, first-assignment order, last value kept.
+#[test]
+fn a_policy_file_reads_to_its_values_in_first_assignment_order() {
+    let v = policy::parse(b"# c\n\nA=1\nB='x $A'\"[$A]\" # trailing\nA=2 C=$A\n").unwrap();
+    let got: Vec<(&str, &[u8])> = v.pairs().iter().map(|(n, v)| (n.as_str(), v.as_slice())).collect();
+    assert_eq!(got, vec![("A", &b"2"[..]), ("B", &b"x $A[1]"[..]), ("C", &b"2"[..])]);
+    assert_eq!(v.render(), b"A=2\0B=x $A[1]\0C=2\0");
+}
+
+// port/R6: anything but a comment, a blank or an assignment is refused, naming its line.
+#[test]
+fn a_policy_file_line_that_is_not_an_assignment_is_refused_by_number() {
+    assert_eq!(policy::parse(b"A=1\n\nid\n"), Err(3));
+    assert_eq!(policy::parse(b"A='one\ntwo'\nB=$(id)\n"), Err(3));
+    assert_eq!(policy::parse(b"A=1;\n"), Err(1));
+    assert_eq!(policy::parse(b"A=\"$HOME\"\n"), Err(1));
+    assert_eq!(policy::parse(b"\nA='open\n"), Err(2));
+}
+
+// port/R6: a NUL byte would end a NAME=value record early, so no quoting carries one.
+#[test]
+fn a_policy_file_holding_a_nul_byte_is_refused_however_it_is_quoted() {
+    assert_eq!(policy::parse(b"A='x\0B=1'\n"), Err(1));
+    assert_eq!(policy::parse(b"A=1\nB=x\\\0C=1\n"), Err(2));
+    assert_eq!(policy::parse(b"A=\"x\0\"\n"), Err(1));
+    assert_eq!(policy::parse(b"A=x\0\n"), Err(1));
+}

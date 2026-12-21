@@ -1002,7 +1002,7 @@ trace_emit() {
 		return 0
 	fi
 	if ! command -v agentic-sdlc >/dev/null 2>&1; then
-		echo "x trace: the agentic-sdlc program is not installed, so no event was written — install it with the kit's install.sh (sh <a clone of the kit>/install.sh; UPDATING.md)" >&2
+		echo "x trace: the agentic-sdlc program is not installed — install it with the kit's install.sh (UPDATING.md)" >&2
 		exit "$TRACE_EX_NO_PROGRAM"
 	fi
 	trace_arg_session "$@"

@@ -46,7 +46,30 @@ inventory's header, `scripts/port-inventory.kit.txt`, records them too.
    turned into hyphens. A library's function forward is
    `<fn>() { <the same guard, with return 127>; agentic-sdlc <subcommand> <fn> "$@"; }`.
 
+The operator ruled on T-114's decision brief (operator, 2026-12-15):
+
+6. **The parser is one subcommand.** `agentic-sdlc policy-values <file|->`
+   prints each name the file assigns, in the order first assigned, as
+   `NAME=value` and one NUL byte; `-` is standard input. Every ported tool
+   reads its policy file through the same parser.
+7. **Only the file's own names expand.** `$NAME` and `${NAME}` of a name the
+   same file assigned earlier expand, outside single quotes; every other
+   expansion there — an environment name, `${X:-…}`, `$(…)`, a backtick,
+   arithmetic, a leading `~` — fails closed.
+8. **A refused line is one line and exit 78.** On stderr,
+   `x <file>:<line>: not a comment, a blank or an assignment — a policy file
+   is read, never run`, nothing on stdout, exit 78 (EX_CONFIG), whichever
+   tool reads the file: 3 already means something else to several tools.
+9. **The trace writer's forward says the ruled line.** Its install line is
+   ruling 5's for the stem `trace`, exit 127, carried as a shared-layer move
+   in a fragment with no bump; the rest of `scripts/trace.sh` stays sh until
+   wave 2.
+
 ## Requirements
 
+R3. The forward SHALL pass its arguments and standard input to the program, and SHALL exit with the program's exit status and print its streams unchanged. [UC2 2, 3]
+R4. IF the program is not installed, THEN a forward SHALL print one line naming the install command and exit non-zero, doing nothing else. [UC2 2a]
+R5. The program SHALL read a policy file's comments, blanks and variable assignments to the values sh sourcing gives them. [UC3 2, 3]
+R6. IF a policy file holds any other line, THEN the reading tool SHALL fail closed with one line naming the file and the line number. [UC3 2a]
 R7. The kit SHALL keep one inventory listing every sh tool it ships with its wave and its state, `sh` or `rust`. [UC5 2]
 R8. IF a tool the inventory lists as `rust` still carries an sh body, or a shipped sh tool is missing from the inventory, THEN the inventory suite SHALL fail naming it. [UC5 2a]

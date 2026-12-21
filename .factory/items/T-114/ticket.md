@@ -3,13 +3,17 @@ id: T-114
 type: ticket
 title: The program reads policy files as sh does, and a forward runs it or names the install command
 parent: PRD-18
-stage: ready
+stage: review
 created: 2026-12-05
 updated: 2026-12-21
 deps: [T-113]
 priority: 3
+links:
+  pr: "#1112"
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+  - {stage: build, at: 2026-12-20T22:43Z}
+  - {stage: review, at: 2026-12-21T01:44Z}
 tests:
   commit: "6a2974b8a3c82376aef4243a66e676620308a173"
   by: "agranado"

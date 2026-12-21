@@ -193,4 +193,31 @@ else
 		fail "update fetched: $(tr '\n' ' ' <"$UPD/curl.log")"
 fi
 
+# --- policy-values: its caller errors -------------------------------------------
+# port/R5's reader refuses a call it cannot serve as a caller error, exit 2, one
+# stderr line, nothing on stdout: a wrong argument count prints the usage, and a
+# file it cannot read is named. Exit 78 is a refused policy FILE, never these.
+banner "policy-values: a wrong argument count or an unreadable file is a caller error, exit 2"
+if [ -z "$BIN" ]; then
+	fail "policy-values cannot run — $BUILD_WHY"
+else
+	pv_case() { # <label> <cmd...> — exit 2, one stderr line, empty stdout
+		_pv_label=$1
+		shift
+		t_exec "$@"
+		expect_status 2 "$_pv_label exits 2"
+		[ -z "$T_OUT" ] && pass "$_pv_label prints nothing on stdout" ||
+			fail "$_pv_label printed on stdout: $T_OUT"
+		[ "$(printf '%s\n' "$T_ERR" | grep -c '')" -eq 1 ] && [ -n "$T_ERR" ] &&
+			pass "$_pv_label says one stderr line" ||
+			fail "$_pv_label said $(printf '%s\n' "$T_ERR" | grep -c '') stderr lines"
+	}
+	pv_case "policy-values with no argument" "$BIN" policy-values
+	expect_said 'usage: agentic-sdlc policy-values <file|->' "with no argument it prints its usage"
+	pv_case "policy-values with two arguments" "$BIN" policy-values a b
+	expect_said 'usage: agentic-sdlc policy-values <file|->' "with two arguments it prints its usage"
+	pv_case "policy-values on a missing file" "$BIN" policy-values "$SCRATCH/no-such-policy.sh"
+	expect_said "x $SCRATCH/no-such-policy.sh: cannot read it:" "a missing file is named as one it cannot read"
+fi
+
 t_done "the agentic-sdlc program"

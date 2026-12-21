@@ -994,6 +994,17 @@ jobs:
       - name: Port inventory edges suite
         run: sh tests/port-inventory-edges.test.sh
 
+  policy-forward:
+    name: The program reads policy files as sh does, and a forward passes everything through or names the install command
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # cargo is on the runner. The suite builds the program from this tree and
+      # FAILS, never skips, when it cannot; the release feed is off.
+      - name: Policy-file parser and forward suite
+        run: sh tests/policy-forward.test.sh
+
   update:
     name: agentic-sdlc update replaces the program on a yes, checking its checksum
     runs-on: ubuntu-latest
