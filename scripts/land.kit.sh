@@ -282,25 +282,62 @@ unrun_only() {
 # API, the program's lines on stdout. A failed read is read again —
 # JOB_READ_TRIES reads in all, LAND_POLL_SECONDS apart — unless the forge
 # answered 4xx, which another read will not change; then exit 1, the failed
-# read named on stderr with what follows from it.
+# read named on stderr with what follows from it. A rate limit is the one 4xx
+# that clears (T-216): see rate_wait. The read asks for the answer's headers
+# (-i), for its Retry-After, and cuts them from what it prints.
 JOB_READ_TRIES=3
 forge_read() {
 	_fr_err=$(mktemp "${TMPDIR:-/tmp}/land-read.XXXXXX") || return 1
 	_fr_n=0
 	while :; do
 		_fr_n=$((_fr_n + 1))
-		if _fr_out=$(gh api "$3" --jq "$4" 2>"$_fr_err"); then
+		if _fr_out=$(gh api "$3" -i --jq "$4" 2>"$_fr_err"); then
 			rm -f "$_fr_err"
-			printf '%s\n' "$_fr_out"
+			printf '%s\n' "$_fr_out" | awk 'NR == 1 && /^HTTP\// { h = 1; next } h { if (/^\r?$/) h = 0; next } { print }'
 			return 0
 		fi
-		grep -q 'HTTP 4[0-9][0-9]' "$_fr_err" && break
+		_fr_wait=$POLL_SECONDS _fr_why=
+		if grep -q 'HTTP 4[0-9][0-9]' "$_fr_err"; then
+			rate_wait "$_fr_out" "$_fr_err" "$_fr_n" || break
+		fi
 		[ "$_fr_n" -lt "$JOB_READ_TRIES" ] || break
-		[ "$POLL_SECONDS" -gt 0 ] && sleep "$POLL_SECONDS"
+		[ -z "$_fr_why" ] || note "$1: rate-limited (HTTP $_fr_code) — reading again in ${_fr_wait}s ($_fr_why)"
+		[ "$_fr_wait" -gt 0 ] && sleep "$_fr_wait"
 	done
 	rm -f "$_fr_err"
 	note "could not read $1 after $_fr_n read(s) — $2"
 	return 1
+}
+# rate_wait <answer> <stderr file> <read number> — exit 0 when the forge's
+# 4xx answer is a rate limit: a 429, or a 403 carrying a rate-limit signal (a
+# Retry-After header, X-Ratelimit-Remaining: 0, or the forge saying "rate
+# limit"); it sets _fr_code, and _fr_wait and _fr_why to the wait before the
+# next read — the Retry-After the answer names, else a backoff that doubles
+# LAND_POLL_SECONDS each read — either at most LAND_RATE_WAIT_MAX seconds.
+# Exit 1 for any other 4xx, which another read will not change.
+RATE_WAIT_MAX=${LAND_RATE_WAIT_MAX:-60}
+case $RATE_WAIT_MAX in '' | *[!0-9]*) RATE_WAIT_MAX=60 ;; esac
+rate_wait() {
+	_rw_hdr=$(printf '%s\n' "$1" | tr -d '\r' | awk 'NR == 1 { if (!/^HTTP\//) exit; next } /^$/ { exit } { print }')
+	_fr_code=$(printf '%s\n' "$1" | sed -n '1s|^HTTP/[0-9.]* \([0-9][0-9][0-9]\).*|\1|p')
+	[ -n "$_fr_code" ] || _fr_code=$(sed -n 's/.*HTTP \(4[0-9][0-9]\).*/\1/p' "$2" | sed -n 1p)
+	_rw_after=$(printf '%s\n' "$_rw_hdr" | sed -n 's/^[Rr][Ee][Tt][Rr][Yy]-[Aa][Ff][Tt][Ee][Rr]:[[:space:]]*\([0-9][0-9]*\)[[:space:]]*$/\1/p' | sed -n 1p)
+	case $_fr_code in
+	429) ;;
+	403)
+		[ -n "$_rw_after" ] ||
+			printf '%s\n' "$_rw_hdr" | grep -iq '^x-ratelimit-remaining:[[:space:]]*0[[:space:]]*$' ||
+			{ printf '%s\n' "$1"; cat "$2"; } | grep -iq 'rate limit' || return 1
+		;;
+	*) return 1 ;;
+	esac
+	if [ -n "$_rw_after" ]; then
+		_fr_wait=$_rw_after _fr_why=Retry-After
+		[ "$_rw_after" -le "$RATE_WAIT_MAX" ] || _fr_wait=$RATE_WAIT_MAX _fr_why="Retry-After ${_rw_after}s, capped"
+	else
+		_fr_wait=$((POLL_SECONDS << ($3 - 1))) _fr_why=backoff
+		[ "$_fr_wait" -le "$RATE_WAIT_MAX" ] || _fr_wait=$RATE_WAIT_MAX
+	fi
 }
 # job_read <run id> <job id> — one job's record, read by its id through the
 # Actions jobs endpoint: UNRUN_ONE's word on the first line and, for an unrun
