@@ -278,33 +278,65 @@ unrun_only() {
 		note "$1: job '$_uo_name' was cancelled before a runner took it — read as neutral, not red (ADR-0057)"
 	done
 }
+# forge_read <what> <consequence> <path> <jq> — one read of the forge's REST
+# API, the program's lines on stdout. A failed read is read again —
+# JOB_READ_TRIES reads in all, LAND_POLL_SECONDS apart — unless the forge
+# answered 4xx, which another read will not change; then exit 1, the failed
+# read named on stderr with what follows from it.
+JOB_READ_TRIES=3
+forge_read() {
+	_fr_err=$(mktemp "${TMPDIR:-/tmp}/land-read.XXXXXX") || return 1
+	_fr_n=0
+	while :; do
+		_fr_n=$((_fr_n + 1))
+		if _fr_out=$(gh api "$3" --jq "$4" 2>"$_fr_err"); then
+			rm -f "$_fr_err"
+			printf '%s\n' "$_fr_out"
+			return 0
+		fi
+		grep -q 'HTTP 4[0-9][0-9]' "$_fr_err" && break
+		[ "$_fr_n" -lt "$JOB_READ_TRIES" ] || break
+		[ "$POLL_SECONDS" -gt 0 ] && sleep "$POLL_SECONDS"
+	done
+	rm -f "$_fr_err"
+	note "could not read $1 after $_fr_n read(s) — $2"
+	return 1
+}
 # job_read <run id> <job id> — one job's record, read by its id through the
 # Actions jobs endpoint: UNRUN_ONE's word on the first line and, for an unrun
 # job, UNRUN_NAME's name on the second; `red` for a job of another run than
 # <run id>. Not the run's whole job list: on a 73-job run the forge answered
 # that list with HTTP 502 for over an hour, and a green PR could not land
-# (#1091, T-209). A failed read is read again — JOB_READ_TRIES reads in all,
-# LAND_POLL_SECONDS apart — unless the forge answered 4xx, which another read
-# will not change; then exit 1, the failed read named on stderr.
-JOB_READ_TRIES=3
+# (#1091, T-209). Read through forge_read, its retry bounded.
 job_read() {
-	_jr_err=$(mktemp "${TMPDIR:-/tmp}/land-job.XXXXXX") || return 1
-	_jr_n=0
+	forge_read "job $2 of run $1" "its cancelled check stays red" "repos/{owner}/{repo}/actions/jobs/$2" \
+		"if .run_id != $1 then \"red\" else ($UNRUN_ONE), ($UNRUN_NAME) end"
+}
+# run_jobs <run id> <jq over one job> <consequence> — the program's lines for
+# every job of the run, read JOB_PAGE jobs a page through the run's jobs
+# endpoint, each page through forge_read. Never the whole list at once: on a
+# 73-job run the forge answered it with HTTP 502 for over an hour (#1091,
+# T-218). Exit 1 when a page cannot be read, or the forge's count of the
+# run's jobs is not a number.
+JOB_PAGE=20
+run_jobs() {
+	_rj_p=0 _rj_all=
 	while :; do
-		_jr_n=$((_jr_n + 1))
-		if _jr_out=$(gh api "repos/{owner}/{repo}/actions/jobs/$2" \
-			--jq "if .run_id != $1 then \"red\" else ($UNRUN_ONE), ($UNRUN_NAME) end" 2>"$_jr_err"); then
-			rm -f "$_jr_err"
-			printf '%s\n' "$_jr_out"
-			return 0
-		fi
-		grep -q 'HTTP 4[0-9][0-9]' "$_jr_err" && break
-		[ "$_jr_n" -lt "$JOB_READ_TRIES" ] || break
-		[ "$POLL_SECONDS" -gt 0 ] && sleep "$POLL_SECONDS"
+		_rj_p=$((_rj_p + 1))
+		_rj_out=$(forge_read "page $_rj_p of run $1's jobs" "$3" \
+			"repos/{owner}/{repo}/actions/runs/$1/jobs?per_page=$JOB_PAGE&page=$_rj_p" \
+			".total_count, (.jobs[] | $2)") || return 1
+		_rj_total=$(printf '%s\n' "$_rj_out" | sed -n 1p)
+		case $_rj_total in '' | *[!0-9]*)
+			note "run $1's jobs answered no count of its jobs — $3"
+			return 1
+			;;
+		esac
+		_rj_all="$_rj_all$(printf '%s\n' "$_rj_out" | sed 1d)
+"
+		[ $((_rj_p * JOB_PAGE)) -lt "$_rj_total" ] || break
 	done
-	rm -f "$_jr_err"
-	note "could not read job $2 of run $1 after $_jr_n read(s) — its cancelled check stays red"
-	return 1
+	printf '%s' "$_rj_all" | sed '/^$/d'
 }
 # pr_checks_unrun_only — exit 0 when every check of the PR that did not pass
 # is skipped, or cancelled with its job unrun (read through the check's link
@@ -1137,20 +1169,35 @@ push_workflows() {
 # records itself: each job stuck so is re-run once, by its job id, and named
 # on stderr; the same job stuck again — or still stuck LAND_POLL_TRIES reads
 # after its re-run — is a stop, judged as a red check is. Records it cannot
-# read, or a stuck line naming no job id, leave for the forge's watch, the
-# wait before #850 — bounded by bounded_watch, since a stuck job is what a
-# watch never returns on: exit 2 when it outlives the wait.
+# read — the run's status, or a page of its jobs (run_jobs), each read
+# again on a server error — or a stuck line naming no job id, leave for the
+# forge's watch, the wait before #850 — bounded by bounded_watch, since a
+# stuck job is what a watch never returns on: exit 2 when it outlives the
+# wait.
+# STALL_ONE — one job record, as the run's jobs endpoint keys it, printed
+# "<id> <name>" when it is stuck; $s is the run's status, bound by the caller.
 # shellcheck disable=SC2016 # $s is jq's variable, not the shell's
-STALL_JQ='.status, (.status as $s | .jobs[] | select(.status != "completed" and ($s == "completed" or (.conclusion // "") != "")) | "\(.databaseId) \(.name)")'
+STALL_ONE='select(.status != "completed" and ($s == "completed" or (.conclusion // "") != "")) | "\(.id) \(.name)"'
 watch_run() {
 	_wr_ids=" " _wr_names= _wr_tries=0
 	while :; do
-		# Records the forge cannot answer for: the bounded watch.
-		_wr_seen=$(gh run view "$1" --json status,jobs --jq "$STALL_JQ" 2>/dev/null) || {
+		# Records the forge cannot answer for: the bounded watch. The run's
+		# status is one word the forge spells; anything else is unanswered.
+		_wr_status=$(forge_read "run $1's status" "left to the forge's watch" \
+			"repos/{owner}/{repo}/actions/runs/$1" .status) || {
 			bounded_watch "$1"
 			return
 		}
-		_wr_stuck=$(printf '%s\n' "$_wr_seen" | sed -n 2p)
+		case $_wr_status in '' | *[!a-z_]*)
+			bounded_watch "$1"
+			return
+			;;
+		esac
+		_wr_stuck=$(run_jobs "$1" "\"$_wr_status\" as \$s | $STALL_ONE" "left to the forge's watch") || {
+			bounded_watch "$1"
+			return
+		}
+		_wr_stuck=$(printf '%s\n' "$_wr_stuck" | sed -n 1p)
 		if [ -n "$_wr_stuck" ]; then
 			_wr_job=${_wr_stuck%% *} _wr_name=${_wr_stuck#* }
 			case $_wr_job in '' | *[!0-9]*) # not a job id: the bounded watch
@@ -1181,7 +1228,7 @@ watch_run() {
 " _wr_tries=0
 				;;
 			esac
-		elif [ "$(printf '%s\n' "$_wr_seen" | sed -n 1p)" = completed ]; then
+		elif [ "$_wr_status" = completed ]; then
 			break
 		fi
 		[ "$POLL_SECONDS" -gt 0 ] && sleep "$POLL_SECONDS"
@@ -1189,8 +1236,12 @@ watch_run() {
 	# Completed with no job stuck: the watch returns at once with the verdict.
 	# A red verdict whose only red jobs never ran is excused (ADR-0057).
 	gh run watch "$1" --exit-status >&3 2>&3 && return 0
-	_wr_words=$(gh run view "$1" --json jobs --jq ".jobs[] | $UNRUN_ONE" 2>/dev/null) || return 1
-	unrun_only "run $1" "$_wr_words" "$(gh run view "$1" --json jobs --jq ".jobs[] | $UNRUN_NAME" 2>/dev/null)"
+	# Each job's word and an unrun job's name, tagged apart: a name holds no
+	# control character, so it cannot fake a line of its own.
+	_wr_jobs=$(run_jobs "$1" "(($UNRUN_ONE) | \"w \\(.)\"), (($UNRUN_NAME) | \"n \\(.)\")" "its red verdict stands") ||
+		return 1
+	unrun_only "run $1" "$(printf '%s\n' "$_wr_jobs" | sed -n 's/^w //p')" \
+		"$(printf '%s\n' "$_wr_jobs" | sed -n 's/^n //p')"
 }
 
 # bounded_watch <run id> — the forge's watch, given the wait's bound: checked

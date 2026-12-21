@@ -22,12 +22,12 @@ Exit 3 is a body with no table: nothing here applies, unless `sh scripts/stamp.s
 
 ## Rewrite it after a push (step 4)
 
-After step 4's push, rewrite each row's result and evidence pin: the result from this iteration's full-suite run at the new head, the pin `<path>::<test>@<the new head's sha>` — the test that checked the id, as `/implement`'s `CHECK-TABLE.md` writes it. Write one `<id> <result> <pin>` line per covered id the suite checked to `$scratch/rows`, then let a script splice them in, so no cell's text enters this session:
+After step 4's push, rewrite each row's result and evidence pin: the result from this iteration's full-suite run at the new head, the pin `<path>::<test>@<the new head's sha>` — the test that checked the id, as `/implement`'s `CHECK-TABLE.md` writes it. Write one `<id> <result> <pin>` line per covered id the suite checked to `$scratch/rows` — the pin is the rest of the line, so a test name that holds spaces stays whole — then let a script splice them in, so no cell's text enters this session:
 
 ```sh
 gh pr view "$PR" --json body -q .body >"$scratch/pr-body" &&
 	[ -s "$scratch/pr-body" ] && [ -s "$scratch/rows" ] &&
-	awk -F'|' 'FILENAME == ARGV[1] { split($0, a, " "); r[a[1]] = a[2]; p[a[1]] = a[3]; next }
+	awk -F'|' 'FILENAME == ARGV[1] { split($0, a, " "); r[a[1]] = a[2]; pin = $0; sub(/^ *[^ ]+ +[^ ]+ +/, "", pin); p[a[1]] = pin; next }
 	/^<!-- check-table -->$/ { t = 1; print; next }
 	t && !/^\|/ { t = 0 }
 	t { id = $2; tier = $3; gsub(/^ +| +$/, "", id); gsub(/^ +| +$/, "", tier)

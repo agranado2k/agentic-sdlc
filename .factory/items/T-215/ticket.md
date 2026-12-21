@@ -4,7 +4,7 @@ type: ticket
 title: Suites ignore the user's global git config
 parent: agentic-sdlc
 class: toil
-stage: ready
+stage: review
 created: 2026-12-21
 updated: 2026-12-21
 deps: []
@@ -12,8 +12,12 @@ priority: 3
 stages:
   - {stage: proposed, at: 2026-12-21T00:11Z}
   - {stage: ready, at: 2026-12-21T00:54Z}
+  - {stage: build, at: 2026-12-21T01:45Z}
+  - {stage: review, at: 2026-12-21T01:46Z}
 approved_by: "agranado"
 approved_at: 2026-12-21T00:54Z
+links:
+  pr: "#1113"
 ---
 
 # T-215 · Suites ignore the user's global git config
