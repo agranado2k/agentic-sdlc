@@ -57,7 +57,7 @@ fn prepare(args: &[String]) -> Result<(PathBuf, Vec<String>, String), String> {
 
 /// The names of the `*.sh` files directly in `dir`, in byte order — the set
 /// and the order `for t in tests/*.sh` takes in the C locale.
-pub(crate) fn scripts(dir: &Path) -> Result<Vec<String>, String> {
+fn scripts(dir: &Path) -> Result<Vec<String>, String> {
     let entries = fs::read_dir(dir).map_err(|_| "suite: no tests/ directory".to_string())?;
     let mut names: Vec<String> = entries
         .filter_map(Result::ok)
