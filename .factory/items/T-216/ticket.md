@@ -4,15 +4,18 @@ type: ticket
 title: The landing script retries a rate-limited job read with a backoff
 parent: agentic-sdlc
 class: toil
-stage: build
+stage: review
 created: 2026-12-21
 updated: 2026-12-21
 deps: []
 priority: 3
+links:
+  pr: "#1118"
 stages:
   - {stage: proposed, at: 2026-12-21T00:11Z}
   - {stage: ready, at: 2026-12-21T00:54Z}
   - {stage: build, at: 2026-12-21T02:13Z}
+  - {stage: review, at: 2026-12-21T02:44Z}
 approved_by: "agranado"
 approved_at: 2026-12-21T00:54Z
 ---
