@@ -4,13 +4,16 @@ type: ticket
 title: The landing script retries a rate-limited job read with a backoff
 parent: agentic-sdlc
 class: toil
-stage: proposed
+stage: ready
 created: 2026-12-21
 updated: 2026-12-21
 deps: []
 priority: 3
 stages:
   - {stage: proposed, at: 2026-12-21T00:11Z}
+  - {stage: ready, at: 2026-12-21T00:54Z}
+approved_by: "agranado"
+approved_at: 2026-12-21T00:54Z
 ---
 
 # T-216 · The landing script retries a rate-limited job read with a backoff
