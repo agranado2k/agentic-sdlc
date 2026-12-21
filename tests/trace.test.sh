@@ -4358,10 +4358,12 @@ case $_dr in *"\"run\":\"$DR_ITER\""*) pass "the iteration's own line keeps the 
 case $_dr in *"$DR_REVIEW"*) fail "the iteration's line names the review's run: $_dr" ;; *) pass "and never the review's" ;; esac
 # A parent the caller names still wins, and a run with no entry takes none.
 dr_run TRACE_RUN="$DR_REVIEW" TRACE_PARENT= emit kind=review.verdict subject=pr:#1087 outcome=pass data.axis=1 data.lenses=1 reason=parent-said-none 2>/dev/null
-case $(dr_line review.verdict parent-said-none) in *'"parent"'*) fail "TRACE_PARENT set empty still took the entry's parent" ;; *) pass "TRACE_PARENT set empty is a caller saying it has none" ;; esac
+_dr=$(dr_line review.verdict parent-said-none)
+case $_dr in '') fail "no line was written for the TRACE_PARENT-empty case" ;; *'"parent"'*) fail "TRACE_PARENT set empty still took the entry's parent" ;; *) pass "TRACE_PARENT set empty is a caller saying it has none" ;; esac
 DR_ELSEWHERE=$(dr_run id 2>/dev/null)
 dr_run TRACE_RUN="$DR_ELSEWHERE" emit kind=review.verdict subject=pr:#1087 outcome=pass data.axis=1 data.lenses=1 reason=no-entry 2>/dev/null
-case $(dr_line review.verdict no-entry) in *'"parent"'*) fail "a run with no registry entry took a parent" ;; *) pass "a run with no registry entry takes no parent" ;; esac
+_dr=$(dr_line review.verdict no-entry)
+case $_dr in '') fail "no line was written for the no-entry case" ;; *'"parent"'*) fail "a run with no registry entry took a parent" ;; *) pass "a run with no registry entry takes no parent" ;; esac
 # A TRACE_RUN off the run-id shape names no registry entry, whatever file a
 # path built from it would reach: here `../x` would read $DR/x.
 printf 'run=x\nparent=%s\n' "$DR_ITER" >"$DR/x"
