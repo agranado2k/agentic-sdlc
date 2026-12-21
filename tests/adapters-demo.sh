@@ -474,9 +474,7 @@ done
 # ---------------------------------------------------------------------------
 banner "B. Setup — simulate 'Use this template'"
 # ---------------------------------------------------------------------------
-mkdir -p "$PROJ"
-cp -R "$KIT/." "$PROJ/"
-rm -rf "$PROJ/.git"
+t_kit_tree "$KIT" "$PROJ"
 cd "$PROJ" || exit 2
 # A project's own agent type, beside the kit's links: bootstrap strips the
 # kit's four and must leave this one (B2, PR #618 review M-3). It names its

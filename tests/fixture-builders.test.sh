@@ -65,6 +65,19 @@ t_kit_tree "$FAKEKIT" "$TREE3" 2>"$SCRATCH/tree3.err"
 NOTGIT="$SCRATCH/notgit"; mkdir -p "$NOTGIT"; printf 'x\n' >"$NOTGIT/file"
 (t_kit_tree "$NOTGIT" "$SCRATCH/tree4") 2>/dev/null
 [ $? -eq 2 ] && pass "a source git cannot list is refused with exit 2" || fail "a source git cannot list was copied as if it were a kit"
+# The suites that copy the kit to build a fixture copy it through t_kit_tree,
+# never `cp -R` of the whole checkout: that copy drags ignored build output
+# (cargo's target/, the trace) into the fixture (T-195, T-205).
+for s in dogfood-optin.test.sh kit-demo.sh manifest.test.sh guards-demo.sh adapters-demo.sh \
+	ai-review-template.test.sh docs-gate-advisory.test.sh adopt-demo.sh mutation-kit.test.sh; do
+	if grep -qE 'cp -R "\$(KIT|ROOT)/\." ' "$ROOT/tests/$s"; then
+		fail "tests/$s copies the whole checkout with cp -R"
+	elif grep -q 't_kit_tree "\$' "$ROOT/tests/$s"; then
+		pass "tests/$s builds its kit copy with t_kit_tree"
+	else
+		fail "tests/$s builds no kit copy with t_kit_tree"
+	fi
+done
 
 # ---------------------------------------------------------------------------
 banner "2. t_git_identity — a repo that commits and tags anywhere"

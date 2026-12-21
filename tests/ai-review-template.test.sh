@@ -363,10 +363,7 @@ banner "8. Bootstrap installs it — and it is still INERT on the other side"
 # The claim under test is a whole install, so it gets a whole install: a real
 # copy of the kit, a real git repo, the real bootstrap.sh.
 PROJ="$SCRATCH/consumer"
-mkdir -p "$PROJ"
-cp -R "$ROOT/." "$PROJ/"
-strip_nested_worktrees "$ROOT" "$PROJ"
-rm -rf "$PROJ/.git"
+t_kit_tree "$ROOT" "$PROJ"
 (
 	cd "$PROJ" || exit 2
 	git init -q -b main

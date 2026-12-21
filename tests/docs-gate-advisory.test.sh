@@ -30,10 +30,7 @@ PROJ="$SCRATCH/proj"
 # and its Architecture section left without a single anchor — the shape the
 # design-brief advisory names.
 banner "0. A bootstrapped project whose engineering article records no design brief"
-mkdir -p "$PROJ"
-cp -R "$KIT/." "$PROJ/"
-strip_nested_worktrees "$KIT" "$PROJ"
-rm -rf "$PROJ/.git"
+t_kit_tree "$KIT" "$PROJ"
 cd "$PROJ" || exit 2
 git init -q -b main
 git config user.name "Advisory Suite"

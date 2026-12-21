@@ -31,7 +31,7 @@ banner "5. The gate fails CLOSED without its parser"
 # ---------------------------------------------------------------------------
 # The wrapper sources the module; a consumer whose copy is missing or empty
 # must get a red gate, never a zero-iteration check that reads as green.
-PROJ="$SCRATCH/proj"; mkdir -p "$PROJ"; cp -R "$ROOT/." "$PROJ/"; strip_nested_worktrees "$ROOT" "$PROJ"; rm -rf "$PROJ/.git"
+PROJ="$SCRATCH/proj"; t_kit_tree "$ROOT" "$PROJ"
 ( cd "$PROJ" && git init -q -b main && rm -f scripts/manifest.lib.sh && sh scripts/check.sh >"$SCRATCH/noparser.out" 2>&1; echo $? >"$SCRATCH/noparser.rc" )
 [ "$(cat "$SCRATCH/noparser.rc")" = 1 ] && grep -q "shared-layer-missing" "$SCRATCH/noparser.out" &&
 	pass "a missing manifest module is a red gate (shared-layer-missing), not a silent pass" ||

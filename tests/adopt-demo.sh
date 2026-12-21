@@ -42,10 +42,7 @@ KITCOPY="$SCRATCH/kit-clone"
 # clean exit, so sections that need a live one rebuild it.
 mk_kitcopy() {
 	rm -rf "$KITCOPY"
-	mkdir -p "$KITCOPY"
-	cp -R "$KIT/." "$KITCOPY/"
-	strip_nested_worktrees "$KIT" "$KITCOPY"
-	rm -rf "$KITCOPY/.git"
+	t_kit_tree "$KIT" "$KITCOPY"
 }
 
 mk_kitcopy

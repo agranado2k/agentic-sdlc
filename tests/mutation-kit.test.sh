@@ -61,9 +61,7 @@ banner "4. The run happens in a throwaway worktree, never in the caller's tree"
 # A throwaway copy of the kit with one commit, so the tree has a HEAD to
 # measure and a status to stay clean.
 KIT="$SCRATCH/kit"
-mkdir -p "$KIT" && cp -R "$ROOT/." "$KIT/"
-strip_nested_worktrees "$ROOT" "$KIT"
-rm -rf "$KIT/.git"
+t_kit_tree "$ROOT" "$KIT"
 git -C "$KIT" init -q -b main
 git -C "$KIT" config user.name t && git -C "$KIT" config user.email t@example.invalid
 git -C "$KIT" config commit.gpgsign false && git -C "$KIT" config core.hooksPath .git/no-such-hooks

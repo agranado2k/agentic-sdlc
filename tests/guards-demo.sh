@@ -39,9 +39,7 @@ REMOTE="$SCRATCH/demo-remote.git"
 # ---------------------------------------------------------------------------
 banner "Setup — simulate 'Use this template'"
 # ---------------------------------------------------------------------------
-mkdir -p "$PROJ"
-cp -R "$KIT/." "$PROJ/"
-rm -rf "$PROJ/.git"
+t_kit_tree "$KIT" "$PROJ"
 cd "$PROJ" || exit 2
 
 git init -q -b main
