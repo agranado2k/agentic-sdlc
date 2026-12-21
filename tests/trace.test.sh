@@ -4310,4 +4310,61 @@ ru_refused "runtime/R141: a list on an Axis-1 verdict" -- kind=review.verdict su
 _ru_upd=$(awk '/^\*\*Arriving from 0\.122\.0 or older/ { on = 1 } on && /^$/ { exit } on' "$KIT/UPDATING.md" | tr '\n' ' ')
 case $_ru_upd in *'`ruling`'*'`data.outward_items`'*'VOCAB_SURFACE='*'/review-pr'*) pass "UPDATING.md's 0.123.0 entry names the ruling kind, data.outward_items, VOCAB_SURFACE and /review-pr" ;; *) fail "UPDATING.md has no 'Arriving from 0.122.0 or older' entry naming ruling, data.outward_items, VOCAB_SURFACE and /review-pr" ;; esac
 
+
+# ---------------------------------------------------------------------------
+banner "47. A detached review's events name its own run, with the iteration as their parent (T-207)"
+# ---------------------------------------------------------------------------
+# PR #1087: /pr-iterate's re-reviewer began its review-pr run detached, as
+# ADR-0031 says, and its lines named the iteration's run — the trace read the
+# review as part of the iteration, and /retro could not tell the two apart.
+# A line that names its run by TRACE_RUN took no parent at all, so even a
+# re-reviewer that carried its run on every line left the edge to its
+# iteration out. A registered run knows the run it was begun under: a line
+# naming it by TRACE_RUN, with no TRACE_PARENT of its own, takes that parent
+# from the run's registry entry. The iteration's own lines keep its run.
+t_repo
+DR_REPO=$REPO
+mkdir -p "$DR_REPO/scripts"
+cp "$TRACE" "$DR_REPO/scripts/trace.sh"
+t_commit "$DR_REPO" "chore: carry the trace script" >/dev/null
+DR="$SCRATCH/detached-review-t207"; DRON=$(policy "$DR")
+# dr_run [NAME=value …] <trace.sh args…> — one session, one checkout, the
+# leading assignments exported; the suite's own run cleared first.
+dr_run() {
+	(
+		cd "$DR_REPO" || exit 2
+		unset TRACE_RUN TRACE_PARENT
+		export TRACE_CONFIG="$DRON" TRACE_SESSION=dr-one
+		while case ${1:-} in [A-Z]*=*) true ;; *) false ;; esac; do
+			export "$1"
+			shift
+		done
+		exec sh scripts/trace.sh "$@"
+	)
+}
+# dr_line <kind> <reason> — the one event of that kind and reason.
+dr_line() { grep -F "\"kind\":\"$1\"" "$DR/events/$TODAY.jsonl" | grep -F "\"reason\":\"$2\""; }
+DR_ITER=$(dr_run begin pr-iterate subject=pr:#1087 2>/dev/null)
+DR_REVIEW=$(dr_run begin --detached review-pr subject=pr:#1087 2>/dev/null)
+dr_run TRACE_RUN="$DR_REVIEW" emit kind=review.verdict subject=pr:#1087 outcome=pass data.axis=1 data.lenses=1 reason=the-review 2>/dev/null
+_dr=$(dr_line review.verdict the-review)
+case $_dr in *"\"run\":\"$DR_REVIEW\""*) pass "the detached review's line names its own run" ;; *) fail "the review's verdict does not name $DR_REVIEW: $_dr" ;; esac
+case $_dr in *"\"parent\":\"$DR_ITER\""*) pass "and the iteration it was begun under as its parent" ;; *) fail "the review's verdict does not name the iteration $DR_ITER as its parent: $_dr" ;; esac
+[ "$(dr_run TRACE_RUN="$DR_REVIEW" current 2>/dev/null)" = "$DR_REVIEW $DR_ITER" ] &&
+	pass "current answers the review's run and its parent" || fail "current under the review's run: $(dr_run TRACE_RUN="$DR_REVIEW" current 2>&1)"
+dr_run emit kind=finding.triage subject=pr:#1087 outcome=accepted data.source=local data.id=M-1 reason=the-iteration 2>/dev/null
+_dr=$(dr_line finding.triage the-iteration)
+case $_dr in *"\"run\":\"$DR_ITER\""*) pass "the iteration's own line keeps the iteration's run" ;; *) fail "the iteration's line does not name $DR_ITER: $_dr" ;; esac
+case $_dr in *"$DR_REVIEW"*) fail "the iteration's line names the review's run: $_dr" ;; *) pass "and never the review's" ;; esac
+# A parent the caller names still wins, and a run with no entry takes none.
+dr_run TRACE_RUN="$DR_REVIEW" TRACE_PARENT= emit kind=review.verdict subject=pr:#1087 outcome=pass data.axis=1 data.lenses=1 reason=parent-said-none 2>/dev/null
+case $(dr_line review.verdict parent-said-none) in *'"parent"'*) fail "TRACE_PARENT set empty still took the entry's parent" ;; *) pass "TRACE_PARENT set empty is a caller saying it has none" ;; esac
+DR_ELSEWHERE=$(dr_run id 2>/dev/null)
+dr_run TRACE_RUN="$DR_ELSEWHERE" emit kind=review.verdict subject=pr:#1087 outcome=pass data.axis=1 data.lenses=1 reason=no-entry 2>/dev/null
+case $(dr_line review.verdict no-entry) in *'"parent"'*) fail "a run with no registry entry took a parent" ;; *) pass "a run with no registry entry takes no parent" ;; esac
+t_exec dr_run end "$DR_REVIEW" outcome=ok reason=pass
+expect_status 0 "the review ends its run by id"
+t_exec dr_run end "$DR_ITER" outcome=ok
+expect_status 0 "and the iteration its own"
+
 t_done "trace script"
