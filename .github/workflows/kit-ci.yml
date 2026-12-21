@@ -972,6 +972,8 @@ jobs:
         run: sh tests/gate-mode.test.sh
       - name: Gate environment suite
         run: sh tests/gate-env.test.sh
+      - name: Suite runner suite
+        run: sh tests/suite-run.test.sh
 
   port-inventory:
     name: The port inventory lists every shipped sh tool, and its checker names what drifts
