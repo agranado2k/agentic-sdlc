@@ -61,9 +61,9 @@ pub fn run(args: &[String]) -> u8 {
     };
     let mut text = Vec::new();
     let read = if file == "-" {
-        std::io::stdin().read_to_end(&mut text).map(|_| ())
+        std::io::stdin().read_to_end(&mut text)
     } else {
-        std::fs::File::open(file).and_then(|mut f| f.read_to_end(&mut text)).map(|_| ())
+        std::fs::File::open(file).and_then(|mut f| f.read_to_end(&mut text))
     };
     if let Err(e) = read {
         eprintln!("x {file}: cannot read it: {e}");
