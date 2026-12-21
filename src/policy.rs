@@ -218,6 +218,7 @@ impl Parser<'_> {
                                 self.bump();
                                 break;
                             }
+                            Some(0) => return Err(self.line),
                             Some(_) => out.push(self.bump()),
                         }
                     }
@@ -259,6 +260,7 @@ impl Parser<'_> {
                         Some(b'\n') => {
                             self.bump();
                         }
+                        Some(0) => return Err(self.line),
                         Some(_) => out.push(self.bump()),
                     }
                 }
