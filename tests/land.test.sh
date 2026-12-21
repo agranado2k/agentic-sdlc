@@ -3127,6 +3127,14 @@ _brl=$(show 'pr:#9194' --kind merge.land | grep -F '"outcome":"landed"')
 printf '%s\n' "$T_OUT" | grep -q '^lane: base-red' && fail "runtime/R100: the lane printed a notice the forge never filed" ||
 	pass "runtime/R100: and prints no notice line"
 
+# The manual's lane clause — from the lane landing's failure to `--escapes` —
+# names both sides of that line (T-208).
+_l26_clause=$(grep -F '| Land a batch of green PRs' "$KIT/AGENTS.md" | sed -n 's/.*failing after a lane landing\(.*\)or `--escapes` alone.*/\1/p')
+for _l26_w in 'exits 1' 'cancelled after it started' 'cancelled before a runner took it is no failure' 'ADR-0057'; do
+	printf '%s\n' "$_l26_clause" | grep -qF "$_l26_w" && pass "the manual's lane failure clause says: $_l26_w" ||
+		fail "the manual's lane failure clause lacks: $_l26_w — it reads: $_l26_clause"
+done
+
 # The next lane run holds with base-red while the base branch's latest run is red.
 land STUB_PR_FILES=scripts/feature.sh STUB_BASE_RUNS='failure success' 9195 --lane
 lane_held 9195 base-red "runtime/R86: the lane run after a red base branch"
@@ -3488,6 +3496,23 @@ JSON
 	expect_status 0 "a plain green landing lands"
 	landing_of 9717 | grep -qF '"unrun"' && fail "a landing nothing excused carries data.unrun: $(landing_of 9717)" ||
 		pass "a landing nothing excused carries no data.unrun"
+
+	# --- after a lane landing (T-208) ------------------------------------------
+	# The lane's notice follows the same reading (runtime/R100): an unrun job is
+	# no base-branch failure — exit 0, no notice — and a job cancelled after it
+	# started still is.
+	LAND="$LANEKIT/scripts/land.kit.sh"
+	iterated 9196 9197
+	for _lv in 9196 9197; do vverdict "$_lv" pass; done
+	land STUB_PR_FILES=scripts/feature.sh STUB_WATCH_RC=1 STUB_RUN_JSON="$SCRATCH/l28-unrun.json" STUB_NOTICE=9423 9196 --lane
+	expect_status 0 "a job cancelled before a runner took it after a lane landing is no failure: exit 0"
+	[ "$(creates issue)" = 0 ] && pass "and the lane files no notice for it" ||
+		fail "an unrun job after a lane landing filed a notice: $(grep 'issue create' "$STUB_LOG")"
+	land STUB_PR_FILES=scripts/feature.sh STUB_WATCH_RC=1 STUB_RUN_JSON="$SCRATCH/l28-ran.json" STUB_NOTICE=9424 9197 --lane
+	expect_status 1 "runtime/R100: a job cancelled after it started after a lane landing still exits 1"
+	[ "$(creates issue)" = 1 ] && pass "runtime/R100: and still files one notice" ||
+		fail "runtime/R100: a job cancelled after it started filed $(creates issue) notices, want 1"
+	LAND=$_land_kit
 else
 	skip "no jq on PATH — the script's own job-record programs are not run by this suite here"
 fi
