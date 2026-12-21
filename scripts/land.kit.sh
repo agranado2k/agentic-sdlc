@@ -278,6 +278,34 @@ unrun_only() {
 		note "$1: job '$_uo_name' was cancelled before a runner took it — read as neutral, not red (ADR-0057)"
 	done
 }
+# job_read <run id> <job id> — one job's record, read by its id through the
+# Actions jobs endpoint: UNRUN_ONE's word on the first line and, for an unrun
+# job, UNRUN_NAME's name on the second; `red` for a job of another run than
+# <run id>. Not the run's whole job list: on a 73-job run the forge answered
+# that list with HTTP 502 for over an hour, and a green PR could not land
+# (#1091, T-209). A failed read is read again — JOB_READ_TRIES reads in all,
+# LAND_POLL_SECONDS apart — unless the forge answered 4xx, which another read
+# will not change; then exit 1, the failed read named on stderr.
+JOB_READ_TRIES=3
+job_read() {
+	_jr_err=$(mktemp "${TMPDIR:-/tmp}/land-job.XXXXXX") || return 1
+	_jr_n=0
+	while :; do
+		_jr_n=$((_jr_n + 1))
+		if _jr_out=$(gh api "repos/{owner}/{repo}/actions/jobs/$2" \
+			--jq "if .run_id != $1 then \"red\" else ($UNRUN_ONE), ($UNRUN_NAME) end" 2>"$_jr_err"); then
+			rm -f "$_jr_err"
+			printf '%s\n' "$_jr_out"
+			return 0
+		fi
+		grep -q 'HTTP 4[0-9][0-9]' "$_jr_err" && break
+		[ "$_jr_n" -lt "$JOB_READ_TRIES" ] || break
+		[ "$POLL_SECONDS" -gt 0 ] && sleep "$POLL_SECONDS"
+	done
+	rm -f "$_jr_err"
+	note "could not read job $2 of run $1 after $_jr_n read(s) — its cancelled check stays red"
+	return 1
+}
 # pr_checks_unrun_only — exit 0 when every check of the PR that did not pass
 # is skipped, or cancelled with its job unrun (read through the check's link
 # to its run and job), and one passed; exit 1 otherwise, or when the forge
@@ -292,12 +320,10 @@ pr_checks_unrun_only() {
 		cancel)
 			_pc_word=red
 			_pc_ids=$(printf '%s\n' "$_pc_link" | sed -n 's|.*/actions/runs/\([0-9][0-9]*\)/job/\([0-9][0-9]*\).*|\1 \2|p')
-			if [ -n "$_pc_ids" ]; then
-				_pc_sel="[.jobs[] | select(.databaseId == ${_pc_ids#* })]"
-				if [ "$(gh run view "${_pc_ids% *}" --json jobs \
-					--jq "$_pc_sel | if length == 1 then (.[0] | $UNRUN_ONE) else \"red\" end" 2>/dev/null)" = unrun ]; then
+			if [ -n "$_pc_ids" ] && _pc_job=$(job_read "${_pc_ids% *}" "${_pc_ids#* }"); then
+				if [ "$(printf '%s\n' "$_pc_job" | sed -n 1p)" = unrun ]; then
 					_pc_word=unrun
-					_pc_names="$_pc_names$(gh run view "${_pc_ids% *}" --json jobs --jq "$_pc_sel | .[] | $UNRUN_NAME" 2>/dev/null)
+					_pc_names="$_pc_names$(printf '%s\n' "$_pc_job" | sed -n 2p)
 "
 				fi
 			fi

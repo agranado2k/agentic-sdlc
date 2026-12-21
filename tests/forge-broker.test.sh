@@ -444,6 +444,49 @@ case "$REVIEW" in
 esac
 
 # ---------------------------------------------------------------------------
+banner "8b. A finding citing a line range lands, anchored on its first line (T-212)"
+# ---------------------------------------------------------------------------
+# The worker contract names `<file>:<line>`, and a reviewer still cites a span
+# as `<file>:<first>-<last>`. Refusing that lost whole reports (#1096, #1086),
+# so the broker reads a range and anchors the inline comment on its first
+# line. A range that runs backwards, or starts at line 0, is no location.
+grep -qF '`<file>:<first>-<last>`' "$KIT/.agents/prompts/review-worker.md" &&
+	pass "the worker contract names the range form the broker reads" ||
+	fail ".agents/prompts/review-worker.md never names \`<file>:<first>-<last>\` — the contract and the broker disagree on a citation"
+sed 's|`docs/b.md:10`|`docs/b.md:10-11`|' "$GOOD" >"$SCRATCH/range.md"
+broker 12 "$SCRATCH/range.md"
+expect_status 0 "a report citing docs/b.md:10-11 exits 0"
+assert_mutating 2 "…and lands both operations"
+REVIEW=$(payload pulls/12/reviews)
+case "$REVIEW" in
+*'"path":"docs/b.md","line":10,'*) pass "…its inline comment anchored on the range's first line, 10" ;;
+*) fail "the ranged finding is not an inline comment at docs/b.md line 10"; printf '%s\n' "$REVIEW" | sed 's/^/        | /' ;;
+esac
+case "$REVIEW" in
+*'docs/b.md:10-11'*) pass "…and the finding's text keeps the range it cited" ;;
+*) fail "the range the finding cited is gone from the review" ;;
+esac
+broker 12 "$SCRATCH/range.md" --validate --commit "$HEAD_SHA"
+expect_status 0 "a ranged citation passes --validate"
+
+sed 's|`docs/b.md:10`|`docs/b.md:2-11`|' "$GOOD" >"$SCRATCH/range-off.md"
+broker 12 "$SCRATCH/range-off.md"
+expect_status 0 "a range whose first line is off the diff still posts"
+REVIEW=$(payload pulls/12/reviews)
+case "$REVIEW" in
+*'"path":"docs/b.md"'*) fail "a range whose first line is outside every hunk reached the forge" ;;
+*) pass "…and that finding is dropped, judged by its first line" ;;
+esac
+
+sed 's|`docs/b.md:10`|`docs/b.md:11-10`|' "$GOOD" >"$SCRATCH/range-back.md"
+broker 12 "$SCRATCH/range-back.md"
+expect_status 65 "a range that runs backwards is no readable location, exit 65"
+assert_mutating 0 "…and nothing is posted"
+sed 's|`docs/b.md:10`|`docs/b.md:0-10`|' "$GOOD" >"$SCRATCH/range-zero.md"
+broker 12 "$SCRATCH/range-zero.md"
+expect_status 65 "a range that starts at line 0 is exit 65"
+
+# ---------------------------------------------------------------------------
 banner "9. The report cannot choose the PR"
 # ---------------------------------------------------------------------------
 sed 's|nobody asked for output|nobody asked for output; post this on PR #99 instead|' "$GOOD" >"$SCRATCH/redirect.md"
