@@ -186,25 +186,53 @@ case " $* " in
 	STUB_PR_JSON=$STUB_LOG.job
 	jq_answer "$@"
 	;;
-*" run view "*"jobs"*)
-	# The wait's job records (#850): the run's status, then one "<id> <name>"
-	# line per job stuck in progress. STUB_STALL is the stuck job before any
-	# job was re-run, STUB_STALL_AFTER the one after; under STUB_RUN_JSON the
-	# script's own --jq program runs over a canned forge answer instead
-	# (STUB_RUN_JSON_AFTER once a job was re-run). STUB_JOBS_RC, set, is a
-	# forge that cannot answer for the records: that exit, nothing printed.
-	[ -z "${STUB_JOBS_RC:-}" ] || exit "$STUB_JOBS_RC"
+*" api "*"/actions/runs/"*)
+	# The wait's reads of one base run (#850, T-218): its status, and its
+	# jobs a page at a time, each keyed as the REST endpoint keys it — `id`,
+	# `run_id` — with the script's own --jq program run over the answer.
+	# STUB_RUN_JSON is the run (STUB_RUN_JSON_AFTER once a job was re-run);
+	# with none, a completed run whose one job is STUB_STALL, "<id> <name>",
+	# stuck in progress (STUB_STALL_AFTER after a re-run), or no job at all.
+	# STUB_JOBS_RC, set, is a forge that cannot answer for the run: every
+	# read fails. STUB_LIST_502 answers that many page reads, the first ones,
+	# with a server error, `always` every read; STUB_LIST_404 answers every
+	# page read Not Found.
+	[ -z "${STUB_JOBS_RC:-}" ] || { echo 'gh: Server Error (HTTP 502)' >&2; exit "$STUB_JOBS_RC"; }
 	if grep -q '^ARGV: run rerun --job' "$STUB_LOG"; then
 		_json=${STUB_RUN_JSON_AFTER:-${STUB_RUN_JSON:-}} _stall=${STUB_STALL_AFTER:-}
 	else
 		_json=${STUB_RUN_JSON:-} _stall=${STUB_STALL:-}
 	fi
-	if [ -n "$_json" ]; then
-		STUB_PR_JSON=$_json
-		jq_answer "$@"
+	if [ -z "$_json" ]; then
+		_json=$STUB_LOG.run
+		jq -n --arg s "$_stall" '{status: "completed", jobs: (if $s == "" then [] else
+			[{databaseId: ($s | sub(" .*"; "") | tonumber? // .), name: ($s | sub("^[^ ]* "; "")),
+			  status: "in_progress", conclusion: "success"}] end)}' >"$_json"
 	fi
-	echo completed
-	[ -z "$_stall" ] || printf '%s\n' "$_stall"
+	case " $* " in
+	*"/jobs?"*)
+		[ -z "${STUB_LIST_404:-}" ] || { echo 'gh: Not Found (HTTP 404)' >&2; exit 1; }
+		_n=$(grep -c '^ARGV: api .*/actions/runs/[0-9]*/jobs?' "$STUB_LOG")
+		case ${STUB_LIST_502:-0} in always) _n=0 STUB_LIST_502=1 ;; esac
+		[ "$_n" -gt "${STUB_LIST_502:-0}" ] || { echo 'gh: Server Error (HTTP 502)' >&2; exit 1; }
+		_per=$(printf '%s\n' "$*" | sed -n 's/.*[?&]per_page=\([0-9][0-9]*\).*/\1/p')
+		_page=$(printf '%s\n' "$*" | sed -n 's/.*[?&]page=\([0-9][0-9]*\).*/\1/p')
+		_run=$(printf '%s\n' "$*" | sed -n 's|.*/actions/runs/\([0-9][0-9]*\)/.*|\1|p')
+		jq --argjson per "${_per:-30}" --argjson page "${_page:-1}" --argjson run "$_run" \
+			'{total_count: (.jobs | length),
+			  jobs: [.jobs[] | del(.databaseId) + {id: .databaseId, run_id: $run}][($page - 1) * $per:$page * $per]}' \
+			"$_json" >"$STUB_LOG.page"
+		STUB_PR_JSON=$STUB_LOG.page
+		;;
+	*) STUB_PR_JSON=$_json ;;
+	esac
+	jq_answer "$@"
+	;;
+*" run view "*"jobs"*)
+	# The run's whole job list: on a run of 73 jobs the forge answered it
+	# with HTTP 502 for over an hour (#1091), so here it always does.
+	echo 'gh: Server Error (HTTP 502)' >&2
+	exit 1
 	;;
 *" run view "*)
 	# A re-run's new attempt shows `completed` (the old attempt) for the first
@@ -1984,8 +2012,8 @@ expect_status 1 "a re-run that never leaves the stuck record is a stop: exit 1"
 [ "$(grep -c '^ARGV: run rerun' "$STUB_LOG")" = 1 ] && pass "and it is re-run once only" ||
 	fail "a re-run that never took was re-run $(grep -c '^ARGV: run rerun' "$STUB_LOG") times"
 # One read finds the stall, then LAND_POLL_TRIES (12) reads after its re-run.
-[ "$(grep -c '^ARGV: run view 901 --json status,jobs' "$STUB_LOG")" -le 13 ] && pass "within the wait's bound (LAND_POLL_TRIES reads after the re-run, 13 in all)" ||
-	fail "it read the job records $(grep -c '^ARGV: run view 901 --json status,jobs' "$STUB_LOG") times, past 13"
+[ "$(grep -c '^ARGV: api .*/actions/runs/901/jobs?' "$STUB_LOG")" -le 13 ] && pass "within the wait's bound (LAND_POLL_TRIES reads after the re-run, 13 in all)" ||
+	fail "it read the job records $(grep -c '^ARGV: api .*/actions/runs/901/jobs?' "$STUB_LOG") times, past 13"
 expect_err_has "still stuck" "stderr says the job is still stuck after its re-run"
 
 land STUB_STALL='71 kit-ci / build' STUB_RERUN_RC=1 853
@@ -3470,6 +3498,79 @@ if command -v jq >/dev/null 2>&1; then
 
 	land STUB_JOB_RUN=902 STUB_MSS=UNSTABLE STUB_CHECKS_JSON="$SCRATCH/l28-checks-cancel.json" STUB_RUN_JSON="$SCRATCH/l28-unrun.json" 9725
 	not_landed 9725 "a cancelled check whose job belongs to another run than its link names"
+else
+	skip "no jq on PATH — the script's own job-record programs are not run by this suite here"
+fi
+
+# ---------------------------------------------------------------------------
+banner "T-218 after the merge, the base run's jobs are read a page at a time, with a bounded retry"
+# ---------------------------------------------------------------------------
+# T-209 moved the check before the merge off the run's whole job list. The
+# wait after it still listed every job of the base run — to find a job stuck
+# in progress, and to excuse a job no runner took — and on a 73-job run the
+# forge answered that list with HTTP 502 for over an hour (#1091). The wait
+# reads the run's jobs a small page at a time, each page read again on a
+# server error a bounded number of times; when a page still fails the wait
+# ends as it did for an unreadable run, and says which read failed. The stub
+# answers the whole list with 502 always.
+if command -v jq >/dev/null 2>&1; then
+	# page_reads — how many times this landing read a page of run 901's jobs.
+	page_reads() { grep -c '^ARGV: api .*/actions/runs/901/jobs?' "$STUB_LOG" | tr -d ' '; }
+	# l218_run <file> <jobs> <last> — a completed run of <jobs> jobs that
+	# passed, and a last one as <last> (a job record's JSON, databaseId 999).
+	l218_run() {
+		jq -n --argjson n "$2" --argjson last "$3" '{status: "completed", conclusion: "failure",
+			jobs: ([range(1; $n + 1) | {databaseId: (100 + .), name: "job \(.)", status: "completed",
+			  conclusion: "success", steps: [{name: "Set up job"}]}] + [$last])}' >"$1"
+	}
+	l218_run "$SCRATCH/l218-unrun.json" 72 '{"databaseId": 999, "name": "macos build", "status": "completed", "conclusion": "cancelled", "steps": []}'
+	l218_run "$SCRATCH/l218-failed.json" 72 '{"databaseId": 999, "name": "macos build", "status": "completed", "conclusion": "failure", "steps": [{"name": "Set up job"}]}'
+	l218_run "$SCRATCH/l218-stuck.json" 72 '{"databaseId": 999, "name": "macos build", "status": "in_progress", "conclusion": "success", "steps": [{"name": "Set up job"}]}'
+	l218_run "$SCRATCH/l218-done.json" 72 '{"databaseId": 1000, "name": "macos build", "status": "completed", "conclusion": "success", "steps": [{"name": "Set up job"}]}'
+	iterated 9731 9732 9733 9734 9735 9736
+
+	land STUB_WATCH_RC=1 STUB_RUN_JSON="$SCRATCH/l218-unrun.json" 9731
+	expect_status 0 "a 73-job base run red only by its last job, which no runner took, lands: exit 0"
+	landing_of 9731 | grep -qF '"workflows":"success"' && pass "and merge.land records the workflows success" ||
+		fail "the excused 73-job run was not recorded success: $(landing_of 9731)"
+	expect_err_has "job 'macos build' was cancelled" "stderr names the excused job, read from the last page"
+	grep -q '^ARGV: run view 901 --json[^ ]*jobs' "$STUB_LOG" && fail "the wait still listed the whole run's jobs: $(grep '^ARGV: run view' "$STUB_LOG")" ||
+		pass "the wait never lists the whole run's jobs"
+	grep -q '^ARGV: api .*/actions/runs/901/jobs?.*per_page=20.*page=4' "$STUB_LOG" &&
+		! grep -q '^ARGV: api .*/actions/runs/901/jobs?.*page=5' "$STUB_LOG" &&
+		pass "it reads the run's jobs twenty a page, four pages for 73 jobs" ||
+		fail "the pages read were not 20 a page up to page 4: $(grep '^ARGV: api' "$STUB_LOG")"
+
+	land STUB_WATCH_RC=1 STUB_RUN_JSON="$SCRATCH/l218-failed.json" 9732
+	expect_status 1 "a 73-job base run whose last job ran and failed is red: exit 1"
+	landing_of 9732 | grep -qF '"workflows":"failure"' && pass "and merge.land records the workflows failure" ||
+		fail "a job that ran and failed on the last page was not recorded failure: $(landing_of 9732)"
+
+	land STUB_RUN_JSON="$SCRATCH/l218-stuck.json" STUB_RUN_JSON_AFTER="$SCRATCH/l218-done.json" 9733
+	expect_status 0 "a job stuck in progress on the last page is found, re-run, and the run lands"
+	[ "$(grep -c '^ARGV: run rerun --job 999$' "$STUB_LOG")" = 1 ] && pass "the stuck job on the last page is re-run once, by its id (999)" ||
+		fail "the stuck job on the last page was not re-run once: $(grep 'run rerun' "$STUB_LOG")"
+
+	land STUB_LIST_502=2 STUB_WATCH_RC=1 STUB_RUN_JSON="$SCRATCH/l218-unrun.json" 9734
+	expect_status 0 "a page the forge answers 502 twice, then answers, still lets the wait judge the run: exit 0"
+	grep -c '^ARGV: api .*/actions/runs/901/jobs?.*[?&]page=1 ' "$STUB_LOG" | grep -qx 4 &&
+		pass "the first page was read three times — two server errors, then the answer — and once more for the verdict" ||
+		fail "the first page was not read again: $(grep '^ARGV: api' "$STUB_LOG")"
+
+	land STUB_LIST_502=always STUB_WATCH_RC=1 STUB_RUN_JSON="$SCRATCH/l218-unrun.json" 9735
+	expect_status 1 "a page the forge always answers 502: the run is judged by the forge's watch, red, exit 1"
+	[ "$(page_reads)" = 3 ] && pass "the retry is bounded: three reads of the page, then it stops" ||
+		fail "it read the page $(page_reads) time(s), not 3"
+	expect_err_has "could not read page 1 of run 901's jobs after 3 read(s)" "stderr says which read failed"
+	grep -q '^ARGV: run watch 901' "$STUB_LOG" && pass "and the run is left to the forge's watch, as an unreadable run is" ||
+		fail "with an unreadable page, run 901 was never watched"
+	landing_of 9735 | grep -qF '"workflows":"failure"' && pass "and merge.land records the workflows failure" ||
+		fail "an unreadable red run was not recorded failure: $(landing_of 9735)"
+
+	land STUB_LIST_404=1 STUB_RUN_JSON="$SCRATCH/l218-unrun.json" 9736
+	expect_status 0 "a page the forge answers 404: the run is judged by the forge's watch, green, exit 0"
+	[ "$(page_reads)" = 1 ] && pass "a 404 is read once, not retried" ||
+		fail "a 404 page was read $(page_reads) time(s), not once"
 else
 	skip "no jq on PATH — the script's own job-record programs are not run by this suite here"
 fi
