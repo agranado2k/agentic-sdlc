@@ -2036,6 +2036,20 @@ if uc3_rewrite "$ICT_ABS" "$ROWS"; then
 else
 	fail "process/R49 (UC3 3): the pr-iterate branch's rewrite block, run as written, edited no body"
 fi
+# T-214: an `Accept-test:` name may hold spaces, and the pin carries it whole.
+# The splice once kept only the rows line's third word, cutting the name at
+# its first space (seen on #1096); the pin is everything after the result.
+ROWS=$(printf 'process/R46 pass tests/a.test.sh::process/R46 the fixed row@%s\n' "$NEW")
+if uc3_rewrite "$ICT_ABS" "$ROWS"; then
+	grep -qxF "| process/R46 | suite | pass | tests/a.test.sh::process/R46 the fixed row@$NEW |" "$SCRATCH/uc3/edited" &&
+		pass "T-214: a pin whose test name holds spaces is spliced in whole" ||
+		fail "T-214: the rewritten row cut the pin's test name short at a space"
+	grep -qxF '| process/R47 | manual | skipped | - |' "$SCRATCH/uc3/edited" &&
+		pass "T-214: a row the rows file does not name is left as it reads" ||
+		fail "T-214: the rewrite changed a row the rows file does not name"
+else
+	fail "T-214: the pr-iterate branch's rewrite block, run as written, edited no body"
+fi
 # The rewrite never writes a body over with less than it held: an empty rows
 # file, or a fetch that failed, edits nothing (PR #894 review, H-1 and M-1).
 ! uc3_rewrite "$ICT_ABS" '' && pass "process/R49: an empty rows file edits no body" ||
