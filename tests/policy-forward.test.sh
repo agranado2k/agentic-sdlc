@@ -184,7 +184,13 @@ for p in $POLICIES; do
 	if [ "$(stat_of "$SCRATCH/prog-$key")" != 0 ]; then
 		fail "$p: the program refused it (exit $(stat_of "$SCRATCH/prog-$key")): $(cat "$SCRATCH/prog-$key.err")"
 	elif [ ! -s "$SCRATCH/sh-$key" ]; then
-		fail "$p: sh sourcing it assigned nothing — the comparison would be empty"
+		# A policy file that ships with no assignment yet (the gates policy before
+		# its first gate) compares as empty: the program must print nothing too.
+		if [ -s "$SCRATCH/prog-$key.out" ]; then
+			fail "$p: sh sourcing it assigned nothing, but the program printed values"
+		else
+			pass "$p: assigns nothing yet, and the program prints nothing"
+		fi
 	elif same_bytes "$SCRATCH/prog-$key.out" "$SCRATCH/sh-$key"; then
 		pass "$p: the program's values are sh's, byte for byte"
 	else
