@@ -2181,7 +2181,6 @@ RPD="$(dirname "$RP")/DETACHED.md"
 _dr=$(detached_run_missing "$RP" "$RPD")
 [ -z "$_dr" ] && pass "/review-pr says a detached review's every trace line carries its own run by TRACE_RUN" ||
 	fail "/review-pr's detached run drops: $(echo $_dr)"
-cp "$RPD" "$SCRATCH/bait-t207-detached.md"
 sed 's/\*\*Detached?\*\* Other trace lines start `TRACE_RUN=`/**Detached?** See/' "$RP" >"$SCRATCH/bait-t207.md"
 if ! cmp -s "$SCRATCH/bait-t207.md" "$RP" && [ -n "$(detached_run_missing "$SCRATCH/bait-t207.md" "$RPD")" ]; then
 	pass "bait: the skill's pointer without TRACE_RUN goes red"
