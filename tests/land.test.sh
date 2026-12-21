@@ -175,7 +175,37 @@ case " $* " in
 	# the script's own --jq program run over it. STUB_API_502 answers that
 	# many reads of the endpoint, the first ones, with a server error, `always`
 	# every read; a job the run does not hold is a 404.
+	#
+	# STUB_API_LIMIT answers that many reads, the first ones, `always` every
+	# read, with a rate limit (T-216), as the forge does: under -i the status
+	# line and the headers on stdout, then the body, and `gh: … (HTTP <code>)`
+	# on stderr. STUB_API_LIMIT_AS picks the answer: 429 (the default); 403,
+	# the primary limit, X-Ratelimit-Remaining: 0; 403-secondary, its message
+	# alone; 403-plain, a 403 that is no rate limit. STUB_API_RETRY_AFTER adds
+	# a Retry-After header of that many seconds. Under -i a read the stub
+	# answers carries the forge's status line and headers too.
 	_n=$(grep -c '^ARGV: api .*/actions/jobs/' "$STUB_LOG")
+	_lim=$_n
+	case ${STUB_API_LIMIT:-0} in always) _lim=0 STUB_API_LIMIT=1 ;; esac
+	_inc=
+	case " $* " in *" -i "*) _inc=1 ;; esac
+	if [ "$_lim" -le "${STUB_API_LIMIT:-0}" ]; then
+		case ${STUB_API_LIMIT_AS:-429} in
+		429) _code='429 Too Many Requests' _hdr= _msg='API rate limit exceeded' ;;
+		403) _code='403 Forbidden' _hdr='X-Ratelimit-Remaining: 0' _msg='API rate limit exceeded for installation ID 1.' ;;
+		403-secondary) _code='403 Forbidden' _hdr= _msg='You have exceeded a secondary rate limit. Please wait a few minutes before you try again.' ;;
+		*) _code='403 Forbidden' _hdr= _msg='Resource not accessible by integration' ;;
+		esac
+		if [ -n "$_inc" ]; then
+			printf 'HTTP/2.0 %s\n' "$_code"
+			printf 'Content-Type: application/json\r\n'
+			[ -z "$_hdr" ] || printf '%s\r\n' "$_hdr"
+			[ -z "${STUB_API_RETRY_AFTER:-}" ] || printf 'Retry-After: %s\r\n' "$STUB_API_RETRY_AFTER"
+			printf '\r\n{"message":"%s"}' "$_msg"
+		fi
+		printf 'gh: %s (HTTP %s)\n' "$_msg" "${_code%% *}" >&2
+		exit 1
+	fi
 	case ${STUB_API_502:-0} in always) _n=0 STUB_API_502=1 ;; esac
 	[ "$_n" -gt "${STUB_API_502:-0}" ] || { echo 'gh: Server Error (HTTP 502)' >&2; exit 1; }
 	_jid=$(printf '%s\n' "$*" | sed -n 's|.*/actions/jobs/\([0-9][0-9]*\).*|\1|p')
@@ -184,6 +214,7 @@ case " $* " in
 		"${STUB_RUN_JSON:-/dev/null}" >"$STUB_LOG.job" 2>/dev/null
 	[ -s "$STUB_LOG.job" ] || { echo 'gh: Not Found (HTTP 404)' >&2; exit 1; }
 	STUB_PR_JSON=$STUB_LOG.job
+	[ -z "$_inc" ] || printf 'HTTP/2.0 200 OK\nContent-Type: application/json\r\nX-Ratelimit-Remaining: 4999\r\n\r\n'
 	jq_answer "$@"
 	;;
 *" api "*"/actions/runs/"*)
@@ -3571,6 +3602,68 @@ if command -v jq >/dev/null 2>&1; then
 	expect_status 0 "a page the forge answers 404: the run is judged by the forge's watch, green, exit 0"
 	[ "$(page_reads)" = 1 ] && pass "a 404 is read once, not retried" ||
 		fail "a 404 page was read $(page_reads) time(s), not once"
+else
+	skip "no jq on PATH — the script's own job-record programs are not run by this suite here"
+fi
+
+# ---------------------------------------------------------------------------
+banner "T-216 a rate-limited job read waits and reads again, within the same bound"
+# ---------------------------------------------------------------------------
+# Since T-209 any 4xx ended a job read at once, a rate limit included, and a
+# green PR was refused for a reason that clears within a minute. A 429, or a
+# 403 carrying a rate-limit signal, waits — the answer's Retry-After when it
+# names one, else a bounded backoff — and reads again, within the same three
+# reads; any other 4xx still ends the read at once.
+if command -v jq >/dev/null 2>&1; then
+	api_reads() { grep -c '^ARGV: api .*/actions/jobs/' "$STUB_LOG" | tr -d ' '; }
+	l216() { land STUB_CHECKS_RC=1 STUB_CHECKS_JSON="$SCRATCH/l28-checks-cancel.json" STUB_RUN_JSON="$SCRATCH/l28-unrun.json" "$@"; }
+	iterated 9741 9742 9743 9744 9745 9746 9747
+
+	l216 STUB_API_LIMIT=1 STUB_API_RETRY_AFTER=1 9741
+	expect_status 0 "a job read the forge answers 429, then answers: exit 0"
+	[ "$(merges)" = 1 ] && pass "and the forge is asked to merge it" || fail "the forge was asked to merge $(merges) time(s)"
+	[ "$(api_reads)" = 2 ] && pass "it read the job twice: the rate limit, then the answer" ||
+		fail "it read the job $(api_reads) time(s), not 2"
+	expect_err_has "job 73 of run 901: rate-limited (HTTP 429) — reading again in 1s (Retry-After)" \
+		"stderr says it waits the Retry-After the forge named"
+
+	l216 STUB_API_LIMIT=always 9742
+	not_landed 9742 "a job read the forge always answers 429"
+	[ "$(api_reads)" = 3 ] && pass "the retry is bounded: three reads, then it stops" ||
+		fail "it read the job $(api_reads) time(s), not 3"
+	expect_err_has "could not read job 73 of run 901 after 3 read(s)" "stderr says which read failed"
+
+	l216 STUB_API_LIMIT=1 STUB_API_LIMIT_AS=403 9743
+	expect_status 0 "a job read the forge answers 403 with X-Ratelimit-Remaining: 0, then answers: exit 0"
+	[ "$(api_reads)" = 2 ] && pass "a 403 primary rate limit is read again" ||
+		fail "it read the job $(api_reads) time(s), not 2"
+	expect_err_has "rate-limited (HTTP 403) — reading again in 0s (backoff)" \
+		"with no Retry-After it waits the backoff"
+
+	l216 STUB_API_LIMIT=2 STUB_API_LIMIT_AS=403-secondary 9744
+	expect_status 0 "a job read the forge answers a 403 secondary rate limit twice, then answers: exit 0"
+	[ "$(api_reads)" = 3 ] && pass "a 403 secondary rate limit is read again, within the bound" ||
+		fail "it read the job $(api_reads) time(s), not 3"
+
+	l216 STUB_API_LIMIT=always STUB_API_LIMIT_AS=403-plain 9745
+	not_landed 9745 "a job read the forge answers 403 with no rate-limit signal"
+	[ "$(api_reads)" = 1 ] && pass "a 403 that is no rate limit is read once, not retried" ||
+		fail "a plain 403 was read $(api_reads) time(s), not once"
+
+	land STUB_MSS=UNSTABLE STUB_CHECKS_JSON="$SCRATCH/l28-checks-nojob.json" STUB_RUN_JSON="$SCRATCH/l28-unrun.json" 9746
+	not_landed 9746 "a cancelled check whose job the forge does not know"
+	[ "$(api_reads)" = 1 ] && pass "a 404 is still read once" ||
+		fail "a 404 was read $(api_reads) time(s), not once"
+
+	# The wait is bounded too: a Retry-After past LAND_RATE_WAIT_MAX waits
+	# that maximum, never the hour the forge asked for.
+	printf "STUB_API_LIMIT='1'\nSTUB_API_RETRY_AFTER='3600'\nSTUB_CHECKS_RC='1'\nSTUB_CHECKS_JSON='%s'\nSTUB_RUN_JSON='%s'\n" \
+		"$SCRATCH/l28-checks-cancel.json" "$SCRATCH/l28-unrun.json" >"$STUB_KNOBS"
+	: >"$STUB_LOG"
+	t_exec env LAND_POLL_SECONDS=0 LAND_RATE_WAIT_MAX=1 sh "$LAND" 9747 </dev/null
+	: >"$STUB_KNOBS"
+	expect_status 0 "a Retry-After of an hour, capped at LAND_RATE_WAIT_MAX: exit 0"
+	expect_err_has "reading again in 1s (Retry-After 3600s, capped)" "stderr says the wait was capped"
 else
 	skip "no jq on PATH — the script's own job-record programs are not run by this suite here"
 fi
