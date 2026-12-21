@@ -28,7 +28,7 @@ Steps:
 
 **If this PR is stacked on another feature branch, pass that branch as the base** — else the branch underneath's changes are credited to this PR.
 
-With the scope locked, open the review's run, so every event below carries it: `sh scripts/trace.sh begin review-pr subject=pr:#<N> || :` — with `branch:<name>` in place of `pr:#<N>` when there is no PR yet, on this line and on every line below. The trace is written here and never read (the kit's ADR-0008); unconfigured, every call is a silent no-op.
+With the scope locked, open the review's run, so every event below carries it: `sh scripts/trace.sh begin review-pr subject=pr:#<N> || :` — with `branch:<name>` in place of `pr:#<N>` when there is no PR yet, on this line and on every line below. **Begun detached** — your spawn prompt said `sh scripts/trace.sh begin --detached review-pr subject=pr:#<N> || :`, in place of this `begin`, never as well as it: your run is on no run stack, so a line that does not name it takes your spawner's run (PR #1087). Every other trace line of this review, each `emit` and the `end`, starts `TRACE_RUN=<the run id that begin printed>`; the trace names its parent. The trace is written here and never read (the kit's ADR-0008); unconfigured, every call is a silent no-op.
 
 ### 1. Context Discovery (cheap/fast model)
 
