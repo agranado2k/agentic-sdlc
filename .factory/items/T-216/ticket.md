@@ -1,0 +1,36 @@
+---
+id: T-216
+type: ticket
+title: The landing script retries a rate-limited job read with a backoff
+parent: agentic-sdlc
+class: toil
+stage: proposed
+created: 2026-12-21
+updated: 2026-12-21
+deps: []
+priority: 3
+stages:
+  - {stage: proposed, at: 2026-12-21T00:11Z}
+---
+
+# T-216 · The landing script retries a rate-limited job read with a backoff
+
+## Behaviour
+
+Since T-209 the landing script reads an excused job by its id and retries only a server error; any 4xx answer, a 429 rate limit or a 403 secondary rate limit included, ends the read at once and the landing fails closed. A rate limit usually clears within a minute, so a green PR is refused for a transient reason.
+
+- WHEN the job read answers 429, or 403 with a rate-limit signal, the script waits (the answer's `Retry-After` when present, else a bounded backoff) and reads again, within the same bounded number of reads.
+- Any other 4xx still ends the read at once.
+
+## Acceptance
+
+- A suite drives a forge that answers 429 then 200: the landing proceeds.
+- A suite drives a forge that always answers 429: the landing fails closed within the bound, naming the read.
+- A 404 is still read once.
+
+Tier: implementer
+Confidence: medium
+Class: toil
+Label: ready-for-agent
+Risk: high unclear
+Risk-confidence: medium
