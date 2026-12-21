@@ -134,7 +134,9 @@
 # nested `begin` carries the outer run as its `parent`. Identity's precedence
 # is an explicit field, then TRACE_SESSION / TRACE_RUN / TRACE_PARENT in the
 # environment (how a dispatched worker is told whose trail it joins), then the
-# pointer file and the run stack, then the field is omitted. The stack is
+# pointer file and the run stack, then the field is omitted — save that a
+# run the environment names that is open in the registry takes the parent
+# its entry names when TRACE_PARENT is unset (T-207). The stack is
 # per working tree and per session (#453), and `begin` and `end` are its only
 # writers — an emit never touches it, so fifty parallel sub-agents only ever
 # append.
@@ -818,13 +820,22 @@ trace_identity() {
 	_id_run_set=${TRACE_RUN+set}
 	_id_parent_set=${TRACE_PARENT+set}
 	[ -n "${TRACE_ROOT_DIR:-}" ] || return 0
+	# A run the environment names that is OPEN carries its own lineage: its
+	# registry entry names the run it was begun under, so a line naming it by
+	# TRACE_RUN alone takes that parent — a detached review's lines name the
+	# iteration that began it, not nothing (T-207). TRACE_PARENT, set even
+	# empty, is the caller's answer and wins; a run with no entry takes none.
+	if [ -n "$_id_run" ] && [ -z "$_id_parent_set" ] && trace_matches "$_id_run" "$TRACE_RUN_ID_ERE"; then
+		_id_parent=$(trace_reg_field "$TRACE_ROOT_DIR/runs/$_id_run" parent)
+	fi
 	trace_key || return 0
 	[ -n "$_id_session_set" ] || _id_session=$TRACE_KEY_SESSION
 	# Once the environment has named the run, the stack is not consulted for
 	# the PARENT either: a run from elsewhere has its lineage elsewhere, and
-	# reading this working tree's stack for it would invent an edge. TRACE_PARENT
-	# on its own is a different case and still stands — each field takes the
-	# most specific answer it has.
+	# reading this working tree's stack for it would invent an edge — only the
+	# run's own registry entry, above, answers for it. TRACE_PARENT on its own
+	# is a different case and still stands — each field takes the most
+	# specific answer it has.
 	if [ -z "$_id_run_set" ] && trace_stack_readable; then
 		_id_run=$(trace_stack top)
 		[ -n "$_id_parent_set" ] || _id_parent=$(trace_stack below)
