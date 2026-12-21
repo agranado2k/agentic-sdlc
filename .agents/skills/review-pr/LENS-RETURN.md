@@ -45,7 +45,6 @@ lens_raise() {
 
 On paths (b) and (c) the post answer comes after the report: keep the returns and run `lens_raise` at §6, once.
 
-
 ## A review begun detached
 
 Opened from `SKILL.md`'s run step when your spawn prompt told you to begin detached — `/pr-iterate`'s re-review on a pushed head is one. **Your spawn prompt said `sh scripts/trace.sh begin --detached review-pr subject=pr:#<N> || :`, in place of this `begin`, never as well as it.** Your run is then on no run stack: you share the checkout and the session of whoever spawned you, so a trace line that does not name your run takes theirs, and the trace reads your review as part of their run (PR #1087). Every other trace line of this review, each `emit` and the `end`, starts `TRACE_RUN=<the run id that begin printed>` — the lens spawns and their ends, every raise `lens_raise` above records, both verdicts — and the trace names that run's parent for you, from its registry entry. Close it with `TRACE_RUN=<the id> sh scripts/trace.sh end <the id> outcome=ok reason='<the verdict>' || :` — that id, never the `Trace-Run:` line's.
