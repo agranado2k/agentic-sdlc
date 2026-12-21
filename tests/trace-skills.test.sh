@@ -2164,12 +2164,13 @@ banner "/review-pr begun detached carries its own run on every trace line (T-207
 # its lens spawns, raises and verdicts named the iteration's run — the line
 # to carry TRACE_RUN lived only in the spawn prompt, while the lines it typed
 # were /review-pr's own. The skill the reviewer follows says it at its begin,
-# and its DETACHED.md branch says it whole.
-# detached_run_missing <review-pr SKILL.md> <its DETACHED.md> — one word per claim dropped.
+# and its LENS-RETURN.md, beside the raises the coordinator records, says it
+# whole — an existing companion, so the Part 2 file list does not move.
+# detached_run_missing <review-pr SKILL.md> <its LENS-RETURN.md> — one word per claim dropped.
 detached_run_missing() {
 	grep -F 'open the review'"'"'s run' "$1" | head -n 1 |
-		grep -qF '**Detached?** Other trace lines start `TRACE_RUN=`: [`DETACHED.md`](DETACHED.md)' || echo skill-points
-	_dr_b=$(tr '\n' ' ' <"$2")
+		grep -qF '**Detached?** Other trace lines start `TRACE_RUN=`: [`LENS-RETURN.md`](LENS-RETURN.md)' || echo skill-points
+	_dr_b=$(awk '/^## A review begun detached/ { on = 1; next } on && /^## / { exit } on' "$2" | tr '\n' ' ')
 	printf '%s\n' "$_dr_b" | grep -qF '`sh scripts/trace.sh begin --detached review-pr subject=pr:#<N> || :`, in place of this `begin`, never as well as it' || echo begins-detached
 	printf '%s\n' "$_dr_b" | grep -qF 'on no run stack' || echo on-no-stack
 	printf '%s\n' "$_dr_b" | grep -qF 'Every other trace line of this review, each `emit` and the `end`, starts `TRACE_RUN=<the run id that begin printed>`' || echo carries-its-run
@@ -2177,7 +2178,7 @@ detached_run_missing() {
 	printf '%s\n' "$_dr_b" | grep -qF 'never the `Trace-Run:` line' || echo not-the-parents-id
 }
 RP=$(skill_md review-pr)
-RPD="$(dirname "$RP")/DETACHED.md"
+RPD="$(dirname "$RP")/LENS-RETURN.md"
 _dr=$(detached_run_missing "$RP" "$RPD")
 [ -z "$_dr" ] && pass "/review-pr says a detached review's every trace line carries its own run by TRACE_RUN" ||
 	fail "/review-pr's detached run drops: $(echo $_dr)"

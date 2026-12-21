@@ -28,7 +28,7 @@ Steps:
 
 **If this PR is stacked on another feature branch, pass that branch as the base** — else the branch underneath's changes are credited to this PR.
 
-Scope locked, open the review's run: `sh scripts/trace.sh begin review-pr subject=pr:#<N> || :` — with `branch:<name>` in place of `pr:#<N>` with no PR yet, here and on every line below. **Detached?** Other trace lines start `TRACE_RUN=`: [`DETACHED.md`](DETACHED.md). The trace is write-only here (the kit's ADR-0008); unconfigured, every call is a silent no-op.
+Scope locked, open the review's run: `sh scripts/trace.sh begin review-pr subject=pr:#<N> || :` — with `branch:<name>` in place of `pr:#<N>` with no PR yet, here and every line below. **Detached?** Other trace lines start `TRACE_RUN=`: [`LENS-RETURN.md`](LENS-RETURN.md). The trace is write-only here (the kit's ADR-0008); unconfigured, every call is a silent no-op.
 
 ### 1. Context Discovery (cheap/fast model)
 
