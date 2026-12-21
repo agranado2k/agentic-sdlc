@@ -1005,6 +1005,20 @@ jobs:
       - name: Policy-file parser and forward suite
         run: sh tests/policy-forward.test.sh
 
+  port-first-tools:
+    name: The program's failure-signature, coverage and check-table print the sh tools' lines, through their forwards
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The reference is the sh tools at a pinned commit, read with git.
+          fetch-depth: 0
+      # cargo is on the runner. The suite builds the program from this tree and
+      # FAILS, never skips, when it cannot; the release feed is off.
+      - name: First port suite
+        run: sh tests/port-first-tools.test.sh
+
   update:
     name: agentic-sdlc update replaces the program on a yes, checking its checksum
     runs-on: ubuntu-latest

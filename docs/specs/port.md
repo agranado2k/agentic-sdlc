@@ -67,6 +67,8 @@ The operator ruled on T-114's decision brief (operator, 2026-12-15):
 
 ## Requirements
 
+R1. WHEN a tool is ported, its existing suites SHALL pass with no file under `tests/` changed in the porting diff. [UC1 4]
+R2. WHEN a tool is ported, its sh file SHALL become a forward to the program with the same command line, and its sh body SHALL be removed in the same release. [UC1 3, 5]
 R3. The forward SHALL pass its arguments and standard input to the program, and SHALL exit with the program's exit status and print its streams unchanged. [UC2 2, 3]
 R4. IF the program is not installed, THEN a forward SHALL print one line naming the install command and exit non-zero, doing nothing else. [UC2 2a]
 R5. The program SHALL read a policy file's comments, blanks and variable assignments to the values sh sourcing gives them. [UC3 2, 3]

@@ -35,6 +35,13 @@ Covers: R1, R2, R3
 Test-tier: R1 suite
 Test-tier: R2 suite
 Test-tier: R3 suite
+Accept-test: R1 tests/port-first-tools.test.sh::R1 each-tools-existing-suite-passes-against-the-forward
+Accept-test: R2 tests/port-first-tools.test.sh::R2 each-tools-file-is-the-forward-and-its-sh-body-is-gone
+Accept-test: R2 tests/port-first-tools.test.sh::R2 the-inventory-lists-each-tool-rust-and-holds-the-tree
+Accept-test: R3 tests/port-first-tools.test.sh::R3 the-programs-failure-signature-prints-the-sh-tools-lines-and-statuses
+Accept-test: R3 tests/port-first-tools.test.sh::R3 the-programs-coverage-prints-the-sh-tools-lines-and-statuses
+Accept-test: R3 tests/port-first-tools.test.sh::R3 the-programs-check-table-prints-the-sh-tools-lines-and-statuses
+Accept-test: R3 tests/port-first-tools.test.sh::R3 each-tools-forward-gives-what-the-program-gives
 Tier: implementer
 Confidence: high
 Label: none
