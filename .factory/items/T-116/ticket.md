@@ -35,6 +35,13 @@ Covers: R1, R2, R3
 Test-tier: R1 suite
 Test-tier: R2 suite
 Test-tier: R3 suite
+Accept-test: R1 tests/port-stamp-policy.test.sh::R1 each-tools-own-suite-passes-against-the-forward
+Accept-test: R1 tests/port-stamp-policy.test.sh::R1 each-policy-reader-callers-suite-passes-against-the-forward
+Accept-test: R2 tests/port-stamp-policy.test.sh::R2 each-tools-file-is-the-forward-and-its-sh-body-is-gone
+Accept-test: R2 tests/port-stamp-policy.test.sh::R2 the-inventory-lists-each-tool-rust-and-holds-the-tree
+Accept-test: R3 tests/port-stamp-policy.test.sh::R3 the-programs-stamp-prints-the-sh-tools-lines-and-statuses
+Accept-test: R3 tests/port-stamp-policy.test.sh::R3 the-programs-policy-prints-the-sh-tools-lines-and-statuses
+Accept-test: R3 tests/port-stamp-policy.test.sh::R3 each-tools-forward-gives-what-the-program-gives
 Tier: implementer
 Confidence: high
 Label: none
