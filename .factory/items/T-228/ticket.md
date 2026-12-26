@@ -1,0 +1,34 @@
+---
+id: T-228
+type: ticket
+title: The gate escape reads its block count from the trace the base names, not the branch
+parent: agentic-sdlc
+class: toil
+stage: proposed
+created: 2026-12-26
+updated: 2026-12-26
+deps: []
+priority: 3
+stages:
+  - {stage: proposed, at: 2026-12-26T21:34Z}
+---
+
+# T-228 · The gate escape reads its block count from the trace the base names, not the branch
+
+## Behaviour
+
+The gate escape counts a branch's run of blocks from the trace directory the working tree's own trace script names, while the gate's mode is read at the base. A branch that controls its trace configuration could point the count at a trace holding forged blocks. Found by the security lens on T-137.
+
+- The gate check and gate pass find the trace directory the way the base's trace policy names it, never from the branch's working tree.
+
+## Acceptance
+
+- A suite whose branch points its trace policy at a forged trace still blocks the first and second attempts.
+- The gate-escape suites pass unchanged.
+
+Tier: implementer
+Confidence: medium
+Class: toil
+Label: none
+Risk: high security
+Risk-confidence: medium
