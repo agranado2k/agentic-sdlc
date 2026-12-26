@@ -1045,6 +1045,21 @@ jobs:
       - name: Wave 1's first port suite
         run: sh tests/port-first-tools.test.sh
 
+  port-risk-ruling:
+    name: The risk rule and the ruling recorder run in the program, byte for byte, trace included
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      # Full history: the suite compares against the sh tools as a commit
+      # before the port had them, and fails naming why on a shallow clone.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # cargo is on the runner. The suite builds the program from this tree and
+      # FAILS, never skips, when it cannot; the release feed is off.
+      - name: Wave 3's risk rule and ruling recorder port suite
+        run: sh tests/port-risk-ruling.test.sh
+
   policy-forward:
     name: The program reads policy files as sh does, and a forward passes everything through or names the install command
     runs-on: ubuntu-latest
