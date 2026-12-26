@@ -79,9 +79,14 @@ pub fn check(args: &[String]) -> u8 {
         }
         Mode::Enforce => {
             let run = run_of_blocks(top.as_deref(), &call);
-            if run.len() >= ESCAPE_AFTER {
+            // An escape is let through only once its record is written: an
+            // unrecorded escape would leave the run standing, and every later
+            // attempt would escape unrecorded too.
+            let escape = |run: &[String]| {
                 let blocks = run[run.len() - ESCAPE_AFTER..].join(",");
-                record("gate.escape", "escaped", &[format!("data.blocks={blocks}")]);
+                record("gate.escape", "escaped", &[format!("data.blocks={blocks}")])
+            };
+            if run.len() >= ESCAPE_AFTER && escape(&run) {
                 eprintln!("gate: {} escaped {} on {} after {ESCAPE_AFTER} blocks in a row", call.gate, call.cause, call.branch);
                 return 0;
             }
@@ -323,19 +328,22 @@ fn scrubbed(program: &str) -> Command {
     cmd
 }
 
-/// One event through the checkout's `scripts/trace.sh`; its status is never
-/// this command's (an emit is not load-bearing).
-pub(crate) fn emit(top: Option<&Path>, fields: &[String]) {
-    let Some(top) = top else { return };
+/// One event through the checkout's `scripts/trace.sh`: whether the writer
+/// ran and succeeded. Its status is never this command's (an emit is not
+/// load-bearing) — save for the escape, which is let through only when its
+/// record was written.
+pub(crate) fn emit(top: Option<&Path>, fields: &[String]) -> bool {
+    let Some(top) = top else { return false };
     let writer = top.join("scripts/trace.sh");
     if !writer.is_file() {
-        return;
+        return false;
     }
-    let _ = scrubbed("sh")
+    scrubbed("sh")
         .arg(&writer)
         .arg("emit")
         .args(fields)
         .current_dir(top)
         .stdout(std::process::Stdio::null())
-        .status();
+        .status()
+        .is_ok_and(|s| s.success())
 }
