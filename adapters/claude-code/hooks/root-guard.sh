@@ -24,7 +24,7 @@
 # push or save), `git reset --hard`, `git clean -f` — and the three ways
 # around the commit guard — `git commit --no-verify` (or `-n`), `git -c
 # core.hooksPath=…`, and setting or unsetting `core.hooksPath` with `git
-# config`. ONE discard is let through (T-196, ADR-0060): `git checkout` or
+# config`. ONE discard is let through (T-196, the kit's ADR-0060): `git checkout` or
 # `git restore` whose one operand is a factory item record at the root that
 # the local origin/main supersedes — see superseded below. Everything else a shell can do — a script, an interpreter, `rm`, a
 # variable or a glob it never expands, a `cd` inside a subshell — goes
@@ -310,7 +310,7 @@ default_base() {
 # origin/main holds the manifest) is at or after the working tree's. Nothing
 # is fetched. Status 1 for every other path, and whenever a record, the
 # manifest or the ref cannot be read: the discard is then refused, as every
-# discard at the root is (T-196, ADR-0060). Unlike the rest of this file, it
+# discard at the root is (T-196, the kit's ADR-0060). Unlike the rest of this file, it
 # fails CLOSED — it only ever narrows a refusal.
 superseded() {
 	_rel=${1#"$root"/}
@@ -708,7 +708,7 @@ while IFS= read -r step; do
 		_t=${_t%"$tab"*}
 		abs=$(resolve "$_t" "$(resolve "${_g%%"$tab"*}" "$here_cwd")")
 		if guarded "$abs" && holds_tracked "$abs"; then
-			# The one exception (T-196, ADR-0060): the discard's one operand
+			# The one exception (T-196, the kit's ADR-0060): the discard's one operand
 			# is a factory record origin/main supersedes.
 			if [ "$_ops" = 1 ] && _why=$(superseded "$abs"); then
 				echo "root-guard: discard allowed — $_why" >&2

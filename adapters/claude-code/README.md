@@ -937,8 +937,8 @@ touches only the index and passes). One such discard goes through, with one
 stderr line naming the item and the origin/main commit: a `git checkout` or
 `git restore` whose one operand is a factory item record at the root that the
 local `origin/main` supersedes — a version of that item whose `updated:` is
-later than the edit's, or whose latest stage is at or after the edit's (the
-kit's ADR-0060). Nothing is fetched; a second operand, a record origin/main
+later than the edit's, or whose latest stage is at or after the edit's
+(the kit's ADR-0060). Nothing is fetched; a second operand, a record origin/main
 does not hold, or a record or ref it cannot read is refused as before. Where git acts at the root — the main
 working copy, or a linked worktree on the default branch, the edit's line
 above — it refuses the
