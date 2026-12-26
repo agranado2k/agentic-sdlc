@@ -82,33 +82,11 @@ else
 fi
 
 # --- the host -----------------------------------------------------------------
-# host_platform — this machine's platform in the release's names, or nothing.
-host_platform() {
-	case "$(uname -s)" in
-	Linux) _hp_os=linux ;;
-	Darwin) _hp_os=macos ;;
-	*) return 0 ;;
-	esac
-	case "$(uname -m)" in
-	x86_64 | amd64) _hp_arch=x86_64 ;;
-	aarch64 | arm64) _hp_arch=aarch64 ;;
-	*) return 0 ;;
-	esac
-	printf '%s-%s\n' "$_hp_os" "$_hp_arch"
-}
+# host_platform is tests/lib.sh's.
 HOST=$(host_platform)
 [ -n "$HOST" ] && pass "this host is $HOST, one of the four" ||
 	fail "this host is none of the four platforms — the release has no program for it"
 ASSET="agentic-sdlc-$HOST"
-
-# sha256_of <file> — the file's SHA-256, hex.
-sha256_of() {
-	if command -v sha256sum >/dev/null 2>&1; then
-		sha256sum "$1" | cut -d' ' -f1
-	else
-		shasum -a 256 "$1" | cut -d' ' -f1
-	fi
-}
 
 # --- the fake release feed ----------------------------------------------------
 OLDER='998.0.0'

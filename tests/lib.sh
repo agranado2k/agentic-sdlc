@@ -790,6 +790,33 @@ t_build_program() {
 	echo "$_bp_target/release/agentic-sdlc"
 }
 
+# host_platform — this machine's platform in the release's names
+# (linux|macos-x86_64|aarch64), or nothing on any other system or machine.
+# Reads `uname`, so a suite's uname stub on PATH answers for it.
+host_platform() {
+	case "$(uname -s)" in
+	Linux) _hp_os=linux ;;
+	Darwin) _hp_os=macos ;;
+	*) return 0 ;;
+	esac
+	case "$(uname -m)" in
+	x86_64 | amd64) _hp_arch=x86_64 ;;
+	aarch64 | arm64) _hp_arch=aarch64 ;;
+	*) return 0 ;;
+	esac
+	printf '%s-%s\n' "$_hp_os" "$_hp_arch"
+}
+
+# sha256_of <file> — the file's SHA-256, hex, with whichever tool the machine
+# has: sha256sum, else shasum -a 256.
+sha256_of() {
+	if command -v sha256sum >/dev/null 2>&1; then
+		sha256sum "$1" | cut -d' ' -f1
+	else
+		shasum -a 256 "$1" | cut -d' ' -f1
+	fi
+}
+
 # strip_nested_worktrees <src_repo> <dest_tree> — drop any git worktree that
 # lives INSIDE the source repo from a tree that was just copied out of it.
 #
