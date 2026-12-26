@@ -3,13 +3,14 @@ id: T-115
 type: ticket
 title: Port failure-signature.sh, coverage.sh and check-table.sh to the program
 parent: PRD-18
-stage: ready
+stage: build
 created: 2026-12-05
 updated: 2026-12-26
 deps: [T-114, T-185]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+  - {stage: build, at: 2026-12-26T18:32Z}
 tests:
   commit: "dd108f579ae10114dc1c796b6e8487bea65ee177"
   by: "agranado"
