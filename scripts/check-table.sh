@@ -61,8 +61,9 @@
 #
 # --paths <file> names the PR's changed paths, one a line, and lets the
 # reader judge the no-table case itself (T-210). A body with no table, a diff
-# whose every path is one of the factory's records (under `.factory/` at the
-# top) and at least one path: exit 3, stderr saying `records-only` — the
+# whose every path is one of the factory's records (under `.factory/items/`
+# or `.factory/inbox/` at the top — never its manifest, `.factory/project.yaml`,
+# which holds policy values) and at least one path: exit 3, stderr saying `records-only` — the
 # table is not applicable, nothing is owed. Any other diff, an empty file
 # included: one `missing-row:` per covered id, exit 1 — or exit 3 when the
 # ticket covers nothing. A body that carries a table is read as above,
@@ -218,7 +219,7 @@ m=$(printf '%s\n' "$above" | grep -c "$marker")
 	ct_say "the PR body carries no check table (no <!-- check-table --> marker line above the explain-diff marker)"
 	[ -n "$paths" ] || exit 3
 	# Judged against the diff (T-210): a records-only diff owes no table.
-	if [ -s "$paths" ] && ! tr -d '\r' <"$paths" | grep -qv '^\.factory/.'; then
+	if [ -s "$paths" ] && ! tr -d '\r' <"$paths" | grep -Eqv '^\.factory/(items|inbox)/.'; then
 		ct_say "records-only: the diff changes only the factory's records — the check table is not applicable"
 		exit 3
 	fi

@@ -293,6 +293,15 @@ expect_status 1 "T-210: a path with .factory/ below the top is no factory record
 printf '.factoryx/items/T-1/ticket.md\n' >"$SCRATCH/paths"
 runp
 expect_status 1 "T-210: a .factory-prefixed sibling directory is no factory record"
+# The factory's own configuration is no record: its manifest holds policy
+# values, so a diff touching it still owes the rows (PR #1132, M-1).
+printf '.factory/items/T-185/ticket.md\n.factory/project.yaml\n' >"$SCRATCH/paths"
+runp
+expect_status 1 "T-210: .factory/project.yaml is configuration, not a record — the rows are still owed"
+# The inbox holds records as the items do.
+printf '.factory/inbox/I-3.md\n.factory/items/T-185/ticket.md\n' >"$SCRATCH/paths"
+runp
+expect_status 3 "T-210: inbox and items paths together are records-only"
 # An empty diff proves nothing: it holds as a code change does.
 : >"$SCRATCH/paths"
 runp
