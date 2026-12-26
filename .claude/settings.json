@@ -4,8 +4,12 @@
     "It is the one file in this repository that wires the dormant hooks under adapters/claude-code/hooks/ to real session events. A consumer gets the hooks — adapters/ arrives intact and inert — and no settings file, so nothing runs until they write one of their own. tests/adapters-demo.sh asserts that; tests/self-host.test.sh asserts this file never leaks.",
     "TRACE_CONFIG reaches the kit's own never-shipped trace policy, which is AGENTS.md hard rule 10's substitution made durable: typed without it the hooks would read the shipped scripts/trace.config.sh, which is empty by principle, and write nothing. The hooks themselves name only the plain shared script, because they ship.",
     "The hooks cd to the repository root before calling it, so the relative policy path resolves against the repository rather than against wherever the agent harness stood. Every one of them exits 0 whatever happens but the PreToolUse guards, which exit 2 — the agent harness's block status: tool-pre-guard.sh when a spawned sub-agent signals processes by name (#414) or any caller's while or until loop polls pgrep -f outside a quoted sh -c script (#849), and spawn-guard.sh, on the spawn tool, when tracing is on and the spawn prompt carries no well-formed Trace-Spawn line (#627), both held by tests/trace-hooks.test.sh. PreToolUse also runs tool-pre.sh on every tool, the pending marker a denied call leaves for the session end to sweep (#409): tests/trace-hooks.test.sh is where all of that is held.",
+    "env hands every session the same kit trace policy (T-221): a fenced skill body run as written, such as /review-pr's lens_raise or /retro's readers, names the plain scripts/trace.sh because it ships, and takes no hard-rule-10 substitution; with TRACE_CONFIG in the session's environment the plain script reads the kit's policy, as the hooks do. A consumer gets no settings file, so its sessions read its own scripts/trace.config.sh unchanged; tests/lib.sh unsets TRACE_CONFIG, so no suite inherits it; tests/review-pr-output.test.sh section 31 holds it.",
     "One PreToolUse hook here is not a trace hook: root-guard.sh refuses an edit, or a Bash write to a tracked file, at the root checkout (AGENTS.md hard rule 1) by exiting 2. It reads no trace policy, so it carries no TRACE_CONFIG; tests/root-guard.test.sh holds it."
   ],
+  "env": {
+    "TRACE_CONFIG": "scripts/trace.kit.config.sh"
+  },
   "hooks": {
     "SessionStart": [
       {
