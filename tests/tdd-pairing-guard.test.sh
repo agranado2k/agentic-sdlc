@@ -422,6 +422,31 @@ head=$(t_commit "$repo" "docs: a record and its strip entry, no list policy")
 expect_exit 1 "T-194: with no list policy set, a list-only edit is still source" -- run_guard "$repo" "$BASE" "$head"
 expect_unsaid "KIT_OWN entries"
 
+# A reorder adds no entry, so it is not a list-only edit the rule allows.
+list_repo
+t_write "$repo" "docs/adr/0002-two.md" "two
+"
+t_write "$repo" "bootstrap.sh" '#!/bin/sh
+KIT_OWN="README.md docs/adr/0001-one.md"
+echo stamp
+'
+head=$(t_commit "$repo" "chore: reorder the strip list")
+expect_exit 1 "T-194: an edit that only reorders the entries is refused" -- run_guard "$repo" "$BASE" "$head"
+
+# A list variable that is not a shell name is never read as a pattern.
+list_repo
+sed "s/^GUARD_LIST_VAR=.*/GUARD_LIST_VAR='KIT.OWN'/" "$KIT/scripts/guards.kit.config.sh" >"$repo/scripts/guards.config.sh"
+BASE=$(t_commit "$repo" "chore: a list variable that is no name")
+t_write "$repo" "docs/adr/0002-two.md" "two
+"
+t_write "$repo" "bootstrap.sh" '#!/bin/sh
+KIT_OWN="docs/adr/0002-two.md docs/adr/0001-one.md README.md"
+echo stamp
+'
+head=$(t_commit "$repo" "docs: a record and its strip entry")
+expect_exit 1 "T-194: a GUARD_LIST_VAR that is not a shell name exempts nothing" -- run_guard "$repo" "$BASE" "$head"
+expect_unsaid "KIT_OWN entries"
+
 # The wrapper, and the HOOK that selects it. Both were surviving mutants in
 # the first version of this change: deleting the hook's selection left every
 # suite green. The hook is run the way git runs it — with the docs gate
