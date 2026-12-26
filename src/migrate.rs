@@ -51,12 +51,7 @@ fn migrate(mine: &str, carried: &[u8]) -> Result<ExitCode, String> {
     if history::compare(&project, &own) == Ordering::Greater {
         return Err(format!("this project is at v{}, newer than this program's v{mine}", history::show(&project)));
     }
-    let start = history.release(&project).ok_or_else(|| {
-        format!(
-            "this program carries no copy of v{}'s shared layer, so it cannot check what the project edited — nothing changed",
-            history::show(&project)
-        )
-    })?;
+    let start = history.release(&project).ok_or_else(|| missing_release(&project))?;
     let steps: Vec<&Release> = history.releases.iter().filter(|r| history::compare(&r.version, &project).is_gt() && history::compare(&r.version, &own).is_le()).collect();
     if !git(&root, &["status", "--porcelain", "--untracked-files=no"])?.trim().is_empty() {
         return Err("this project has uncommitted changes — commit or stash them, then run agentic-sdlc update --migrate".into());
@@ -150,6 +145,27 @@ pub fn plain_inside(root: &Path, path: &str) -> bool {
             Ok(meta) => meta.is_file(),
             Err(_) => true,
         }
+}
+
+/// Why the carried history holds no copy of the project's release. From the
+/// first release that ships the program on, the build read each release from
+/// its tag, so a release missing is a tag the build's checkout lacked — as a
+/// `cargo install --git … --tag` checkout lacks every tag but its own
+/// (ADR-0059).
+fn missing_release(project: &[u64]) -> String {
+    let shown = history::show(project);
+    if history::compare(project, &history::FIRST_PROGRAM_RELEASE).is_lt() {
+        return format!(
+            "this program carries no copy of v{shown}'s shared layer, so it cannot check what the project edited — nothing changed"
+        );
+    }
+    format!(
+        "this program was built from a checkout that held no tag v{shown}, so it carries no copy of v{shown}'s shared \
+         layer and cannot check what the project edited — nothing changed. A program built with cargo install --git … \
+         --tag carries its own release alone; install the ready-built program with install.sh, which carries every \
+         release since v{}, and run agentic-sdlc update --migrate again",
+        history::show(&history::FIRST_PROGRAM_RELEASE)
+    )
 }
 
 /// The project's file at `file.path` is the copy `old` names (absent when
