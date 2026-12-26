@@ -1,0 +1,20 @@
+# THE KIT'S OWN CI, not a consumer's: the one step that puts the agentic-sdlc
+# program on PATH (T-204). The trace's writer is the program (T-112, ADR-0056):
+# a suite that records through a configured trace forwards to it, so every kit
+# CI job that runs one calls this action after its checkout, and none pastes
+# its own copy — tests/ci-program-step.test.sh holds that, and pins the jobs.
+#
+# It builds the program from the checkout the job is judging. A job that
+# judges from the base commit (the acceptance guard) never calls it: a local
+# action is read from the pull request's checkout, so the PR could change what
+# the base's judge runs. Such a job builds from the base's archive instead.
+name: Put the agentic-sdlc program on PATH
+description: Build the agentic-sdlc program from this checkout and add it to PATH.
+runs:
+  using: composite
+  steps:
+    - name: Build the program and put it on PATH
+      shell: bash
+      run: |
+        cargo build --release --locked --quiet --bin agentic-sdlc
+        echo "$GITHUB_WORKSPACE/target/release" >> "$GITHUB_PATH"
