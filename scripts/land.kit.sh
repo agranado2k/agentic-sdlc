@@ -197,6 +197,14 @@
 # scripts/trace.kit.sh runs; a caller's TRACE_CONFIG still wins (the broker's
 # arrangement).
 #
+# THE KNOBS, each read from the environment, each with its default:
+# LAND_POLL_TRIES (12) and LAND_POLL_SECONDS (10) — how many times, and how
+# far apart, a read that waits on the forge is made again; LAND_RATE_WAIT_MAX
+# (60) — the longest wait a rate-limited read takes; LAND_JOB_READ_TRIES (3)
+# — how many reads in all a job read makes before it gives up, a positive
+# whole number, anything else refused, exit 2, before any forge call (T-223);
+# LAND_ROOT_CHECKOUT — the checkout step 6 fast-forwards.
+#
 # exit: 0 landed (or swept) · 1 merge rejected, a post-merge workflow failed, no merge commit named, or a release left untagged · 2 usage, the PR refused, or no base to sweep · 4 the lane held it (or stopped the sweep) · 69 no forge CLI
 #
 # tests/land.test.sh drives this file against a stub `gh` on PATH, and a stub
@@ -210,6 +218,15 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 # UNKNOWN again for the same bound (T-197). The suite sets the wait to 0.
 POLL_TRIES=${LAND_POLL_TRIES:-12}
 POLL_SECONDS=${LAND_POLL_SECONDS:-10}
+# How many reads in all forge_read makes of one job before it gives up —
+# digits with no leading zero, so 0 and 00 are refused with the rest.
+JOB_READ_TRIES=${LAND_JOB_READ_TRIES:-3}
+case $JOB_READ_TRIES in
+'' | *[!0-9]* | 0*)
+	echo "land: LAND_JOB_READ_TRIES must be a positive whole number, not '$JOB_READ_TRIES' — nothing read, nothing merged" >&2
+	exit 2
+	;;
+esac
 
 usage() {
 	cat >&2 <<'EOF'
@@ -283,12 +300,11 @@ unrun_only() {
 }
 # forge_read <what> <consequence> <path> <jq> — one read of the forge's REST
 # API, the program's lines on stdout. A failed read is read again —
-# JOB_READ_TRIES reads in all, LAND_POLL_SECONDS apart — unless the forge
+# LAND_JOB_READ_TRIES reads in all, LAND_POLL_SECONDS apart — unless the forge
 # answered 4xx, which another read will not change; then exit 1, the failed
 # read named on stderr with what follows from it. A rate limit is the one 4xx
 # that clears (T-216): see rate_wait. The read asks for the answer's headers
 # (-i), for its Retry-After, and cuts them from what it prints.
-JOB_READ_TRIES=3
 forge_read() {
 	_fr_err=$(mktemp "${TMPDIR:-/tmp}/land-read.XXXXXX") || return 1
 	_fr_n=0
