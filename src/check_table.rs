@@ -3,13 +3,20 @@
 //! check table? (PRD-18, T-115). The port of `scripts/check-table.sh`, whose
 //! file is now its forward.
 //!
-//! `check-table <pr-body-file> <ticket-body-file>` prints requirement ids,
+//! `check-table [--paths <file>] <pr-body-file> <ticket-body-file>` prints requirement ids,
 //! tokens and row numbers only: exit 0 nothing, 1 one `<word>: <id>` line per
 //! gap, 2 a refusal (a broken row named by number), 3 no table. The id, the
 //! `Covers:` value and the fence are the program's (`requirement`); the
 //! tokens and the bounds are `scripts/vocab.sh`'s `fields`, and the ticket's
 //! `Test-tier:` and `Accept-test:` lines go through its `check`, both run
 //! from beside the forward as the sh tool ran them.
+//!
+//! `--paths <file>` names the PR's changed paths, one a line, and lets the
+//! reader judge a body with no table itself (T-210): a diff whose every path
+//! is one of the factory's records — under `.factory/items/` or
+//! `.factory/inbox/`, never the manifest `.factory/project.yaml` — exits 3,
+//! `records-only`; any other diff, an empty file included, owes one
+//! `missing-row:` per covered id, exit 1. No line of the file is printed.
 
 use crate::requirement::{self as req, is_blank as blank, is_space, keyed_lines, read, trim_with};
 use std::ffi::{OsStr, OsString};
@@ -24,7 +31,7 @@ fn say(why: &str) -> u8 {
     2
 }
 
-/// `agentic-sdlc check-table <pr-body-file> <ticket-body-file>`, its exit status.
+/// `agentic-sdlc check-table [--paths <file>] <pr-body-file> <ticket-body-file>`, its exit status.
 pub fn run(args: &[OsString]) -> u8 {
     if let Err(code) = req::require_library(&["req_covers_ids", "fence_strip"], say) {
         return code;
@@ -34,14 +41,27 @@ pub fn run(args: &[OsString]) -> u8 {
     if !req::can(&vocab, req::R_OK) {
         return say("scripts/vocab.sh, the vocabulary checker, is missing beside this script — restore it from the kit");
     }
-    let args: Vec<Vec<u8>> = args.iter().map(|a| a.clone().into_vec()).collect();
+    // The usage line stays the sh tool's, word for word: the port suite holds the two to it.
+    const USAGE: &str = "usage: sh scripts/check-table.sh <pr-body-file> <ticket-body-file>";
+    let mut args: Vec<Vec<u8>> = args.iter().map(|a| a.clone().into_vec()).collect();
+    let mut paths = None;
+    if args.first().map(Vec::as_slice) == Some(b"--paths") {
+        if args.len() < 2 {
+            return say(USAGE);
+        }
+        let Some(p) = read(&args[1]) else {
+            return say("the paths file is not a readable file — write the PR's changed paths into a file first");
+        };
+        paths = Some(p);
+        args.drain(..2);
+    }
     if args.len() != 2 {
-        return say("usage: sh scripts/check-table.sh <pr-body-file> <ticket-body-file>");
+        return say(USAGE);
     }
     let (Some(pr), Some(tk)) = (read(&args[0]), read(&args[1])) else {
         return say("a body is not a readable file — fetch the PR body and the ticket body into files first");
     };
-    match judge(&vocab, &pr, &tk) {
+    match judge(&vocab, &pr, &tk, paths.as_deref()) {
         Ok(out) => req::emit(&out, u8::from(!out.is_empty())),
         Err(code) => code,
     }
@@ -107,7 +127,19 @@ struct Row {
     key: Vec<u8>,
 }
 
-pub fn judge(vocab: &[u8], pr: &[u8], tk: &[u8]) -> Result<Vec<u8>, u8> {
+/// Does every line of a non-empty paths file name one of the factory's
+/// records — a path under `.factory/items/` or `.factory/inbox/`, something
+/// after the slash? (T-210) A carriage return is dropped first.
+pub fn records_only(paths: &[u8]) -> bool {
+    let clean: Vec<u8> = paths.iter().copied().filter(|&c| c != b'\r').collect();
+    let body = clean.strip_suffix(b"\n").unwrap_or(&clean);
+    body.split(|&c| c == b'\n').all(|l| {
+        [&b".factory/items/"[..], b".factory/inbox/"].iter().any(|pre| l.len() > pre.len() && l.starts_with(pre))
+    })
+}
+
+/// The reader, with the PR's changed paths when the caller gave them.
+pub fn judge(vocab: &[u8], pr: &[u8], tk: &[u8], paths: Option<&[u8]>) -> Result<Vec<u8>, u8> {
     // --- the vocabulary
     let (ok, fields) = vocab_run(vocab, "fields", b"");
     let fields = chomp(fields);
@@ -203,7 +235,22 @@ pub fn judge(vocab: &[u8], pr: &[u8], tk: &[u8]) -> Result<Vec<u8>, u8> {
     let m = above.iter().filter(|l| is_marker(l, b"<!-- check-table -->", grep_blank)).count();
     if m == 0 {
         say("the PR body carries no check table (no <!-- check-table --> marker line above the explain-diff marker)");
-        return Err(3);
+        // Judged against the diff (T-210): a records-only diff owes no table.
+        let Some(paths) = paths else { return Err(3) };
+        if records_only(paths) {
+            say("records-only: the diff changes only the factory's records — the check table is not applicable");
+            return Err(3);
+        }
+        if covered.is_empty() {
+            return Err(3);
+        }
+        let mut out = Vec::new();
+        for id in &covered {
+            out.extend_from_slice(b"missing-row: ");
+            out.extend_from_slice(id);
+            out.push(b'\n');
+        }
+        return Ok(out);
     }
     if m > 1 {
         return Err(say(&format!("the PR body carries {m} check-table markers — a body carries one table")));
