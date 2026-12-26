@@ -1917,6 +1917,8 @@ iter_ct_missing() {
 	has "$_ic" "\`skipped:\` ids are manual checks awaiting the operator, listed at the top of the report" || printf '%s\n' 'skipped is manual'
 	has "$_ic" "the result from this iteration's full-suite run at the new head, the pin \`<path>::<test>@<the new head's sha>\`" || printf '%s\n' 'rewrite from suite run'
 	has "$_ic" "$CT_ONLY" || printf '%s\n' 'only through the reader'
+	has "$_ic" 'sh scripts/check-table.sh --paths "$scratch/paths" "$scratch/pr-body" "$scratch/ticket-body"' || printf '%s\n' 'reader judges the diff'
+	has "$_ic" "the diff changes only the factory's records" || printf '%s\n' 'records-only converges'
 }
 miss=$(review_ct_missing "$SKILL_ABS" "$RCT_ABS" 2>/dev/null | tr '\n' ',' | sed 's/,$//')
 [ -z "$miss" ] && pass "process/R48: the coordinator runs the reader on the two fetched bodies, hands Agent 7 its output as a file, and Agent 7 lists each id as ❌ MISSING with the reader's word" ||
@@ -1965,7 +1967,9 @@ for b in \
 	'not converged|1|s/`fail:`, `not-approved:`, `missing-row:`/`fail:`, `missing-row:`/' \
 	'skipped is manual|2|s/listed at the top of the report/listed under Next/' \
 	'rewrite from suite run|2|s/at the new head, the pin/at the base, the pin/' \
-	'only through the reader|2|s/No step reads the check table except through the reader/Read the check table/'; do
+	'only through the reader|2|s/No step reads the check table except through the reader/Read the check table/' \
+	'reader judges the diff|2|s/check-table.sh --paths "$scratch\/paths" /check-table.sh /' \
+	'records-only converges|2|s/the diff changes only the factory.s records/the diff is small/'; do
 	r=${b%%|*}; rest=${b#*|}
 	ct_bait iter_ct_missing "$r" "${rest%%|*}" "${rest#*|}" "$ITER_ABS" "$ICT_ABS" && pass "bait: /pr-iterate without '$r' goes red" ||
 		fail "bait: /pr-iterate without '$r' was not caught — or the bait planted nothing"

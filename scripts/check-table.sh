@@ -3,7 +3,7 @@
 # covers have one passing row, at the tier the ticket stamped, in its PR's
 # check table?
 #
-#   sh scripts/check-table.sh <pr-body-file> <ticket-body-file>
+#   sh scripts/check-table.sh [--paths <changed-paths-file>] <pr-body-file> <ticket-body-file>
 #
 # WHAT IT ANSWERS. /implement writes a CHECK TABLE into the body of every PR
 # it opens for a ticket with a `Covers:` line (the kit's ADR-0037 clause 9):
@@ -59,6 +59,15 @@
 #      for a vocabulary policy that fails closed at POLICY_BASE (below);
 #   3  the PR body carries no check table: stderr says so, stdout empty.
 #
+# --paths <file> names the PR's changed paths, one a line, and lets the
+# reader judge the no-table case itself (T-210). A body with no table, a diff
+# whose every path is one of the factory's records (under `.factory/` at the
+# top) and at least one path: exit 3, stderr saying `records-only` — the
+# table is not applicable, nothing is owed. Any other diff, an empty file
+# included: one `missing-row:` per covered id, exit 1 — or exit 3 when the
+# ticket covers nothing. A body that carries a table is read as above,
+# whatever the paths. The file is untrusted: no line of it is printed.
+#
 # THE GRAMMAR is not spelled here twice: the id, the Covers: value and the
 # fence are scripts/requirement.lib.sh's, the tokens and the bound are
 # scripts/vocab.sh's (its `fields`), both read from beside this script, and
@@ -78,7 +87,7 @@ export LC_ALL
 ct_say() { printf 'x check-table: %s\n' "$*" >&2; }
 
 usage() {
-	ct_say "usage: sh scripts/check-table.sh <pr-body-file> <ticket-body-file>"
+	ct_say "usage: sh scripts/check-table.sh [--paths <changed-paths-file>] <pr-body-file> <ticket-body-file>"
 	exit 2
 }
 
@@ -102,6 +111,16 @@ done
 	exit 2
 }
 
+paths=''
+if [ "${1:-}" = --paths ]; then
+	[ $# -ge 2 ] || usage
+	paths=$2
+	shift 2
+	[ -f "$paths" ] && [ -r "$paths" ] || {
+		ct_say "the paths file is not a readable file — write the PR's changed paths into a file first"
+		exit 2
+	}
+fi
 [ $# -eq 2 ] || usage
 pr=$1
 tk=$2
@@ -197,7 +216,15 @@ marker='^[ \t]*<!-- check-table -->[ \t]*$'
 m=$(printf '%s\n' "$above" | grep -c "$marker")
 [ "$m" -gt 0 ] || {
 	ct_say "the PR body carries no check table (no <!-- check-table --> marker line above the explain-diff marker)"
-	exit 3
+	[ -n "$paths" ] || exit 3
+	# Judged against the diff (T-210): a records-only diff owes no table.
+	if [ -s "$paths" ] && ! tr -d '\r' <"$paths" | grep -qv '^\.factory/.'; then
+		ct_say "records-only: the diff changes only the factory's records — the check table is not applicable"
+		exit 3
+	fi
+	[ -n "$covered" ] || exit 3
+	for id in $covered; do printf 'missing-row: %s\n' "$id"; done
+	exit 1
 }
 [ "$m" -eq 1 ] || {
 	ct_say "the PR body carries $m check-table markers — a body carries one table"
