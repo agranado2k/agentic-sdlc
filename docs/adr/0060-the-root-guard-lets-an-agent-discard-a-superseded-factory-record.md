@@ -48,9 +48,12 @@ Chosen: **option 1.**
 2. **Superseded** means that `refs/remotes/origin/main`, as the local
    repository has it, holds that path with the same `id:` and `type:`, and
    either its `updated:` date is later than the working tree's, or its
-   latest stage (the last entry of `stages:`) ranks at or after the working
-   tree's. Stages are ranked by the item type's list in
-   `.factory/project.yaml` as origin/main holds it.
+   latest stage (the last entry of `stages:`) ranks after the working
+   tree's, or ranks the same while the working tree's `updated:` is the
+   same as origin/main's or older. Stages are ranked by the item type's list
+   in `.factory/project.yaml` as origin/main holds it. Both dates must read
+   `YYYY-MM-DD` and both stages must rank in that list, or the discard is
+   refused.
 3. **The guard allows that discard** and prints one stderr line naming the
    item, the record and the short origin/main commit that supersedes it.
 4. **Every other discard is refused as before**: a record origin/main does
@@ -70,9 +73,11 @@ Chosen: **option 1.**
 
 - **Good**: a session can clear its own stale factory edit at the root, and
   the root's `main` can fast-forward without the operator.
-- **Bad / trade-off**: a root edit to a record's body, made on the day
-  before origin/main's version moved the item, is discarded with the stale
-  stage move. The ticket accepts this: an item's text that matters is edited
+- **Bad / trade-off**: a root edit to a record's body is discarded with the
+  stale stage move when origin/main has moved the item to a later stage or
+  a later `updated:`. At the same stage, a root copy dated later than
+  origin/main's may be the operator's edit in progress, so it is refused
+  (the session's ruling on PR #1135). An item's text that matters is edited
   on a branch, never at the root.
 - **Honest limitation**: a stale local `origin/main` can only refuse more,
   never allow more, because an older ref holds an older `updated:` and an
