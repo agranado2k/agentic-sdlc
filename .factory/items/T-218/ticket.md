@@ -4,9 +4,9 @@ type: ticket
 title: The landing script reads the base run's jobs one at a time after the merge
 parent: agentic-sdlc
 class: toil
-stage: review
+stage: done
 created: 2026-12-21
-updated: 2026-12-21
+updated: 2026-12-26
 deps: []
 priority: 3
 stages:
@@ -14,10 +14,21 @@ stages:
   - {stage: ready, at: 2026-12-21T00:54Z}
   - {stage: build, at: 2026-12-21T01:47Z}
   - {stage: review, at: 2026-12-21T01:47Z}
+  - {stage: qa, at: 2026-12-26T17:31Z}
+  - {stage: done, at: 2026-12-26T17:31Z}
 approved_by: "agranado"
 approved_at: 2026-12-21T00:54Z
 links:
   pr: "#1114"
+review:
+  outcome: approved
+  commit: "317aee4e49255360ca98a03a25e0d147cdecd2dc"
+  by: "agranado"
+  at: 2026-12-26T17:31Z
+qa:
+  outcome: pass
+  by: "agranado"
+  at: 2026-12-26T17:31Z
 ---
 
 # T-218 · The landing script reads the base run's jobs one at a time after the merge

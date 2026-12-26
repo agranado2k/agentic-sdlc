@@ -4,9 +4,9 @@ type: ticket
 title: The lane wording names the unrun-job exception
 parent: agentic-sdlc
 class: toil
-stage: review
+stage: done
 created: 2026-12-15
-updated: 2026-12-21
+updated: 2026-12-26
 deps: []
 priority: 3
 stages:
@@ -14,10 +14,21 @@ stages:
   - {stage: ready, at: 2026-12-20T16:13Z}
   - {stage: build, at: 2026-12-21T02:07Z}
   - {stage: review, at: 2026-12-21T03:37Z}
+  - {stage: qa, at: 2026-12-26T17:31Z}
+  - {stage: done, at: 2026-12-26T17:31Z}
 approved_by: "agranado"
 approved_at: 2026-12-20T16:13Z
 links:
   pr: "#1119"
+review:
+  outcome: approved
+  commit: "47419afa4661db63b4ab5951edc6797757924674"
+  by: "agranado"
+  at: 2026-12-26T17:31Z
+qa:
+  outcome: pass
+  by: "agranado"
+  at: 2026-12-26T17:31Z
 ---
 
 # T-208 · The lane wording names the unrun-job exception

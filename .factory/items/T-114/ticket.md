@@ -3,9 +3,9 @@ id: T-114
 type: ticket
 title: The program reads policy files as sh does, and a forward runs it or names the install command
 parent: PRD-18
-stage: review
+stage: done
 created: 2026-12-05
-updated: 2026-12-21
+updated: 2026-12-26
 deps: [T-113]
 priority: 3
 links:
@@ -14,10 +14,21 @@ stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
   - {stage: build, at: 2026-12-20T22:43Z}
   - {stage: review, at: 2026-12-21T01:44Z}
+  - {stage: qa, at: 2026-12-26T17:31Z}
+  - {stage: done, at: 2026-12-26T17:31Z}
 tests:
   commit: "6a2974b8a3c82376aef4243a66e676620308a173"
   by: "agranado"
   at: 2026-12-21T00:54Z
+review:
+  outcome: approved
+  commit: "26276dc2ba4cb06c77a1799e600cccb3fc72d06f"
+  by: "agranado"
+  at: 2026-12-26T17:31Z
+qa:
+  outcome: pass
+  by: "agranado"
+  at: 2026-12-26T17:31Z
 ---
 
 # T-114 · The program reads policy files as sh does, and a forward runs it or names the install command
