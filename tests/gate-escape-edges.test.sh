@@ -73,19 +73,24 @@ fixture() {
 
 banner "gates/R7: an escape whose record cannot be written is blocked, not let through"
 fixture unwritable "TRACE_DIR='$SCRATCH/trace-unwritable'"
-gate check
-gate check
-chmod a-w "$TDIR/events" "$TDIR"/events/*.jsonl
-gate check
-expect_status 1 "gates/R7: with the trace unwritable, the third attempt is blocked"
-expect_err_has "blocked missing on feat/x" "gates/R7: and says it blocked"
-gate check
-expect_status 1 "gates/R7: and so is every later attempt"
-chmod u+w "$TDIR/events" "$TDIR"/events/*.jsonl
-[ "$(kinds)" = "gate.block gate.block " ] && pass "gates/R7: the trace holds the two blocks and no escape" ||
-	fail "gates/R7: the trace holds: $(kinds)"
-gate check
-expect_status 0 "gates/R7: once the trace is writable again, the next attempt escapes"
+# Root ignores permission bits, so the unwritable trace cannot be made as root.
+if [ "$(id -u)" -ne 0 ]; then
+	gate check
+	gate check
+	chmod a-w "$TDIR/events" "$TDIR"/events/*.jsonl
+	gate check
+	expect_status 1 "gates/R7: with the trace unwritable, the third attempt is blocked"
+	expect_err_has "blocked missing on feat/x" "gates/R7: and says it blocked"
+	gate check
+	expect_status 1 "gates/R7: and so is every later attempt"
+	chmod u+w "$TDIR/events" "$TDIR"/events/*.jsonl
+	[ "$(kinds)" = "gate.block gate.block " ] && pass "gates/R7: the trace holds the two blocks and no escape" ||
+		fail "gates/R7: the trace holds: $(kinds)"
+	gate check
+	expect_status 0 "gates/R7: once the trace is writable again, the next attempt escapes"
+else
+	echo "  skip  running as root — permission bits cannot make the trace unwritable, so the leg cannot be driven"
+fi
 
 banner "gates/R8: gate pass on a gate the base names off records nothing"
 fixture off "TRACE_DIR='$SCRATCH/trace-off'"
