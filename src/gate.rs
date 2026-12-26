@@ -141,10 +141,12 @@ fn run_of_blocks(top: Option<&Path>, call: &Call) -> Vec<String> {
     run_in(&text, &call.gate, &call.branch)
 }
 
-/// The run of blocks in a trace's event lines, in the order written.
+/// The run of blocks in a trace's event lines, in the order written. A line
+/// that names no gate kind is skipped unparsed: the trace grows with every
+/// tool call, and a gate runs on each.
 pub(crate) fn run_in(lines: &str, gate: &str, branch: &str) -> Vec<String> {
     let mut run = Vec::new();
-    for event in lines.lines().filter_map(json::parse) {
+    for event in lines.lines().filter(|l| l.contains(r#""kind":"gate."#)).filter_map(json::parse) {
         let data = event.get("data");
         let of = |k: &str| data.and_then(|d| d.get(k)).and_then(json::Value::as_str);
         if of("gate") != Some(gate) || of("branch") != Some(branch) {
