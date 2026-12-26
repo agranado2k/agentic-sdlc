@@ -327,6 +327,11 @@ expect_status 2 "T-210: an unreadable paths file is exit 2"
 expect_out_is "" "T-210: … nothing on stdout"
 t_exec sh "$READER" --paths
 expect_status 2 "T-210: --paths with no file is a usage error"
+# The forward's header is the reader's documented contract: it names the flag.
+grep -qxF '#   sh scripts/check-table.sh [--paths <changed-paths-file>] <pr-body-file> <ticket-body-file>' "$READER" &&
+	grep -qF -- '--paths <file> names the PR' "$READER" &&
+	pass "T-210: the forward's header documents --paths" ||
+	fail "T-210: the forward's header does not document --paths"
 # Without --paths, nothing changes: a no-table body is exit 3, as before.
 printf '## What & why\n\n%s no table here.\n' "$CANARY" >"$SCRATCH/pr"
 run
