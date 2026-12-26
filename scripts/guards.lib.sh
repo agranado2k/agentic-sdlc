@@ -177,7 +177,9 @@ policy_value() {
 #     as guards_load_config reads it.
 #
 # The base's copy is evaluated in a child shell; only GUARD_SOURCE_RE,
-# GUARD_SOURCE_EXCLUDE_RE, GUARD_TEST_RE and the behavior-delta lister's
+# GUARD_SOURCE_EXCLUDE_RE, GUARD_TEST_RE, the pairing guard's list-only
+# exemption (GUARD_LIST_FILE, GUARD_LIST_VAR, GUARD_LIST_ENTRY_RE) and the
+# behavior-delta lister's
 # BEHAVIOR_DELTA_SURFACES and BEHAVIOR_DELTA_FEATURE_RE come back from it.
 #
 # Returns 0 loaded, 1 unconfigured (POLICY_BASE unset only). When the base
@@ -223,6 +225,9 @@ guards_load_policy() {
 	GUARD_SOURCE_RE=$(policy_value "$POLICY_COPY" GUARD_SOURCE_RE)
 	GUARD_SOURCE_EXCLUDE_RE=$(policy_value "$POLICY_COPY" GUARD_SOURCE_EXCLUDE_RE)
 	GUARD_TEST_RE=$(policy_value "$POLICY_COPY" GUARD_TEST_RE)
+	GUARD_LIST_FILE=$(policy_value "$POLICY_COPY" GUARD_LIST_FILE)
+	GUARD_LIST_VAR=$(policy_value "$POLICY_COPY" GUARD_LIST_VAR)
+	GUARD_LIST_ENTRY_RE=$(policy_value "$POLICY_COPY" GUARD_LIST_ENTRY_RE)
 	BEHAVIOR_DELTA_SURFACES=$(policy_value "$POLICY_COPY" BEHAVIOR_DELTA_SURFACES)
 	BEHAVIOR_DELTA_FEATURE_RE=$(policy_value "$POLICY_COPY" BEHAVIOR_DELTA_FEATURE_RE)
 	return 0
