@@ -168,7 +168,10 @@
 #   landing it also files one notice issue, assigned to the lane's operator,
 #   naming the landed PR, its merge commit and each failed run; merge.land
 #   carries its number as data.notice and stdout ends `lane: base-red notice
-#   issue:#<N>` — runtime/R100; the next lane run holds with `base-red`.)
+#   issue:#<N>` — runtime/R100; the next lane run holds with `base-red`. A
+#   failure is a job that ran and failed, or was cancelled after it started;
+#   a job cancelled before a runner took it is no failure, so it neither
+#   exits 1 nor files the notice — ADR-0057.)
 #   So does a merge commit the forge never names (data.workflows=unknown, no sha), and
 #   one no run appeared for within the wait while the base branch's workflows
 #   declare a push trigger, or could not be read (data.workflows=unknown,
@@ -1428,7 +1431,9 @@ fi
 WAITED=$(($(date +%s) - START))
 
 # --- 3L. a red base branch after a lane landing: one notice (runtime/R100) ----
-# The lane merged and a base-branch workflow failed: the exit stays 1, as
+# The lane merged and a base-branch workflow failed — a job that ran and
+# failed, or was cancelled after it started; a job cancelled before a runner
+# took it is no failure and files no notice (ADR-0057): the exit stays 1, as
 # below, and the lane's operator gets one notice — a forge issue assigned to
 # the login the lane policy named, its body the landed PR, its merge commit
 # and each failed run, closed tokens and digits only (runtime/R102). Its
