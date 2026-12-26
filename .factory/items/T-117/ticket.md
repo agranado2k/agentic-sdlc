@@ -34,6 +34,12 @@ Covers: R1, R2, R3
 Test-tier: R1 suite
 Test-tier: R2 suite
 Test-tier: R3 suite
+Accept-test: R1 tests/port-vocab.test.sh::R1 the-vocabulary-checkers-suites-pass-against-the-forward
+Accept-test: R1 tests/port-vocab.test.sh::R1 each-vocabulary-checker-callers-suite-passes-against-the-forward
+Accept-test: R2 tests/port-vocab.test.sh::R2 the-tools-file-is-the-forward-and-its-sh-body-is-gone
+Accept-test: R2 tests/port-vocab.test.sh::R2 the-inventory-lists-the-tool-rust-and-holds-the-tree
+Accept-test: R3 tests/port-vocab.test.sh::R3 the-programs-vocab-prints-the-sh-tools-lines-and-statuses
+Accept-test: R3 tests/port-vocab.test.sh::R3 the-forward-gives-what-the-program-gives
 Tier: implementer
 Confidence: high
 Label: none
