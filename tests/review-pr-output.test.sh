@@ -1919,6 +1919,7 @@ iter_ct_missing() {
 	has "$_ic" "$CT_ONLY" || printf '%s\n' 'only through the reader'
 	has "$_ic" 'sh scripts/check-table.sh --paths "$scratch/paths" "$scratch/pr-body" "$scratch/ticket-body"' || printf '%s\n' 'reader judges the diff'
 	has "$_ic" "the diff changes only the factory's records" || printf '%s\n' 'records-only converges'
+	has "$_ic" '.[] | .filename, (.previous_filename // empty)' || printf '%s\n' 'rename sources listed'
 }
 miss=$(review_ct_missing "$SKILL_ABS" "$RCT_ABS" 2>/dev/null | tr '\n' ',' | sed 's/,$//')
 [ -z "$miss" ] && pass "process/R48: the coordinator runs the reader on the two fetched bodies, hands Agent 7 its output as a file, and Agent 7 lists each id as ❌ MISSING with the reader's word" ||
@@ -1969,7 +1970,8 @@ for b in \
 	'rewrite from suite run|2|s/at the new head, the pin/at the base, the pin/' \
 	'only through the reader|2|s/No step reads the check table except through the reader/Read the check table/' \
 	'reader judges the diff|2|s/check-table.sh --paths "$scratch\/paths" /check-table.sh /' \
-	'records-only converges|2|s/the diff changes only the factory.s records/the diff is small/'; do
+	'records-only converges|2|s/the diff changes only the factory.s records/the diff is small/' \
+	'rename sources listed|2|s/, (.previous_filename \/\/ empty)//'; do
 	r=${b%%|*}; rest=${b#*|}
 	ct_bait iter_ct_missing "$r" "${rest%%|*}" "${rest#*|}" "$ITER_ABS" "$ICT_ABS" && pass "bait: /pr-iterate without '$r' goes red" ||
 		fail "bait: /pr-iterate without '$r' was not caught — or the bait planted nothing"
