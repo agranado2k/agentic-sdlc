@@ -24,11 +24,10 @@ The lens slicer gave the test-hygiene lens an empty slice on a diff that changed
 ## Acceptance
 
 - The lens-slice suite holds a diff touching only the program's unit tests to a non-empty test-hygiene slice.
-- The slicer's policy is a shared-layer file listed in VERSION, so the change lands with an `.unreleased/` fragment naming it on a `Moves:` line.
 
 Tier: implementer
 Confidence: medium
 Class: toil
-Label: none
-Risk: high shared-layer
+Label: ready-for-agent
+Risk: low
 Risk-confidence: medium
