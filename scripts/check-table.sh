@@ -3,7 +3,7 @@
 # covers have one passing row, at the tier the ticket stamped, in its PR's
 # check table?
 #
-#   sh scripts/check-table.sh <pr-body-file> <ticket-body-file>
+#   sh scripts/check-table.sh [--paths <changed-paths-file>] <pr-body-file> <ticket-body-file>
 #
 # /implement writes a CHECK TABLE into every PR it opens for a ticket with a
 # `Covers:` line (the kit's ADR-0037 clause 9); this reader holds it to the
@@ -24,6 +24,14 @@
 # unreadable file — nothing on stdout but, with POLICY_BASE set and the
 # vocabulary policy failing closed there, the policy reader's one
 # `fail-closed <reason> <path>` line; 3 no check table.
+#
+# --paths <file> names the PR's changed paths, one a line (T-210): a body
+# with no table is then exit 3 only when nothing is owed — every path one of
+# the factory's records, under `.factory/items/` or `.factory/inbox/`
+# (stderr says `records-only`; never the manifest `.factory/project.yaml`),
+# or a ticket covering nothing — and otherwise exit 1, one `missing-row:` per
+# covered id; an empty file is never records-only, and no line of it is
+# printed. A body that carries a table is read as above.
 #
 # THE GRAMMAR: the id, the Covers: value and the fence are the program's,
 # the same as scripts/requirement.lib.sh's; the tokens and bounds are
