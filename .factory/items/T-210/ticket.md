@@ -4,7 +4,7 @@ type: ticket
 title: A records-only PR converges without a check table
 parent: agentic-sdlc
 class: toil
-stage: build
+stage: review
 created: 2026-12-15
 updated: 2026-12-26
 deps: []
@@ -13,8 +13,11 @@ stages:
   - {stage: proposed, at: 2026-12-15T22:41Z}
   - {stage: ready, at: 2026-12-20T16:13Z}
   - {stage: build, at: 2026-12-26T19:05Z}
+  - {stage: review, at: 2026-12-26T19:34Z}
 approved_by: "agranado"
 approved_at: 2026-12-20T16:13Z
+links:
+  pr: "#1132"
 ---
 
 # T-210 · A records-only PR converges without a check table
