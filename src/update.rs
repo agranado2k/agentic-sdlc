@@ -143,8 +143,10 @@ fn read_release(item: &json::Value) -> Option<Release> {
 }
 
 /// Notes as data: CRLF read as LF, every other control character, C1 among
-/// them, the bidirectional overrides and marks, and the Unicode line and
-/// paragraph separators dropped; tabs and line ends kept.
+/// them, the bidirectional overrides and marks, the Unicode line and
+/// paragraph separators, and the invisible format characters — zero-width
+/// space and joiners, the invisible operators, the byte order mark and the
+/// tag block — dropped; tabs and line ends kept.
 pub fn printable(text: &str) -> String {
     text.replace("\r\n", "\n")
         .chars()
@@ -152,7 +154,16 @@ pub fn printable(text: &str) -> String {
             c == '\n'
                 || c == '\t'
                 || !(c.is_control()
-                    || matches!(c, '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}'))
+                    || matches!(
+                        c,
+                        '\u{61c}'
+                            | '\u{200b}'..='\u{200f}'
+                            | '\u{2028}'..='\u{202e}'
+                            | '\u{2060}'..='\u{2064}'
+                            | '\u{2066}'..='\u{2069}'
+                            | '\u{feff}'
+                            | '\u{e0000}'..='\u{e007f}'
+                    ))
         })
         .collect()
 }
