@@ -307,7 +307,9 @@ default_base() {
 # and the local `refs/remotes/origin/main` holds a version of that item whose
 # `updated:` is later than the working tree's, or whose latest stage (the last
 # of its `stages:`, ranked by the manifest's list for its `type:`, as
-# origin/main holds the manifest) is at or after the working tree's. Nothing
+# origin/main holds the manifest) is after the working tree's — or the same,
+# with the working tree's `updated:` no later than origin/main's. Both dates
+# must read YYYY-MM-DD and both stages must rank, or it refuses. Nothing
 # is fetched. Status 1 for every other path, and whenever a record, the
 # manifest or the ref cannot be read: the discard is then refused, as every
 # discard at the root is (T-196, the kit's ADR-0060). Unlike the rest of this file, it
@@ -364,12 +366,19 @@ superseded() {
 			if (!done["O"] || !done["W"]) exit 1
 			if (id["O"] != item || id["W"] != item || type["O"] == "" || type["O"] != type["W"]) exit 1
 			date = "^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$"
-			if (up["O"] ~ date && up["W"] ~ date && up["O"] > up["W"]) {
+			if (up["O"] !~ date || up["W"] !~ date) exit 1
+			ro = rank[type["O"] SUBSEP last["O"]]; rw = rank[type["W"] SUBSEP last["W"]]
+			if (ro == "" || rw == "") exit 1
+			if (up["O"] > up["W"]) {
 				printf "updated %s, later than the edit'"'"'s %s", up["O"], up["W"]; exit 0
 			}
-			ro = rank[type["O"] SUBSEP last["O"]]; rw = rank[type["W"] SUBSEP last["W"]]
-			if (ro != "" && rw != "" && ro + 0 >= rw + 0) {
-				printf "stage %s, at or after the edit'"'"'s %s", last["O"], last["W"]; exit 0
+			if (ro + 0 > rw + 0) {
+				printf "stage %s, after the edit'"'"'s %s", last["O"], last["W"]; exit 0
+			}
+			# The same stage supersedes only an edit no newer than origin/main'"'"'s:
+			# a newer one may be the operator'"'"'s edit in progress.
+			if (ro + 0 == rw + 0 && up["W"] <= up["O"]) {
+				printf "stage %s, the edit'"'"'s, updated %s, no older than the edit'"'"'s %s", last["O"], up["O"], up["W"]; exit 0
 			}
 			exit 1
 		}'

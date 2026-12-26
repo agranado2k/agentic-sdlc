@@ -949,7 +949,8 @@ banner "12. A root factory record origin/main supersedes may be discarded (T-196
 # The one exception to the refusal of every discard (ADR-0060): an agent's
 # `git checkout --` or `git restore` of ONE factory item record at the root,
 # when the local origin/main holds a version of that item whose `updated:` is
-# later than the edit's, or whose latest stage is at or after the edit's. Its
+# later than the edit's, or whose latest stage is after the edit's, or the
+# same with the edit dated no later. Its
 # own fixture, so the sections above keep theirs.
 t_repo
 FX=$(cd "$REPO" && pwd -P)
@@ -979,7 +980,8 @@ rec() {
 		printf -- '---\n\n# %s\n' "$_id"
 	} >"$FX/.factory/items/$_id/ticket.md"
 }
-for i in T-01 T-02 T-03 T-04 T-05 T-06 T-07 T-08 T-09; do rec "$i" 2026-12-01 proposed ready; done
+for i in T-01 T-02 T-03 T-04 T-05 T-06 T-07 T-08 T-09 T-10 T-11 T-12 T-13; do rec "$i" 2026-12-01 proposed ready; done
+cp "$FX/.factory/items/T-01/ticket.md" "$FX/.factory/items/T-01/.hidden.md"
 mkdir -p "$FX/.factory/items/T-01/notes" && cp "$FX/.factory/items/T-01/ticket.md" "$FX/.factory/items/T-01/notes/x.md"
 t_commit "$FX" "chore: the items as the root last saw them" >/dev/null
 # origin/main: each item moved on as a merged PR would move it, T-05 never
@@ -996,6 +998,13 @@ rec T-07 2026-12-09 proposed ready
 REC_ID=T-99 rec T-08 2026-12-20 proposed ready build review
 REC_TYPE=prd rec T-09 2026-12-20 proposed ready build review
 cp "$FX/.factory/items/T-01/ticket.md" "$FX/.factory/items/T-01/notes/x.md"
+cp "$FX/.factory/items/T-01/ticket.md" "$FX/.factory/items/T-01/.hidden.md"
+# T-10 at the edit's stage and its date; T-11 to T-13 a stage past their
+# edits, which carry a malformed date, an unlisted stage and another id.
+rec T-10 2026-12-09 proposed ready build
+rec T-11 2026-12-20 proposed ready build review
+rec T-12 2026-12-20 proposed ready build review
+rec T-13 2026-12-20 proposed ready build review
 t_commit "$FX" "chore: the items as main holds them" >/dev/null
 git -C "$FX" update-ref refs/remotes/origin/main HEAD
 MAIN=$(git -C "$FX" rev-parse --short refs/remotes/origin/main)
@@ -1010,7 +1019,12 @@ rec T-06 2026-12-09 proposed ready build
 rec T-07 2026-12-09 proposed ready build
 rec T-08 2026-12-09 proposed ready build
 rec T-09 2026-12-09 proposed ready build
+rec T-10 2026-12-09 proposed ready build
+rec T-11 soon proposed ready build
+rec T-12 2026-12-09 proposed ready limbo
+REC_ID=T-98 rec T-13 2026-12-09 proposed ready build
 printf 'edited\n' >>"$FX/.factory/items/T-01/notes/x.md"
+printf 'edited\n' >>"$FX/.factory/items/T-01/.hidden.md"
 printf 'edited\n' >"$FX/README.md"
 
 # allowed_record <label> <item> — let through, one line on stderr naming the
@@ -1030,8 +1044,8 @@ guard_on "$(payload Bash command 'git restore .factory/items/T-01/ticket.md' "$F
 allowed_record "the same discard by git restore" T-01
 guard_on "$(payload Bash command 'git checkout -- .factory/items/T-02/ticket.md' "$FX")"
 allowed_record "a discard of a record origin/main supersedes by a later stage" T-02
-guard_on "$(payload Bash command 'git checkout -- .factory/items/T-03/ticket.md' "$FX")"
-allowed_record "a discard of a record origin/main holds at the same stage" T-03
+guard_on "$(payload Bash command 'git checkout -- .factory/items/T-10/ticket.md' "$FX")"
+allowed_record "a discard of a record origin/main holds at the same stage and date" T-10
 guard_on "$(payload Bash command 'cd .factory/items/T-01 && git checkout -- ticket.md' "$FX")"
 allowed_record "the discard named from inside the item" T-01
 
@@ -1041,6 +1055,16 @@ guard_on "$(payload Bash command 'git checkout -- .factory/items/T-05/ticket.md'
 refused "a discard of a record origin/main does not hold"
 guard_on "$(payload Bash command 'git checkout -- .factory/items/T-06/ticket.md' "$FX")"
 refused "a discard whose origin/main record has no front matter"
+guard_on "$(payload Bash command 'git checkout -- .factory/items/T-03/ticket.md' "$FX")"
+refused "a discard at origin/main's stage whose edit is dated later, maybe the operator's edit in progress"
+guard_on "$(payload Bash command 'git checkout -- .factory/items/T-11/ticket.md' "$FX")"
+refused "a discard whose edit's updated: is no date"
+guard_on "$(payload Bash command 'git checkout -- .factory/items/T-12/ticket.md' "$FX")"
+refused "a discard whose edit's stage the manifest does not list"
+guard_on "$(payload Bash command 'git checkout -- .factory/items/T-13/ticket.md' "$FX")"
+refused "a discard whose edit names another id"
+guard_on "$(payload Bash command 'git checkout -- .factory/items/T-01/.hidden.md' "$FX")"
+refused "a discard of a hidden file in an item's directory"
 guard_on "$(payload Bash command 'git checkout -- .factory/items/T-07/ticket.md' "$FX")"
 refused "a discard whose origin/main record is at the same updated: and an earlier stage"
 guard_on "$(payload Bash command 'git checkout -- .factory/items/T-08/ticket.md' "$FX")"
@@ -1067,10 +1091,10 @@ guard_on "$(payload Bash command 'git checkout -- .factory/items/T-01/ticket.md 
 refused "a superseded record's discard chained to a refused one"
 
 # An unreadable edit refuses: the record deleted from the working tree.
-mv "$FX/.factory/items/T-03/ticket.md" "$SCRATCH/t03.md"
-guard_on "$(payload Bash command 'git checkout -- .factory/items/T-03/ticket.md' "$FX")"
+mv "$FX/.factory/items/T-10/ticket.md" "$SCRATCH/t10.md"
+guard_on "$(payload Bash command 'git checkout -- .factory/items/T-10/ticket.md' "$FX")"
 refused "a discard of a record the working tree no longer holds"
-mv "$SCRATCH/t03.md" "$FX/.factory/items/T-03/ticket.md"
+mv "$SCRATCH/t10.md" "$FX/.factory/items/T-10/ticket.md"
 
 # An origin/main that holds the record but no manifest cannot rank a stage:
 # the discard refuses.
