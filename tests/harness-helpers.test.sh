@@ -249,7 +249,7 @@ printf 'abc' >"$SCRATCH/abc"
 	pass "sha256_of: the file's SHA-256, hex, alone" ||
 	fail "sha256_of: printed '$(sha256_of "$SCRATCH/abc")'"
 for suite in update install install-edges; do
-	grep -nE '^[[:space:]]*(host_platform|sha256_of)[[:space:]]*\(\)' "$ROOT/tests/$suite.test.sh" >/dev/null &&
+	grep -qE '^[[:space:]]*(host_platform|sha256_of)[[:space:]]*\(\)' "$ROOT/tests/$suite.test.sh" &&
 		fail "tests/$suite.test.sh defines its own copy of a harness helper" ||
 		pass "tests/$suite.test.sh defines neither helper"
 done

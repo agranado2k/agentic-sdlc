@@ -791,7 +791,7 @@ t_build_program() {
 }
 
 # host_platform — this machine's platform in the release's names
-# (linux|macos-x86_64|aarch64), or nothing on any other system or machine.
+# (linux|macos)-(x86_64|aarch64), or nothing on any other system or machine.
 # Reads `uname`, so a suite's uname stub on PATH answers for it.
 host_platform() {
 	case "$(uname -s)" in
