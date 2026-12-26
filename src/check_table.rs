@@ -132,9 +132,6 @@ struct Row {
 /// after the slash? (T-210) A carriage return is dropped first.
 pub fn records_only(paths: &[u8]) -> bool {
     let clean: Vec<u8> = paths.iter().copied().filter(|&c| c != b'\r').collect();
-    if paths.is_empty() {
-        return false;
-    }
     let body = clean.strip_suffix(b"\n").unwrap_or(&clean);
     body.split(|&c| c == b'\n').all(|l| {
         [&b".factory/items/"[..], b".factory/inbox/"].iter().any(|pre| l.len() > pre.len() && l.starts_with(pre))
