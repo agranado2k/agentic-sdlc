@@ -4,14 +4,15 @@ type: ticket
 title: A program built from a tag carries the release history it migrates from
 parent: agentic-sdlc
 class: toil
-stage: ready
+stage: build
 created: 2026-12-15
-updated: 2026-12-20
+updated: 2026-12-26
 deps: []
 priority: 3
 stages:
   - {stage: proposed, at: 2026-12-15T22:44Z}
   - {stage: ready, at: 2026-12-20T16:13Z}
+  - {stage: build, at: 2026-12-26T21:09Z}
 approved_by: "agranado"
 approved_at: 2026-12-20T16:13Z
 ---
