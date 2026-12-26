@@ -967,18 +967,20 @@ stages:
   ticket: [proposed, ready, build, review, qa, done]
 YAML
 
-# rec <id> <updated> <stage>… — write the item's record, its stages in order.
+# rec <id> <updated> <stage>… — write the item's record, its stages in order;
+# REC_ID and REC_TYPE override its front matter's `id:` and `type:`.
 rec() {
 	_id=$1 _up=$2
 	shift 2
 	mkdir -p "$FX/.factory/items/$_id"
 	{
-		printf -- '---\nid: %s\ntype: ticket\ntitle: A fixture\nstage: %s\nupdated: %s\nstages:\n' "$_id" "$(eval "printf %s \"\${$#}\"")" "$_up"
+		printf -- '---\nid: %s\ntype: %s\ntitle: A fixture\nstage: %s\nupdated: %s\nstages:\n' "${REC_ID:-$_id}" "${REC_TYPE:-ticket}" "$(eval "printf %s \"\${$#}\"")" "$_up"
 		for _s; do printf '  - {stage: %s, at: 2026-12-01T10:00Z}\n' "$_s"; done
 		printf -- '---\n\n# %s\n' "$_id"
 	} >"$FX/.factory/items/$_id/ticket.md"
 }
-for i in T-01 T-02 T-03 T-04 T-05 T-06; do rec "$i" 2026-12-01 proposed ready; done
+for i in T-01 T-02 T-03 T-04 T-05 T-06 T-07 T-08 T-09; do rec "$i" 2026-12-01 proposed ready; done
+mkdir -p "$FX/.factory/items/T-01/notes" && cp "$FX/.factory/items/T-01/ticket.md" "$FX/.factory/items/T-01/notes/x.md"
 t_commit "$FX" "chore: the items as the root last saw them" >/dev/null
 # origin/main: each item moved on as a merged PR would move it, T-05 never
 # there, T-06 a record with no front matter.
@@ -988,6 +990,12 @@ rec T-03 2026-12-03 proposed ready build
 rec T-04 2026-12-05 proposed ready
 git -C "$FX" rm -q .factory/items/T-05/ticket.md
 printf 'no front matter\n' >"$FX/.factory/items/T-06/ticket.md"
+# T-07 at the edit's own date, a stage behind it; T-08 under another id;
+# T-09 of another type — each would supersede on its dates alone.
+rec T-07 2026-12-09 proposed ready
+REC_ID=T-99 rec T-08 2026-12-20 proposed ready build review
+REC_TYPE=prd rec T-09 2026-12-20 proposed ready build review
+cp "$FX/.factory/items/T-01/ticket.md" "$FX/.factory/items/T-01/notes/x.md"
 t_commit "$FX" "chore: the items as main holds them" >/dev/null
 git -C "$FX" update-ref refs/remotes/origin/main HEAD
 MAIN=$(git -C "$FX" rev-parse --short refs/remotes/origin/main)
@@ -999,6 +1007,10 @@ rec T-03 2026-12-09 proposed ready build
 rec T-04 2026-12-09 proposed ready build
 rec T-05 2026-12-09 proposed ready build
 rec T-06 2026-12-09 proposed ready build
+rec T-07 2026-12-09 proposed ready build
+rec T-08 2026-12-09 proposed ready build
+rec T-09 2026-12-09 proposed ready build
+printf 'edited\n' >>"$FX/.factory/items/T-01/notes/x.md"
 printf 'edited\n' >"$FX/README.md"
 
 # allowed_record <label> <item> — let through, one line on stderr naming the
@@ -1029,6 +1041,14 @@ guard_on "$(payload Bash command 'git checkout -- .factory/items/T-05/ticket.md'
 refused "a discard of a record origin/main does not hold"
 guard_on "$(payload Bash command 'git checkout -- .factory/items/T-06/ticket.md' "$FX")"
 refused "a discard whose origin/main record has no front matter"
+guard_on "$(payload Bash command 'git checkout -- .factory/items/T-07/ticket.md' "$FX")"
+refused "a discard whose origin/main record is at the same updated: and an earlier stage"
+guard_on "$(payload Bash command 'git checkout -- .factory/items/T-08/ticket.md' "$FX")"
+refused "a discard whose origin/main record names another id"
+guard_on "$(payload Bash command 'git checkout -- .factory/items/T-09/ticket.md' "$FX")"
+refused "a discard whose origin/main record is of another type"
+guard_on "$(payload Bash command 'git checkout -- .factory/items/T-01/notes/x.md' "$FX")"
+refused "a discard of a file nested below an item's directory"
 guard_on "$(payload Bash command 'git checkout -- README.md' "$FX")"
 refused "a discard of a file outside the factory's items"
 guard_on "$(payload Bash command 'git checkout -- .factory/project.yaml' "$FX")"
@@ -1051,6 +1071,17 @@ mv "$FX/.factory/items/T-03/ticket.md" "$SCRATCH/t03.md"
 guard_on "$(payload Bash command 'git checkout -- .factory/items/T-03/ticket.md' "$FX")"
 refused "a discard of a record the working tree no longer holds"
 mv "$SCRATCH/t03.md" "$FX/.factory/items/T-03/ticket.md"
+
+# An origin/main that holds the record but no manifest cannot rank a stage:
+# the discard refuses.
+_idx="$SCRATCH/no-manifest.index"
+GIT_INDEX_FILE=$_idx git -C "$FX" read-tree refs/remotes/origin/main
+GIT_INDEX_FILE=$_idx git -C "$FX" rm -q --cached .factory/project.yaml
+_keep=$(git -C "$FX" rev-parse refs/remotes/origin/main)
+git -C "$FX" update-ref refs/remotes/origin/main "$(git -C "$FX" commit-tree -m 'no manifest' -p "$_keep" "$(GIT_INDEX_FILE=$_idx git -C "$FX" write-tree)")"
+guard_on "$(payload Bash command 'git checkout -- .factory/items/T-02/ticket.md' "$FX")"
+refused "a discard by stage when origin/main holds no manifest"
+git -C "$FX" update-ref refs/remotes/origin/main "$_keep"
 
 # The guard reads origin/main as the local ref has it, and fetches nothing:
 # with no such ref, every record's discard refuses.
