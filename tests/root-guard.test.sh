@@ -942,4 +942,120 @@ _before=$failures
 assert_file_has "$KIT/adapters/claude-code/README.md" "### The forge's branch rules" "the README names the refusal"
 assert_file_has "$KIT/adapters/claude-code/README.md" "the guarantee is the token" "and says the token, not the hook, is the guarantee"
 
+
+# ---------------------------------------------------------------------------
+banner "12. A root factory record origin/main supersedes may be discarded (T-196)"
+# ---------------------------------------------------------------------------
+# The one exception to the refusal of every discard (ADR-0060): an agent's
+# `git checkout --` or `git restore` of ONE factory item record at the root,
+# when the local origin/main holds a version of that item whose `updated:` is
+# later than the edit's, or whose latest stage is at or after the edit's. Its
+# own fixture, so the sections above keep theirs.
+t_repo
+FX=$(cd "$REPO" && pwd -P)
+mkdir -p "$FX/adapters/claude-code/hooks" "$FX/.factory/items"
+cp "$GUARD_SRC" "$FX/adapters/claude-code/hooks/root-guard.sh"
+cp "$KIT/adapters/claude-code/hooks/hook.lib.sh" "$FX/adapters/claude-code/hooks/hook.lib.sh"
+GUARD="$FX/adapters/claude-code/hooks/root-guard.sh"
+printf 'readme\n' >"$FX/README.md"
+printf 'worktree/\n' >"$FX/.gitignore"
+cat >"$FX/.factory/project.yaml" <<'YAML'
+id: fx
+stages:
+  discovery: [exploring, shaped, closed]
+  prd: [draft, review, approved, done]
+  ticket: [proposed, ready, build, review, qa, done]
+YAML
+
+# rec <id> <updated> <stage>… — write the item's record, its stages in order.
+rec() {
+	_id=$1 _up=$2
+	shift 2
+	mkdir -p "$FX/.factory/items/$_id"
+	{
+		printf -- '---\nid: %s\ntype: ticket\ntitle: A fixture\nstage: %s\nupdated: %s\nstages:\n' "$_id" "$(eval "printf %s \"\${$#}\"")" "$_up"
+		for _s; do printf '  - {stage: %s, at: 2026-12-01T10:00Z}\n' "$_s"; done
+		printf -- '---\n\n# %s\n' "$_id"
+	} >"$FX/.factory/items/$_id/ticket.md"
+}
+for i in T-01 T-02 T-03 T-04 T-05 T-06; do rec "$i" 2026-12-01 proposed ready; done
+t_commit "$FX" "chore: the items as the root last saw them" >/dev/null
+# origin/main: each item moved on as a merged PR would move it, T-05 never
+# there, T-06 a record with no front matter.
+rec T-01 2026-12-05 proposed ready
+rec T-02 2026-12-03 proposed ready build review
+rec T-03 2026-12-03 proposed ready build
+rec T-04 2026-12-05 proposed ready
+git -C "$FX" rm -q .factory/items/T-05/ticket.md
+printf 'no front matter\n' >"$FX/.factory/items/T-06/ticket.md"
+t_commit "$FX" "chore: the items as main holds them" >/dev/null
+git -C "$FX" update-ref refs/remotes/origin/main HEAD
+MAIN=$(git -C "$FX" rev-parse --short refs/remotes/origin/main)
+git -C "$FX" reset -q HEAD~1
+# The root's stale edits.
+rec T-01 2026-12-02 proposed ready build
+rec T-02 2026-12-09 proposed ready build
+rec T-03 2026-12-09 proposed ready build
+rec T-04 2026-12-09 proposed ready build
+rec T-05 2026-12-09 proposed ready build
+rec T-06 2026-12-09 proposed ready build
+printf 'edited\n' >"$FX/README.md"
+
+# allowed_record <label> <item> — let through, one line on stderr naming the
+# item and the origin/main commit that supersedes it.
+allowed_record() {
+	expect_status 0 "$1 goes through"
+	expect_out_is "" "and stdout stays empty"
+	expect_err_has "$2" "and stderr names the item"
+	expect_err_has "origin/main $MAIN" "and the origin/main version that supersedes it"
+	[ "$(printf '%s\n' "$T_ERR" | grep -c .)" = 1 ] && pass "in one line" ||
+		fail "$1: stderr is not one line: $T_ERR"
+}
+
+guard_on "$(payload Bash command 'git checkout -- .factory/items/T-01/ticket.md' "$FX")"
+allowed_record "a discard of a record origin/main supersedes by updated:" T-01
+guard_on "$(payload Bash command 'git restore .factory/items/T-01/ticket.md' "$FX")"
+allowed_record "the same discard by git restore" T-01
+guard_on "$(payload Bash command 'git checkout -- .factory/items/T-02/ticket.md' "$FX")"
+allowed_record "a discard of a record origin/main supersedes by a later stage" T-02
+guard_on "$(payload Bash command 'git checkout -- .factory/items/T-03/ticket.md' "$FX")"
+allowed_record "a discard of a record origin/main holds at the same stage" T-03
+guard_on "$(payload Bash command 'cd .factory/items/T-01 && git checkout -- ticket.md' "$FX")"
+allowed_record "the discard named from inside the item" T-01
+
+guard_on "$(payload Bash command 'git checkout -- .factory/items/T-04/ticket.md' "$FX")"
+refused "a discard of a record origin/main does not supersede"
+guard_on "$(payload Bash command 'git checkout -- .factory/items/T-05/ticket.md' "$FX")"
+refused "a discard of a record origin/main does not hold"
+guard_on "$(payload Bash command 'git checkout -- .factory/items/T-06/ticket.md' "$FX")"
+refused "a discard whose origin/main record has no front matter"
+guard_on "$(payload Bash command 'git checkout -- README.md' "$FX")"
+refused "a discard of a file outside the factory's items"
+guard_on "$(payload Bash command 'git checkout -- .factory/project.yaml' "$FX")"
+refused "a discard of the factory's manifest, which is no item record"
+guard_on "$(payload Bash command 'git checkout -- .factory/items/T-01/ticket.md README.md' "$FX")"
+refused "a discard naming a superseded record together with another path"
+guard_on "$(payload Bash command 'git checkout -- .factory/items/T-01/ticket.md .factory/items/T-02/ticket.md' "$FX")"
+refused "a discard naming two records at once"
+guard_on "$(payload Bash command 'git checkout origin/main -- .factory/items/T-01/ticket.md' "$FX")"
+refused "a checkout naming a tree-ish beside the record"
+guard_on "$(payload Bash command 'git checkout -- .factory/items' "$FX")"
+refused "a discard of the items directory"
+guard_on "$(payload Bash command 'git stash' "$FX")"
+refused "a whole-tree discard"
+guard_on "$(payload Bash command 'git checkout -- .factory/items/T-01/ticket.md && git checkout -- README.md' "$FX")"
+refused "a superseded record's discard chained to a refused one"
+
+# An unreadable edit refuses: the record deleted from the working tree.
+mv "$FX/.factory/items/T-03/ticket.md" "$SCRATCH/t03.md"
+guard_on "$(payload Bash command 'git checkout -- .factory/items/T-03/ticket.md' "$FX")"
+refused "a discard of a record the working tree no longer holds"
+mv "$SCRATCH/t03.md" "$FX/.factory/items/T-03/ticket.md"
+
+# The guard reads origin/main as the local ref has it, and fetches nothing:
+# with no such ref, every record's discard refuses.
+git -C "$FX" update-ref -d refs/remotes/origin/main
+guard_on "$(payload Bash command 'git checkout -- .factory/items/T-01/ticket.md' "$FX")"
+refused "a discard with no origin/main ref"
+
 t_done "root-guard"

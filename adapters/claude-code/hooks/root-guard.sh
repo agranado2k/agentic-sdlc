@@ -24,7 +24,9 @@
 # push or save), `git reset --hard`, `git clean -f` — and the three ways
 # around the commit guard — `git commit --no-verify` (or `-n`), `git -c
 # core.hooksPath=…`, and setting or unsetting `core.hooksPath` with `git
-# config`. Everything else a shell can do — a script, an interpreter, `rm`, a
+# config`. ONE discard is let through (T-196, ADR-0060): `git checkout` or
+# `git restore` whose one operand is a factory item record at the root that
+# the local origin/main supersedes — see superseded below. Everything else a shell can do — a script, an interpreter, `rm`, a
 # variable or a glob it never expands, a `cd` inside a subshell — goes
 # through. ../README.md says so too.
 #
@@ -299,6 +301,82 @@ default_base() {
 	return 1
 }
 
+# superseded <absolute path> — status 0, and one line naming the item and the
+# origin/main commit, when the path is a factory item's record at the root —
+# `.factory/items/<id>/<name>.md`, its front matter's `id:` the directory's —
+# and the local `refs/remotes/origin/main` holds a version of that item whose
+# `updated:` is later than the working tree's, or whose latest stage (the last
+# of its `stages:`, ranked by the manifest's list for its `type:`, as
+# origin/main holds the manifest) is at or after the working tree's. Nothing
+# is fetched. Status 1 for every other path, and whenever a record, the
+# manifest or the ref cannot be read: the discard is then refused, as every
+# discard at the root is (T-196, ADR-0060). Unlike the rest of this file, it
+# fails CLOSED — it only ever narrows a refusal.
+superseded() {
+	_rel=${1#"$root"/}
+	case $_rel in
+	.factory/items/*/*/* | .factory/items/.*/* | .factory/items/*/.*) return 1 ;;
+	.factory/items/*/*.md) ;;
+	*) return 1 ;;
+	esac
+	_item=${_rel#.factory/items/}
+	_item=${_item%%/*}
+	[ -f "$1" ] && [ -r "$1" ] && [ ! -L "$1" ] || return 1
+	_sha=$( (unset GIT_DIR GIT_WORK_TREE && git -C "$root" rev-parse -q --verify --short refs/remotes/origin/main^{commit}) 2>/dev/null) || return 1
+	[ -n "$_sha" ] || return 1
+	_mainrec=$( (unset GIT_DIR GIT_WORK_TREE && git -C "$root" cat-file blob "refs/remotes/origin/main:$_rel") 2>/dev/null) || return 1
+	_manifest=$( (unset GIT_DIR GIT_WORK_TREE && git -C "$root" cat-file blob "refs/remotes/origin/main:.factory/project.yaml") 2>/dev/null) || return 1
+	_verdict=$(
+		{
+			printf '%s\n' "$_manifest" | sed 's/^/M /'
+			printf '%s\n' "$_mainrec" | sed 's/^/O /'
+			sed 's/^/W /' "$1"
+		} | awk -v item="$_item" '
+		# Lines arrive tagged M (the manifest), O (origin/main'"'"'s record) and
+		# W (the working tree'"'"'s); a record is read in its front matter only,
+		# its first line `---`, ending at the next.
+		function val(s) { sub(/^[^:]*:[ \t]*/, "", s); sub(/[ \t]+$/, "", s); gsub(/^"|"$/, "", s); return s }
+		{
+			side = substr($0, 1, 1); line = substr($0, 3)
+			if (side == "M") {
+				if (line ~ /^stages:/) { inst = 1; next }
+				if (inst && line ~ /^[ \t]+[A-Za-z_-]+:[ \t]*\[/) {
+					t = line; sub(/^[ \t]+/, "", t); k = t; sub(/:.*/, "", k)
+					sub(/^[^[]*\[/, "", t); sub(/\].*/, "", t)
+					n = split(t, a, /[ \t]*,[ \t]*/)
+					for (i = 1; i <= n; i++) { gsub(/[ \t]/, "", a[i]); rank[k SUBSEP a[i]] = i }
+					next
+				}
+				if (line !~ /^[ \t]/) inst = 0
+				next
+			}
+			if (!(side in seen)) { seen[side] = 1; open[side] = (line == "---"); next }
+			if (!open[side]) next
+			if (line == "---") { open[side] = 0; done[side] = 1; next }
+			if (line ~ /^id:/) id[side] = val(line)
+			else if (line ~ /^type:/) type[side] = val(line)
+			else if (line ~ /^updated:/) up[side] = val(line)
+			else if (line ~ /^[ \t]+-[ \t]*\{.*stage:/) {
+				s = line; sub(/.*stage:[ \t]*/, "", s); sub(/[ \t]*[,}].*/, "", s); gsub(/"/, "", s); last[side] = s
+			}
+		}
+		END {
+			if (!done["O"] || !done["W"]) exit 1
+			if (id["O"] != item || id["W"] != item || type["O"] == "" || type["O"] != type["W"]) exit 1
+			date = "^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$"
+			if (up["O"] ~ date && up["W"] ~ date && up["O"] > up["W"]) {
+				printf "updated %s, later than the edit'"'"'s %s", up["O"], up["W"]; exit 0
+			}
+			ro = rank[type["O"] SUBSEP last["O"]]; rw = rank[type["W"] SUBSEP last["W"]]
+			if (ro != "" && rw != "" && ro + 0 >= rw + 0) {
+				printf "stage %s, at or after the edit'"'"'s %s", last["O"], last["W"]; exit 0
+			}
+			exit 1
+		}'
+	) || return 1
+	printf '%s on %s: origin/main %s holds %s at %s' "$_item" "$_rel" "$_sha" "$_item" "$_verdict"
+}
+
 # held_ticket <absolute path> — prints the guard's `<ticket> <path>` line, status 0,
 # when the acceptance guard at the default branch lists it as held; status 1
 # for a path it does not list, and whenever the guard cannot answer (fail
@@ -553,8 +631,13 @@ function endseg(   i, j, k, c, s, inplace, last) {
 					if (words[k] == "--staged" || words[k] ~ /^-[A-Za-z]*S[A-Za-z]*$/) staged = 1
 					if (words[k] == "--worktree" || words[k] ~ /^-[A-Za-z]*W[A-Za-z]*$/) tree = 1
 				}
-			if (!staged || tree)
-				for (k = j + 1; k <= nw; k++) if (words[k] !~ /^-/) print "gwrite " gdir "\t" words[k]
+			# Each operand carries the count of them: a factory record'"'"'s
+			# discard is excepted only when it is the one operand (T-196).
+			if (!staged || tree) {
+				ops = 0
+				for (k = j + 1; k <= nw; k++) if (words[k] !~ /^-/) ops++
+				for (k = j + 1; k <= nw; k++) if (words[k] !~ /^-/) print "gwrite " gdir "\t" words[k] "\t" ops
+			}
 		}
 		if (around) print "around " gdir
 	}
@@ -621,8 +704,16 @@ while IFS= read -r step; do
 		# A git write, relative to where git acts: the cwd moved by any -C.
 		_g=${step#gwrite }
 		_t=${_g#*"$tab"}
+		_ops=${_t##*"$tab"}
+		_t=${_t%"$tab"*}
 		abs=$(resolve "$_t" "$(resolve "${_g%%"$tab"*}" "$here_cwd")")
 		if guarded "$abs" && holds_tracked "$abs"; then
+			# The one exception (T-196, ADR-0060): the discard's one operand
+			# is a factory record origin/main supersedes.
+			if [ "$_ops" = 1 ] && _why=$(superseded "$abs"); then
+				echo "root-guard: discard allowed — $_why" >&2
+				continue
+			fi
 			refuse "Bash" "$abs"
 		fi
 		;;
