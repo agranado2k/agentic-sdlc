@@ -1045,6 +1045,22 @@ jobs:
       - name: Wave 1's first port suite
         run: sh tests/port-first-tools.test.sh
 
+  port-trace:
+    name: Every trace reader and the run registry run in the program, byte for byte, registry included
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # Full history and the tags: the suite compares against trace.sh as a
+      # commit before the port had it, builds the previous release's program
+      # from its tag, and fails naming why on a shallow clone.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # cargo is on the runner. The suite builds both programs and FAILS, never
+      # skips, when it cannot; the release feed is off.
+      - name: Wave 2's trace port suite
+        run: sh tests/port-trace.test.sh
+
   policy-forward:
     name: The program reads policy files as sh does, and a forward passes everything through or names the install command
     runs-on: ubuntu-latest
