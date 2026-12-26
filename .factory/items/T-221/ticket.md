@@ -4,7 +4,7 @@ type: ticket
 title: The review skill's fenced lens-return emit records in the kit repo
 parent: agentic-sdlc
 class: toil
-stage: ready
+stage: build
 created: 2026-12-21
 updated: 2026-12-26
 deps: []
@@ -12,6 +12,7 @@ priority: 3
 stages:
   - {stage: proposed, at: 2026-12-21T03:54Z}
   - {stage: ready, at: 2026-12-26T17:31Z}
+  - {stage: build, at: 2026-12-26T18:05Z}
 approved_by: "agranado"
 approved_at: 2026-12-26T17:31Z
 ---
