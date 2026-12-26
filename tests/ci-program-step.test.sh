@@ -139,8 +139,7 @@ jobs:
       - uses: ./.github/actions/program-on-path
       - name: Judge
         run: |
-          judge=$(mktemp -d)
-          git archive "$BASE_SHA" scripts | tar -x -C "$judge"
+          git archive "$BASE_SHA" scripts | tar -x -C "$RUNNER_TEMP"
 EOF
 out=$(step_findings "$FIX/base-judged.yml")
 case "$out" in
