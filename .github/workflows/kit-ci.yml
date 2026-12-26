@@ -509,6 +509,17 @@ jobs:
       # template, answering from a fixed table; hand-written run directories.
       - name: Replay report suite
         run: sh tests/replay-report.test.sh
+  replay-cost:
+    name: The review replay reports tokens and cost per review, and a verdict against the last run
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      # NO NETWORK, NO MODEL: a stub judge through the tier policy's harness
+      # template, answering from a fixed table; hand-written run directories
+      # with stub usage, priced by a stub price table.
+      - name: Replay cost suite
+        run: sh tests/replay-cost.test.sh
   fixture-builders:
     name: The harness's fixture builders
     runs-on: ubuntu-latest
