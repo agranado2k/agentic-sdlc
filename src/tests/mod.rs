@@ -648,3 +648,27 @@ fn dirname_is_posix() {
         assert_eq!(requirement::dirname(p.as_bytes()), d.as_bytes(), "{p}");
     }
 }
+
+// process/R47 (T-115): a ticket past the policy's Test-tier: bound is refused before the checker reads
+// it, and one at the bound is read — the lift the sh body bounded, now the program's (#870).
+#[test]
+fn check_table_refuses_test_tier_lines_past_the_bound() {
+    let dir = scratch();
+    let vocab = dir.join("vocab.sh");
+    fs::write(
+        &vocab,
+        "case $1 in fields) printf 'test-tier (keyed): unit suite\\nresult: pass fail skipped\\nbound test-tier: 3\\n' ;; *) cat >/dev/null ;; esac\n",
+    )
+    .unwrap();
+    let pr = b"<!-- check-table -->\n| Requirement | Test tier | Result | Evidence |\n| --- | --- | --- | --- |\n| R1 | unit | pass | tests/x.sh::t@abcdef1 |\n";
+    let ticket = |n: usize| {
+        let mut t = b"Covers: R1\n".to_vec();
+        for _ in 0..n {
+            t.extend_from_slice(b"Test-tier: R1 unit\n");
+        }
+        t
+    };
+    let v = vocab.to_str().unwrap().as_bytes();
+    assert_eq!(check_table::judge(v, pr, &ticket(3)).ok(), Some(Vec::new()));
+    assert_eq!(check_table::judge(v, pr, &ticket(4)).err(), Some(2));
+}
