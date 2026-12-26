@@ -4,13 +4,16 @@ type: ticket
 title: A stale stack run whose checkout was removed can be closed by its id
 parent: agentic-sdlc
 class: toil
-stage: proposed
+stage: ready
 created: 2026-12-21
-updated: 2026-12-21
+updated: 2026-12-26
 deps: [T-221]
 priority: 3
 stages:
   - {stage: proposed, at: 2026-12-21T03:55Z}
+  - {stage: ready, at: 2026-12-26T17:31Z}
+approved_by: "agranado"
+approved_at: 2026-12-26T17:31Z
 ---
 
 # T-222 · A stale stack run whose checkout was removed can be closed by its id
