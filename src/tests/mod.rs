@@ -764,3 +764,20 @@ fn check_table_judges_a_no_table_body_against_the_diff() {
         assert_eq!(check_table::records_only(p), want, "{}", String::from_utf8_lossy(p));
     }
 }
+
+// T-213 (the kit's ADR-0059): a release the carried history lacks is named by
+// why it is missing. From v1.0.0 on, the build's checkout held no tag for it;
+// before v1.0.0 no tag would give it, so the old wording stands and names no tag.
+#[test]
+fn a_missing_release_names_why_it_is_missing() {
+    let tagged = migrate::missing_release(&[1, 2, 0]);
+    assert!(tagged.contains("held no tag v1.2.0"), "{tagged}");
+    assert!(tagged.contains("cargo install") && tagged.contains("install.sh"), "{tagged}");
+    assert!(tagged.contains("nothing changed"), "{tagged}");
+
+    let before = migrate::missing_release(&[0, 127, 0]);
+    assert_eq!(
+        before,
+        "this program carries no copy of v0.127.0's shared layer, so it cannot check what the project edited — nothing changed"
+    );
+}
