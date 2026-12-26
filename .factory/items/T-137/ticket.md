@@ -3,13 +3,14 @@ id: T-137
 type: ticket
 title: An enforced gate lets the third consecutive attempt on a branch through with a gate escape
 parent: PRD-19
-stage: ready
+stage: build
 created: 2026-12-05
 updated: 2026-12-26
 deps: [T-133]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+  - {stage: build, at: 2026-12-26T18:40Z}
 tests:
   commit: "e50ac7bf161037dbada3b745c79caf393787a0d5"
   by: "agranado"
