@@ -58,7 +58,7 @@ const USAGE: &str = "usage: agentic-sdlc version
        agentic-sdlc suite
        agentic-sdlc failure-signature sign <name> [<log>|-] | streak <state-file>
        agentic-sdlc coverage <prd-body-file> <ticket-file>...
-       agentic-sdlc check-table <pr-body-file> <ticket-body-file>
+       agentic-sdlc check-table [--paths <file>] <pr-body-file> <ticket-body-file>
        agentic-sdlc update [--migrate]
        agentic-sdlc bootstrap [bootstrap.sh's options] [\"My Project\" [\"One line.\"]]";
 

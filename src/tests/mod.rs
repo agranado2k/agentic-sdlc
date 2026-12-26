@@ -669,6 +669,41 @@ fn check_table_refuses_test_tier_lines_past_the_bound() {
         t
     };
     let v = vocab.to_str().unwrap().as_bytes();
-    assert_eq!(check_table::judge(v, pr, &ticket(3)).ok(), Some(Vec::new()));
-    assert_eq!(check_table::judge(v, pr, &ticket(4)).err(), Some(2));
+    assert_eq!(check_table::judge(v, pr, &ticket(3), None).ok(), Some(Vec::new()));
+    assert_eq!(check_table::judge(v, pr, &ticket(4), None).err(), Some(2));
+}
+
+// T-210: with the PR's changed paths, a body with no table is judged against
+// the diff — records-only is exit 3, anything else owes a row per covered id.
+#[test]
+fn check_table_judges_a_no_table_body_against_the_diff() {
+    let dir = scratch();
+    let vocab = dir.join("vocab.sh");
+    fs::write(
+        &vocab,
+        "case $1 in fields) printf 'test-tier (keyed): unit suite\\nresult: pass fail skipped\\n' ;; *) cat >/dev/null ;; esac\n",
+    )
+    .unwrap();
+    let v = vocab.to_str().unwrap().as_bytes();
+    let pr = b"No table here.\n";
+    let tk = b"Covers: R1, R2\n";
+    let records = b".factory/items/T-1/ticket.md\n.factory/inbox/I-2.md\n";
+    assert_eq!(check_table::judge(v, pr, tk, Some(records)).err(), Some(3));
+    let code = b".factory/items/T-1/ticket.md\nscripts/x.sh\n";
+    assert_eq!(check_table::judge(v, pr, tk, Some(code)).ok(), Some(b"missing-row: R1\nmissing-row: R2\n".to_vec()));
+    assert_eq!(check_table::judge(v, pr, tk, Some(b".factory/project.yaml\n")).ok().map(|o| o.is_empty()), Some(false));
+    assert_eq!(check_table::judge(v, pr, tk, Some(b"")).ok().map(|o| o.is_empty()), Some(false));
+    assert_eq!(check_table::judge(v, pr, b"Covers: none (release)\n", Some(code)).err(), Some(3));
+    assert_eq!(check_table::judge(v, pr, tk, None).err(), Some(3));
+    for (p, want) in [
+        (&b".factory/items/T-1/ticket.md"[..], true),
+        (b".factory/items/T-1/ticket.md\r\n", true),
+        (b"docs/.factory/items/x.md\n", false),
+        (b".factoryx/items/x.md\n", false),
+        (b".factory/items/\n", false),
+        (b"\n", false),
+        (b"", false),
+    ] {
+        assert_eq!(check_table::records_only(p), want, "{}", String::from_utf8_lossy(p));
+    }
 }
