@@ -4,7 +4,7 @@ type: ticket
 title: The TDD pairing guard does not count a bootstrap strip-list entry for a new kit-own file as an untested source change
 parent: agentic-sdlc
 class: toil
-stage: build
+stage: review
 created: 2026-12-14
 updated: 2026-12-26
 deps: []
@@ -13,8 +13,11 @@ stages:
   - {stage: proposed, at: 2026-12-14T15:10Z}
   - {stage: ready, at: 2026-12-15T19:45Z}
   - {stage: build, at: 2026-12-26T18:42Z}
+  - {stage: review, at: 2026-12-26T19:12Z}
 approved_by: "agranado"
 approved_at: 2026-12-15T19:45Z
+links:
+  pr: "#1130"
 ---
 
 # T-194 · The TDD pairing guard does not count a bootstrap strip-list entry for a new kit-own file as an untested source change
