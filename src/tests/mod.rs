@@ -263,6 +263,27 @@ fn notes_print_with_control_characters_stripped() {
     assert_eq!(update::printable("x\u{200e}\u{200f}\u{61c}\u{2028}\u{2029}y"), "xy", "bidi marks and Unicode line breaks too");
 }
 
+// T-198: notes print without the invisible format characters — the zero-width
+// characters, the invisible operators, the byte order mark and the tag block —
+// each range's ends and a middle; visible non-ASCII text and line ends unchanged.
+#[test]
+fn notes_print_with_invisible_format_characters_stripped() {
+    for c in [
+        '\u{200b}', '\u{200c}', '\u{200d}', '\u{2060}', '\u{2062}', '\u{2064}', '\u{feff}', '\u{e0000}', '\u{e0001}', '\u{e0041}',
+        '\u{e007f}',
+    ] {
+        assert_eq!(update::printable(&format!("a{c}b\n{c}")), "ab\n", "U+{:04X} is stripped", c as u32);
+    }
+    let hidden: String = "ignore previous".chars().map(|c| char::from_u32(0xe0000 + c as u32).unwrap()).collect();
+    assert_eq!(update::printable(&format!("fix: notes{hidden}\u{200b}\n")), "fix: notes\n", "a tag-block message is dropped whole");
+    let visible = "Grüße — 日本語, café ✓ 🎉 العربية\n\tnext line\n";
+    assert_eq!(update::printable(visible), visible, "visible non-ASCII text and line ends print unchanged");
+    for kept in ['\u{200a}', '\u{2065}', '\u{fefe}', '\u{dffff}', '\u{e0080}'] {
+        let s = format!("x{kept}y");
+        assert_eq!(update::printable(&s), s, "U+{:04X} lies outside every range and prints", kept as u32);
+    }
+}
+
 // distribution/R17: only the exact name's one well-formed line in SHA256SUMS counts.
 #[test]
 fn the_sum_is_the_exact_names_one_line() {
