@@ -218,6 +218,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # The tool this suite drives is a forward to the agentic-sdlc program
+      # (PRD-18, T-115), so the program goes on PATH, built from this tree.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       # No node, no forge: the skills are documents, and this checks the one
       # whose text now drives a push, a PR and a review request. What it cannot
       # reach — `gh pr create` against a live forge, a review workflow firing —
@@ -552,6 +556,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # The tool this suite drives is a forward to the agentic-sdlc program
+      # (PRD-18, T-115), so the program goes on PATH, built from this tree.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - name: Spec skills text suite
         run: sh tests/spec-skills.test.sh
 
@@ -606,6 +614,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # The tool this suite drives is a forward to the agentic-sdlc program
+      # (PRD-18, T-115), so the program goes on PATH, built from this tree.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - name: Coverage check suite
         run: sh tests/coverage.test.sh
 
@@ -615,6 +627,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # The tool this suite drives is a forward to the agentic-sdlc program
+      # (PRD-18, T-115), so the program goes on PATH, built from this tree.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - name: Check-table reader suite
         run: sh tests/check-table.test.sh
 
@@ -682,6 +698,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # The tool this suite drives is a forward to the agentic-sdlc program
+      # (PRD-18, T-115), so the program goes on PATH, built from this tree.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - name: Failure signature suite
         run: sh tests/failure-signature.test.sh
 
@@ -742,6 +762,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # The tool this suite drives is a forward to the agentic-sdlc program
+      # (PRD-18, T-115), so the program goes on PATH, built from this tree.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - name: Requirement grammar suite
         run: sh tests/requirement-grammar.test.sh
 
@@ -900,6 +924,21 @@ jobs:
         run: sh tests/port-inventory.test.sh
       - name: Port inventory edges suite
         run: sh tests/port-inventory-edges.test.sh
+
+  port-first-tools:
+    name: The failure signature, the coverage check and the check-table reader run in the program, byte for byte
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # Full history: the suite compares against the sh tools as a commit
+      # before the port had them, and fails naming why on a shallow clone.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # cargo is on the runner. The suite builds the program from this tree and
+      # FAILS, never skips, when it cannot; the release feed is off.
+      - name: Wave 1's first port suite
+        run: sh tests/port-first-tools.test.sh
 
   policy-forward:
     name: The program reads policy files as sh does, and a forward passes everything through or names the install command

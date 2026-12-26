@@ -1,0 +1,295 @@
+//! The requirement grammar the ported coverage check and check-table reader
+//! read (PRD-18, T-115): a PRD's requirement lines, a ticket's `Covers:`
+//! value and the bounded id, and the markdown fence. The same grammar as
+//! `scripts/requirement.lib.sh`, which stays sh for its remaining sh callers
+//! until its own port (docs/specs/port.md, rulings 1 and 3); the two ported
+//! tools still refuse when the library is missing beside them, as they did
+//! when they sourced it, so a consumer's copy keeps its one contract.
+//!
+//! Everything here works on bytes, as the sh tools did under `LC_ALL=C`.
+
+use std::ffi::OsStr;
+use std::os::unix::ffi::OsStrExt;
+use std::io::Write;
+use std::path::Path;
+use std::process::{Command, Stdio};
+
+/// The area at most this many characters, the number at most `NUM_MAX` digits.
+pub const AREA_MAX: usize = 32;
+pub const NUM_MAX: usize = 6;
+
+fn is_area_tail(c: u8) -> bool {
+    c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-'
+}
+
+/// `[a-z][a-z0-9-]*`, whole.
+fn is_area(s: &[u8]) -> bool {
+    matches!(s.first(), Some(c) if c.is_ascii_lowercase()) && s[1..].iter().all(|&c| is_area_tail(c))
+}
+
+/// `R[1-9][0-9]*`, whole.
+fn is_prd_num(s: &[u8]) -> bool {
+    s.len() >= 2 && s[0] == b'R' && (b'1'..=b'9').contains(&s[1]) && s[2..].iter().all(u8::is_ascii_digit)
+}
+
+/// `(<area>/)?R<n>` whole, unbounded: the id shape of a PRD line and a row.
+fn split_id(s: &[u8]) -> Option<(&[u8], &[u8])> {
+    let (area, num) = match s.iter().position(|&c| c == b'/') {
+        Some(i) => (&s[..i], &s[i + 1..]),
+        None => (&s[..0], s),
+    };
+    let area_ok = area.is_empty() && !s.contains(&b'/') || is_area(area);
+    (area_ok && is_prd_num(num)).then(|| (area, &num[1..]))
+}
+
+/// A bounded requirement id, whole: the area at most `AREA_MAX` characters,
+/// the number at most `NUM_MAX` digits.
+pub fn is_bounded_id(s: &[u8]) -> bool {
+    split_id(s).is_some_and(|(a, n)| a.len() <= AREA_MAX && n.len() <= NUM_MAX)
+}
+
+/// The lines of a text as awk reads its records: split on newline, a last
+/// line without one still a line, and no line after a final newline.
+pub fn lines(text: &[u8]) -> Vec<&[u8]> {
+    if text.is_empty() {
+        return Vec::new();
+    }
+    let body = text.strip_suffix(b"\n").unwrap_or(text);
+    body.split(|&c| c == b'\n').collect()
+}
+
+/// A PRD body's requirement ids, in order, each once, bounded (`req_prd_ids`).
+pub fn prd_ids(text: &[u8]) -> Vec<Vec<u8>> {
+    let mut out: Vec<Vec<u8>> = Vec::new();
+    for line in lines(text) {
+        let line = line.strip_suffix(b"\r").unwrap_or(line);
+        let Some(dot) = line.iter().position(|&c| c == b'.') else { continue };
+        if !matches!(line.get(dot + 1), None | Some(b' ')) {
+            continue;
+        }
+        let id = &line[..dot];
+        let Some((area, num)) = split_id(id) else { continue };
+        if area.len() > AREA_MAX || num.len() > NUM_MAX {
+            continue;
+        }
+        if !out.iter().any(|r| r == id) {
+            out.push(id.to_vec());
+        }
+    }
+    out
+}
+
+/// A ticket's `Covers:` value, trimmed: its ids, or none for
+/// `none (prefactor|open-issue|release)`; `None` for any other value
+/// (`req_covers_ids`).
+pub fn covers_ids(value: &[u8]) -> Option<Vec<Vec<u8>>> {
+    if [&b"none (prefactor)"[..], b"none (open-issue)", b"none (release)"].contains(&value) {
+        return Some(Vec::new());
+    }
+    let mut ids = Vec::new();
+    for piece in value.split(|&c| c == b',') {
+        let id = trim_with(piece, |c| c == b' ');
+        if !is_bounded_id(id) {
+            return None;
+        }
+        ids.push(id.to_vec());
+    }
+    Some(ids)
+}
+
+/// The value of a `Covers:` line: the key and its blanks dropped, and the
+/// line's trailing blanks (sed's `[[:space:]]`).
+pub fn covers_value(line: &[u8]) -> &[u8] {
+    let rest = line.strip_prefix(b"Covers:").unwrap_or(line);
+    trim_with(rest, is_space)
+}
+
+/// `[ \t]`: a blank, as awk's and sed's bracket reads it.
+pub fn is_blank(c: u8) -> bool {
+    c == b' ' || c == b'\t'
+}
+
+/// `[[:space:]]` in the C locale.
+pub fn is_space(c: u8) -> bool {
+    matches!(c, b' ' | b'\t' | b'\n' | 0x0b | 0x0c | b'\r')
+}
+
+pub fn trim_with(s: &[u8], blank: impl Fn(u8) -> bool) -> &[u8] {
+    let start = s.iter().position(|&c| !blank(c)).unwrap_or(s.len());
+    let end = s.iter().rposition(|&c| !blank(c)).map_or(start, |i| i + 1);
+    &s[start..end.max(start)]
+}
+
+/// The run of fence characters a line opens with once its indent is dropped.
+fn fence_run(line: &[u8]) -> &[u8] {
+    let s = trim_start(line, is_blank);
+    let Some(&c) = s.first() else { return s };
+    let n = s.iter().take_while(|&&d| d == c).count();
+    &s[..n]
+}
+
+fn trim_start(s: &[u8], blank: impl Fn(u8) -> bool) -> &[u8] {
+    &s[s.iter().position(|&c| !blank(c)).unwrap_or(s.len())..]
+}
+
+/// `^[ \t]*(```|~~~)`.
+fn opens_fence(line: &[u8]) -> bool {
+    let s = trim_start(line, is_blank);
+    s.starts_with(b"```") || s.starts_with(b"~~~")
+}
+
+/// `^[ \t]*(```+|~~~+)[ \t\r]*$`.
+fn closes_fence(line: &[u8]) -> bool {
+    let run = fence_run(line);
+    let s = trim_start(line, is_blank);
+    matches!(run.first(), Some(b'`') | Some(b'~'))
+        && s[run.len()..].iter().all(|&c| c == b' ' || c == b'\t' || c == b'\r')
+}
+
+/// The lines outside every fence, the fence lines dropped (`fence_strip`):
+/// CommonMark's pairing, a fence left open running to the end.
+pub fn fence_strip(lines: &[&[u8]]) -> Vec<Vec<u8>> {
+    let mut fence: Option<Vec<u8>> = None;
+    let mut out = Vec::new();
+    for &line in lines {
+        match &fence {
+            None if opens_fence(line) => fence = Some(fence_run(line).to_vec()),
+            None => out.push(line.to_vec()),
+            Some(open) => {
+                if closes_fence(line) {
+                    let run = fence_run(line);
+                    if run[0] == open[0] && run.len() >= open.len() {
+                        fence = None;
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The directory a ported tool's sh file sits in: the forward's `$0`, as
+/// `AGENTIC_SDLC_SCRIPT` carries it, and `scripts` when the program is run
+/// directly.
+pub fn script_dir() -> Vec<u8> {
+    match std::env::var_os("AGENTIC_SDLC_SCRIPT") {
+        Some(p) => dirname(p.as_bytes()),
+        None => b"scripts".to_vec(),
+    }
+}
+
+/// POSIX `dirname`.
+pub fn dirname(p: &[u8]) -> Vec<u8> {
+    let s = p.strip_suffix(b"/").map_or(p, |_| trim_end_slashes(p));
+    if s.is_empty() {
+        return if p.is_empty() { b".".to_vec() } else { b"/".to_vec() };
+    }
+    match s.iter().rposition(|&c| c == b'/') {
+        None => b".".to_vec(),
+        Some(i) => {
+            let d = trim_end_slashes(&s[..i]);
+            if d.is_empty() {
+                b"/".to_vec()
+            } else {
+                d.to_vec()
+            }
+        }
+    }
+}
+
+fn trim_end_slashes(s: &[u8]) -> &[u8] {
+    let end = s.iter().rposition(|&c| c != b'/').map_or(0, |i| i + 1);
+    &s[..end]
+}
+
+pub fn join(dir: &[u8], name: &str) -> Vec<u8> {
+    let mut p = dir.to_vec();
+    p.push(b'/');
+    p.extend_from_slice(name.as_bytes());
+    p
+}
+
+pub fn path(p: &[u8]) -> &Path {
+    Path::new(OsStr::from_bytes(p))
+}
+
+extern "C" {
+    fn access(path: *const std::ffi::c_char, mode: std::ffi::c_int) -> std::ffi::c_int;
+}
+
+/// `test -r` / `test -w`: access(2) for the real user.
+pub fn can(p: &[u8], mode: i32) -> bool {
+    let Ok(c) = std::ffi::CString::new(p) else { return false };
+    // SAFETY: `c` is a valid NUL-terminated path that outlives the call.
+    unsafe { access(c.as_ptr(), mode) == 0 }
+}
+
+pub const R_OK: i32 = 4;
+pub const W_OK: i32 = 2;
+
+/// `[ -f p ] && [ -r p ]`.
+pub fn readable_file(p: &[u8]) -> bool {
+    std::fs::metadata(path(p)).is_ok_and(|m| m.is_file()) && can(p, R_OK)
+}
+
+/// What sourcing the requirement library beside a tool gives: `Ok` when it
+/// is readable and defines each function named, else the first missing
+/// function's name (`Err(Some)`), or `Err(None)` when it is unreadable. The
+/// library is sourced by sh, as the sh tool sourced it, so a copy that no
+/// longer defines a function is refused the same way.
+pub fn library_defines(lib: &[u8], fns: &[&str]) -> Result<(), Option<String>> {
+    if !can(lib, R_OK) {
+        return Err(None);
+    }
+    let script = "LC_ALL=C; export LC_ALL; . \"$1\"; shift; for fn; do command -v \"$fn\" >/dev/null 2>&1 || { printf '%s' \"$fn\"; exit 0; }; done";
+    let out = Command::new("sh")
+        .arg("-c")
+        .arg(script)
+        .arg("sh")
+        .arg(OsStr::from_bytes(lib))
+        .args(fns)
+        .env_remove("AGENTIC_SDLC_SCRIPT")
+        .stdin(Stdio::null())
+        .stderr(Stdio::inherit())
+        .output();
+    match out {
+        Ok(o) if o.status.success() && o.stdout.is_empty() => Ok(()),
+        Ok(o) if o.status.success() => Err(Some(String::from_utf8_lossy(&o.stdout).into_owned())),
+        _ => Err(Some(fns[0].to_string())),
+    }
+}
+
+/// `[ -f f ] && [ -r f ]`, then its bytes.
+pub fn read(p: &[u8]) -> Option<Vec<u8>> {
+    if !readable_file(p) {
+        return None;
+    }
+    std::fs::read(path(p)).ok()
+}
+
+/// A body's lines that open with `key`, every carriage return dropped first.
+pub fn keyed_lines(body: &[u8], key: &[u8]) -> Vec<Vec<u8>> {
+    let clean: Vec<u8> = body.iter().copied().filter(|&c| c != b'\r').collect();
+    lines(&clean).into_iter().filter(|l| l.starts_with(key)).map(<[u8]>::to_vec).collect()
+}
+
+/// The requirement library beside the forward, refused as the sh tool
+/// refused it: the reason, through `say`, and its exit status.
+pub fn require_library(fns: &[&str], say: fn(&str) -> u8) -> Result<(), u8> {
+    match library_defines(&join(&script_dir(), "requirement.lib.sh"), fns) {
+        Ok(()) => Ok(()),
+        Err(None) => Err(say(
+            "scripts/requirement.lib.sh, the requirement grammar, is missing beside this script — restore it from the kit",
+        )),
+        Err(Some(f)) => Err(say(&format!("scripts/requirement.lib.sh defines no {f} — restore it from the kit"))),
+    }
+}
+
+/// The answer on stdout; exit status `ok`, or 1 when it cannot be written.
+pub fn emit(out: &[u8], ok: u8) -> u8 {
+    let mut o = std::io::stdout().lock();
+    if o.write_all(out).and_then(|()| o.flush()).is_err() {
+        return 1;
+    }
+    ok
+}

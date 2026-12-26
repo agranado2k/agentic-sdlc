@@ -39,12 +39,15 @@ t_init
 ACTION=.github/actions/program-on-path/action.yml
 USES="./.github/actions/program-on-path"
 
-# The jobs that had the program on PATH when the step was folded (T-204).
-EXPECTED="kit-ci.yml:adopt-demo kit-ci.yml:fixture-builders kit-ci.yml:forge-broker
+# The jobs that had the program on PATH when the step was folded (T-204),
+# with the six T-115 (#1129) added on the merge of main.
+EXPECTED="kit-ci.yml:adopt-demo kit-ci.yml:check-table kit-ci.yml:coverage
+kit-ci.yml:failure-signature kit-ci.yml:fixture-builders kit-ci.yml:forge-broker
 kit-ci.yml:gate-advisory kit-ci.yml:land kit-ci.yml:replay-cli
-kit-ci.yml:replay-judge kit-ci.yml:replay-run kit-ci.yml:retro
+kit-ci.yml:replay-judge kit-ci.yml:replay-run kit-ci.yml:requirement-grammar kit-ci.yml:retro
 kit-ci.yml:review-output kit-ci.yml:risk kit-ci.yml:ruling kit-ci.yml:self-host
-kit-ci.yml:setup-demo kit-ci.yml:skill-cascade kit-ci.yml:skill-phase
+kit-ci.yml:setup-demo kit-ci.yml:skill-cascade kit-ci.yml:skill-phase kit-ci.yml:skills
+kit-ci.yml:spec-skills
 kit-ci.yml:suite-budget kit-ci.yml:trace-hooks kit-ci.yml:trace-prices
 kit-ci.yml:trace-skills kit-guards.yml:guards"
 

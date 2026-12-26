@@ -331,6 +331,157 @@ echo changed
 head=$(t_commit "$repo" "feat: bootstrap changes with no test")
 expect_exit 1 "bootstrap.sh is source" -- run_guard "$repo" "$BASE" "$head"
 
+# T-194: a list-only edit for a file the range adds is not untested source.
+# Each kit record needs one more KIT_OWN entry in bootstrap.sh, and the test
+# that covers it is self-host.test.sh E4 — so the guard reads the policy's
+# list file (GUARD_LIST_FILE, GUARD_LIST_VAR, GUARD_LIST_ENTRY_RE) and does
+# not count it when the only change is entries naming files the range adds.
+# list_repo — the kit's policy, and a bootstrap.sh at the base listing one
+# record, beside an existing spec the range does not add.
+list_repo() {
+	new_repo_with_base
+	kit_policy "$repo"
+	t_write "$repo" "docs/adr/0001-one.md" "one
+"
+	t_write "$repo" "docs/specs/old.md" "old
+"
+	t_write "$repo" "bootstrap.sh" '#!/bin/sh
+KIT_OWN="docs/adr/0001-one.md README.md"
+echo stamp
+'
+	BASE=$(t_commit "$repo" "chore: a base with a strip list")
+}
+
+list_repo
+t_write "$repo" "docs/adr/0002-two.md" "two
+"
+t_write "$repo" "bootstrap.sh" '#!/bin/sh
+KIT_OWN="docs/adr/0002-two.md docs/adr/0001-one.md README.md"
+echo stamp
+'
+head=$(t_commit "$repo" "docs: a record and its strip entry")
+expect_exit 0 "T-194: a range adding a record and only its KIT_OWN entry passes" -- run_guard "$repo" "$BASE" "$head"
+expect_said "KIT_OWN"
+expect_said "docs/adr/0002-two.md"
+[ "$(printf '%s\n' "$T_ERR" | grep -c 'KIT_OWN')" = 1 ] &&
+	pass "T-194: it says so in one line" || fail "T-194: expected one line naming the entries, got: $T_ERR"
+
+list_repo
+t_write "$repo" "docs/adr/0002-two.md" "two
+"
+t_write "$repo" "bootstrap.sh" '#!/bin/sh
+KIT_OWN="docs/adr/0002-two.md docs/adr/0001-one.md README.md"
+echo stamp, changed
+'
+head=$(t_commit "$repo" "feat: a strip entry beside a code edit")
+expect_exit 1 "T-194: the same range with any other bootstrap.sh line changed is refused" -- run_guard "$repo" "$BASE" "$head"
+expect_said "bootstrap.sh"
+
+list_repo
+t_write "$repo" "docs/adr/0002-two.md" "two
+"
+t_write "$repo" "bootstrap.sh" '#!/bin/sh
+KIT_OWN="docs/adr/0002-two.md docs/specs/old.md docs/adr/0001-one.md README.md"
+echo stamp
+'
+head=$(t_commit "$repo" "chore: strip an existing spec too")
+expect_exit 1 "T-194: an entry for a file the range does not add is refused" -- run_guard "$repo" "$BASE" "$head"
+expect_said "bootstrap.sh"
+
+list_repo
+t_write "$repo" "scripts/new.md" "new
+"
+t_write "$repo" "bootstrap.sh" '#!/bin/sh
+KIT_OWN="scripts/new.md docs/adr/0001-one.md README.md"
+echo stamp
+'
+head=$(t_commit "$repo" "chore: strip an added file outside the records")
+expect_exit 1 "T-194: an entry for an added file outside docs/adr or docs/specs is refused" -- run_guard "$repo" "$BASE" "$head"
+
+# The kit's entry pattern names a record file whole: a token that only starts
+# like one, such as a command substitution inside the quoted list, is no record.
+list_repo
+t_write "$repo" 'docs/adr/0002-two.md$(true)' "two
+"
+t_write "$repo" "bootstrap.sh" '#!/bin/sh
+KIT_OWN="docs/adr/0002-two.md$(true) docs/adr/0001-one.md README.md"
+echo stamp
+'
+head=$(t_commit "$repo" "chore: an entry that is more than a record name")
+expect_exit 1 "T-194: an added entry that is not a whole record file name is refused" -- run_guard "$repo" "$BASE" "$head"
+
+# A second list line replaces the first when the script runs, so it is no
+# list-only edit, and neither is the list line moved elsewhere in the file.
+list_repo
+t_write "$repo" "docs/adr/0002-two.md" "two
+"
+t_write "$repo" "bootstrap.sh" '#!/bin/sh
+KIT_OWN="docs/adr/0001-one.md README.md"
+echo stamp
+KIT_OWN="docs/adr/0002-two.md"
+'
+head=$(t_commit "$repo" "chore: a second strip list line")
+expect_exit 1 "T-194: a second KIT_OWN line is refused" -- run_guard "$repo" "$BASE" "$head"
+
+list_repo
+t_write "$repo" "docs/adr/0002-two.md" "two
+"
+t_write "$repo" "bootstrap.sh" '#!/bin/sh
+echo stamp
+KIT_OWN="docs/adr/0002-two.md docs/adr/0001-one.md README.md"
+'
+head=$(t_commit "$repo" "chore: move the strip list below its use")
+expect_exit 1 "T-194: a KIT_OWN line moved elsewhere in the file is refused" -- run_guard "$repo" "$BASE" "$head"
+
+list_repo
+t_write "$repo" "docs/adr/0002-two.md" "two
+"
+t_write "$repo" "bootstrap.sh" '#!/bin/sh
+KIT_OWN="docs/adr/0002-two.md README.md"
+echo stamp
+'
+head=$(t_commit "$repo" "chore: swap one entry for another")
+expect_exit 1 "T-194: an entry removed beside the added one is refused" -- run_guard "$repo" "$BASE" "$head"
+
+# The kit's policy with its list names taken out: nothing is exempt.
+list_repo
+grep -v '^GUARD_LIST_' "$KIT/scripts/guards.kit.config.sh" >"$repo/scripts/guards.config.sh"
+BASE=$(t_commit "$repo" "chore: a policy with no list names")
+t_write "$repo" "docs/adr/0002-two.md" "two
+"
+t_write "$repo" "bootstrap.sh" '#!/bin/sh
+KIT_OWN="docs/adr/0002-two.md docs/adr/0001-one.md README.md"
+echo stamp
+'
+head=$(t_commit "$repo" "docs: a record and its strip entry, no list policy")
+expect_exit 1 "T-194: with no list policy set, a list-only edit is still source" -- run_guard "$repo" "$BASE" "$head"
+expect_unsaid "KIT_OWN entries"
+
+# A reorder adds no entry, so it is not a list-only edit the rule allows.
+list_repo
+t_write "$repo" "docs/adr/0002-two.md" "two
+"
+t_write "$repo" "bootstrap.sh" '#!/bin/sh
+KIT_OWN="README.md docs/adr/0001-one.md"
+echo stamp
+'
+head=$(t_commit "$repo" "chore: reorder the strip list")
+expect_exit 1 "T-194: an edit that only reorders the entries is refused" -- run_guard "$repo" "$BASE" "$head"
+
+# A list variable that is not a shell name is never read as a pattern.
+list_repo
+sed "s/^GUARD_LIST_VAR=.*/GUARD_LIST_VAR='KIT.OWN'/" "$KIT/scripts/guards.kit.config.sh" >"$repo/scripts/guards.config.sh"
+BASE=$(t_commit "$repo" "chore: a list variable that is no name")
+t_write "$repo" "docs/adr/0002-two.md" "two
+"
+t_write "$repo" "bootstrap.sh" '#!/bin/sh
+KIT_OWN="docs/adr/0002-two.md docs/adr/0001-one.md README.md"
+echo stamp
+'
+head=$(t_commit "$repo" "docs: a record and its strip entry")
+expect_exit 1 "T-194: a GUARD_LIST_VAR that is not a shell name exempts nothing" -- run_guard "$repo" "$BASE" "$head"
+expect_unsaid "KIT_OWN entries"
+
 # The wrapper, and the HOOK that selects it. Both were surviving mutants in
 # the first version of this change: deleting the hook's selection left every
 # suite green. The hook is run the way git runs it — with the docs gate
@@ -419,6 +570,33 @@ expect_exit 0 "policy/R16: with POLICY_BASE unset the working tree's (loosened) 
 expect_exit 1 "an absolute override inside the repository is the same judging file, read at the base" -- at_base "$repo" main "$repo/scripts/guards.config.sh" "$BASE" "$head"
 expect_exit 1 "a base named by commit works as a base named by branch" -- at_base "$repo" "$BASE" scripts/guards.config.sh "$BASE" "$head"
 expect_exit 1 "a './'-led override is the same judging file" -- at_base "$repo" main ./scripts/guards.config.sh "$BASE" "$head"
+
+# T-194 in CI: the list names come back from the base's policy too.
+list_repo
+t_write "$repo" "docs/adr/0003-three.md" "two
+"
+t_write "$repo" "bootstrap.sh" '#!/bin/sh
+KIT_OWN="docs/adr/0003-three.md docs/adr/0001-one.md README.md"
+echo stamp
+'
+head=$(t_commit "$repo" "docs: a record and its strip entry, judged at the base")
+expect_exit 0 "T-194: read at POLICY_BASE, the base's list policy exempts a list-only edit" -- at_base "$repo" "$BASE" scripts/guards.config.sh "$BASE" "$head"
+expect_said "docs/adr/0003-three.md"
+
+# …and a list policy the branch adds is not the base's: it exempts nothing.
+list_repo
+grep -v '^GUARD_LIST_' "$KIT/scripts/guards.kit.config.sh" >"$repo/scripts/guards.config.sh"
+BASE=$(t_commit "$repo" "chore: a base policy with no list names")
+kit_policy "$repo"
+t_write "$repo" "docs/adr/0003-three.md" "three
+"
+t_write "$repo" "bootstrap.sh" '#!/bin/sh
+KIT_OWN="docs/adr/0003-three.md docs/adr/0001-one.md README.md"
+echo stamp
+'
+head=$(t_commit "$repo" "docs: the branch opts in to the list policy")
+expect_exit 1 "T-194: read at POLICY_BASE, a list policy only the branch sets exempts nothing" -- at_base "$repo" "$BASE" scripts/guards.config.sh "$BASE" "$head"
+expect_said "bootstrap.sh"
 
 # Same-repository discovery with no override reads the base too: a fixture
 # carrying its own guard, its loader and the reader, committed on main.

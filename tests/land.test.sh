@@ -3135,6 +3135,18 @@ for _l26_w in 'exits 1' 'cancelled after it started' 'cancelled before a runner 
 		fail "the manual's lane failure clause lacks: $_l26_w — it reads: $_l26_clause"
 done
 
+# The runtime spec's R100 and the landing script's lane-notice comment say the
+# same (T-219).
+_l26_r100=$(grep '^R100\. ' "$KIT/docs/specs/runtime.md")
+_l26_note=$(sed -n '/^# --- 3L\. /,/^NOTICE=$/p' "$KIT/scripts/land.kit.sh")
+for _l26_w in 'cancelled after it started' 'cancelled before a runner took' 'ADR-0057'; do
+	printf '%s\n' "$_l26_r100" | grep -qF "$_l26_w" && pass "runtime/R100 says: $_l26_w" ||
+		fail "runtime/R100 lacks: $_l26_w — it reads: $_l26_r100"
+	printf '%s\n' "$_l26_note" | tr '\n' ' ' | sed 's/ *# */ /g' | grep -qF "$_l26_w" &&
+		pass "the landing script's lane-notice comment says: $_l26_w" ||
+		fail "the landing script's lane-notice comment lacks: $_l26_w"
+done
+
 # The next lane run holds with base-red while the base branch's latest run is red.
 land STUB_PR_FILES=scripts/feature.sh STUB_BASE_RUNS='failure success' 9195 --lane
 lane_held 9195 base-red "runtime/R86: the lane run after a red base branch"

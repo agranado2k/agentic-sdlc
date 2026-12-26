@@ -38,6 +38,14 @@
 #
 # Renames are excluded (--diff-filter=ACM): a pure move is not new behavior.
 #
+# A LIST-ONLY EDIT is not source. When the policy names a list — the file
+# (GUARD_LIST_FILE), the variable on its one `NAME="…"` line (GUARD_LIST_VAR)
+# and the entries it may gain (GUARD_LIST_ENTRY_RE) — and the only change to
+# that file is new entries, each matching the pattern and naming a file the
+# range adds, the file is not counted as source, and one line says so. Any
+# other line changed, an entry removed, or an entry for a file the range does
+# not add is judged as before. Unset, nothing is exempt.
+#
 # The rule does NOT cover itself. This script is shell; unless your SOURCE
 # pattern matches shell scripts, editing the guard trips no guard. That is
 # deliberate rather than an oversight — what covers the guard is
@@ -129,6 +137,52 @@ if [ -n "$source_exclude_re" ]; then
 	src=$(printf '%s\n' "$src" | grep -Ev "$source_exclude_re" || true)
 fi
 tests=$(printf '%s\n' "$changed" | grep -E "$test_re" || true)
+
+# list_entries <rev> <name> — the entries of GUARD_LIST_VAR's one line in
+# GUARD_LIST_FILE at <rev>, one per line, sorted, into <name>; the file with
+# that line emptied in place into <name>.rest, so moving it is a change. Fails
+# unless the file holds exactly one such line: a second one replaces the first.
+list_entries() {
+	git show "$1:$list_file" 2>/dev/null >"$lw/$2.file" || return 1
+	[ "$(grep -c "^$list_var=" "$lw/$2.file")" -eq 1 ] || return 1
+	sed "s/^$list_var=.*/$list_var=/" "$lw/$2.file" >"$lw/$2.rest"
+	grep "^$list_var=" "$lw/$2.file" | sed "s/^$list_var=//; s/^\"//; s/\"\$//" |
+		tr ' \t' '\n\n' | grep -v '^$' | sort -u >"$lw/$2"
+}
+
+# list_only — 0 when GUARD_LIST_FILE's only change is entries the rule allows:
+# none removed, at least one added, each matching GUARD_LIST_ENTRY_RE and
+# naming a file the range adds. The entries it gained are left in $added.
+list_only() {
+	lw=$(mktemp -d) || return 1
+	_lo_rc=1
+	if list_entries "$base" old && list_entries "$head" new &&
+		cmp -s "$lw/old.rest" "$lw/new.rest" &&
+		! grep -Fxvq -f "$lw/new" "$lw/old"; then
+		added=$(grep -Fxv -f "$lw/old" "$lw/new" || true)
+		git diff --name-only --diff-filter=A "$base" "$head" >"$lw/adds" 2>/dev/null
+		_lo_rc=0
+		[ -n "$added" ] || _lo_rc=1
+		while IFS= read -r _e; do
+			printf '%s\n' "$_e" | grep -Eq "$list_entry_re" &&
+				grep -Fxq -- "$_e" "$lw/adds" || _lo_rc=1
+		done <<LIST
+$added
+LIST
+	fi
+	rm -rf "$lw"
+	return "$_lo_rc"
+}
+
+list_file=${GUARD_LIST_FILE:-}
+list_var=${GUARD_LIST_VAR:-}
+list_entry_re=${GUARD_LIST_ENTRY_RE:-}
+if [ -n "$list_file" ] && [ -n "$list_entry_re" ] &&
+	printf '%s\n' "$list_var" | grep -Eq '^[A-Za-z_][A-Za-z0-9_]*$' &&
+	printf '%s\n' "$src" | grep -Fxq -- "$list_file" && list_only; then
+	src=$(printf '%s\n' "$src" | grep -Fxv -- "$list_file" || true)
+	echo "· $label: $list_file changes only $list_var entries for files this range adds, not counted as source: $(printf '%s\n' "$added" | tr '\n' ' ' | sed 's/ $//')" >&2
+fi
 
 if [ -n "$src" ] && [ -z "$tests" ]; then
 	echo "" >&2
