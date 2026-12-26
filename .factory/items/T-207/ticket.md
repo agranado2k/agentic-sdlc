@@ -4,9 +4,9 @@ type: ticket
 title: A detached review records its events under its own run
 parent: agentic-sdlc
 class: toil
-stage: review
+stage: done
 created: 2026-12-15
-updated: 2026-12-21
+updated: 2026-12-26
 deps: []
 priority: 3
 stages:
@@ -14,10 +14,21 @@ stages:
   - {stage: ready, at: 2026-12-20T16:13Z}
   - {stage: build, at: 2026-12-21T02:10Z}
   - {stage: review, at: 2026-12-21T02:35Z}
+  - {stage: qa, at: 2026-12-26T17:31Z}
+  - {stage: done, at: 2026-12-26T17:31Z}
 links:
   pr: "#1117"
 approved_by: "agranado"
 approved_at: 2026-12-20T16:13Z
+review:
+  outcome: approved
+  commit: "f9c9cc190199ae7d0fbf58463a367853a469e17d"
+  by: "agranado"
+  at: 2026-12-26T17:31Z
+qa:
+  outcome: pass
+  by: "agranado"
+  at: 2026-12-26T17:31Z
 ---
 
 # T-207 · A detached review records its events under its own run
