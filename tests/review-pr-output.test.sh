@@ -2536,7 +2536,9 @@ banner "31. The fenced lens_raise, run as written in the kit, records in the kit
 # kit's trace policy through the environment, as they hand it to the hooks. The
 # fence is run as written in a copy of the kit's scripts, under that
 # environment alone and no TRACE_DIR, and its raises must land in the trace the
-# kit's policy names.
+# kit's policy names. That the agent harness delivers the settings' env to a
+# session's Bash calls is assumed, not exercised: the suite holds the settings
+# key and the fence run under its value, never the harness itself.
 S31="$ROOT/.claude/settings.json"
 tc31=$(awk '/^  "env": \{/ { on = 1; next } on && /^  \}/ { on = 0 } on' "$S31" 2>/dev/null |
 	sed -n 's/^ *"TRACE_CONFIG": *"\([^"]*\)",\{0,1\}$/\1/p')
