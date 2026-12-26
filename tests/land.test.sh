@@ -3722,6 +3722,45 @@ else
 fi
 
 # ---------------------------------------------------------------------------
+banner "T-223 the job-read retry count is the LAND_JOB_READ_TRIES knob"
+# ---------------------------------------------------------------------------
+# The bound T-209 and T-216 hold at three reads is an environment knob in the
+# LAND_ family, defaulting to 3 (the suites above run with it unset). A value
+# that is not a positive whole number is refused before any forge call.
+# l223 <tries> <pr> — a landing whose job read the forge always answers 429,
+# with LAND_JOB_READ_TRIES as given.
+l223() {
+	printf "STUB_API_LIMIT='always'\nSTUB_CHECKS_RC='1'\nSTUB_CHECKS_JSON='%s'\nSTUB_RUN_JSON='%s'\n" \
+		"$SCRATCH/l28-checks-cancel.json" "$SCRATCH/l28-unrun.json" >"$STUB_KNOBS"
+	: >"$STUB_LOG"
+	t_exec env LAND_POLL_SECONDS=0 LAND_JOB_READ_TRIES="$1" sh "$LAND" "$2" </dev/null
+	: >"$STUB_KNOBS"
+}
+if command -v jq >/dev/null 2>&1; then
+	api_reads() { grep -c '^ARGV: api .*/actions/jobs/' "$STUB_LOG" | tr -d ' '; }
+	iterated 2231 2235
+	for n in 1 5; do
+		l223 "$n" "223$n"
+		not_landed "223$n" "T-223: a job read that always fails, LAND_JOB_READ_TRIES=$n"
+		[ "$(api_reads)" = "$n" ] && pass "T-223: LAND_JOB_READ_TRIES=$n reads the job exactly $n time(s)" ||
+			fail "T-223: LAND_JOB_READ_TRIES=$n read the job $(api_reads) time(s), not $n"
+		expect_err_has "could not read job 73 of run 901 after $n read(s)" "T-223: stderr names the $n read(s)"
+	done
+else
+	skip "no jq on PATH — the script's own job-record programs are not run by this suite here"
+fi
+for bad in 0 -1 abc 1.5 ' 3' 2x; do
+	l223 "$bad" 2239
+	expect_status 2 "T-223: LAND_JOB_READ_TRIES='$bad' is refused: exit 2"
+	expect_err_has "LAND_JOB_READ_TRIES" "T-223: the refusal of '$bad' names the knob"
+	grep -q '^ARGV:' "$STUB_LOG" && fail "T-223: LAND_JOB_READ_TRIES='$bad' still reached the forge: $(grep '^ARGV:' "$STUB_LOG" | sed -n 1p)" ||
+		pass "T-223: LAND_JOB_READ_TRIES='$bad' is refused before any forge call"
+done
+grep -q 'LAND_JOB_READ_TRIES' "$LAND" && sed -n '1,/^set -u/p' "$LAND" | grep -q 'LAND_JOB_READ_TRIES' &&
+	pass "T-223: the script's header names LAND_JOB_READ_TRIES" ||
+	fail "T-223: the script's header does not name LAND_JOB_READ_TRIES"
+
+# ---------------------------------------------------------------------------
 banner "T-197 a merge state of UNKNOWN is read again for a bounded time"
 # ---------------------------------------------------------------------------
 # Right after a merge the forge recomputes the PRs left open and answers
