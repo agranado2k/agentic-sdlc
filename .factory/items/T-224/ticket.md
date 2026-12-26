@@ -19,15 +19,19 @@ stages:
 
 After a ticket lands, its QA is a run of its suites on the landed tree. Today the operator re-runs those suites by hand from a script the session writes. Then they record review, QA and done one ticket at a time, from their own shell. The session already runs the same suites through `agentic-sdlc suite`, which records one `suite.run` (T-135). That event names only the tree and the overall outcome. It names no ticket, no merge commit, no per-suite exit status and no author, so the operator's gate cannot read it as that ticket's QA. So the operator repeats work only to put their name on it.
 
-- A session's QA run is `agentic-sdlc suite` run on the landed merge commit's tree. Its `suite.run` gains what it lacks: the ticket, the merge commit, each suite's exit status, and who ran it. The ticket says, before any code, whether those are new `data.` fields on `suite.run` or a derived event of their own, and why. It never adds a second runner.
-- Who ran it is read from the environment the way the ruling recorder reads `data.by` (ADR-0048): `session` under an agent-harness marker, `operator` otherwise, and never an argument.
-- A script joins `trace.sh show --kind merge.land` with those runs for every landed ticket whose factory QA gate is still open. It does not parse the trace files itself. It prints one batch of the operator's `factory qa` commands for the tickets whose recorded run passed on their merge commit's tree. It lists apart every other ticket, each with one reason: its run failed, it has no run, or its run was on another tree.
+- A session's QA run is `agentic-sdlc suite` run on the landed merge commit's tree. Its existing `suite.run` event is extended with two `data.` fields, the ticket id and its merge commit, and with who ran it. There is no new event kind and no second runner.
+- Who ran it is read by the ruling recorder's author rule (`scripts/ruling.sh`, ADR-0048): `session` under an agent-harness marker, `operator` otherwise, and never an argument. It reuses the existing agent-marker list and adds no copy of it.
+- Every existing reader of `suite.run` keeps working unchanged: T-136's commit-gate read and the `suite-passed` answers of T-170 and T-175.
+- A script reads those `suite.run` events joined to `merge.land`, through `trace.sh show --kind`, for every landed ticket whose factory QA gate is still open. It does not parse the trace files itself. A ticket whose QA gate is already closed is skipped. When a ticket has several runs, the latest run at its merge commit decides. The script prints one batch of the operator's `factory qa` commands for the tickets whose deciding run passed on their merge commit's tree. It lists apart every other ticket, each with one reason: its run failed, it has no run, or its run was on another tree.
 - The script records no gate itself. The gate stays the operator's act. The script only removes the re-run and the hand-written command list.
 
 ## Acceptance
 
 - In a suite, a trace holds four landed tickets: one with a passing run on its merge commit's tree, one with a failing run, one with no run, and one with a run on another tree. The script prints a `factory qa` command for the first ticket only. It names the other three, each with its reason.
-- A run recorded from a session, read back from the trace, carries the ticket, the merge commit, each suite's exit status, the tree and `session`. The suite shows that no argument can make it read as the operator's.
+- A fifth landed ticket whose QA gate is already closed is skipped: the script prints neither a command nor a reason for it.
+- A ticket with an older failing run and a later passing run at its merge commit gets a command. With the order reversed, it is listed as failed.
+- A run recorded under an agent-harness marker, read back from the trace, carries the ticket, the merge commit, the tree and `session`. The same run with no marker carries `operator`. No argument can change either.
+- The existing `suite.run` suites pass unchanged.
 - The script writes no factory record and no trace event.
 
 Tier: implementer
