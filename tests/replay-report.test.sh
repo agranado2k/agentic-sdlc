@@ -56,6 +56,7 @@
 #   #23 trial 4  kit H-1 judge-pair-44, judged match, confirmed
 #   #23 trial 5  kit H-1 judge-pair-45, judged match, confirmed
 #   #33 trial 1  kit H-1 (HIGH); trial 2 a MEDIUM; trials 3 to 5 a LOW or none
+#                (R20 then gives trial 4 one CRITICAL finding, judge-pair-64)
 #
 # — the defect found in 3 of 5 trials, trial 1 a miss.
 #
@@ -333,6 +334,7 @@ trial "$TUNE" 21 1 "$_tl" '' ''
 	echo "judge-pair-61 no-match"
 	echo "judge-pair-62 no-match"
 	echo "judge-pair-63 no-match"
+	echo "judge-pair-64 no-match"
 } >"$SCRATCH/table-valid"
 sed 's/^\(judge-pair-[01][0-9]\) match$/\1 no-match/' "$SCRATCH/table-valid" >"$SCRATCH/table-invalid"
 
@@ -416,6 +418,10 @@ no_line 'pass^6' "and no pass^6, past the 5 trials run"
 banner "replay/R20: report prints the share of control trials raising a CRITICAL or HIGH finding as the false-alarm rate"
 # ---------------------------------------------------------------------------
 line_is false-alarm 0.2 "one control trial of 5 with a HIGH finding, a MEDIUM and a LOW in two others: false-alarm 0.2"
+base_run
+control_trial 4 CRITICAL 64
+report
+line_is false-alarm 0.4 "a second control trial whose only finding is CRITICAL counts as a false alarm too: false-alarm 0.4"
 
 # ---------------------------------------------------------------------------
 banner "replay/R18: a verifier dispute lowers the confirmed recall and leaves the raw recall"

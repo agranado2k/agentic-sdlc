@@ -13,12 +13,13 @@ The ticket is the one the PR body's `<!-- implement: ticket=#<T> tier=<tier> -->
 ```
 gh pr view <N> --json body -q .body >"$scratch/pr-body"
 gh issue view <T> --json body -q .body >"$scratch/ticket-body"
-sh scripts/check-table.sh "$scratch/pr-body" "$scratch/ticket-body"
+gh api "repos/{owner}/{repo}/pulls/<N>/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)' >"$scratch/paths" || : >"$scratch/paths"
+sh scripts/check-table.sh --paths "$scratch/paths" "$scratch/pr-body" "$scratch/ticket-body"
 ```
 
-**A factory ticket fetches no issue**: it has none. Its side is the stamp reader's checked `Covers:` and `Test-tier:` lines, so the second line becomes `sh scripts/stamp.sh T-<digits> >"$scratch/ticket-body"`, and the other two run as written.
+**A factory ticket fetches no issue**: it has none. Its side is the stamp reader's checked `Covers:` and `Test-tier:` lines, so the second line becomes `sh scripts/stamp.sh T-<digits> >"$scratch/ticket-body"`, and the others run as written.
 
-Exit 3 is a body with no table: nothing here applies, unless `sh scripts/stamp.sh <T>` (`T-<digits>` for a factory ticket) prints a `Covers:` line other than a `none` one — then every covered id reads `missing-row`. Exit 2 is a table the reader refused: every covered id reads as failing until the row it names is rewritten.
+`--paths` hands the reader the PR's changed paths, so it judges a body with no table itself. Exit 3 is a body with no table and nothing owed: nothing here applies — the ticket covers nothing, or the diff changes only the factory's records (every path under `.factory/items/` or `.factory/inbox/` — the manifest, `.factory/project.yaml`, holds policy values and is no record — the reader's stderr saying `records-only`), so a PR that moves a stage, records a gate or proposes a ticket converges with no table. Any other diff with no table, its ticket covering ids, is exit 1, one `missing-row:` per covered id. The paths are the forge's file list, each rename's old path beside its new one, so a file moved into the records from anywhere else still owes the rows. A fetch of the paths that failed, on any page, leaves the file empty, and an empty file is never records-only. Exit 2 is a table the reader refused: every covered id reads as failing until the row it names is rewritten.
 
 ## Rewrite it after a push (step 4)
 

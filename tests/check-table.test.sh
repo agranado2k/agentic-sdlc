@@ -261,6 +261,83 @@ run
 expect_status 3 "process/R47: the marker counts only on a line of its own"
 
 # ---------------------------------------------------------------------------
+banner "5b. No table, judged against the diff: --paths <file> (T-210)"
+# ---------------------------------------------------------------------------
+# Given the PR's changed paths, the reader judges the no-table case itself:
+# a diff that changes only the factory's records (.factory/) has nothing to
+# check — exit 3, not applicable — while any other diff owes a row per
+# covered id. The paths file is read as untrusted as the bodies are.
+ticket "$STD_TICKET"
+printf '## What & why\n\n%s no table here.\n' "$CANARY" >"$SCRATCH/pr"
+runp() {
+	t_exec sh "$READER" --paths "$SCRATCH/paths" "$SCRATCH/pr" "$SCRATCH/ticket"
+	ALL_OUT="$ALL_OUT$T_OUT
+$T_ERR
+"
+}
+printf '.factory/items/T-185/ticket.md\n.factory/items/T-197/ticket.md\n' >"$SCRATCH/paths"
+runp
+expect_status 3 "T-210: a records-only diff with no table is exit 3 — the table is not applicable"
+expect_out_is "" "T-210: … nothing on stdout, so no covered id reads missing"
+expect_err_has "records-only" "T-210: … and stderr says the diff changes only the factory's records"
+printf '.factory/items/T-185/ticket.md\nscripts/check-table.sh\n' >"$SCRATCH/paths"
+runp
+expect_status 1 "T-210: the same ticket with a code change and no table still stops — exit 1"
+expect_out_is "missing-row: process/R45
+missing-row: process/R46
+missing-row: process/R47" "T-210: … one missing-row: per covered id, in the Covers: order"
+# A path that only looks like a record is none: .factory must be the top.
+printf 'docs/.factory/x.md\n' >"$SCRATCH/paths"
+runp
+expect_status 1 "T-210: a path with .factory/ below the top is no factory record"
+printf '.factoryx/items/T-1/ticket.md\n' >"$SCRATCH/paths"
+runp
+expect_status 1 "T-210: a .factory-prefixed sibling directory is no factory record"
+# The factory's own configuration is no record: its manifest holds policy
+# values, so a diff touching it still owes the rows (PR #1132, M-1).
+printf '.factory/items/T-185/ticket.md\n.factory/project.yaml\n' >"$SCRATCH/paths"
+runp
+expect_status 1 "T-210: .factory/project.yaml is configuration, not a record — the rows are still owed"
+# The inbox holds records as the items do.
+printf '.factory/inbox/I-3.md\n.factory/items/T-185/ticket.md\n' >"$SCRATCH/paths"
+runp
+expect_status 3 "T-210: inbox and items paths together are records-only"
+# An empty diff proves nothing: it holds as a code change does.
+: >"$SCRATCH/paths"
+runp
+expect_status 1 "T-210: an empty paths file is not records-only — the rows are still owed"
+# A ticket that covers nothing owes no row, whatever the diff.
+ticket "Covers: none (release)\n"
+printf 'scripts/check-table.sh\n' >"$SCRATCH/paths"
+runp
+expect_status 3 "T-210: a ticket covering nothing, with no table, is exit 3 whatever the diff"
+expect_out_is "" "T-210: … nothing on stdout"
+# A table in the body is read as ever, whatever the diff.
+ticket "$STD_TICKET"
+body "| process/R45 | unit | pass | $PIN |" "| process/R46 | suite | pass | $PIN |" "| process/R47 | manual | pass | $PIN |"
+printf '.factory/items/T-185/ticket.md\n' >"$SCRATCH/paths"
+runp
+expect_resolved "" "T-210: with a table in the body, --paths changes nothing — a passing table passes"
+body "$ROW45"
+runp
+expect_status 1 "T-210: … and a short table still holds a records-only diff"
+# The flag's own errors.
+t_exec sh "$READER" --paths "$SCRATCH/absent" "$SCRATCH/pr" "$SCRATCH/ticket"
+expect_status 2 "T-210: an unreadable paths file is exit 2"
+expect_out_is "" "T-210: … nothing on stdout"
+t_exec sh "$READER" --paths
+expect_status 2 "T-210: --paths with no file is a usage error"
+# The forward's header is the reader's documented contract: it names the flag.
+grep -qxF '#   sh scripts/check-table.sh [--paths <changed-paths-file>] <pr-body-file> <ticket-body-file>' "$READER" &&
+	grep -qF -- '--paths <file> names the PR' "$READER" &&
+	pass "T-210: the forward's header documents --paths" ||
+	fail "T-210: the forward's header does not document --paths"
+# Without --paths, nothing changes: a no-table body is exit 3, as before.
+printf '## What & why\n\n%s no table here.\n' "$CANARY" >"$SCRATCH/pr"
+run
+expect_status 3 "T-210: without --paths a body with no table is exit 3, as before"
+
+# ---------------------------------------------------------------------------
 banner "6. The ticket body: Covers: and Test-tier: read through the grammar (process/R47)"
 # ---------------------------------------------------------------------------
 body "$ROW45"

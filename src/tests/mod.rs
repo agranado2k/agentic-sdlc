@@ -640,3 +640,106 @@ fn a_policy_file_holding_a_nul_byte_is_refused_however_it_is_quoted() {
     assert_eq!(policy::parse(b"A=\"x\0\"\n"), Err(1));
     assert_eq!(policy::parse(b"A=x\0\n"), Err(1));
 }
+
+// port/R3 (T-115): a log line's signature writes timestamps and run ids out and keeps every other digit.
+#[test]
+fn a_signature_writes_out_times_and_ids_and_keeps_other_digits() {
+    let got = failure_signature::signature(b"  not ok 2 - expected 3 at 2026-10-21T10:41:40.123Z run 123456789 commit abc1234def\r");
+    assert_eq!(got, b"not ok 2 - expected 3 at <time> run <id> commit <id>".to_vec());
+    assert_eq!(failure_signature::signature(b"FAIL 20261021T104216Z 10:41:40 deadbeef cafe123"), b"FAIL <time> <time> deadbeef <id>".to_vec());
+    assert_eq!(failure_signature::signature(&[b'x'; 300]).len(), 240);
+}
+
+// port/R3 (T-115): a PRD's requirement ids are bounded, in order, each once.
+#[test]
+fn prd_ids_are_bounded_ordered_and_unique() {
+    let prd = b"R1. one\nR2. two\nprocess/R10. three\n  R4. no\nR5 no\nR3.\nR1. again\nR1234567. long\nR0. zero\nR6.\tx\n";
+    let ids = requirement::prd_ids(prd);
+    let ids: Vec<&[u8]> = ids.iter().map(Vec::as_slice).collect();
+    assert_eq!(ids, [&b"R1"[..], b"R2", b"process/R10", b"R3"]);
+}
+
+// port/R3 (T-115): a Covers: value is an id list or an exemption, or refused.
+#[test]
+fn a_covers_value_is_an_id_list_or_an_exemption() {
+    assert_eq!(requirement::covers_ids(b"R1 , billing/R2,R3"), Some(vec![b"R1".to_vec(), b"billing/R2".to_vec(), b"R3".to_vec()]));
+    assert_eq!(requirement::covers_ids(b"none (release)"), Some(vec![]));
+    for bad in [&b""[..], b"none", b"R1,", b"R1 R2", b"R0", b"R1234567", b"Billing/R1", b"R1;R2"] {
+        assert_eq!(requirement::covers_ids(bad), None, "{}", String::from_utf8_lossy(bad));
+    }
+}
+
+// port/R3 (T-115): a fence closes on a run of its own kind at least as long.
+#[test]
+fn fence_strip_pairs_fences_as_commonmark_does() {
+    let text = b"a\n````\n```\nb\n````\nc\n~~~\n```\n~~~\nd\n";
+    let out = requirement::fence_strip(&requirement::lines(text));
+    assert_eq!(out, vec![b"a".to_vec(), b"c".to_vec(), b"d".to_vec()]);
+}
+
+// port/R3 (T-115): dirname is POSIX's.
+#[test]
+fn dirname_is_posix() {
+    for (p, d) in [("a", "."), ("a/b", "a"), ("/a", "/"), ("a/b/", "a"), ("/", "/"), ("a//b", "a"), ("", ".")] {
+        assert_eq!(requirement::dirname(p.as_bytes()), d.as_bytes(), "{p}");
+    }
+}
+
+// process/R47 (T-115): a ticket past the policy's Test-tier: bound is refused before the checker reads
+// it, and one at the bound is read — the lift the sh body bounded, now the program's (#870).
+#[test]
+fn check_table_refuses_test_tier_lines_past_the_bound() {
+    let dir = scratch();
+    let vocab = dir.join("vocab.sh");
+    fs::write(
+        &vocab,
+        "case $1 in fields) printf 'test-tier (keyed): unit suite\\nresult: pass fail skipped\\nbound test-tier: 3\\n' ;; *) cat >/dev/null ;; esac\n",
+    )
+    .unwrap();
+    let pr = b"<!-- check-table -->\n| Requirement | Test tier | Result | Evidence |\n| --- | --- | --- | --- |\n| R1 | unit | pass | tests/x.sh::t@abcdef1 |\n";
+    let ticket = |n: usize| {
+        let mut t = b"Covers: R1\n".to_vec();
+        for _ in 0..n {
+            t.extend_from_slice(b"Test-tier: R1 unit\n");
+        }
+        t
+    };
+    let v = vocab.to_str().unwrap().as_bytes();
+    assert_eq!(check_table::judge(v, pr, &ticket(3), None).ok(), Some(Vec::new()));
+    assert_eq!(check_table::judge(v, pr, &ticket(4), None).err(), Some(2));
+}
+
+// T-210: with the PR's changed paths, a body with no table is judged against
+// the diff — records-only is exit 3, anything else owes a row per covered id.
+#[test]
+fn check_table_judges_a_no_table_body_against_the_diff() {
+    let dir = scratch();
+    let vocab = dir.join("vocab.sh");
+    fs::write(
+        &vocab,
+        "case $1 in fields) printf 'test-tier (keyed): unit suite\\nresult: pass fail skipped\\n' ;; *) cat >/dev/null ;; esac\n",
+    )
+    .unwrap();
+    let v = vocab.to_str().unwrap().as_bytes();
+    let pr = b"No table here.\n";
+    let tk = b"Covers: R1, R2\n";
+    let records = b".factory/items/T-1/ticket.md\n.factory/inbox/I-2.md\n";
+    assert_eq!(check_table::judge(v, pr, tk, Some(records)).err(), Some(3));
+    let code = b".factory/items/T-1/ticket.md\nscripts/x.sh\n";
+    assert_eq!(check_table::judge(v, pr, tk, Some(code)).ok(), Some(b"missing-row: R1\nmissing-row: R2\n".to_vec()));
+    assert_eq!(check_table::judge(v, pr, tk, Some(b".factory/project.yaml\n")).ok().map(|o| o.is_empty()), Some(false));
+    assert_eq!(check_table::judge(v, pr, tk, Some(b"")).ok().map(|o| o.is_empty()), Some(false));
+    assert_eq!(check_table::judge(v, pr, b"Covers: none (release)\n", Some(code)).err(), Some(3));
+    assert_eq!(check_table::judge(v, pr, tk, None).err(), Some(3));
+    for (p, want) in [
+        (&b".factory/items/T-1/ticket.md"[..], true),
+        (b".factory/items/T-1/ticket.md\r\n", true),
+        (b"docs/.factory/items/x.md\n", false),
+        (b".factoryx/items/x.md\n", false),
+        (b".factory/items/\n", false),
+        (b"\n", false),
+        (b"", false),
+    ] {
+        assert_eq!(check_table::records_only(p), want, "{}", String::from_utf8_lossy(p));
+    }
+}

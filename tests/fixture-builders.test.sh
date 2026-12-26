@@ -67,12 +67,21 @@ NOTGIT="$SCRATCH/notgit"; mkdir -p "$NOTGIT"; printf 'x\n' >"$NOTGIT/file"
 [ $? -eq 2 ] && pass "a source git cannot list is refused with exit 2" || fail "a source git cannot list was copied as if it were a kit"
 # The suites that copy the kit to build a fixture copy it through t_kit_tree,
 # never `cp -R` of the whole checkout: that copy drags ignored build output
-# (cargo's target/, the trace) into the fixture (T-195, T-205).
+# (cargo's target/, the trace) into the fixture (T-195, T-205). Every suite is
+# read for that copy, not a named list, so a suite added later is caught too
+# (T-220); the named list is the suites that must build one.
+copiers=0
+for t in "$ROOT"/tests/*.sh; do
+	if grep -qE 'cp -R "\$(KIT|ROOT)/\." ' "$t"; then
+		fail "tests/${t##*/} copies the whole checkout with cp -R"
+		copiers=$((copiers + 1))
+	fi
+done
+[ "$copiers" -eq 0 ] && pass "no suite copies the whole checkout with cp -R"
 for s in dogfood-optin.test.sh kit-demo.sh manifest.test.sh guards-demo.sh adapters-demo.sh \
-	ai-review-template.test.sh docs-gate-advisory.test.sh adopt-demo.sh mutation-kit.test.sh; do
-	if grep -qE 'cp -R "\$(KIT|ROOT)/\." ' "$ROOT/tests/$s"; then
-		fail "tests/$s copies the whole checkout with cp -R"
-	elif grep -q 't_kit_tree "\$' "$ROOT/tests/$s"; then
+	ai-review-template.test.sh docs-gate-advisory.test.sh adopt-demo.sh mutation-kit.test.sh \
+	setup-demo.sh; do
+	if grep -q 't_kit_tree "\$' "$ROOT/tests/$s"; then
 		pass "tests/$s builds its kit copy with t_kit_tree"
 	else
 		fail "tests/$s builds no kit copy with t_kit_tree"
