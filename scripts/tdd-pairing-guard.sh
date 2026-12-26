@@ -39,7 +39,7 @@
 # Renames are excluded (--diff-filter=ACM): a pure move is not new behavior.
 #
 # A LIST-ONLY EDIT is not source. When the policy names a list — the file
-# (GUARD_LIST_FILE), the variable on its own `NAME="…"` line (GUARD_LIST_VAR)
+# (GUARD_LIST_FILE), the variable on its one `NAME="…"` line (GUARD_LIST_VAR)
 # and the entries it may gain (GUARD_LIST_ENTRY_RE) — and the only change to
 # that file is new entries, each matching the pattern and naming a file the
 # range adds, the file is not counted as source, and one line says so. Any
@@ -138,12 +138,14 @@ if [ -n "$source_exclude_re" ]; then
 fi
 tests=$(printf '%s\n' "$changed" | grep -E "$test_re" || true)
 
-# list_entries <rev> <name> — the entries of GUARD_LIST_VAR's lines in
-# GUARD_LIST_FILE at <rev>, one per line, sorted, into <name>; the rest of the
-# file into <name>.rest.
+# list_entries <rev> <name> — the entries of GUARD_LIST_VAR's one line in
+# GUARD_LIST_FILE at <rev>, one per line, sorted, into <name>; the file with
+# that line emptied in place into <name>.rest, so moving it is a change. Fails
+# unless the file holds exactly one such line: a second one replaces the first.
 list_entries() {
 	git show "$1:$list_file" 2>/dev/null >"$lw/$2.file" || return 1
-	grep -v "^$list_var=" "$lw/$2.file" >"$lw/$2.rest"
+	[ "$(grep -c "^$list_var=" "$lw/$2.file")" -eq 1 ] || return 1
+	sed "s/^$list_var=.*/$list_var=/" "$lw/$2.file" >"$lw/$2.rest"
 	grep "^$list_var=" "$lw/$2.file" | sed "s/^$list_var=//; s/^\"//; s/\"\$//" |
 		tr ' \t' '\n\n' | grep -v '^$' | sort -u >"$lw/$2"
 }

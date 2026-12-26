@@ -410,6 +410,29 @@ echo stamp
 head=$(t_commit "$repo" "chore: an entry that is more than a record name")
 expect_exit 1 "T-194: an added entry that is not a whole record file name is refused" -- run_guard "$repo" "$BASE" "$head"
 
+# A second list line replaces the first when the script runs, so it is no
+# list-only edit, and neither is the list line moved elsewhere in the file.
+list_repo
+t_write "$repo" "docs/adr/0002-two.md" "two
+"
+t_write "$repo" "bootstrap.sh" '#!/bin/sh
+KIT_OWN="docs/adr/0001-one.md README.md"
+echo stamp
+KIT_OWN="docs/adr/0002-two.md"
+'
+head=$(t_commit "$repo" "chore: a second strip list line")
+expect_exit 1 "T-194: a second KIT_OWN line is refused" -- run_guard "$repo" "$BASE" "$head"
+
+list_repo
+t_write "$repo" "docs/adr/0002-two.md" "two
+"
+t_write "$repo" "bootstrap.sh" '#!/bin/sh
+echo stamp
+KIT_OWN="docs/adr/0002-two.md docs/adr/0001-one.md README.md"
+'
+head=$(t_commit "$repo" "chore: move the strip list below its use")
+expect_exit 1 "T-194: a KIT_OWN line moved elsewhere in the file is refused" -- run_guard "$repo" "$BASE" "$head"
+
 list_repo
 t_write "$repo" "docs/adr/0002-two.md" "two
 "
