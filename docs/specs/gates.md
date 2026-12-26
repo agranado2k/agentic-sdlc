@@ -22,6 +22,8 @@ R3. IF the gates policy cannot be read at the base, or names a mode outside the 
 R4. WHILE a gate is `off`, it SHALL let every change through and record nothing. [UC1 1a]
 R5. WHILE a gate is `observe`, it SHALL let every change through, and SHALL record one `gate.observe` event naming the gate, the subject and the reason for each change it would have blocked. [UC1 3; UC3 3]
 R6. WHILE a gate is `enforce`, it SHALL refuse each change it judges blocked and record one `gate.block` event naming the gate, the branch and the reason. [UC2 2, 3; UC3 1a]
+R7. WHEN an `enforce` gate has blocked twice in a row on the same branch, the gate SHALL let the third attempt through and record one `gate.escape` event naming the gate, the branch and both blocks. [UC2 4]
+R8. IF a change passes a gate between two blocks, THEN the count of blocks toward the escape SHALL restart at zero. [UC2 3a]
 R21. WHEN `agentic-sdlc suite` runs, it SHALL run every script in `tests/` and record one `suite.run` event naming the tree it ran on and the outcome `pass` or `fail`. [UC2 2a]
 R22. IF the working tree differs from the index when `agentic-sdlc suite` runs, THEN the `suite.run` event SHALL name the working tree's content, so that a claim is backed only for the tree the suite saw. [UC2 2a]
 

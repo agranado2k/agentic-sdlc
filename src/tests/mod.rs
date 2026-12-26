@@ -553,6 +553,42 @@ fn gate_check_refuses_each_malformed_argument() {
     assert!(call(&empty_base).is_err(), "empty --base");
 }
 
+// gates/R7, R8: the run of blocks is the gate's blocks on the branch since its
+// last pass or escape there; another gate's or another branch's never count.
+#[test]
+fn the_run_of_blocks_restarts_at_a_pass_or_an_escape() {
+    let ev = |id: &str, kind: &str, gate: &str, branch: &str| {
+        format!(r#"{{"v":1,"id":"{id}","kind":"{kind}","data":{{"gate":"{gate}","branch":"{branch}"}}}}"#)
+    };
+    let trace = [
+        ev("a", "gate.block", "g", "feat/x"),
+        ev("b", "gate.pass", "g", "feat/x"),
+        ev("c", "gate.block", "g", "feat/x"),
+        ev("d", "gate.block", "h", "feat/x"),
+        ev("e", "gate.block", "g", "feat/y"),
+        ev("f", "gate.observe", "g", "feat/x"),
+        "not json".into(),
+        ev("g", "gate.block", "g", "feat/x"),
+    ]
+    .join("\n");
+    assert_eq!(gate::run_in(&trace, "g", "feat/x"), ["c", "g"]);
+    assert_eq!(gate::run_in(&trace, "h", "feat/x"), ["d"]);
+    let escaped = format!("{trace}\n{}", ev("z", "gate.escape", "g", "feat/x"));
+    assert!(gate::run_in(&escaped, "g", "feat/x").is_empty());
+    assert!(gate::run_in("", "g", "feat/x").is_empty());
+}
+
+// gates/R8: `gate pass` takes no reason; its other arguments are check's.
+#[test]
+fn gate_pass_refuses_a_reason_and_each_malformed_argument() {
+    let call = |a: &[&str]| gate::parse_pass(&a.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+    assert!(call(&["g", "--subject", "tree:abc", "--branch", "feat/x"]).is_ok());
+    assert!(call(&["g", "--subject", "tree:abc", "--branch", "feat/x", "--base", "main"]).is_ok());
+    assert!(call(&["g", "--subject", "tree:abc", "--branch", "feat/x", "--reason", "missing"]).is_err(), "a reason");
+    assert!(call(&["g", "--subject", "tree:abc"]).is_err(), "no branch");
+    assert!(call(&["Bad", "--subject", "tree:abc", "--branch", "feat/x"]).is_err(), "bad gate");
+}
+
 // distribution/R19: the stop's difference is data from an untrusted checkout:
 // control characters never reach the terminal, and a file that is not a
 // regular file is named, never read.
