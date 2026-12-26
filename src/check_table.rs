@@ -11,8 +11,7 @@
 //! `Test-tier:` and `Accept-test:` lines go through its `check`, both run
 //! from beside the forward as the sh tool ran them.
 
-use crate::coverage::{keyed_lines, read};
-use crate::requirement::{self as req, is_space, trim_with};
+use crate::requirement::{self as req, is_blank as blank, is_space, keyed_lines, read, trim_with};
 use std::ffi::{OsStr, OsString};
 use std::io::Write;
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
@@ -25,21 +24,12 @@ fn say(why: &str) -> u8 {
     2
 }
 
-fn blank(c: u8) -> bool {
-    c == b' ' || c == b'\t'
-}
-
 /// `agentic-sdlc check-table <pr-body-file> <ticket-body-file>`, its exit status.
 pub fn run(args: &[OsString]) -> u8 {
-    let here = req::script_dir();
-    let lib = req::join(&here, "requirement.lib.sh");
-    match req::library_defines(&lib, &["req_covers_ids", "fence_strip"]) {
-        Ok(()) => {}
-        Err(None) => {
-            return say("scripts/requirement.lib.sh, the requirement grammar, is missing beside this script — restore it from the kit")
-        }
-        Err(Some(f)) => return say(&format!("scripts/requirement.lib.sh defines no {f} — restore it from the kit")),
+    if let Err(code) = req::require_library(&["req_covers_ids", "fence_strip"], say) {
+        return code;
     }
+    let here = req::script_dir();
     let vocab = req::join(&here, "vocab.sh");
     if !req::can(&vocab, req::R_OK) {
         return say("scripts/vocab.sh, the vocabulary checker, is missing beside this script — restore it from the kit");
@@ -52,14 +42,7 @@ pub fn run(args: &[OsString]) -> u8 {
         return say("a body is not a readable file — fetch the PR body and the ticket body into files first");
     };
     match judge(&vocab, &pr, &tk) {
-        Ok(out) => {
-            let gap = u8::from(!out.is_empty());
-            let mut o = std::io::stdout().lock();
-            if o.write_all(&out).and_then(|()| o.flush()).is_err() {
-                return 1;
-            }
-            gap
-        }
+        Ok(out) => req::emit(&out, u8::from(!out.is_empty())),
         Err(code) => code,
     }
 }
@@ -124,7 +107,7 @@ struct Row {
     key: Vec<u8>,
 }
 
-fn judge(vocab: &[u8], pr: &[u8], tk: &[u8]) -> Result<Vec<u8>, u8> {
+pub fn judge(vocab: &[u8], pr: &[u8], tk: &[u8]) -> Result<Vec<u8>, u8> {
     // --- the vocabulary
     let (ok, fields) = vocab_run(vocab, "fields", b"");
     let fields = chomp(fields);

@@ -10,7 +10,7 @@
 //! <state-file>` counts each signature on stdin against the state file and
 //! rewrites it. Exit 2 a caller error, nothing on stdout.
 
-use crate::requirement::{can, dirname, path, W_OK};
+use crate::requirement::{can, dirname, is_blank, lines, path, trim_with, R_OK, W_OK};
 use std::ffi::OsString;
 use std::io::{Read, Write};
 use std::os::unix::ffi::OsStringExt;
@@ -29,13 +29,7 @@ pub fn run(args: &[OsString]) -> u8 {
         Some(verb) => Err(format!("unknown verb '{}' — {USAGE}", String::from_utf8_lossy(verb))),
     };
     match result {
-        Ok(out) => {
-            let mut o = std::io::stdout().lock();
-            if o.write_all(&out).and_then(|()| o.flush()).is_err() {
-                return 1;
-            }
-            0
-        }
+        Ok(out) => crate::requirement::emit(&out, 0),
         Err(why) => {
             eprintln!("failure-signature.sh: {why}");
             2
@@ -64,12 +58,12 @@ fn sign(args: &[Vec<u8>]) -> Out {
         std::io::stdin().read_to_end(&mut text).map_err(|_| "cannot read the log: -".to_string())?;
     } else {
         let p = path(log);
-        let ok = std::fs::metadata(p).is_ok_and(|m| m.is_file()) && can(log, crate::requirement::R_OK);
+        let ok = std::fs::metadata(p).is_ok_and(|m| m.is_file()) && can(log, R_OK);
         if !ok || std::fs::File::open(p).and_then(|mut f| f.read_to_end(&mut text)).is_err() {
             return Err(format!("cannot read the log: {}", lossy(log)));
         }
     }
-    let lines = crate::requirement::lines(&text);
+    let lines = lines(&text);
     let first = lines.iter().find(|l| is_error_line(l));
     let blank = lines.iter().find(|l| !l.iter().all(|&c| c == b' ' || c == b'\t' || c == b'\r'));
     let mut out = name.clone();
@@ -95,7 +89,7 @@ pub fn signature(line: &[u8]) -> Vec<u8> {
         s = replace_all(&s, pat, b"<time>");
     }
     s = ids(&s);
-    let s = crate::requirement::trim_with(&s, |c| c == b' ' || c == b'\t');
+    let s = trim_with(&s, is_blank);
     s[..s.len().min(240)].to_vec()
 }
 
@@ -205,7 +199,7 @@ fn streak(args: &[Vec<u8>]) -> Out {
         return Err(format!("cannot read the state file: {}", lossy(&state)));
     }
     let mut counts: Vec<(Vec<u8>, f64)> = Vec::new();
-    for line in crate::requirement::lines(&prev) {
+    for line in lines(&prev) {
         if let Some(t) = line.iter().position(|&c| c == b'\t') {
             let key = line[t + 1..].to_vec();
             let n = awk_number(&line[..t]);
@@ -219,7 +213,7 @@ fn streak(args: &[Vec<u8>]) -> Out {
     std::io::stdin().read_to_end(&mut input).map_err(|_| format!("cannot read the state file: {}", lossy(&state)))?;
     let mut seen: Vec<&[u8]> = Vec::new();
     let mut out = Vec::new();
-    for line in crate::requirement::lines(&input) {
+    for line in lines(&input) {
         if line.is_empty() || seen.contains(&line) {
             continue;
         }

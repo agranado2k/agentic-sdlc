@@ -10,6 +10,7 @@
 
 use std::ffi::OsStr;
 use std::os::unix::ffi::OsStrExt;
+use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
@@ -103,6 +104,11 @@ pub fn covers_value(line: &[u8]) -> &[u8] {
     trim_with(rest, is_space)
 }
 
+/// `[ \t]`: a blank, as awk's and sed's bracket reads it.
+pub fn is_blank(c: u8) -> bool {
+    c == b' ' || c == b'\t'
+}
+
 /// `[[:space:]]` in the C locale.
 pub fn is_space(c: u8) -> bool {
     matches!(c, b' ' | b'\t' | b'\n' | 0x0b | 0x0c | b'\r')
@@ -116,7 +122,7 @@ pub fn trim_with(s: &[u8], blank: impl Fn(u8) -> bool) -> &[u8] {
 
 /// The run of fence characters a line opens with once its indent is dropped.
 fn fence_run(line: &[u8]) -> &[u8] {
-    let s = trim_start(line, |c| c == b' ' || c == b'\t');
+    let s = trim_start(line, is_blank);
     let Some(&c) = s.first() else { return s };
     let n = s.iter().take_while(|&&d| d == c).count();
     &s[..n]
@@ -128,14 +134,14 @@ fn trim_start(s: &[u8], blank: impl Fn(u8) -> bool) -> &[u8] {
 
 /// `^[ \t]*(```|~~~)`.
 fn opens_fence(line: &[u8]) -> bool {
-    let s = trim_start(line, |c| c == b' ' || c == b'\t');
+    let s = trim_start(line, is_blank);
     s.starts_with(b"```") || s.starts_with(b"~~~")
 }
 
 /// `^[ \t]*(```+|~~~+)[ \t\r]*$`.
 fn closes_fence(line: &[u8]) -> bool {
     let run = fence_run(line);
-    let s = trim_start(line, |c| c == b' ' || c == b'\t');
+    let s = trim_start(line, is_blank);
     matches!(run.first(), Some(b'`') | Some(b'~'))
         && s[run.len()..].iter().all(|&c| c == b' ' || c == b'\t' || c == b'\r')
 }
@@ -251,4 +257,39 @@ pub fn library_defines(lib: &[u8], fns: &[&str]) -> Result<(), Option<String>> {
         Ok(o) if o.status.success() => Err(Some(String::from_utf8_lossy(&o.stdout).into_owned())),
         _ => Err(Some(fns[0].to_string())),
     }
+}
+
+/// `[ -f f ] && [ -r f ]`, then its bytes.
+pub fn read(p: &[u8]) -> Option<Vec<u8>> {
+    if !readable_file(p) {
+        return None;
+    }
+    std::fs::read(path(p)).ok()
+}
+
+/// A body's lines that open with `key`, every carriage return dropped first.
+pub fn keyed_lines(body: &[u8], key: &[u8]) -> Vec<Vec<u8>> {
+    let clean: Vec<u8> = body.iter().copied().filter(|&c| c != b'\r').collect();
+    lines(&clean).into_iter().filter(|l| l.starts_with(key)).map(<[u8]>::to_vec).collect()
+}
+
+/// The requirement library beside the forward, refused as the sh tool
+/// refused it: the reason, through `say`, and its exit status.
+pub fn require_library(fns: &[&str], say: fn(&str) -> u8) -> Result<(), u8> {
+    match library_defines(&join(&script_dir(), "requirement.lib.sh"), fns) {
+        Ok(()) => Ok(()),
+        Err(None) => Err(say(
+            "scripts/requirement.lib.sh, the requirement grammar, is missing beside this script — restore it from the kit",
+        )),
+        Err(Some(f)) => Err(say(&format!("scripts/requirement.lib.sh defines no {f} — restore it from the kit"))),
+    }
+}
+
+/// The answer on stdout; exit status `ok`, or 1 when it cannot be written.
+pub fn emit(out: &[u8], ok: u8) -> u8 {
+    let mut o = std::io::stdout().lock();
+    if o.write_all(out).and_then(|()| o.flush()).is_err() {
+        return 1;
+    }
+    ok
 }

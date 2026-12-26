@@ -8,9 +8,8 @@
 //! refusal on stderr, 3 a PRD with no requirement lines. The grammar is the
 //! program's (`requirement`).
 
-use crate::requirement::{self as req, readable_file};
+use crate::requirement::{self as req, keyed_lines, read};
 use std::ffi::OsString;
-use std::io::Write;
 use std::os::unix::ffi::OsStringExt;
 
 fn say(why: &str) -> u8 {
@@ -20,13 +19,8 @@ fn say(why: &str) -> u8 {
 
 /// `agentic-sdlc coverage <prd-body-file> <ticket-file>…`, its exit status.
 pub fn run(args: &[OsString]) -> u8 {
-    let lib = req::join(&req::script_dir(), "requirement.lib.sh");
-    match req::library_defines(&lib, &["req_prd_ids", "req_covers_ids"]) {
-        Ok(()) => {}
-        Err(None) => {
-            return say("scripts/requirement.lib.sh, the requirement grammar, is missing beside this script — restore it from the kit")
-        }
-        Err(Some(f)) => return say(&format!("scripts/requirement.lib.sh defines no {f} — restore it from the kit")),
+    if let Err(code) = req::require_library(&["req_prd_ids", "req_covers_ids"], say) {
+        return code;
     }
     let args: Vec<Vec<u8>> = args.iter().map(|a| a.clone().into_vec()).collect();
     if args.len() < 2 {
@@ -47,7 +41,7 @@ pub fn run(args: &[OsString]) -> u8 {
         }
         let name = String::from_utf8_lossy(label);
         let Some(body) = read(t) else { return say(&format!("ticket {name}: not a readable file")) };
-        let lines = covers_lines(&body);
+        let lines = keyed_lines(&body, b"Covers:");
         match lines.len() {
             0 => orphans.push(label.to_vec()),
             1 => match req::covers_ids(req::covers_value(&lines[0])) {
@@ -72,29 +66,5 @@ pub fn run(args: &[OsString]) -> u8 {
         out.extend_from_slice(o);
         out.push(b'\n');
     }
-    let gap = u8::from(!out.is_empty());
-    let mut o = std::io::stdout().lock();
-    if o.write_all(&out).and_then(|()| o.flush()).is_err() {
-        return 1;
-    }
-    gap
-}
-
-/// `[ -f f ] && [ -r f ]`, then its bytes.
-pub fn read(p: &[u8]) -> Option<Vec<u8>> {
-    if !readable_file(p) {
-        return None;
-    }
-    std::fs::read(req::path(p)).ok()
-}
-
-/// A ticket body's bare `Covers:` lines, every carriage return dropped.
-pub fn covers_lines(body: &[u8]) -> Vec<Vec<u8>> {
-    keyed_lines(body, b"Covers:")
-}
-
-/// A body's lines that open with `key`, every carriage return dropped first.
-pub fn keyed_lines(body: &[u8], key: &[u8]) -> Vec<Vec<u8>> {
-    let clean: Vec<u8> = body.iter().copied().filter(|&c| c != b'\r').collect();
-    req::lines(&clean).into_iter().filter(|l| l.starts_with(key)).map(<[u8]>::to_vec).collect()
+    req::emit(&out, u8::from(!out.is_empty()))
 }
