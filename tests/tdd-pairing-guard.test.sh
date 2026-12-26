@@ -408,6 +408,20 @@ echo stamp
 head=$(t_commit "$repo" "chore: swap one entry for another")
 expect_exit 1 "T-194: an entry removed beside the added one is refused" -- run_guard "$repo" "$BASE" "$head"
 
+# The kit's policy with its list names taken out: nothing is exempt.
+list_repo
+grep -v '^GUARD_LIST_' "$KIT/scripts/guards.kit.config.sh" >"$repo/scripts/guards.config.sh"
+BASE=$(t_commit "$repo" "chore: a policy with no list names")
+t_write "$repo" "docs/adr/0002-two.md" "two
+"
+t_write "$repo" "bootstrap.sh" '#!/bin/sh
+KIT_OWN="docs/adr/0002-two.md docs/adr/0001-one.md README.md"
+echo stamp
+'
+head=$(t_commit "$repo" "docs: a record and its strip entry, no list policy")
+expect_exit 1 "T-194: with no list policy set, a list-only edit is still source" -- run_guard "$repo" "$BASE" "$head"
+expect_unsaid "KIT_OWN entries"
+
 # The wrapper, and the HOOK that selects it. Both were surviving mutants in
 # the first version of this change: deleting the hook's selection left every
 # suite green. The hook is run the way git runs it — with the docs gate
@@ -508,6 +522,21 @@ echo stamp
 head=$(t_commit "$repo" "docs: a record and its strip entry, judged at the base")
 expect_exit 0 "T-194: read at POLICY_BASE, the base's list policy exempts a list-only edit" -- at_base "$repo" "$BASE" scripts/guards.config.sh "$BASE" "$head"
 expect_said "docs/adr/0003-three.md"
+
+# …and a list policy the branch adds is not the base's: it exempts nothing.
+list_repo
+grep -v '^GUARD_LIST_' "$KIT/scripts/guards.kit.config.sh" >"$repo/scripts/guards.config.sh"
+BASE=$(t_commit "$repo" "chore: a base policy with no list names")
+kit_policy "$repo"
+t_write "$repo" "docs/adr/0003-three.md" "three
+"
+t_write "$repo" "bootstrap.sh" '#!/bin/sh
+KIT_OWN="docs/adr/0003-three.md docs/adr/0001-one.md README.md"
+echo stamp
+'
+head=$(t_commit "$repo" "docs: the branch opts in to the list policy")
+expect_exit 1 "T-194: read at POLICY_BASE, a list policy only the branch sets exempts nothing" -- at_base "$repo" "$BASE" scripts/guards.config.sh "$BASE" "$head"
+expect_said "bootstrap.sh"
 
 # Same-repository discovery with no override reads the base too: a fixture
 # carrying its own guard, its loader and the reader, committed on main.
