@@ -22,8 +22,26 @@ R3. IF the gates policy cannot be read at the base, or names a mode outside the 
 R4. WHILE a gate is `off`, it SHALL let every change through and record nothing. [UC1 1a]
 R5. WHILE a gate is `observe`, it SHALL let every change through, and SHALL record one `gate.observe` event naming the gate, the subject and the reason for each change it would have blocked. [UC1 3; UC3 3]
 R6. WHILE a gate is `enforce`, it SHALL refuse each change it judges blocked and record one `gate.block` event naming the gate, the branch and the reason. [UC2 2, 3; UC3 1a]
+R7. WHEN an `enforce` gate has blocked twice in a row on the same branch, the gate SHALL let the third attempt through and record one `gate.escape` event naming the gate, the branch and both blocks. [UC2 4]
+R8. IF a change passes a gate between two blocks, THEN the count of blocks toward the escape SHALL restart at zero. [UC2 3a]
 R21. WHEN `agentic-sdlc suite` runs, it SHALL run every script in `tests/` and record one `suite.run` event naming the tree it ran on and the outcome `pass` or `fail`. [UC2 2a]
 R22. IF the working tree differs from the index when `agentic-sdlc suite` runs, THEN the `suite.run` event SHALL name the working tree's content, so that a claim is backed only for the tree the suite saw. [UC2 2a]
+
+## The gate escape
+
+`agentic-sdlc gate pass <gate> --subject <type:ref> --branch <name> [--base <ref>]`
+is the call a gate makes on a change it lets through (ADR-0058 clause 8). In
+`enforce`, `gate check` reads the gate's **run of blocks** on the branch from
+the clone's trace — its `gate.block` events there since its last `gate.pass`
+or `gate.escape` — and with two in the run lets the attempt through, exit 0,
+recording one `gate.escape` whose `data.blocks` names both, in place of a
+third `gate.block` — only once that record is written: an escape whose
+`gate.escape` the trace cannot take is blocked, exit 1, so an unrecorded
+escape never leaves the run standing for every later attempt. `gate pass`
+records one `gate.pass` only while a run stands, and nothing in `off`; a pass
+that ends no run writes nothing, and its exit is 0 but for a caller error, 2.
+The run is per clone's trace, so a worker in another clone does not share it,
+and an unconfigured trace holds no run: nothing escapes there.
 
 ## The suite runner's rulings
 
