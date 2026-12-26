@@ -7,7 +7,7 @@ class: toil
 stage: proposed
 created: 2026-12-26
 updated: 2026-12-26
-deps: []
+deps: [T-198]
 priority: 3
 stages:
   - {stage: proposed, at: 2026-12-26T21:34Z}
@@ -17,7 +17,7 @@ stages:
 
 ## Behaviour
 
-The update notes printer strips a fixed list of invisible characters (zero-width, bidi, tag block), but other Unicode format characters still print: the soft hyphen, the combining grapheme joiner, the Mongolian vowel separator, the deprecated format controls and the variation selectors. Found by the security lens on T-198.
+Once T-198 lands, the update notes printer strips a fixed list of invisible characters (controls, bidi marks, line separators, and T-198's zero-width and tag-block ranges), but other Unicode format characters still print: the soft hyphen, the combining grapheme joiner, the Mongolian vowel separator, the deprecated format controls and the variation selectors. Found by the security lens on T-198.
 
 - The printer drops every character of Unicode general category Cf, plus the variation selectors, and prints every other character as today.
 

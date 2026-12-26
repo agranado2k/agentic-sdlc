@@ -19,11 +19,11 @@ stages:
 
 Since T-115 the program reads its arguments lossily: a non-UTF-8 argument no longer panics but runs on the replaced text, which could act on a mangled path. Found by the review of T-115 and ruled keep for that PR only.
 
-- Any command given an argument that is not valid UTF-8 refuses with exit 2 and one line naming the argument position, before doing anything.
+- Any command that reads its arguments as text, every command but the three byte-for-byte forwards (failure-signature, coverage, check-table), given an argument that is not valid UTF-8 refuses with exit 2 and one line naming the argument position, before doing anything.
 
 ## Acceptance
 
-- A suite passes a non-UTF-8 argument to each command and gets exit 2 and no side effect.
+- A suite passes a non-UTF-8 argument to each such command and gets exit 2 and no side effect.
 - Every other suite passes unchanged.
 
 Tier: implementer

@@ -7,7 +7,7 @@ class: toil
 stage: proposed
 created: 2026-12-26
 updated: 2026-12-26
-deps: []
+deps: [T-201]
 priority: 3
 stages:
   - {stage: proposed, at: 2026-12-26T21:34Z}
@@ -17,7 +17,7 @@ stages:
 
 ## Behaviour
 
-The migrate suite still keeps its own copies of the platform and checksum helpers that T-201 moved into the shared test harness. Found by the review of T-201.
+The migrate suite keeps its own copies of the platform and checksum helpers that T-201 moves into the shared test harness for the update, install and install-edges suites only. Found by the review of T-201.
 
 - The migrate suite uses the shared helpers and defines neither.
 

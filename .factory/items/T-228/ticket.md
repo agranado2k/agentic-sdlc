@@ -7,7 +7,7 @@ class: toil
 stage: proposed
 created: 2026-12-26
 updated: 2026-12-26
-deps: []
+deps: [T-137]
 priority: 3
 stages:
   - {stage: proposed, at: 2026-12-26T21:34Z}
@@ -17,9 +17,9 @@ stages:
 
 ## Behaviour
 
-The gate escape counts a branch's run of blocks from the trace directory the working tree's own trace script names, while the gate's mode is read at the base. A branch that controls its trace configuration could point the count at a trace holding forged blocks. Found by the security lens on T-137.
+The gate escape T-137 adds counts a branch's run of blocks from the trace directory the working tree's own trace script names, while the gate's mode is read at the base. A branch that controls its trace configuration could point the count at a trace holding forged blocks. Found by the security lens on T-137.
 
-- The gate check and gate pass find the trace directory the way the base's trace policy names it, never from the branch's working tree.
+- The mode switch, `agentic-sdlc gate check`, finds the trace directory the way the base's trace policy names it, never from the branch's working tree.
 
 ## Acceptance
 
