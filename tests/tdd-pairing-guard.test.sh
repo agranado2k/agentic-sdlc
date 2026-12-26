@@ -398,6 +398,18 @@ echo stamp
 head=$(t_commit "$repo" "chore: strip an added file outside the records")
 expect_exit 1 "T-194: an entry for an added file outside docs/adr or docs/specs is refused" -- run_guard "$repo" "$BASE" "$head"
 
+# The kit's entry pattern names a record file whole: a token that only starts
+# like one, such as a command substitution inside the quoted list, is no record.
+list_repo
+t_write "$repo" 'docs/adr/0002-two.md$(true)' "two
+"
+t_write "$repo" "bootstrap.sh" '#!/bin/sh
+KIT_OWN="docs/adr/0002-two.md$(true) docs/adr/0001-one.md README.md"
+echo stamp
+'
+head=$(t_commit "$repo" "chore: an entry that is more than a record name")
+expect_exit 1 "T-194: an added entry that is not a whole record file name is refused" -- run_guard "$repo" "$BASE" "$head"
+
 list_repo
 t_write "$repo" "docs/adr/0002-two.md" "two
 "
