@@ -1084,6 +1084,18 @@ jobs:
       - name: Update migrations suite
         run: sh tests/update-migrate.test.sh
 
+  tag-history:
+    name: A program built from a tag alone says it carries no history to migrate from
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      # cargo is on the runner. The suite cargo installs the program from a
+      # fixture copy of this tree at one tag, and FAILS, never skips, when it
+      # cannot; nothing reaches the network.
+      - name: Tag history suite
+        run: sh tests/tag-history.test.sh
+
   release:
     name: A version tag publishes the program, and cargo install at a tag carries that tag
     runs-on: ubuntu-latest

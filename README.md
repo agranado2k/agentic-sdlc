@@ -1185,6 +1185,7 @@ sh tests/policy-forward.test.sh                         # agentic-sdlc policy-va
 sh tests/port-first-tools.test.sh                       # agentic-sdlc failure-signature, coverage and check-table give the sh tools' stdout, stderr and status byte for byte; each sh file is the forward, listed rust, and its own suite passes against it
 sh tests/update.test.sh                                 # agentic-sdlc update lists the releases and their migrations, changes nothing before a yes, and replaces itself only on a matching checksum
 sh tests/update-migrate.test.sh                         # once update has replaced the program, it commits each release's migration in order on kit-update/v<new>, and stops at an edited shared-layer file
+sh tests/tag-history.test.sh                           # a program cargo install builds at one tag, asked to migrate from a release it does not carry, names the missing tag and install.sh, and changes nothing
 sh tests/release.test.sh                                # a version tag's release workflow builds four platforms with SHA256SUMS (both macOS on one runner; a dispatch republishes an existing tag), and cargo install at a tag carries that tag
 sh tests/release-runtime.test.sh                        # the built program, copied alone and run with no PATH, reports its version: no toolchain, no runtime
 sh tests/install.test.sh                                # install.sh asks before it downloads, checks SHA256SUMS, installs and bootstraps, against a fake local release
