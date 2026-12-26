@@ -24,10 +24,11 @@ The comment above the landing script's lane-notice step can be read as saying th
 ## Acceptance
 
 - The land suite's section that holds R100 and the 3L comment to their phrases also holds the corrected sentence.
+- The land suite holds T-109's approved acceptance tests, so the operator records the re-approval of T-109's tests at the change's commit, and the acceptance guard passes on the PR.
 
 Tier: implementer
 Confidence: medium
 Class: toil
-Label: ready-for-agent
+Label: none
 Risk: low
 Risk-confidence: medium
