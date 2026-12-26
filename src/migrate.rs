@@ -152,7 +152,7 @@ pub fn plain_inside(root: &Path, path: &str) -> bool {
 /// its tag, so a release missing is a tag the build's checkout lacked — as a
 /// `cargo install --git … --tag` checkout lacks every tag but its own
 /// (ADR-0059).
-fn missing_release(project: &[u64]) -> String {
+pub fn missing_release(project: &[u64]) -> String {
     let shown = history::show(project);
     if history::compare(project, &history::FIRST_PROGRAM_RELEASE).is_lt() {
         return format!(
