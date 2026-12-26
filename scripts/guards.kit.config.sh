@@ -37,6 +37,14 @@ GUARD_SOURCE_RE='^(bootstrap\.sh|\.githooks/[^/]+|scripts/[^/]+\.sh|scripts/docs
 # calls it "policy as data" — and is excluded for the same reason.
 GUARD_SOURCE_EXCLUDE_RE='(\.d\.ts|\.min\.js|\.config\.sh|/docs-conformance/config\.mjs)$'
 
+# A new kit record needs one more KIT_OWN entry in bootstrap.sh, and the test
+# that covers it is tests/self-host.test.sh E4 (a record missing from the list
+# fails it). So an edit to bootstrap.sh that only adds KIT_OWN entries naming
+# records the same range adds is not counted as source (T-194).
+GUARD_LIST_FILE='bootstrap.sh'
+GUARD_LIST_VAR='KIT_OWN'
+GUARD_LIST_ENTRY_RE='^docs/(adr|specs)/'
+
 # Unchanged from the shipped file; repeated because a config is sourced whole
 # and an unset GUARD_TEST_RE is an error, not a default.
 GUARD_TEST_RE='(\.|_|/)(test|tests|spec|specs)(\.|_|/)|(^|/)(test|tests|spec|specs)/|_test\.|\.feature$'
