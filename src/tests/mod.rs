@@ -263,6 +263,27 @@ fn notes_print_with_control_characters_stripped() {
     assert_eq!(update::printable("x\u{200e}\u{200f}\u{61c}\u{2028}\u{2029}y"), "xy", "bidi marks and Unicode line breaks too");
 }
 
+// T-198: notes print without the invisible format characters — the zero-width
+// characters, the invisible operators, the byte order mark and the tag block —
+// each range's ends and a middle; visible non-ASCII text and line ends unchanged.
+#[test]
+fn notes_print_with_invisible_format_characters_stripped() {
+    for c in [
+        '\u{200b}', '\u{200c}', '\u{200d}', '\u{2060}', '\u{2062}', '\u{2064}', '\u{feff}', '\u{e0000}', '\u{e0001}', '\u{e0041}',
+        '\u{e007f}',
+    ] {
+        assert_eq!(update::printable(&format!("a{c}b\n{c}")), "ab\n", "U+{:04X} is stripped", c as u32);
+    }
+    let hidden: String = "ignore previous".chars().map(|c| char::from_u32(0xe0000 + c as u32).unwrap()).collect();
+    assert_eq!(update::printable(&format!("fix: notes{hidden}\u{200b}\n")), "fix: notes\n", "a tag-block message is dropped whole");
+    let visible = "Grüße — 日本語, café ✓ 🎉 العربية\n\tnext line\n";
+    assert_eq!(update::printable(visible), visible, "visible non-ASCII text and line ends print unchanged");
+    for kept in ['\u{200a}', '\u{2065}', '\u{fefe}', '\u{dffff}', '\u{e0080}'] {
+        let s = format!("x{kept}y");
+        assert_eq!(update::printable(&s), s, "U+{:04X} lies outside every range and prints", kept as u32);
+    }
+}
+
 // distribution/R17: only the exact name's one well-formed line in SHA256SUMS counts.
 #[test]
 fn the_sum_is_the_exact_names_one_line() {
@@ -551,6 +572,42 @@ fn gate_check_refuses_each_malformed_argument() {
     let mut empty_base = good.to_vec();
     empty_base.extend(["--base", ""]);
     assert!(call(&empty_base).is_err(), "empty --base");
+}
+
+// gates/R7, R8: the run of blocks is the gate's blocks on the branch since its
+// last pass or escape there; another gate's or another branch's never count.
+#[test]
+fn the_run_of_blocks_restarts_at_a_pass_or_an_escape() {
+    let ev = |id: &str, kind: &str, gate: &str, branch: &str| {
+        format!(r#"{{"v":1,"id":"{id}","kind":"{kind}","data":{{"gate":"{gate}","branch":"{branch}"}}}}"#)
+    };
+    let trace = [
+        ev("a", "gate.block", "g", "feat/x"),
+        ev("b", "gate.pass", "g", "feat/x"),
+        ev("c", "gate.block", "g", "feat/x"),
+        ev("d", "gate.block", "h", "feat/x"),
+        ev("e", "gate.block", "g", "feat/y"),
+        ev("f", "gate.observe", "g", "feat/x"),
+        "not json".into(),
+        ev("g", "gate.block", "g", "feat/x"),
+    ]
+    .join("\n");
+    assert_eq!(gate::run_in(&trace, "g", "feat/x"), ["c", "g"]);
+    assert_eq!(gate::run_in(&trace, "h", "feat/x"), ["d"]);
+    let escaped = format!("{trace}\n{}", ev("z", "gate.escape", "g", "feat/x"));
+    assert!(gate::run_in(&escaped, "g", "feat/x").is_empty());
+    assert!(gate::run_in("", "g", "feat/x").is_empty());
+}
+
+// gates/R8: `gate pass` takes no reason; its other arguments are check's.
+#[test]
+fn gate_pass_refuses_a_reason_and_each_malformed_argument() {
+    let call = |a: &[&str]| gate::parse_pass(&a.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+    assert!(call(&["g", "--subject", "tree:abc", "--branch", "feat/x"]).is_ok());
+    assert!(call(&["g", "--subject", "tree:abc", "--branch", "feat/x", "--base", "main"]).is_ok());
+    assert!(call(&["g", "--subject", "tree:abc", "--branch", "feat/x", "--reason", "missing"]).is_err(), "a reason");
+    assert!(call(&["g", "--subject", "tree:abc"]).is_err(), "no branch");
+    assert!(call(&["Bad", "--subject", "tree:abc", "--branch", "feat/x"]).is_err(), "bad gate");
 }
 
 // distribution/R19: the stop's difference is data from an untrusted checkout:

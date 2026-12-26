@@ -57,11 +57,6 @@ run_case() {
 		_ "$CASE/repo" "$CASE/home" "$CASE/tmp" "${CASE_PATH:-$STUBS:$PATH}" "$LOG" "$2" "$TAG" "${3:-0}" "$INSTALL" "$CASE/answer"
 }
 
-# sha256_of <file> — the file's SHA-256, hex, with whichever tool the machine has.
-sha256_of() {
-	{ sha256sum "$1" 2>/dev/null || shasum -a 256 "$1"; } | cut -d' ' -f1
-}
-
 # installed_nothing <label> — non-zero, no program, no download left behind.
 installed_nothing() {
 	[ "$T_STATUS" != 0 ] && pass "$1 — install.sh exits non-zero ($T_STATUS)" ||

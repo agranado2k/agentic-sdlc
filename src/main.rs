@@ -7,13 +7,14 @@
 //! feed whatever the day, for the post-merge hook and the landing script.
 //! `trace emit` is the decision trace's writer, the first ported tool: it
 //! writes the event `scripts/trace.sh emit` forwards to it (PRD-17 R21).
-//! Every command but a usage error, `trace emit`, `policy-values`, `gate check`, `suite` and the ported
-//! tools (`failure-signature`, `coverage`, `check-table`) may print one release
-//! line on stderr (`nudge`), never touching its stdout or exit status; an
-//! emit runs from hooks many times a minute, so it asks no feed, and nor
-//! does `gate check`, the mode switch a kit gate hands a would-block case to
-//! (PRD-19, the kit's ADR-0058), nor `policy-values`, which reads a policy
-//! file to its values without running it (PRD-18), nor `suite`, the suite
+//! Every command but a usage error, `trace emit`, `policy-values`, `gate
+//! check`, `gate pass`, `suite` and the ported tools (`failure-signature`,
+//! `coverage`, `check-table`) may print one release line on stderr (`nudge`),
+//! never touching its stdout or exit status; an emit runs from hooks many
+//! times a minute, so it asks no feed, and nor does `gate check`, the mode
+//! switch a kit gate hands a would-block case to (PRD-19, the kit's
+//! ADR-0058), nor `gate pass`, its call on a pass, nor `policy-values`, which
+//! reads a policy file to its values without running it (PRD-18), nor `suite`, the suite
 //! runner, which runs every `tests/*.sh` and records one `suite.run` naming
 //! the tree it ran on. `update`
 //! lists the releases since the project's and replaces the program on a
@@ -55,6 +56,7 @@ const USAGE: &str = "usage: agentic-sdlc version
        agentic-sdlc trace emit kind=<kind> [<field>=<value> …] [data.<key>=<value> …] [--blob <file>|-] [--dry-run]
        agentic-sdlc policy-values <file|->
        agentic-sdlc gate check <gate> --subject <type:ref> --branch <name> --reason <cause> [--base <ref>]
+       agentic-sdlc gate pass <gate> --subject <type:ref> --branch <name> [--base <ref>]
        agentic-sdlc suite
        agentic-sdlc failure-signature sign <name> [<log>|-] | streak <state-file>
        agentic-sdlc coverage <prd-body-file> <ticket-file>...
@@ -81,6 +83,7 @@ fn main() -> ExitCode {
         Some("policy-values") => ExitCode::from(policy::run(&args[1..])),
         // A gate runs from hooks on every change, so it asks no feed either.
         Some("gate") if args.get(1).map(String::as_str) == Some("check") => ExitCode::from(gate::check(&args[2..])),
+        Some("gate") if args.get(1).map(String::as_str) == Some("pass") => ExitCode::from(gate::pass(&args[2..])),
         // The suite's stdout is its record of each script, so it asks no feed.
         Some("suite") => ExitCode::from(suite::run(&args[1..])),
         // The wave-1 ports (T-115): each sh file forwards here, byte for
