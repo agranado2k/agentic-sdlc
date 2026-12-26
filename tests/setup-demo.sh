@@ -82,20 +82,9 @@ banner "Setup — a scratch origin with two release tags"
 # on the same commit on purpose: the only difference the spine can observe is
 # which one the resolve step picks, and a lexicographic sort picks v9.
 ORIGIN="$SCRATCH/kit-origin"
-mkdir -p "$ORIGIN"
-cp -R "$KIT/." "$ORIGIN/"
-# Drop nested worktrees, exactly as tests/kit-demo.sh does: the kit is
-# developed in worktrees checked out under the repo, and a fixture carrying a
-# sibling branch's checkout is testing whatever that branch happens to contain.
-git -C "$KIT" worktree list --porcelain 2>/dev/null |
-	sed -n 's/^worktree //p' |
-	while IFS= read -r wt; do
-		case "$wt" in
-		"$KIT") ;;
-		"$KIT"/*) rm -rf "$ORIGIN/${wt#"$KIT"/}" ;;
-		esac
-	done
-rm -rf "$ORIGIN/.git"
+# What git would hand over, never the whole checkout: t_kit_tree (tests/lib.sh)
+# leaves ignored build output and nested worktrees behind, and copies no .git.
+t_kit_tree "$KIT" "$ORIGIN"
 
 # Hermetic git for everything the spine runs: its own identity, no signing, no
 # system config — a developer's global GPG requirement must not fail a suite
