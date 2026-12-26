@@ -3,7 +3,7 @@
 - **Status**: Accepted
 - **Date**: 2026-12-26
 - **Deciders**: the operator (factory ticket T-196, asked for on 2026-12-14 and approved 2026-12-15); written by the implementer session for T-196; the merge of this record's pull request is the operator's yes
-- **Supersedes / amends**: none. Narrows one refusal of the Claude Code adapter's root guard (`adapters/claude-code/hooks/root-guard.sh`, ticket #392): the refusal of every `git checkout` or `git restore` of a tracked file at the root
+- **Supersedes / amends**: none. Narrows one refusal of the Claude Code adapter's root guard (`root-guard.sh`, ticket #392): the refusal of every `git checkout` or `git restore` of a tracked file at the root
 - **Superseded by**: —
 
 ## Context and problem statement
