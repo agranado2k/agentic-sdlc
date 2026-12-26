@@ -926,6 +926,12 @@ skeleton (K0).
   it red first — a job with none, a timeout only on a step or in a comment, an
   install step unbounded or bounded no tighter than its job — then the kit's
   own workflows go green (#882).
+- `sh tests/ci-program-step.test.sh` holds the kit's CI to one step that puts
+  the agentic-sdlc program on PATH, the composite action
+  `.github/actions/program-on-path`: a workflow job that pastes its own copy
+  fails it, each job that had the program on PATH is pinned to call the
+  action, and a job that judges from the base commit may call no local
+  action, since one is read from the pull request's checkout (T-204).
 - `sh tests/mutation-kit.test.sh` drives the kit's own mutation wrapper,
   `scripts/mutation.kit.sh`, through a stub Stryker: the pinned `--dry-run`
   command, usage errors and a non-kit tree refused with exit 2, the run made
@@ -1166,6 +1172,7 @@ sh tests/mutation-kit.test.sh                          # the kit's own mutation 
 sh tests/suite-budget.test.sh                          # every suite runs inside the worker budget
 sh tests/budget-lib.test.sh                            # the worker Budget, through its four functions
 sh tests/ci-timeouts.test.sh                           # every kit CI job and package install carries a timeout
+sh tests/ci-program-step.test.sh                       # one shared step puts the program on PATH in every kit CI job that needs it
 sh tests/ruleset-drift.test.sh                         # the default branch's rules drift from their snapshot, named by field, through a stub forge CLI
 sh tests/factory-no-mirror.test.sh                      # no factory ticket created on or after the stop date carries a GitHub issue line
 sh tests/shell-parse.test.sh                            # every tracked shell file parses under bash 3.2 (macOS's /bin/sh) and dash

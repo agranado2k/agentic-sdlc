@@ -41,13 +41,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      # The trace's writer is the agentic-sdlc program (T-112, ADR-0056):
-      # a suite here records through a configured trace, so the program it
-      # forwards to goes on PATH, built from this tree.
       - name: Put the agentic-sdlc program on PATH
-        run: |
-          cargo build --release --locked --quiet --bin agentic-sdlc
-          echo "$GITHUB_WORKSPACE/target/release" >> "$GITHUB_PATH"
+        uses: ./.github/actions/program-on-path
 
       - name: tdd-pairing-guard.sh
         run: sh tests/tdd-pairing-guard.test.sh
@@ -121,6 +116,13 @@ jobs:
       - name: End-to-end guards demo
         run: sh tests/guards-demo.sh
 
+  # The program-on-PATH step (.github/actions/program-on-path, T-204) is
+  # called by the guards job above only, which builds from and judges this
+  # pull request's own checkout. The acceptance job below never calls it: a
+  # local action is read from the PR's checkout, so a PR could change what
+  # the base's judge runs. It needs no program; one that comes to need it
+  # builds it from the base's archive (tests/ci-program-step.test.sh).
+  #
   # The acceptance guard, run from the BASE commit's copy of itself on every
   # pull request (PRD-14, the kit's ADR-0046). The kit is a factory project,
   # so this is the real hold, not a suite: the same step the shipped
