@@ -5,11 +5,15 @@ title: The replay reports tokens and cost per review, and a verdict against the 
 parent: PRD-16
 stage: ready
 created: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-27
 deps: [T-104, T-101]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-04T21:38Z}
+tests:
+  commit: "c7e752ff19f22c65803d77cef9946a3d386377b0"
+  by: "agranado"
+  at: 2026-12-27T14:47Z
 ---
 
 # T-105 · The replay reports tokens and cost per review, and a verdict against the last run
@@ -33,6 +37,10 @@ Test-tier: R21 suite
 Test-tier: R22 suite
 Test-tier: R23 suite
 Test-tier: R24 suite
+Accept-test: R21 tests/replay-cost.test.sh::replay/R21: report prints tokens and cost per review from each trial's stored usage, priced by the trace policy's table
+Accept-test: R22 tests/replay-cost.test.sh::replay/R22: a trial with no usage gives a usage-missing: line and a partial cost
+Accept-test: R23 tests/replay-cost.test.sh::replay/R23: against the previous run on the same test set and judge, report prints one verdict
+Accept-test: R24 tests/replay-cost.test.sh::replay/R24: a previous run on another test set or judge prints not comparable and why, and no verdict
 Tier: implementer
 Confidence: high
 Label: none

@@ -5,11 +5,15 @@ title: Port risk.sh and ruling.sh to the program
 parent: PRD-18
 stage: ready
 created: 2026-12-05
-updated: 2026-12-14
+updated: 2026-12-27
 deps: [T-115]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+tests:
+  commit: "0c5ef64c66c2dcd7998b3e51a52d3770104354d3"
+  by: "agranado"
+  at: 2026-12-27T14:47Z
 ---
 
 # T-120 · Port risk.sh and ruling.sh to the program
@@ -35,6 +39,13 @@ Covers: R1, R2, R3
 Test-tier: R1 suite
 Test-tier: R2 suite
 Test-tier: R3 suite
+Accept-test: R1 tests/port-risk-ruling.test.sh::R1 each-tools-existing-suite-passes-against-the-forward
+Accept-test: R1 tests/port-risk-ruling.test.sh::R1 the-landing-scripts-suite-passes-against-the-forward
+Accept-test: R2 tests/port-risk-ruling.test.sh::R2 each-tools-file-is-the-forward-and-its-sh-body-is-gone
+Accept-test: R2 tests/port-risk-ruling.test.sh::R2 the-inventory-lists-each-tool-rust-and-holds-the-tree
+Accept-test: R3 tests/port-risk-ruling.test.sh::R3 the-programs-risk-prints-and-records-what-the-sh-rule-did
+Accept-test: R3 tests/port-risk-ruling.test.sh::R3 the-programs-ruling-prints-and-records-what-the-sh-recorder-did
+Accept-test: R3 tests/port-risk-ruling.test.sh::R3 each-tools-forward-gives-what-the-program-gives
 Tier: implementer
 Confidence: high
 Label: none
