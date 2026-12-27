@@ -517,9 +517,12 @@ t_assert_no_kit_record_cite "$KIT/.agents/skills/dogfood" "the optional /dogfood
 # The program's sources are the kit's alone (ADR-0050), each named on KIT_ONLY,
 # so src/ must be gone too — the assertion that catches a NEW source file
 # somebody forgot to add to that list.
+# A source directory of its own (src/trace/, T-119) must be on bootstrap's
+# rmdir line too: with its files deleted and the directory kept, src/ survives
+# holding no file, so the finding names every entry left, directories included.
 [ -e "$PROJ/src" ] &&
-	fail "src/ survived bootstrap — a program source is missing from KIT_ONLY: $(find "$PROJ/src" -type f | sed "s|^$PROJ/||")" ||
-	pass "src/ is gone — every program source is on bootstrap's KIT_ONLY list"
+	fail "src/ survived bootstrap — a program source is missing from KIT_ONLY, or a source directory from its rmdir line: $(find "$PROJ/src" -mindepth 1 | sed "s|^$PROJ/||" | tr '\n' ' ')" ||
+	pass "src/ is gone — every program source is on bootstrap's KIT_ONLY list, every source directory on its rmdir line"
 
 # process/R243: the stop's suite holds this repository's own factory tickets, so
 # it is the kit's and never a consumer's — named on KIT_ONLY, gone after a bootstrap.
