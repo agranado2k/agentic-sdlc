@@ -36,6 +36,16 @@ Covers: R1, R2, R3
 Test-tier: R1 suite
 Test-tier: R2 suite
 Test-tier: R3 suite
+Accept-test: R1 tests/port-land.test.sh::R1 the-landing-scripts-suite-passes-against-the-forward-but-for-its-checks-on-the-sh-text
+Accept-test: R1 tests/port-land.test.sh::R1 the-risk-rules-suite-passes-against-the-forward
+Accept-test: R2 tests/port-land.test.sh::R2 the-landing-scripts-file-is-the-forward-and-its-sh-body-is-gone
+Accept-test: R2 tests/port-land.test.sh::R2 the-inventory-lists-it-rust-closes-wave-3-and-holds-the-tree
+Accept-test: R2 tests/port-land.test.sh::R2 the-landing-script-is-kit-only-so-any-fragment-names-only-listed-paths-and-self-host-is-green
+Accept-test: R3 tests/port-land.test.sh::R3 the-programs-landing-script-refuses-as-the-sh-tool-does
+Accept-test: R3 tests/port-land.test.sh::R3 the-programs-landing-script-lands-tags-waits-and-records-as-the-sh-tool-does
+Accept-test: R3 tests/port-land.test.sh::R3 the-programs-lane-holds-lands-and-handles-escapes-as-the-sh-tool-does
+Accept-test: R3 tests/port-land.test.sh::R3 the-programs-lane-reads-its-policy-through-the-parser-at-the-base
+Accept-test: R3 tests/port-land.test.sh::R3 the-landing-scripts-forward-gives-what-the-program-gives
 Tier: implementer
 Confidence: medium
 Label: none
