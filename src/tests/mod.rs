@@ -284,6 +284,31 @@ fn notes_print_with_invisible_format_characters_stripped() {
     }
 }
 
+// T-225: notes print without any character of Unicode general category Cf or
+// any variation selector — each Cf range's ends, the Mongolian selectors and
+// vowel separator, the deprecated format controls, both selector blocks —
+// while each neighbour just outside, and the combining grapheme joiner (Mn,
+// neither class), print as before.
+#[test]
+fn notes_print_without_any_format_character_or_variation_selector() {
+    for c in [
+        0xad, 0x600, 0x605, 0x61c, 0x6dd, 0x70f, 0x890, 0x891, 0x8e2, 0x180b, 0x180d, 0x180e, 0x180f, 0x200b, 0x200f,
+        0x202a, 0x202e, 0x2060, 0x2064, 0x2066, 0x206a, 0x206f, 0xfe00, 0xfe0f, 0xfeff, 0xfff9, 0xfffb, 0x110bd, 0x110cd,
+        0x13430, 0x1343f, 0x1bca0, 0x1bca3, 0x1d173, 0x1d17a, 0xe0001, 0xe0020, 0xe007f, 0xe0100, 0xe01ef,
+    ] {
+        let c = char::from_u32(c).unwrap();
+        assert_eq!(update::printable(&format!("a{c}b\n{c}")), "ab\n", "U+{:04X} is stripped", c as u32);
+    }
+    for kept in [
+        0xac, 0xae, 0x34f, 0x606, 0x61b, 0x61d, 0x6dc, 0x6de, 0x710, 0x88f, 0x892, 0x8e1, 0x8e3, 0x180a, 0x1810, 0x2070,
+        0xfdff, 0xfe10, 0xfff8, 0xfffc, 0x110bc, 0x110be, 0x110cc, 0x110ce, 0x1342f, 0x13440, 0x1bc9f, 0x1bca4, 0x1d172,
+        0x1d17b, 0xe00ff, 0xe01f0,
+    ] {
+        let s = format!("x{}y", char::from_u32(kept).unwrap());
+        assert_eq!(update::printable(&s), s, "U+{kept:04X} is neither Cf nor a selector and prints");
+    }
+}
+
 // distribution/R17: only the exact name's one well-formed line in SHA256SUMS counts.
 #[test]
 fn the_sum_is_the_exact_names_one_line() {

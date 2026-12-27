@@ -142,31 +142,58 @@ fn read_release(item: &json::Value) -> Option<Release> {
     Some(Release { version, notes, assets })
 }
 
-/// Notes as data: CRLF read as LF, every other control character, C1 among
-/// them, the bidirectional overrides and marks, the Unicode line and
-/// paragraph separators, and the invisible format characters — zero-width
-/// space and joiners, the invisible operators, the byte order mark and the
-/// tag block — dropped; tabs and line ends kept.
+/// Notes as data: CRLF read as LF; every other control character, C1 among
+/// them, the Unicode line and paragraph separators, every format character
+/// ([`FORMAT`]), every variation selector ([`SELECTORS`]) and the whole tag
+/// block dropped; tabs and line ends kept.
 pub fn printable(text: &str) -> String {
+    let within = |table: &[(u32, u32)], c: char| table.iter().any(|&(lo, hi)| (lo..=hi).contains(&(c as u32)));
     text.replace("\r\n", "\n")
         .chars()
         .filter(|&c| {
             c == '\n'
                 || c == '\t'
                 || !(c.is_control()
-                    || matches!(
-                        c,
-                        '\u{61c}'
-                            | '\u{200b}'..='\u{200f}'
-                            | '\u{2028}'..='\u{202e}'
-                            | '\u{2060}'..='\u{2064}'
-                            | '\u{2066}'..='\u{2069}'
-                            | '\u{feff}'
-                            | '\u{e0000}'..='\u{e007f}'
-                    ))
+                    || matches!(c, '\u{2028}' | '\u{2029}' | '\u{e0000}'..='\u{e007f}')
+                    || within(FORMAT, c)
+                    || within(SELECTORS, c))
         })
         .collect()
 }
+
+/// Every code point of general category Cf (format), as Unicode 16.0.0's
+/// UnicodeData.txt assigns it — soft hyphen, bidirectional marks and
+/// overrides, zero-width characters, invisible operators, the deprecated
+/// format controls, the byte order mark, the interlinear annotation and
+/// shorthand format controls, and the tag characters. Inclusive ranges.
+const FORMAT: &[(u32, u32)] = &[
+    (0x00ad, 0x00ad),
+    (0x0600, 0x0605),
+    (0x061c, 0x061c),
+    (0x06dd, 0x06dd),
+    (0x070f, 0x070f),
+    (0x0890, 0x0891),
+    (0x08e2, 0x08e2),
+    (0x180e, 0x180e),
+    (0x200b, 0x200f),
+    (0x202a, 0x202e),
+    (0x2060, 0x2064),
+    (0x2066, 0x206f),
+    (0xfeff, 0xfeff),
+    (0xfff9, 0xfffb),
+    (0x110bd, 0x110bd),
+    (0x110cd, 0x110cd),
+    (0x13430, 0x1343f),
+    (0x1bca0, 0x1bca3),
+    (0x1d173, 0x1d17a),
+    (0xe0001, 0xe0001),
+    (0xe0020, 0xe007f),
+];
+
+/// Every code point with the Variation_Selector property, as Unicode
+/// 16.0.0's PropList.txt lists it: the Mongolian free variation selectors,
+/// the variation selectors and their supplement. Inclusive ranges.
+const SELECTORS: &[(u32, u32)] = &[(0x180b, 0x180d), (0x180f, 0x180f), (0xfe00, 0xfe0f), (0xe0100, 0xe01ef)];
 
 /// One line of standard input, `yes` exactly — end of input, an unreadable
 /// line and every other answer are a no.
