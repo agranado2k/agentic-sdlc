@@ -22,6 +22,9 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::os::unix::ffi::OsStrExt;
+use std::ptr;
+use std::sync::atomic::{AtomicPtr, Ordering};
 use std::sync::Mutex;
 
 pub const USAGE: &str = "usage: sh scripts/trace.sh emit kind=<kind> [subject=<type:ref>] [<field>=<value> …] [data.<key>=<value> …] [--blob <file>|-] [--dry-run]
@@ -50,15 +53,56 @@ pub const USAGE: &str = "usage: sh scripts/trace.sh emit kind=<kind> [subject=<t
 const CONTEXT_CLASS: &[u8] = b"][ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._:/@+-";
 
 /// Scratch this process holds — a staged payload, a staged stack or entry —
-/// removed however it ends.
+/// removed however it ends: on exit by `cleanup`, on HUP, INT or TERM by
+/// `on_signal`, which reads the same paths from `SLOTS` (the sh body's
+/// `trap trace_cleanup` and its 129, 130 and 143).
 static STAGED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 
+/// The staged paths as the signal handler reads them: leaked C strings, null
+/// when free. A process stages at most two files at once.
+static SLOTS: [AtomicPtr<std::ffi::c_char>; 4] =
+    [AtomicPtr::new(ptr::null_mut()), AtomicPtr::new(ptr::null_mut()), AtomicPtr::new(ptr::null_mut()), AtomicPtr::new(ptr::null_mut())];
+
+extern "C" {
+    fn _exit(status: std::ffi::c_int) -> !;
+}
+
+/// HUP, INT or TERM: every staged file goes, then exit 128 plus the signal.
+/// Only async-signal-safe calls: atomic loads, unlink and _exit.
+extern "C" fn on_signal(sig: std::ffi::c_int) {
+    for slot in &SLOTS {
+        let p = slot.load(Ordering::SeqCst);
+        if !p.is_null() {
+            // SAFETY: p is a CString leaked by `stage`, never freed.
+            unsafe { crate::requirement::unlink(p) };
+        }
+    }
+    // SAFETY: _exit ends the process at once, as the handler must.
+    unsafe { _exit(128 + sig) }
+}
+
 pub fn stage(p: &Path) {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| crate::requirement::on_terminating_signals(on_signal));
     STAGED.lock().unwrap_or_else(|e| e.into_inner()).push(p.to_path_buf());
+    if let Ok(c) = std::ffi::CString::new(p.as_os_str().as_bytes()) {
+        let raw = c.into_raw();
+        if !SLOTS.iter().any(|s| s.compare_exchange(ptr::null_mut(), raw, Ordering::SeqCst, Ordering::SeqCst).is_ok()) {
+            // SAFETY: raw came from into_raw just above and was stored nowhere.
+            drop(unsafe { std::ffi::CString::from_raw(raw) });
+        }
+    }
 }
 
 pub fn unstage(p: &Path) {
     STAGED.lock().unwrap_or_else(|e| e.into_inner()).retain(|q| q != p);
+    for slot in &SLOTS {
+        let raw = slot.load(Ordering::SeqCst);
+        // SAFETY: a non-null slot holds a CString leaked by `stage`.
+        if !raw.is_null() && unsafe { std::ffi::CStr::from_ptr(raw) }.to_bytes() == p.as_os_str().as_bytes() {
+            slot.store(ptr::null_mut(), Ordering::SeqCst);
+        }
+    }
 }
 
 fn cleanup() {
@@ -624,6 +668,7 @@ impl Sh {
         let (stage_path, mut f) =
             mktemp(Path::new(&tmp), "run").unwrap_or_else(|_| die(format!("cannot stage an open-run registry entry under {tmp}")));
         stage(&stage_path);
+        set_private(&stage_path);
         if f.write_all(body.as_bytes()).is_err() {
             die(format!("cannot stage the registry entry for {run}"));
         }
@@ -913,8 +958,7 @@ impl Sh {
             let ok = b.len() >= 2
                 && b[0].is_ascii_digit()
                 && b[b.len() - 1].is_ascii_digit()
-                && b.iter().all(|c| c.is_ascii_digit() || *c == b'.')
-                && rest.len() - rest.trim_start_matches([' ', '\t', '\r', '\x0b', '\x0c']).len() + v.len() + rest.trim_start_matches([' ', '\t', '\r', '\x0b', '\x0c']).len() - v.len() == rest.len();
+                && b.iter().all(|c| c.is_ascii_digit() || *c == b'.');
             if ok {
                 return v.to_string();
             }
@@ -1001,7 +1045,7 @@ impl Sh {
         let mut want = String::new();
         let mut named = false;
         if let Some(a) = args.first() {
-            let flagish = a.starts_with('-') || (a.len() > 1 && a[1..].contains('=')) || (a.starts_with('=') && a.len() > 1 && false);
+            let flagish = a.starts_with('-') || a.chars().skip(1).any(|c| c == '=');
             if !flagish {
                 named = true;
                 want = args.remove(0);
@@ -1081,7 +1125,7 @@ impl Sh {
         }
         let run = args[0].clone();
         let rest = &args[1..];
-        if run.starts_with('-') || (run.len() > 1 && run[1..].contains('=')) {
+        if run.starts_with('-') || run.chars().skip(1).any(|c| c == '=') {
             usage();
         }
         let reason = Sh::closing_reason("unregistered", rest);
@@ -1137,7 +1181,7 @@ impl Sh {
         }
         let run = args[0].clone();
         let rest = &args[1..];
-        if run.starts_with('-') || (run.len() > 1 && run[1..].contains('=')) {
+        if run.starts_with('-') || run.chars().skip(1).any(|c| c == '=') {
             usage();
         }
         let reason = Sh::closing_reason("stale", rest);
