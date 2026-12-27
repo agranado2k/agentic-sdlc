@@ -318,6 +318,20 @@ jobs:
       - name: Output-contract skill-text suite
         run: sh tests/review-pr-output.test.sh
 
+  broker-idempotency:
+    name: The broker checks a review post's idempotency key before it posts
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
+      # The forge is a stub `gh` that keeps state, first on PATH — no account,
+      # no network. Once the broker is the forward, the suite builds the
+      # program from this tree and runs the broker's own suite against it.
+      - name: Broker idempotency suite
+        run: sh tests/broker-idempotency.test.sh
+
   forge-broker:
     name: The broker lands a dispatched review
     runs-on: ubuntu-latest

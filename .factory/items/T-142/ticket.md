@@ -38,6 +38,14 @@ Test-tier: R2 suite
 Test-tier: R3 suite
 Test-tier: R4 suite
 Test-tier: R21 suite
+Accept-test: R1 tests/broker-idempotency.test.sh::R1 each-posted-body-carries-its-idempotency-key-in-its-hidden-marker
+Accept-test: R2 tests/broker-idempotency.test.sh::R2 a-retry-after-a-stored-but-failed-review-leaves-one-review-and-traces-its-url-once
+Accept-test: R2 tests/broker-idempotency.test.sh::R2 a-retry-whose-report-was-rewritten-finds-the-runs-key-and-posts-no-second-review
+Accept-test: R2 tests/broker-idempotency.test.sh::R2 a-body-at-the-forge-wins-over-an-empty-trace-and-nothing-is-posted
+Accept-test: R3 tests/broker-idempotency.test.sh::R3 a-key-the-forge-does-not-hold-is-posted-once
+Accept-test: R4 tests/broker-idempotency.test.sh::R4 a-lookup-the-forge-refuses-posts-nothing-and-fails-unknown-outcome
+Accept-test: R21 tests/broker-idempotency.test.sh::R21 the-brokers-file-is-the-forward-listed-rust-in-the-inventory
+Accept-test: R21 tests/broker-idempotency.test.sh::R21 the-brokers-own-suite-passes-against-the-forward
 Tier: implementer
 Confidence: high
 Label: none
