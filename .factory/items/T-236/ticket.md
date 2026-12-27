@@ -1,0 +1,34 @@
+---
+id: T-236
+type: ticket
+title: Every git call the program makes scrubs the inherited repository environment
+parent: agentic-sdlc
+class: toil
+stage: proposed
+created: 2026-12-27
+updated: 2026-12-27
+deps: []
+priority: 3
+stages:
+  - {stage: proposed, at: 2026-12-27T15:11Z}
+---
+
+# T-236 · Every git call the program makes scrubs the inherited repository environment
+
+## Behaviour
+
+Several of the program's modules start git their own way, and two of them do not clear an inherited GIT_DIR or GIT_WORK_TREE first: the project-root lookup and the update nudge. Run under a git hook, which sets those variables, they can read the wrong repository. Found by housekeeping on 2026-12-27.
+
+- Every git call the program makes goes through one helper that clears the inherited repository environment before it runs.
+
+## Acceptance
+
+- A unit or suite test runs the project-root lookup and the nudge with GIT_DIR and GIT_WORK_TREE pointing at another repository and gets this repository's answer.
+- The program's other suites pass unchanged.
+
+Tier: implementer
+Confidence: medium
+Class: toil
+Label: none
+Risk: high unclear
+Risk-confidence: medium
