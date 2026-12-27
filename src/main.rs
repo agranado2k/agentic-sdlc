@@ -9,7 +9,7 @@
 //! writes the event `scripts/trace.sh emit` forwards to it (PRD-17 R21).
 //! Every command but a usage error, `trace emit`, `policy-values`, `gate
 //! check`, `gate pass`, `suite` and the ported tools (`failure-signature`,
-//! `coverage`, `check-table`) may print one release line on stderr (`nudge`),
+//! `coverage`, `check-table`, `vocab`) may print one release line on stderr (`nudge`),
 //! never touching its stdout or exit status; an emit runs from hooks many
 //! times a minute, so it asks no feed, and nor does `gate check`, the mode
 //! switch a kit gate hands a would-block case to (PRD-19, the kit's
@@ -38,6 +38,7 @@ mod suite;
 mod trace;
 mod update;
 mod version;
+mod vocab;
 #[cfg(test)]
 mod tests;
 
@@ -61,6 +62,7 @@ const USAGE: &str = "usage: agentic-sdlc version
        agentic-sdlc failure-signature sign <name> [<log>|-] | streak <state-file>
        agentic-sdlc coverage <prd-body-file> <ticket-file>...
        agentic-sdlc check-table [--paths <file>] <pr-body-file> <ticket-body-file>
+       agentic-sdlc vocab [check] [--writer <w>] [<line> …] | fields
        agentic-sdlc update [--migrate]
        agentic-sdlc bootstrap [bootstrap.sh's options] [\"My Project\" [\"One line.\"]]";
 
@@ -91,6 +93,7 @@ fn main() -> ExitCode {
         Some("failure-signature") => ExitCode::from(failure_signature::run(&raw[1..])),
         Some("coverage") => ExitCode::from(coverage::run(&raw[1..])),
         Some("check-table") => ExitCode::from(check_table::run(&raw[1..])),
+        Some("vocab") => ExitCode::from(vocab::run(&raw[1..])),
         // No newer-project warning here: `update` is its remedy.
         Some("update") if args.len() == 1 => update::run(),
         Some("update") if args.len() == 2 && args[1] == "--migrate" => migrate::run(VERSION, HISTORY),

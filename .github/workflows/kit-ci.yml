@@ -569,6 +569,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # A tool this suite drives runs the vocabulary checker, a forward to the
+      # agentic-sdlc program (PRD-18, T-117), so the program goes on PATH.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - name: Vocabulary checker suite
         run: sh tests/vocab.test.sh
 
@@ -578,6 +582,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # A tool this suite drives runs the vocabulary checker, a forward to the
+      # agentic-sdlc program (PRD-18, T-117), so the program goes on PATH.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - name: Vocabulary policy suite
         run: sh tests/vocab-policy.test.sh
 
@@ -587,6 +595,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # A tool this suite drives runs the vocabulary checker, a forward to the
+      # agentic-sdlc program (PRD-18, T-117), so the program goes on PATH.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - name: Typed return suite
         run: sh tests/typed-return.test.sh
 
@@ -596,6 +608,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # A tool this suite drives runs the vocabulary checker, a forward to the
+      # agentic-sdlc program (PRD-18, T-117), so the program goes on PATH.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - name: Pre-screen return suite
         run: sh tests/prescreen-return.test.sh
 
@@ -605,6 +621,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # A tool this suite drives runs the vocabulary checker, a forward to the
+      # agentic-sdlc program (PRD-18, T-117), so the program goes on PATH.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - name: Stamp reader suite
         run: sh tests/stamp.test.sh
 
@@ -649,6 +669,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # A tool this suite drives runs the vocabulary checker, a forward to the
+      # agentic-sdlc program (PRD-18, T-117), so the program goes on PATH.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - name: Acceptance guard suite
         run: sh tests/acceptance-guard.test.sh
 
@@ -658,6 +682,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # A tool this suite drives runs the vocabulary checker, a forward to the
+      # agentic-sdlc program (PRD-18, T-117), so the program goes on PATH.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - name: Acceptance tripwires suite
         run: sh tests/acceptance-tripwires.test.sh
 

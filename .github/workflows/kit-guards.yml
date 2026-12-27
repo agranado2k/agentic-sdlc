@@ -120,8 +120,9 @@ jobs:
   # called by the guards job above only, which builds from and judges this
   # pull request's own checkout. The acceptance job below never calls it: a
   # local action is read from the PR's checkout, so a PR could change what
-  # the base's judge runs. It needs no program; one that comes to need it
-  # builds it from the base's archive (tests/ci-program-step.test.sh).
+  # the base's judge runs. Its judge runs the vocabulary checker, a forward
+  # to the program since T-117, so it builds the program from the base
+  # commit's own sources instead (tests/ci-program-step.test.sh).
   #
   # The acceptance guard, run from the BASE commit's copy of itself on every
   # pull request (PRD-14, the kit's ADR-0046). The kit is a factory project,
@@ -133,7 +134,7 @@ jobs:
     name: Acceptance guard
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - name: Checkout (full history for the approval commits)
         uses: actions/checkout@v4
@@ -145,6 +146,22 @@ jobs:
       # base commit's objects, never this pull request's copy, so a PR cannot
       # edit the guard that judges it. A base with no guard yet holds nothing.
       # Outside a factory project (no .factory/project.yaml) it passes.
+      # The base's judge reads the vocabulary checker, a forward to the
+      # agentic-sdlc program (PRD-18, T-117): the program it runs is built
+      # from the BASE commit's sources, in a worktree of its own, never from
+      # this pull request's. A base with no program sources builds nothing.
+      - name: Build the base's agentic-sdlc program
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if ! git cat-file -e "$BASE_SHA:Cargo.toml" 2>/dev/null; then
+            echo "::notice::No program sources at the base commit."
+            exit 0
+          fi
+          prog="$RUNNER_TEMP/base-program"
+          git worktree add -q --detach "$prog" "$BASE_SHA"
+          cargo build --release --locked --quiet --manifest-path "$prog/Cargo.toml"
+          echo "$prog/target/release" >> "$GITHUB_PATH"
       - name: Approved acceptance tests unchanged
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
