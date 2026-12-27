@@ -304,7 +304,7 @@ impl Reader {
                 .is_ok_and(|s| s.success());
             if !parses {
                 let _ = std::fs::remove_file(path(&tmp));
-            track(None);
+                track(None);
                 return Err(Stop::Closed("invalid"));
             }
         }
@@ -353,10 +353,9 @@ impl Reader {
 static TMP: std::sync::atomic::AtomicPtr<std::ffi::c_char> = std::sync::atomic::AtomicPtr::new(std::ptr::null_mut());
 
 extern "C" {
-    fn signal(sig: std::ffi::c_int, handler: Option<extern "C" fn(std::ffi::c_int)>) -> usize;
-    fn unlink(path: *const std::ffi::c_char) -> std::ffi::c_int;
     fn _exit(status: std::ffi::c_int) -> !;
 }
+use crate::requirement::unlink;
 
 /// HUP, INT or TERM: the temporary copy goes, then exit 130 — the sh tool's
 /// `trap … EXIT` and `trap 'exit 130' INT TERM HUP`. Only async-signal-safe
@@ -374,14 +373,9 @@ extern "C" fn on_signal(_sig: std::ffi::c_int) {
 
 /// Name the temporary copy the signal handler removes (None: no copy now),
 /// installing the handler on first use.
-fn track(tmp: Option<&[u8]>) {
+pub(crate) fn track(tmp: Option<&[u8]>) {
     static ONCE: std::sync::Once = std::sync::Once::new();
-    ONCE.call_once(|| {
-        for sig in [1, 2, 15] {
-            // SAFETY: on_signal is an extern "C" fn(c_int), the handler shape signal(2) takes.
-            unsafe { signal(sig, Some(on_signal)) };
-        }
-    });
+    ONCE.call_once(|| crate::requirement::on_terminating_signals(on_signal));
     let p = tmp.and_then(|t| std::ffi::CString::new(t).ok()).map_or(std::ptr::null_mut(), |c| c.into_raw());
     TMP.store(p, std::sync::atomic::Ordering::SeqCst);
 }

@@ -844,3 +844,69 @@ fn a_stamp_line_is_a_bare_key_folded_as_the_checker_folds_it() {
     assert_eq!(vocabulary_said(fields, b"test-tier"), b"a requirement id, then one of unit suite".to_vec());
     assert_eq!(vocabulary_said(fields, b"class"), b"".to_vec());
 }
+
+/// A child copy of this test binary, run in `dir` with `env`, running one test
+/// by name: its exit code, stdout and stderr.
+fn child_test(name: &str, dir: &std::path::Path, env: &[(&str, &str)]) -> (Option<i32>, String, String) {
+    let mut c = std::process::Command::new(std::env::current_exe().unwrap());
+    c.args([name, "--exact", "--nocapture", "--test-threads=1"]).current_dir(dir).env_remove("POLICY_BASE");
+    for (k, v) in env {
+        c.env(k, v);
+    }
+    let o = c.output().unwrap();
+    (o.status.code(), String::from_utf8_lossy(&o.stdout).into_owned(), String::from_utf8_lossy(&o.stderr).into_owned())
+}
+
+/// `policy value <name> --base ''` reads the working tree, as the sh tool's
+/// `[ -z "$ref" ]` did, and a manifest that is no readable file there fails
+/// closed `unreadable` (re-review M-3 on PR #1153).
+#[test]
+fn policy_value_with_an_empty_base_reads_the_working_tree() {
+    if std::env::var_os("POLICY_VALUE_CHILD").is_some() {
+        let a: Vec<std::ffi::OsString> = ["value", "acceptance-tests-since", "--base", ""].iter().map(Into::into).collect();
+        std::process::exit(i32::from(crate::policy_reader::run(&a)));
+    }
+    let dir = std::env::temp_dir().join(format!("policy-value.{}", std::process::id()));
+    std::fs::create_dir_all(dir.join(".factory")).unwrap();
+    assert!(std::process::Command::new("git").args(["init", "-q"]).current_dir(&dir).status().unwrap().success());
+    let name = "tests::policy_value_with_an_empty_base_reads_the_working_tree";
+    std::fs::write(dir.join(".factory/project.yaml"), "acceptance_tests_since: 2026-01-02\n").unwrap();
+    let (code, out, err) = child_test(name, &dir, &[("POLICY_VALUE_CHILD", "1")]);
+    assert_eq!(code, Some(0), "stderr: {err}");
+    assert!(out.contains("acceptance-tests-since 2026-01-02\n"), "stdout: {out}");
+    std::fs::remove_file(dir.join(".factory/project.yaml")).unwrap();
+    std::fs::create_dir(dir.join(".factory/project.yaml")).unwrap();
+    let (code, out, _) = child_test(name, &dir, &[("POLICY_VALUE_CHILD", "1")]);
+    assert_eq!(code, Some(3));
+    assert!(out.contains("fail-closed unreadable .factory/project.yaml\n"), "stdout: {out}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// HUP, INT or TERM while the policy reader holds a temporary copy removes
+/// it and exits 130, as the sh tool's traps did (re-review M-4 on PR #1153).
+#[test]
+fn a_signal_removes_the_policy_readers_copy_and_exits_130() {
+    extern "C" {
+        fn raise(sig: std::ffi::c_int) -> std::ffi::c_int;
+    }
+    if let Some(tmp) = std::env::var_os("POLICY_SIGNAL_CHILD") {
+        use std::os::unix::ffi::OsStrExt;
+        crate::policy_reader::track(Some(tmp.as_bytes()));
+        let sig: i32 = std::env::var("POLICY_SIGNAL").unwrap().parse().unwrap();
+        // SAFETY: raise(3) with a plain signal number.
+        unsafe { raise(sig) };
+        std::process::exit(0);
+    }
+    let dir = std::env::temp_dir().join(format!("policy-signal.{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    for sig in ["1", "2", "15"] {
+        let tmp = dir.join(".tmp.copy");
+        std::fs::write(&tmp, "x").unwrap();
+        let t = tmp.to_str().unwrap();
+        let (code, _, err) =
+            child_test("tests::a_signal_removes_the_policy_readers_copy_and_exits_130", &dir, &[("POLICY_SIGNAL_CHILD", t), ("POLICY_SIGNAL", sig)]);
+        assert_eq!(code, Some(130), "signal {sig}, stderr: {err}");
+        assert!(!tmp.exists(), "signal {sig}: the copy was left behind");
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}

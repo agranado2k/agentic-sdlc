@@ -112,11 +112,10 @@ impl Scratch {
 static SCRATCH_PATHS: std::sync::OnceLock<[std::ffi::CString; 3]> = std::sync::OnceLock::new();
 
 extern "C" {
-    fn signal(sig: std::ffi::c_int, handler: Option<extern "C" fn(std::ffi::c_int)>) -> usize;
     fn raise(sig: std::ffi::c_int) -> std::ffi::c_int;
-    fn unlink(path: *const std::ffi::c_char) -> std::ffi::c_int;
     fn rmdir(path: *const std::ffi::c_char) -> std::ffi::c_int;
 }
+use crate::requirement::{signal, unlink};
 
 /// HUP, INT or TERM: the scratch directory goes, then the signal ends the
 /// reader as it would have — never on to a verdict with its scratch gone.
@@ -142,10 +141,7 @@ impl Scratch {
         let c = |p: std::path::PathBuf| std::ffi::CString::new(p.into_os_string().into_vec()).ok();
         if let (Some(d), Some(f), Some(l)) = (c(self.0.clone()), c(self.0.join("fields")), c(self.0.join("lifted"))) {
             let _ = SCRATCH_PATHS.set([d, f, l]);
-            for sig in [1, 2, 15] {
-                // SAFETY: on_signal is an extern "C" fn(c_int), the handler shape signal(2) takes.
-                unsafe { signal(sig, Some(on_signal)) };
-            }
+            req::on_terminating_signals(on_signal);
         }
     }
 }
