@@ -590,11 +590,7 @@ fn check_ruling(line: &Line, policy: &Policy) -> Result<(), String> {
 /// The checker's refusal of one `Field: value` line — its stderr, the
 /// trailing newlines dropped — or None when it accepts the line.
 fn refusal(vocab: &Path, line: &str) -> Option<String> {
-    let out = Command::new("sh").arg(vocab).arg(line).stdout(Stdio::null()).stderr(Stdio::piped()).output().ok()?;
-    if out.status.success() {
-        return None;
-    }
-    Some(String::from_utf8_lossy(&out.stderr).trim_end_matches('\n').to_string())
+    crate::vocab::refusal(vocab, line)
 }
 
 /// A spawn's present model is one id the agents policy maps, as the resolver

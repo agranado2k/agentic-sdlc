@@ -47,6 +47,11 @@ impl Values {
         out
     }
 
+    /// Each name and its value, in first-assignment order.
+    pub fn into_pairs(self) -> Vec<(String, Vec<u8>)> {
+        self.0
+    }
+
     pub fn pairs(&self) -> &[(String, Vec<u8>)] {
         &self.0
     }
