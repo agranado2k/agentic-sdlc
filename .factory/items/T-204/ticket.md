@@ -4,9 +4,9 @@ type: ticket
 title: One step puts the program on PATH in CI
 parent: agentic-sdlc
 class: toil
-stage: review
+stage: done
 created: 2026-12-15
-updated: 2026-12-26
+updated: 2026-12-27
 deps: []
 priority: 3
 stages:
@@ -14,10 +14,21 @@ stages:
   - {stage: ready, at: 2026-12-15T19:45Z}
   - {stage: build, at: 2026-12-26T19:26Z}
   - {stage: review, at: 2026-12-26T19:43Z}
+  - {stage: qa, at: 2026-12-27T14:47Z}
+  - {stage: done, at: 2026-12-27T14:47Z}
 approved_by: "agranado"
 approved_at: 2026-12-15T19:45Z
 links:
   pr: "#1133"
+review:
+  outcome: approved
+  commit: "9a05f79b3a09324ac205037fa542e1da0267f294"
+  by: "agranado"
+  at: 2026-12-27T14:47Z
+qa:
+  outcome: pass
+  by: "agranado"
+  at: 2026-12-27T14:47Z
 ---
 
 # T-204 · One step puts the program on PATH in CI

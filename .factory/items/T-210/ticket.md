@@ -4,9 +4,9 @@ type: ticket
 title: A records-only PR converges without a check table
 parent: agentic-sdlc
 class: toil
-stage: review
+stage: done
 created: 2026-12-15
-updated: 2026-12-26
+updated: 2026-12-27
 deps: []
 priority: 3
 stages:
@@ -14,10 +14,21 @@ stages:
   - {stage: ready, at: 2026-12-20T16:13Z}
   - {stage: build, at: 2026-12-26T19:05Z}
   - {stage: review, at: 2026-12-26T19:34Z}
+  - {stage: qa, at: 2026-12-27T14:47Z}
+  - {stage: done, at: 2026-12-27T14:47Z}
 approved_by: "agranado"
 approved_at: 2026-12-20T16:13Z
 links:
   pr: "#1132"
+review:
+  outcome: approved
+  commit: "78833f3d3b028ee8c69f8a22e7441cfbedefb211"
+  by: "agranado"
+  at: 2026-12-27T14:47Z
+qa:
+  outcome: pass
+  by: "agranado"
+  at: 2026-12-27T14:47Z
 ---
 
 # T-210 · A records-only PR converges without a check table

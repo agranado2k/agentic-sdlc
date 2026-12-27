@@ -4,9 +4,9 @@ type: ticket
 title: The runtime spec and the landing script header name the unrun-job exception for the lane notice
 parent: agentic-sdlc
 class: toil
-stage: review
+stage: done
 created: 2026-12-21
-updated: 2026-12-26
+updated: 2026-12-27
 deps: []
 priority: 3
 stages:
@@ -14,10 +14,21 @@ stages:
   - {stage: ready, at: 2026-12-26T17:31Z}
   - {stage: build, at: 2026-12-26T18:04Z}
   - {stage: review, at: 2026-12-26T18:23Z}
+  - {stage: qa, at: 2026-12-27T14:47Z}
+  - {stage: done, at: 2026-12-27T14:47Z}
 approved_by: "agranado"
 approved_at: 2026-12-26T17:31Z
 links:
   pr: "#1126"
+review:
+  outcome: approved
+  commit: "2a5643c193b5e5862635086707cb06f2b88df546"
+  by: "agranado"
+  at: 2026-12-27T14:47Z
+qa:
+  outcome: pass
+  by: "agranado"
+  at: 2026-12-27T14:47Z
 ---
 
 # T-219 · The runtime spec and the landing script header name the unrun-job exception for the lane notice
