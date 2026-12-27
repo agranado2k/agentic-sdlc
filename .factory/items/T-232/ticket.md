@@ -23,7 +23,7 @@ The docs gate reports banned-word advisories in the manual layer: 'install' twic
 
 ## Acceptance
 
-- the oracle: `sh scripts/check.sh`
+- the oracle: `out=$(sh scripts/check.sh 2>&1) && ! printf '%s\n' "$out" | grep -qE 'AGENTS\.md \[banned-word\]|CHECKLIST\.md \[banned-word\]'` (the banned-words hits are advisories, so the gate's exit alone stays 0)
 - The gate prints no banned-words advisory for the manual layer.
 
 Tier: mechanical

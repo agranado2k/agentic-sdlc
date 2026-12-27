@@ -23,7 +23,7 @@ The root manual's article-layer section says the tier practice moved out of the 
 
 ## Acceptance
 
-- the oracle: `sh scripts/check.sh`
+- the oracle: `grep -q 'under budget (ADR-0014)' AGENTS.md && sh scripts/check.sh` (the gate checks no ADR number, so its exit alone stays 0)
 - The sentence names ADR-0014, and the docs gate passes.
 
 Tier: mechanical

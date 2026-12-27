@@ -17,7 +17,7 @@ stages:
 
 ## Behaviour
 
-The worktree cleanup keeps every test acceptance worktree forever, because its branch is never merged: the approval commits the tests on the operator's records branch instead. Nine such worktrees have piled up. Found by housekeeping on 2026-12-27.
+The worktree cleanup keeps every test acceptance worktree forever, because its branch is never merged: the approval commits the tests on the operator's records branch instead. Eight such worktrees have piled up. Found by housekeeping on 2026-12-27.
 
 - The cleanup removes a clean acceptance worktree once the base holds an approval of its ticket at that branch's commit, and keeps it otherwise.
 
@@ -29,5 +29,5 @@ Tier: implementer
 Confidence: medium
 Class: toil
 Label: none
-Risk: high shared-layer
+Risk: high irreversible
 Risk-confidence: medium
