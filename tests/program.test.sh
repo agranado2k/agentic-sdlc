@@ -220,4 +220,60 @@ else
 	expect_said "x $SCRATCH/no-such-policy.sh: cannot read it:" "a missing file is named as one it cannot read"
 fi
 
+# --- a non-UTF-8 argument is refused -------------------------------------------
+# T-230: every command that reads its arguments as text refuses an argument that
+# is not valid UTF-8 — exit 2, one stderr line naming its position, nothing on
+# stdout — before doing anything, so it never acts on a mangled path. Each runs
+# from a throwaway git repository holding its own HOME and trace directory, and
+# that tree must be byte for byte what it was. The byte-for-byte forwards
+# (failure-signature, coverage, check-table, vocab, stamp, policy) read bytes,
+# never text, and are not refused: their own port suites hold what they print.
+banner "a non-UTF-8 argument is refused with exit 2 and no side effect"
+if [ -z "$BIN" ]; then
+	fail "the non-UTF-8 refusal cannot run — $BUILD_WHY"
+else
+	U8="$SCRATCH/utf8"
+	mkdir -p "$U8/home" "$U8/trace"
+	git -C "$U8" init -q
+	BAD=$(printf 'x\377y')
+	u8_state() { (cd "$U8" && find . -path ./.git/objects -prune -o -print | LC_ALL=C sort && git status --porcelain) | cksum; }
+	u8_case() { # <position> <args...> — exit 2, one line naming the position, no stdout, no change
+		_u8_pos=$1
+		shift
+		_u8_before=$(u8_state)
+		t_exec env HOME="$U8/home" XDG_CACHE_HOME="$U8/home" TRACE_DIR="$U8/trace" \
+			sh -c 'cd "$1" && shift && exec "$@" </dev/null' _ "$U8" "$BIN" "$@"
+		_u8_label="agentic-sdlc $(printf '%s ' "$@" | sed "s/$BAD/<non-UTF-8>/g")"
+		expect_status 2 "$_u8_label exits 2"
+		expect_out_is "" "$_u8_label prints nothing on stdout"
+		[ "$T_ERR" = "agentic-sdlc: argument $_u8_pos is not valid UTF-8" ] &&
+			pass "$_u8_label names argument $_u8_pos, on one line" ||
+			fail "$_u8_label said: $T_ERR"
+		[ "$(u8_state)" = "$_u8_before" ] && pass "$_u8_label changed nothing" ||
+			fail "$_u8_label changed the tree it ran in"
+	}
+	u8_case 2 version "$BAD"
+	u8_case 2 after-merge "$BAD"
+	u8_case 3 trace emit "kind=$BAD"
+	u8_case 4 trace emit kind=note "subject=$BAD"
+	u8_case 2 policy-values "$BAD"
+	u8_case 3 gate check "$BAD" --subject pr:#1 --branch b --reason other
+	u8_case 8 gate pass g --subject pr:#1 --branch b "--base=$BAD"
+	u8_case 2 suite "$BAD"
+	u8_case 2 update "$BAD"
+	u8_case 3 update --migrate "$BAD"
+	u8_case 2 bootstrap "$BAD"
+	u8_case 3 bootstrap --no-dogfood "$BAD"
+	u8_case 1 "$BAD"
+	# A byte-for-byte forward reads the argument as bytes: no refusal.
+	t_exec "$BIN" coverage "$SCRATCH/$BAD" "$SCRATCH/$BAD"
+	expect_unsaid 'not valid UTF-8' "coverage reads a non-UTF-8 path as bytes, unrefused"
+	t_exec "$BIN" vocab "Tier: $BAD"
+	expect_unsaid 'not valid UTF-8' "vocab reads a non-UTF-8 line as bytes, unrefused"
+	t_exec "$BIN" stamp "$BAD"
+	expect_unsaid 'not valid UTF-8' "stamp reads a non-UTF-8 argument as bytes, unrefused"
+	t_exec "$BIN" policy read "$BAD" --base origin/main
+	expect_unsaid 'not valid UTF-8' "policy reads a non-UTF-8 path as bytes, unrefused"
+fi
+
 t_done "the agentic-sdlc program"

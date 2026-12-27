@@ -807,6 +807,25 @@ fn a_missing_release_names_why_it_is_missing() {
     );
 }
 
+// T-230: arguments that are all UTF-8 are read as text, unchanged.
+#[test]
+fn text_args_returns_every_argument_when_all_are_utf8() {
+    let ok: Vec<OsString> = vec!["gate".into(), "check".into()];
+    assert_eq!(text_args(&ok), Ok(vec!["gate".to_string(), "check".to_string()]));
+    assert_eq!(text_args(&[]), Ok(vec![]));
+}
+
+// T-230: the first argument that is not UTF-8 is named by its 1-based
+// position, never replaced lossily.
+#[test]
+fn text_args_names_the_first_non_utf8_position() {
+    use std::os::unix::ffi::OsStringExt;
+    let bad = |b: &[u8]| OsString::from_vec(b.to_vec());
+    let args = vec!["trace".into(), bad(b"x\xffy"), bad(b"\xfe")];
+    assert_eq!(text_args(&args), Err(2));
+    assert_eq!(text_args(&[bad(b"\xff")]), Err(1));
+}
+
 // port/R3 (T-116): the policy reader's judging set, by place and suffix.
 #[test]
 fn the_judging_set_is_matched_by_whole_path() {
