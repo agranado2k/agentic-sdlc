@@ -158,12 +158,10 @@ pub fn parse(text: &[u8]) -> Ticket {
             continue;
         }
         if st == 1 && line.first().is_some_and(|&c| !is_blank(c) && c != b'#') {
-            let key_end = (0..line.len()).find(|&i| line[i] == b':').map(|c| {
-                // `[ \t]*:` matched leftmost: the blanks before the first colon go too.
-                line[..c].iter().rposition(|&b| !is_blank(b)).map_or(0, |j| j + 1)
-            });
-            top = key_end.map_or(line.to_vec(), |e| line[..e].to_vec());
-            let v = scalar(line.iter().position(|&c| c == b':').map_or(line, |c| &line[c + 1..]));
+            let colon = line.iter().position(|&c| c == b':');
+            // `[ \t]*:` matched leftmost: the blanks before the first colon go too.
+            top = colon.map_or(line.to_vec(), |c| trim_end(&line[..c], is_blank).to_vec());
+            let v = scalar(colon.map_or(line, |c| &line[c + 1..]));
             match top.as_slice() {
                 b"tests" => {
                     nt += 1;
