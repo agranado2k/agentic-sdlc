@@ -3,13 +3,14 @@ id: T-117
 type: ticket
 title: Port vocab.sh to the program
 parent: PRD-18
-stage: ready
+stage: build
 created: 2026-12-05
 updated: 2026-12-27
 deps: [T-115]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+  - {stage: build, at: 2026-12-27T15:44Z}
 tests:
   commit: "85261aa0f0931f799e3baa2c5442ee6765dcdb01"
   by: "agranado"
