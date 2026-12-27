@@ -11,10 +11,10 @@
 //! extra paths are read exactly as sourcing gives them, and nothing the file
 //! sets reaches this process.
 
-use crate::requirement::{can, path, R_OK};
+use crate::requirement::{cat, chomp, is_blank, os, path};
 use std::ffi::{OsStr, OsString};
 use std::io::Write;
-use std::os::unix::ffi::{OsStrExt, OsStringExt};
+use std::os::unix::ffi::OsStringExt;
 use std::process::{Command, Stdio};
 
 const RISK_POLICY: &str = "scripts/risk.config.sh";
@@ -33,10 +33,6 @@ fn die(why: impl AsRef<[u8]>) -> u8 {
     line.push(b'\n');
     let _ = std::io::stderr().write_all(&line);
     2
-}
-
-fn cat(parts: &[&[u8]]) -> Vec<u8> {
-    parts.concat()
 }
 
 /// The fail-closed line on stdout, exit 3.
@@ -72,17 +68,6 @@ fn git_out(args: &[&OsStr]) -> Option<Vec<u8>> {
 
 fn git_ok(args: &[&OsStr]) -> bool {
     git().args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success())
-}
-
-fn os(b: &[u8]) -> &OsStr {
-    OsStr::from_bytes(b)
-}
-
-fn chomp(mut v: Vec<u8>) -> Vec<u8> {
-    while v.last() == Some(&b'\n') {
-        v.pop();
-    }
-    v
 }
 
 /// A repository-relative path with no empty, `.` or `..` segment, and no
@@ -390,10 +375,6 @@ pub fn date_ok(v: &[u8]) -> bool {
     (1..=12).contains(&m) && d >= 1 && d <= days[(m - 1) as usize]
 }
 
-fn is_blank(c: u8) -> bool {
-    c == b' ' || c == b'\t'
-}
-
 /// A manifest's value for `key`: bare or quoted, a trailing comment allowed,
 /// empty for unset; `None` when it is out of shape or written twice.
 pub fn manifest_value(text: &[u8], key: &[u8]) -> Option<Vec<u8>> {
@@ -553,8 +534,7 @@ fn value(r: &mut Reader, a: &[Vec<u8>]) -> u8 {
             if std::fs::symlink_metadata(path(&file)).is_err() {
                 return 0;
             }
-            let readable = std::fs::metadata(path(&file)).is_ok_and(|md| md.is_file()) && can(&file, R_OK);
-            match readable.then(|| std::fs::read(path(&file)).ok()).flatten() {
+            match crate::requirement::read(&file) {
                 Some(t) => t,
                 None => return closed("unreadable", m),
             }

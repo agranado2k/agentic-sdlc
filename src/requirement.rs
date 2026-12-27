@@ -104,6 +104,24 @@ pub fn covers_value(line: &[u8]) -> &[u8] {
     trim_with(rest, is_space)
 }
 
+/// The parts joined into one byte string.
+pub fn cat(parts: &[&[u8]]) -> Vec<u8> {
+    parts.concat()
+}
+
+/// Bytes as an argument or a path for a child process.
+pub fn os(b: &[u8]) -> &OsStr {
+    OsStr::from_bytes(b)
+}
+
+/// The sh tools' `$(…)`: every trailing newline dropped.
+pub fn chomp(mut v: Vec<u8>) -> Vec<u8> {
+    while v.last() == Some(&b'\n') {
+        v.pop();
+    }
+    v
+}
+
 /// `[ \t]`: a blank, as awk's and sed's bracket reads it.
 pub fn is_blank(c: u8) -> bool {
     c == b' ' || c == b'\t'

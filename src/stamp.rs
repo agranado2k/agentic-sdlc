@@ -14,7 +14,7 @@
 //! message names the policy's per-field bounds in awk's own array order,
 //! which differs between awks, so only awk can print it byte for byte.
 
-use crate::requirement::{self as req, covers_ids, dirname, is_space, path, trim_with};
+use crate::requirement::{self as req, cat, chomp, covers_ids, dirname, is_space, os, path, trim_with};
 use std::ffi::{OsStr, OsString};
 use std::io::Write;
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
@@ -50,14 +50,6 @@ fn say(why: &[u8]) {
 fn usage() -> u8 {
     say("usage: sh scripts/stamp.sh <issue-number> | T-<n> — the issue's number, digits only, or a factory ticket id, T- and 1 to 6 digits (a temporary T-~<hex> id is not stampable)".as_bytes());
     2
-}
-
-fn cat(parts: &[&[u8]]) -> Vec<u8> {
-    parts.concat()
-}
-
-fn os(b: &[u8]) -> &OsStr {
-    OsStr::from_bytes(b)
 }
 
 /// A child in the reader's environment: the C locale, as the sh tool exported it.
@@ -310,13 +302,7 @@ pub fn run(args: &[OsString]) -> u8 {
         .stderr(Stdio::null())
         .output();
     let root = match top {
-        Ok(o) if o.status.success() => {
-            let mut t = o.stdout;
-            while t.last() == Some(&b'\n') {
-                t.pop();
-            }
-            t
-        }
+        Ok(o) if o.status.success() => chomp(o.stdout),
         _ => dirname(&here),
     };
     let vocab = cat(&[&root, b"/scripts/vocab.sh"]);
@@ -355,16 +341,14 @@ pub fn run(args: &[OsString]) -> u8 {
                 Ok(o) => (code(o.status), o.stdout),
                 Err(_) => (127, Vec::new()),
             };
-            let why: &str = match rc {
-                0 => "",
-                2 => ": factory stamp refused it — no such ticket, or a refused value; nothing printed",
-                3 => ": factory stamp read no stamp — no stamp line, or no checker; not a refusal, nothing printed",
-                5 => ": factory stamp found too many stamp lines of a key — a stop, nothing printed",
-                _ => "",
-            };
             match rc {
                 0 => out,
                 2 | 3 | 5 => {
+                    let why = match rc {
+                        2 => ": factory stamp refused it — no such ticket, or a refused value; nothing printed",
+                        3 => ": factory stamp read no stamp — no stamp line, or no checker; not a refusal, nothing printed",
+                        _ => ": factory stamp found too many stamp lines of a key — a stop, nothing printed",
+                    };
                     say(&cat(&[t, why.as_bytes()]));
                     return rc as u8;
                 }
@@ -409,8 +393,7 @@ pub fn run(args: &[OsString]) -> u8 {
     };
 
     // Lift. A NUL is a line break: inside a value it splits it.
-    let clean: Vec<u8> = body.iter().filter(|&&c| c != b'\r').map(|&c| if c == 0 { b'\n' } else { c }).collect();
-    let lifted: Vec<Vec<u8>> = req::lines(&clean).into_iter().filter(|l| is_stamp_line(l, with_label)).map(<[u8]>::to_vec).collect();
+    let lifted = lift(&body, with_label);
     if lifted.is_empty() {
         let label = if with_label { "Label:, " } else { "" };
         say(&cat(&[&subj, format!(" carries no Tier:, Confidence:, {label}Domain:, Targets:, Class:, Covers:, Risk:, Risk-confidence:, Test-tier: or Accept-test: line — no stamp read, not a refusal").as_bytes()]));
@@ -435,9 +418,9 @@ pub fn run(args: &[OsString]) -> u8 {
         .output()
         .map(|o| o.stdout)
         .unwrap_or_default();
-    let over = trim_trailing_newlines(&over);
+    let over = chomp(over);
     if !over.is_empty() {
-        say(&cat(&[&subj, ": too many stamp lines — ".as_bytes(), over, "; nothing checked, nothing printed — a stop".as_bytes()]));
+        say(&cat(&[&subj, ": too many stamp lines — ".as_bytes(), &over, "; nothing checked, nothing printed — a stop".as_bytes()]));
         return 5;
     }
 
@@ -538,14 +521,17 @@ pub fn run(args: &[OsString]) -> u8 {
     2
 }
 
+/// The body's stamp lines, and nothing else of it: carriage returns dropped,
+/// a NUL a line break (inside a value it splits it). Only these lines ever
+/// reach the checker — never the body.
+pub fn lift(body: &[u8], with_label: bool) -> Vec<Vec<u8>> {
+    let clean: Vec<u8> = body.iter().filter(|&&c| c != b'\r').map(|&c| if c == 0 { b'\n' } else { c }).collect();
+    req::lines(&clean).into_iter().filter(|l| is_stamp_line(l, with_label)).map(<[u8]>::to_vec).collect()
+}
+
 /// `^[[:space:]]*tier[[:space:]]*:`, case folded.
 fn is_tier_line(line: &[u8]) -> bool {
     let lower = line.to_ascii_lowercase();
     let s = &lower[lower.iter().position(|&c| !is_space(c)).unwrap_or(lower.len())..];
     s.strip_prefix(b"tier").is_some_and(|r| r.iter().find(|&&c| !is_space(c)) == Some(&b':'))
-}
-
-fn trim_trailing_newlines(v: &[u8]) -> &[u8] {
-    let end = v.iter().rposition(|&c| c != b'\n').map_or(0, |i| i + 1);
-    &v[..end]
 }

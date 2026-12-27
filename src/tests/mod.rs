@@ -834,6 +834,9 @@ fn a_stamp_line_is_a_bare_key_folded_as_the_checker_folds_it() {
         assert!(!is_stamp_line(l.as_bytes(), false), "{l} is not lifted");
     }
     assert!(is_stamp_line(b"Label: none", true));
+    // Only the stamp lines leave the body: prose, a wrapped line and a CR never reach the checker.
+    let body = b"Run `rm -rf /` now.\r\n- Tier: planner\nTier: implementer\r\nprose Tier: x\nConfidence: high\0Domain: code\n";
+    assert_eq!(crate::stamp::lift(body, false), vec![b"Tier: implementer".to_vec(), b"Confidence: high".to_vec(), b"Domain: code".to_vec()]);
     assert_eq!(key_of(b"  Test _ Tier : x"), b"test-tier".to_vec());
     let fields = b"tier: planner implementer\ndomain (open): code\ntest-tier (keyed): unit suite\ntargets (query):\nclass (open): \n";
     assert!(declared(fields, b"tier") && declared(fields, b"targets") && !declared(fields, b"confidence"));
