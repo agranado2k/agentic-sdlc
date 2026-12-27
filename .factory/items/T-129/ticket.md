@@ -35,6 +35,19 @@ Covers: R1, R2, R3
 Test-tier: R1 suite
 Test-tier: R2 suite
 Test-tier: R3 suite
+Accept-test: R1 tests/port-cleanup-task.test.sh::R1 each-tools-own-suite-passes-against-the-forward
+Accept-test: R1 tests/port-cleanup-task.test.sh::R1 the-adapters-demo-passes-against-the-forward
+Accept-test: R1 tests/port-cleanup-task.test.sh::R1 the-kits-cleanup-wrapper-is-unchanged-and-works-through-the-forward
+Accept-test: R1 tests/port-cleanup-task.test.sh::R1 each-remaining-callers-suite-passes-against-the-forward
+Accept-test: R2 tests/port-cleanup-task.test.sh::R2 each-tools-file-is-the-forward-and-its-sh-body-is-gone
+Accept-test: R2 tests/port-cleanup-task.test.sh::R2 the-inventory-lists-each-tool-rust-and-holds-the-tree
+Accept-test: R2 tests/port-cleanup-task.test.sh::R2 the-fragment-names-each-moved-tool-and-self-host-is-green
+Accept-test: R3 tests/port-cleanup-task.test.sh::R3 the-programs-worktree-cleanup-does-what-the-sh-tool-did
+Accept-test: R3 tests/port-cleanup-task.test.sh::R3 the-programs-catalogue-does-what-the-sh-tool-did
+Accept-test: R3 tests/port-cleanup-task.test.sh::R3 the-programs-task-does-what-the-sh-tool-did
+Accept-test: R3 tests/port-cleanup-task.test.sh::R3 the-programs-mutation-delta-does-what-the-sh-tool-did
+Accept-test: R3 tests/port-cleanup-task.test.sh::R3 the-programs-mutation-delta-ci-does-what-the-sh-tool-did
+Accept-test: R3 tests/port-cleanup-task.test.sh::R3 each-tools-forward-gives-what-the-program-gives
 Tier: implementer
 Confidence: medium
 Label: none
