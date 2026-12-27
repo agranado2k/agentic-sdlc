@@ -160,7 +160,10 @@ jobs:
           fi
           prog="$RUNNER_TEMP/base-program"
           git worktree add -q --detach "$prog" "$BASE_SHA"
-          cargo build --release --locked --quiet --manifest-path "$prog/Cargo.toml"
+          # From inside the base worktree, so cargo and rustup read their
+          # configuration (.cargo/config.toml, rust-toolchain.toml) from the
+          # base's tree alone, never from this pull request's checkout.
+          (cd "$prog" && cargo build --release --locked --quiet)
           echo "$prog/target/release" >> "$GITHUB_PATH"
       - name: Approved acceptance tests unchanged
         env:
