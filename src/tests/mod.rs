@@ -845,6 +845,41 @@ fn a_stamp_line_is_a_bare_key_folded_as_the_checker_folds_it() {
     assert_eq!(vocabulary_said(fields, b"class"), b"".to_vec());
 }
 
+/// Run directly, with no forward naming the kit, `stamp` refuses with exit 2
+/// and never runs a `scripts/vocab.sh` or `scripts/requirement.lib.sh` planted
+/// in the current directory (re-review M-6 on PR #1153). The refusal is taken
+/// in a child copy of this test binary, so the change of directory is its own.
+#[test]
+fn stamp_run_directly_never_runs_a_planted_checker() {
+    if std::env::var_os("STAMP_PLANTED_CHILD").is_some() {
+        std::process::exit(i32::from(crate::stamp::run(&[std::ffi::OsString::from("331")])));
+    }
+    let dir = std::env::temp_dir().join(format!("stamp-planted.{}", std::process::id()));
+    let scripts = dir.join("scripts");
+    std::fs::create_dir_all(&scripts).unwrap();
+    let ran = dir.join("ran");
+    for f in ["vocab.sh", "requirement.lib.sh", "stamp.sh"] {
+        std::fs::write(scripts.join(f), format!("echo {f} >>'{}'\n", ran.display())).unwrap();
+    }
+    for unset in [true, false] {
+        let mut c = std::process::Command::new(std::env::current_exe().unwrap());
+        c.args(["tests::stamp_run_directly_never_runs_a_planted_checker", "--exact", "--nocapture"])
+            .current_dir(&dir)
+            .env("STAMP_PLANTED_CHILD", "1");
+        if unset {
+            c.env_remove("AGENTIC_SDLC_SCRIPT");
+        } else {
+            c.env("AGENTIC_SDLC_SCRIPT", "");
+        }
+        let o = c.output().unwrap();
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert_eq!(o.status.code(), Some(2), "stderr: {err}");
+        assert!(err.contains("x stamp: run it through scripts/stamp.sh"), "stderr: {err}");
+    }
+    assert!(!ran.exists(), "a planted script ran: {}", std::fs::read_to_string(&ran).unwrap_or_default());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 /// A child copy of this test binary, run in `dir` with `env`, running one test
 /// by name: its exit code, stdout and stderr.
 fn child_test(name: &str, dir: &std::path::Path, env: &[(&str, &str)]) -> (Option<i32>, String, String) {

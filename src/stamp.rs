@@ -286,7 +286,13 @@ pub fn run(args: &[OsString]) -> u8 {
         Target::Issue(n) => (cat(&[b"issue #", n]), false),
     };
 
-    // The checkout is the one this tool's file lives in, never the caller's.
+    // The checkout is the one this tool's file lives in, never the caller's:
+    // the forward names it. Run with no forward, there is no kit to name, and
+    // a `scripts/` under the current directory is never run in its place.
+    if std::env::var_os("AGENTIC_SDLC_SCRIPT").is_none_or(|s| s.is_empty()) {
+        say(b"run it through scripts/stamp.sh - AGENTIC_SDLC_SCRIPT names no kit, and the current directory's scripts are never run");
+        return 2;
+    }
     let here_given = req::script_dir();
     let here = std::fs::canonicalize(path(&here_given)).map(|p| p.into_os_string().into_vec()).unwrap_or(here_given);
     let top = child("git")
