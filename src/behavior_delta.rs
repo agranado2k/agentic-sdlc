@@ -121,7 +121,7 @@ pub fn run(args: &[OsString]) -> u8 {
     print(&cat(&["# Behavior-delta candidates \u{2014} ".as_bytes(), &branch, b" vs ", &base_ref, b" (merge-base ", &short, b")\n"]));
 
     if failed.is_some() {
-        let at = std::env::var_os("POLICY_BASE").map(OsString::into_vec).unwrap_or_default();
+        let at = req::env_nonempty("POLICY_BASE").unwrap_or_default();
         section(&cat(&["Every changed path \u{2014} the guards policy at POLICY_BASE=".as_bytes(), &at, b" cannot be read, so each is a candidate"]), &all);
         return 0;
     }

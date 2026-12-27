@@ -15,7 +15,7 @@
 
 use crate::guards::print;
 use crate::policy_reader::date_ok;
-use crate::requirement::{self as req, cat, chomp, covers_ids, is_file, library_defines, os, physical};
+use crate::requirement::{self as req, cat, chomp, covers_ids, is_blank, is_file, library_defines, os, physical, trim_end, trim_start};
 use std::ffi::OsString;
 use std::io::Write;
 use std::os::unix::ffi::OsStringExt;
@@ -84,22 +84,10 @@ pub struct Ticket {
     pub lines: Vec<Vec<u8>>,
 }
 
-fn blank(c: u8) -> bool {
-    c == b' ' || c == b'\t'
-}
-
-fn trim_start_blanks(v: &[u8]) -> &[u8] {
-    &v[v.iter().position(|&c| !blank(c)).unwrap_or(v.len())..]
-}
-
-fn trim_end_blanks(v: &[u8]) -> &[u8] {
-    &v[..v.iter().rposition(|&c| !blank(c)).map_or(0, |i| i + 1)]
-}
-
 /// The awk program's `scalar`: a quoted value's inside, or a bare value with
 /// a comment and its trailing blanks dropped.
 fn scalar(v: &[u8]) -> Vec<u8> {
-    let v = trim_start_blanks(v);
+    let v = trim_start(v, is_blank);
     for q in [b'"', b'\''] {
         if v.first() == Some(&q) {
             return match v[1..].iter().position(|&c| c == q) {
@@ -111,33 +99,33 @@ fn scalar(v: &[u8]) -> Vec<u8> {
     let cut = if v.first() == Some(&b'#') {
         0
     } else {
-        (1..v.len()).find(|&i| v[i] == b'#' && blank(v[i - 1])).map_or(v.len(), |i| i - 1)
+        (1..v.len()).find(|&i| v[i] == b'#' && is_blank(v[i - 1])).map_or(v.len(), |i| i - 1)
     };
-    trim_end_blanks(&v[..cut]).to_vec()
+    trim_end(&v[..cut], is_blank).to_vec()
 }
 
 /// `^---[ \t]*$`.
 fn is_rule(l: &[u8]) -> bool {
-    l.strip_prefix(b"---").is_some_and(|r| r.iter().all(|&c| blank(c)))
+    l.strip_prefix(b"---").is_some_and(|r| r.iter().all(|&c| is_blank(c)))
 }
 
 /// `^[ \t]+<key>[ \t]*:`, and what follows the colon.
 fn nested<'a>(l: &'a [u8], key: &[u8]) -> Option<&'a [u8]> {
-    let body = trim_start_blanks(l);
+    let body = trim_start(l, is_blank);
     if body.len() == l.len() {
         return None;
     }
-    let rest = trim_start_blanks(body.strip_prefix(key)?);
+    let rest = trim_start(body.strip_prefix(key)?, is_blank);
     rest.strip_prefix(b":")
 }
 
 /// `(covers|test(-|[ \t_]+)tier|accept(-|[ \t_]+)test)[ \t]*:` at the start
 /// of a lowercased line, its leading blanks dropped.
 fn is_stamp_key(lower: &[u8]) -> bool {
-    let k = trim_start_blanks(lower);
+    let k = trim_start(lower, is_blank);
     let joined = |k: &[u8], a: &[u8], b: &[u8]| -> Option<usize> {
         let r = k.strip_prefix(a)?;
-        let sep = if r.first() == Some(&b'-') { 1 } else { r.iter().take_while(|&&c| blank(c) || c == b'_').count() };
+        let sep = if r.first() == Some(&b'-') { 1 } else { r.iter().take_while(|&&c| is_blank(c) || c == b'_').count() };
         if sep == 0 {
             return None;
         }
@@ -148,7 +136,7 @@ fn is_stamp_key(lower: &[u8]) -> bool {
     } else {
         joined(k, b"test", b"tier").or_else(|| joined(k, b"accept", b"test"))
     };
-    end.is_some_and(|e| trim_start_blanks(&k[e..]).first() == Some(&b':'))
+    end.is_some_and(|e| trim_start(&k[e..], is_blank).first() == Some(&b':'))
 }
 
 /// Read a ticket file's text as the sh tool's awk program read it.
@@ -169,10 +157,10 @@ pub fn parse(text: &[u8]) -> Ticket {
             st = 2;
             continue;
         }
-        if st == 1 && line.first().is_some_and(|&c| !blank(c) && c != b'#') {
+        if st == 1 && line.first().is_some_and(|&c| !is_blank(c) && c != b'#') {
             let key_end = (0..line.len()).find(|&i| line[i] == b':').map(|c| {
                 // `[ \t]*:` matched leftmost: the blanks before the first colon go too.
-                line[..c].iter().rposition(|&b| !blank(b)).map_or(0, |j| j + 1)
+                line[..c].iter().rposition(|&b| !is_blank(b)).map_or(0, |j| j + 1)
             });
             top = key_end.map_or(line.to_vec(), |e| line[..e].to_vec());
             let v = scalar(line.iter().position(|&c| c == b':').map_or(line, |c| &line[c + 1..]));
@@ -187,7 +175,7 @@ pub fn parse(text: &[u8]) -> Ticket {
             }
             continue;
         }
-        if st == 1 && top == b"tests" && line.first().is_some_and(|&c| blank(c)) && trim_start_blanks(line).first().is_some_and(|&c| c != b'#') {
+        if st == 1 && top == b"tests" && line.first().is_some_and(|&c| is_blank(c)) && trim_start(line, is_blank).first().is_some_and(|&c| c != b'#') {
             kids = true;
             if let Some(v) = nested(line, b"commit") {
                 nc += 1;
@@ -216,14 +204,14 @@ pub fn parse(text: &[u8]) -> Ticket {
 }
 
 /// A lifted line's key folded as `key_lines` folds it.
-fn folded_key(l: &[u8]) -> Vec<u8> {
+pub(crate) fn folded_key(l: &[u8]) -> Vec<u8> {
     let k = l.split(|&c| c == b':').next().unwrap_or(b"");
-    let k = trim_end_blanks(trim_start_blanks(k));
+    let k = req::trim_with(k, is_blank);
     let mut f = Vec::new();
     let mut i = 0;
     while i < k.len() {
-        if blank(k[i]) || k[i] == b'_' {
-            while i < k.len() && (blank(k[i]) || k[i] == b'_') {
+        if is_blank(k[i]) || k[i] == b'_' {
+            while i < k.len() && (is_blank(k[i]) || k[i] == b'_') {
                 i += 1;
             }
             f.push(b'-');
@@ -539,7 +527,7 @@ fn judge(here: &[u8], a: &[Vec<u8>]) -> Step<(Vec<u8>, u8)> {
             let basec = g.commit_of(&a[1]).ok_or_else(|| End::Die(cat(&[b"the base ref names no commit: ", &a[1]])))?;
             let head = g.commit_of(&a[2]).ok_or_else(|| End::Die(cat(&[b"the head ref names no commit: ", &a[2]])))?;
             range = Some((basec, head));
-            g.at = std::env::var_os("POLICY_BASE").map(OsString::into_vec).unwrap_or_default();
+            g.at = req::env_nonempty("POLICY_BASE").unwrap_or_default();
         }
         b"tests" => {
             if a.len() != 4 || a[2] != b"--base" {

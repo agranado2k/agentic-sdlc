@@ -122,6 +122,13 @@ pub fn chomp(mut v: Vec<u8>) -> Vec<u8> {
     v
 }
 
+/// An environment variable's bytes, `None` when it is unset or empty: the
+/// sh tools' `[ -n "${NAME:-}" ]`.
+pub fn env_nonempty(name: &str) -> Option<Vec<u8>> {
+    use std::os::unix::ffi::OsStringExt;
+    std::env::var_os(name).map(std::ffi::OsString::into_vec).filter(|v| !v.is_empty())
+}
+
 /// `[ \t]`: a blank, as awk's and sed's bracket reads it.
 pub fn is_blank(c: u8) -> bool {
     c == b' ' || c == b'\t'
@@ -146,8 +153,12 @@ fn fence_run(line: &[u8]) -> &[u8] {
     &s[..n]
 }
 
-fn trim_start(s: &[u8], blank: impl Fn(u8) -> bool) -> &[u8] {
+pub fn trim_start(s: &[u8], blank: impl Fn(u8) -> bool) -> &[u8] {
     &s[s.iter().position(|&c| !blank(c)).unwrap_or(s.len())..]
+}
+
+pub fn trim_end(s: &[u8], blank: impl Fn(u8) -> bool) -> &[u8] {
+    &s[..s.iter().rposition(|&c| !blank(c)).map_or(0, |i| i + 1)]
 }
 
 /// `^[ \t]*(```|~~~)`.

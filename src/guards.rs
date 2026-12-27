@@ -18,7 +18,7 @@
 //! policy's expression means what it meant.
 
 use crate::policy;
-use crate::requirement::{self as req, cat, chomp, grep, grep_q, is_file, os, physical, sort_u, toplevel};
+use crate::requirement::{self as req, cat, chomp, env_nonempty, grep, grep_q, is_file, os, physical, sort_u, toplevel};
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::io::Write;
@@ -34,10 +34,6 @@ pub fn say(parts: &[&[u8]]) {
 pub fn print(bytes: &[u8]) {
     let mut o = std::io::stdout().lock();
     let _ = o.write_all(bytes).and_then(|()| o.flush());
-}
-
-fn env_nonempty(name: &str) -> Option<Vec<u8>> {
-    std::env::var_os(name).map(OsString::into_vec).filter(|v| !v.is_empty())
 }
 
 /// What `policy_at_base` (scripts/guards.lib.sh) answers.

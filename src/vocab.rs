@@ -15,7 +15,7 @@
 
 use crate::guards::{policy_at_base, AtBase};
 use crate::policy;
-use crate::requirement::{is_file, physical, toplevel};
+use crate::requirement::{env_nonempty, is_file, physical, toplevel};
 use crate::requirement as req;
 use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
@@ -1105,10 +1105,6 @@ fn library_has_ere(lib: &[u8]) -> bool {
         .stderr(Stdio::null())
         .status()
         .is_ok_and(|s| s.success())
-}
-
-fn env_nonempty(name: &str) -> Option<Vec<u8>> {
-    std::env::var_os(name).map(OsString::into_vec).filter(|v| !v.is_empty())
 }
 
 /// What a policy file assigns, read through the policy-file parser; a line
