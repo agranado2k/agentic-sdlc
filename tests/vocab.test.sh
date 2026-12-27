@@ -212,10 +212,24 @@ within_budget "$VOCAB" "$RETURN4" "$RETURN4_MS" "a typed return's four lines"
 # The bait: a checker that does twelve times the work fails that budget —
 # the bound can go red, so its green says something. It is the only bait:
 # the body's bound shares its measurement, five_checks_ms, and has none.
+# Twelve checks at the least, and on until this one run has spent more than
+# a fifth of the budget in CPU: a checker as fast as the program (T-117)
+# costs a few milliseconds a check, and twelve of them alone would prove
+# nothing about the bound.
 cat >"$SCRATCH/costly.vocab.sh" <<EOCOSTLY
 in=\$(mktemp) && cat >"\$in"
-for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do sh "$VOCAB" <"\$in"; done
-rm -f "\$in"
+tf=\$(mktemp)
+n=0
+while :; do
+	sh "$VOCAB" <"\$in"
+	n=\$((n + 1))
+	[ "\$n" -ge 12 ] || continue
+	times >"\$tf"
+	ms=\$(awk 'NR == 2 { for (i = 1; i <= 2; i++) { split(\$i, a, "m"); sub(/s\$/, "", a[2]); sub(/,/, ".", a[2]); t += a[1] * 60 + a[2] } printf "%d", t * 1000 }' "\$tf")
+	[ "\${ms:-0}" -gt $((RETURN4_MS / 5)) ] && break
+	[ "\$n" -lt 100000 ] || break
+done
+rm -f "\$in" "\$tf"
 EOCOSTLY
 costly_ms=$(five_checks_ms "$SCRATCH/costly.vocab.sh" "$RETURN4")
 case $costly_ms in

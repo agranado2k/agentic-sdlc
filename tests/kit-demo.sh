@@ -143,7 +143,15 @@ banner "2. GREEN — bootstrap, then the gate"
 # `sh tests/dogfood-optin.test.sh` runs bootstrap three ways and holds each
 # result to the same gate. The flag is also what keeps this script
 # non-interactive — without it, bootstrap would ask a question on a terminal.
-expect_exit 0 "bootstrap.sh runs" -- sh bootstrap.sh --with-dogfood "$PROJECT_NAME" "A throwaway project proving the kit walks."
+#
+# Bootstrap runs on sh and git alone, so it runs here with no agentic-sdlc
+# program on PATH: the vocabulary checker it asks for the tier names forwards
+# to the program (T-117), and with none it reads the policy's tier line.
+NOPROG_PATH=$(printf '%s\n' "$PATH" | tr ':' '\n' | while IFS= read -r d; do
+	[ -n "$d" ] && [ ! -x "$d/agentic-sdlc" ] && printf '%s:' "$d"
+done)
+expect_exit 0 "bootstrap.sh runs, with no agentic-sdlc program on PATH" -- \
+	env PATH="${NOPROG_PATH%:}" sh bootstrap.sh --with-dogfood "$PROJECT_NAME" "A throwaway project proving the kit walks."
 printf '%s\n' "$T_OUT" | sed 's/^/      > /'
 
 assert_file "AGENTS.md"

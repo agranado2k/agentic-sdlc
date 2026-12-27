@@ -156,7 +156,10 @@ jobs:
           fi
           base=$(mktemp -d)/base
           git worktree add -q --detach "$base" "$BASE_SHA"
-          cargo install --locked --quiet --path "$base"
+          # From inside the base worktree, so cargo and rustup read their
+          # configuration (.cargo/config.toml, rust-toolchain.toml) from the
+          # base's tree alone, never from this pull request's checkout.
+          (cd "$base" && cargo install --locked --quiet --path .)
           command -v agentic-sdlc
       # The acceptance guard: a factory ticket's approved acceptance test
       # files may not change until the ticket is done. THE JUDGE IS THE

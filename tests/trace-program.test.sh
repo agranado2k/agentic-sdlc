@@ -306,8 +306,12 @@ for sub in dir 'show ticket:T-112' summary verify; do
 	t_exec hermetic "$WITHPROG_PATH" sh "$TRACE" $sub
 	expect_status 0 "R21: trace.sh $sub exits 0"
 done
-[ ! -s "$SHIMLOG" ] && pass "R21: dir, show, summary and verify never call the program" ||
-	fail "R21: a subcommand other than emit called the program: $(tr '\n' '|' <"$SHIMLOG")"
+# The vocabulary checker they ask for the severity words is itself a forward
+# to the program since T-117: its `vocab` calls are the checker's, not the
+# trace's, and are not counted here.
+grep -v '^call \[vocab\]' "$SHIMLOG" >"$SHIMLOG.trace" || :
+[ ! -s "$SHIMLOG.trace" ] && pass "R21: dir, show, summary and verify never call the program's trace" ||
+	fail "R21: a subcommand other than emit called the program: $(tr '\n' '|' <"$SHIMLOG.trace")"
 
 banner "R21 the-program-trace-emit-writes-the-sh-writers-event-and-status"
 # The program on its own, asked as trace.sh asks it. The spawn form is left to
