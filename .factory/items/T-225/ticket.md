@@ -4,7 +4,7 @@ type: ticket
 title: The update notes printer strips every Unicode format character
 parent: agentic-sdlc
 class: toil
-stage: ready
+stage: build
 created: 2026-12-26
 updated: 2026-12-27
 deps: [T-198]
@@ -12,6 +12,7 @@ priority: 3
 stages:
   - {stage: proposed, at: 2026-12-26T21:34Z}
   - {stage: ready, at: 2026-12-27T14:47Z}
+  - {stage: build, at: 2026-12-27T16:06Z}
 approved_by: "agranado"
 approved_at: 2026-12-27T14:47Z
 ---
