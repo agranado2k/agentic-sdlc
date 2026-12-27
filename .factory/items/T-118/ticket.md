@@ -8,6 +8,8 @@ created: 2026-12-05
 updated: 2026-12-27
 deps: [T-115, T-117]
 priority: 3
+links:
+  pr: "#1157"
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
 tests:
