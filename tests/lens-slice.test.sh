@@ -112,7 +112,7 @@ slice "$REPO" "$OUT"
 assert_slice "$OUT" security ".agents/skills/x/SKILL.md scripts/café.sh"
 assert_slice "$OUT" behavior ".agents/skills/x/SKILL.md scripts/café.sh"
 
-banner "a Rust source reaches security and api-crud, and no lens it did not already"
+banner "a Rust source reaches security and api-crud, and test-hygiene only its unit tests"
 base_repo
 t_write "$REPO" src/main.rs 'fn main() {}
 '
@@ -125,10 +125,27 @@ OUT="$SCRATCH/out1d"
 slice "$REPO" "$OUT"
 assert_slice "$OUT" security "build.rs src/main.rs src/tests/mod.rs"
 assert_slice "$OUT" api-crud "build.rs src/main.rs src/tests/mod.rs"
-assert_slice "$OUT" test-hygiene ""
+assert_slice "$OUT" test-hygiene "src/tests/mod.rs"
 assert_slice "$OUT" pattern "build.rs src/main.rs src/tests/mod.rs"
 assert_slice "$OUT" simplicity "build.rs src/main.rs src/tests/mod.rs"
 assert_slice "$OUT" reuse-dry "build.rs src/main.rs src/tests/mod.rs"
+
+banner "a diff touching only the program's unit tests: test-hygiene sees them (T-231)"
+base_repo
+t_write "$REPO" src/tests/mod.rs 'fn m() { assert!(true) }
+'
+t_write "$REPO" src/trace/tests.rs 'fn t() {}
+'
+t_write "$REPO" src/tests.rs 'fn s() {}
+'
+# A name that only contains the word stays out: the rule reads a tests module.
+t_write "$REPO" src/contests.rs 'fn c() {}
+'
+t_commit "$REPO" "test: unit tests" >/dev/null
+OUT="$SCRATCH/out1f"
+slice "$REPO" "$OUT"
+assert_slice "$OUT" test-hygiene "src/tests.rs src/tests/mod.rs src/trace/tests.rs"
+expect_said "test-hygiene 3 $OUT/test-hygiene.diff"
 
 banner "a Rust file outside the program's sources stays out of security and api-crud"
 base_repo
