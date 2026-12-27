@@ -29,6 +29,9 @@ Part of PRD-19 (Gate modes and the verification stamp): Give every kit gate a mo
 Blocked by: T-137, T-121
 Covers: R9
 Test-tier: R9 suite
+Accept-test: R9 tests/lane-gate-escape.test.sh::R9 a-pr-whose-branch-a-gate-escape-names-is-held-gate-escape-and-one-whose-branch-none-names-is-judged-as-before
+Accept-test: R9 tests/lane-gate-escape.test.sh::R9 gate-escape-is-read-after-escape-and-before-path
+Accept-test: R9 tests/lane-gate-escape.test.sh::R9 the-uc2-demo-an-enforced-gate-escapes-on-a-branch-and-the-lane-holds-its-pr-gate-escape
 Tier: implementer
 Confidence: high
 Label: none
