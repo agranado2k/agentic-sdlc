@@ -3,8 +3,11 @@
 # edges (PRD-16, T-105), beside the approved tests/replay-cost.test.sh, whose
 # fixture this suite builds the same way: eighteen defect PRs and their fixes,
 # a stub judge checked valid on ten labels, test-set runs written by hand
-# with stubbed usage. NO REAL MODEL CALL: `claude` and `codex` on PATH are
-# tripwires, `gh` a stub forge.
+# with stubbed usage. The fixture is a deliberate copy of that suite's: the
+# approved file may not be edited (its acceptance guard holds it), so it
+# cannot source a shared one, and a shared fixture for the two suites is a
+# behaviour-preserving refactor of its own (shared invariant §10). NO REAL
+# MODEL CALL: `claude` and `codex` on PATH are tripwires, `gh` a stub forge.
 #
 # The edges:
 #   - a previous run no report ever read through a valid judge keeps no
@@ -174,7 +177,7 @@ report() { replay report; }
 t_exec replay_in cases
 [ "$T_STATUS" = 0 ] || {
 	fail "the fixture's cases could not be built (exit $T_STATUS): $T_ERR"
-	t_done "replay-cost"
+	t_done "replay-verdict-edges"
 	exit 1
 }
 set_of() { awk -v s="$1" '$1 == s { print $2 }' "$R/.replay/split" | sort -n | tr '\n' ' '; }
