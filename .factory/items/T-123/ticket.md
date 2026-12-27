@@ -37,6 +37,12 @@ Test-tier: R1 suite
 Test-tier: R2 suite
 Test-tier: R3 suite
 Test-tier: R10 manual
+Accept-test: R1 tests/port-forge-broker.test.sh::R1 each-suite-that-drives-the-broker-passes-against-the-forward
+Accept-test: R2 tests/port-forge-broker.test.sh::R2 the-brokers-file-is-the-forward-and-its-sh-body-is-gone
+Accept-test: R2 tests/port-forge-broker.test.sh::R2 the-inventory-lists-the-broker-rust-and-holds-the-tree
+Accept-test: R3 tests/port-forge-broker.test.sh::R3 the-programs-broker-prints-the-sh-tools-lines-calls-and-trace
+Accept-test: R3 tests/port-forge-broker.test.sh::R3 the-programs-broker-reads-its-allow-list-through-the-policy-parser
+Accept-test: R3 tests/port-forge-broker.test.sh::R3 the-brokers-forward-gives-what-the-program-gives
 Tier: implementer
 Confidence: medium
 Label: none
