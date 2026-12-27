@@ -35,6 +35,17 @@ Covers: R1, R2, R3
 Test-tier: R1 suite
 Test-tier: R2 suite
 Test-tier: R3 suite
+Accept-test: R1 tests/port-hooks.test.sh::R1 the-root-guards-and-the-acceptance-tripwires-suites-pass-against-the-forward
+Accept-test: R1 tests/port-hooks.test.sh::R1 each-other-suite-that-drives-or-reads-the-hooks-passes-against-the-forward
+Accept-test: R2 tests/port-hooks.test.sh::R2 each-hooks-file-is-the-forward-and-its-sh-body-is-gone
+Accept-test: R2 tests/port-hooks.test.sh::R2 the-inventory-lists-each-hook-rust-and-holds-the-tree
+Accept-test: R2 tests/port-hooks.test.sh::R2 the-harness-settings-call-the-root-guard-with-the-same-command
+Accept-test: R2 tests/port-hooks.test.sh::R2 the-fragment-names-each-moved-hook-and-self-host-stays-green
+Accept-test: R3 tests/port-hooks.test.sh::R3 the-programs-root-guard-prints-the-sh-hooks-lines-and-statuses
+Accept-test: R3 tests/port-hooks.test.sh::R3 the-programs-pre-commit-prints-the-sh-hooks-lines-and-statuses
+Accept-test: R3 tests/port-hooks.test.sh::R3 the-programs-pre-push-prints-the-sh-hooks-lines-and-statuses
+Accept-test: R3 tests/port-hooks.test.sh::R3 each-hooks-forward-gives-what-the-program-gives
+Accept-test: R3 tests/port-hooks.test.sh::R3 git-runs-each-forward-as-its-hook
 Tier: implementer
 Confidence: medium
 Label: none

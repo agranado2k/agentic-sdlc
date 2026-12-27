@@ -963,6 +963,22 @@ jobs:
       - name: Wave 1's first port suite
         run: sh tests/port-first-tools.test.sh
 
+  port-hooks:
+    name: The root guard and the pre-commit and pre-push hooks run in the program, byte for byte
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      # Full history: the suite compares against the sh hooks as a commit
+      # before the port had them, and fails naming why on a shallow clone.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # cargo is on the runner. The suite builds the program from this tree and
+      # FAILS, never skips, when it cannot; every hook runs in a throwaway
+      # fixture repository, never this checkout's, and the release feed is off.
+      - name: Wave 5's hooks port suite
+        run: sh tests/port-hooks.test.sh
+
   policy-forward:
     name: The program reads policy files as sh does, and a forward passes everything through or names the install command
     runs-on: ubuntu-latest
