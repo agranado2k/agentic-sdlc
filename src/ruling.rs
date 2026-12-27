@@ -205,7 +205,7 @@ fn show(pr: &str, kind: &str) -> Result<Vec<Vec<u8>>, Stop> {
 }
 
 /// `<word>` when the vocabulary's surface field holds it, `other` otherwise.
-pub fn surface_of(word: &[u8]) -> Vec<u8> {
+fn surface_of(word: &[u8]) -> Vec<u8> {
     if word.is_empty() || !word.iter().all(|&c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-') {
         return b"other".to_vec();
     }
@@ -222,7 +222,7 @@ pub fn surface_of(word: &[u8]) -> Vec<u8> {
 /// What the trace says at the head: the outward items of the latest Axis-2
 /// verdict, `(item, surface)` in confirm-list order, and the rulings at the
 /// head, `(item, by, outcome)` oldest first.
-pub struct State {
+struct State {
     items: Vec<(Vec<u8>, Vec<u8>)>,
     rulings: Vec<Vec<Vec<u8>>>,
 }
@@ -298,7 +298,7 @@ impl State {
     }
 
     /// `--unruled`'s lines, per outward item in confirm-list order.
-    pub fn unruled_lines(&self, pr: &str, me: &str) -> Vec<Vec<u8>> {
+    fn unruled_lines(&self, pr: &str, me: &str) -> Vec<Vec<u8>> {
         let mut out = Vec::new();
         for (i, sfc) in &self.items {
             let (i, sfc) = (s(i), s(sfc));

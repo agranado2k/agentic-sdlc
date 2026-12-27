@@ -13,7 +13,7 @@
 
 use crate::policy;
 use crate::ruling;
-use crate::requirement::is_space;
+use crate::requirement::{is_space, trim_with};
 use crate::sibling::{self, commit, committed_at, digits, envelope, field, git, lines, s, say_out, sh};
 use std::ffi::{OsStr, OsString};
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
@@ -323,14 +323,14 @@ fn planner_risk(tmp: &Scratch, ticket: &[u8], ticket_file: &[u8]) -> String {
 /// `high <reason>`.
 fn risk_of(stamp: &[u8]) -> Option<String> {
     let first = lines(stamp).into_iter().find_map(|l| {
-        let l = &l[l.iter().position(|&c| !is_space(c)).unwrap_or(l.len())..];
+        let l = trim_with(l, is_space);
         if l.len() < 4 || !l[..4].eq_ignore_ascii_case(b"risk") {
             return None;
         }
         let l = &l[4..];
-        let l = &l[l.iter().position(|&c| !is_space(c)).unwrap_or(l.len())..];
+        let l = trim_with(l, is_space);
         let l = l.strip_prefix(b":")?;
-        Some(&l[l.iter().position(|&c| !is_space(c)).unwrap_or(l.len())..])
+        Some(trim_with(l, is_space))
     })?;
     let mut v: Vec<u8> = Vec::new();
     for &c in first {
@@ -338,9 +338,6 @@ fn risk_of(stamp: &[u8]) -> Option<String> {
         if !(c == b' ' && v.last() == Some(&b' ')) {
             v.push(c);
         }
-    }
-    while v.last().is_some_and(|&c| is_space(c)) {
-        v.pop();
     }
     let ok = v == b"low"
         || v.strip_prefix(b"high ").is_some_and(|r| !r.is_empty() && r.iter().all(|&c| c.is_ascii_lowercase() || c == b'-'));
