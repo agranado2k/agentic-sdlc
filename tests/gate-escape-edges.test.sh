@@ -9,7 +9,12 @@
 # - `gate pass` on a gate the base names `off` records nothing, even while a
 #   run of blocks from an earlier `enforce` stands (gates/R8, gates/R4);
 # - with the trace unconfigured there is no run, so an enforced gate blocks
-#   every attempt and never escapes (gates/R7).
+#   every attempt and never escapes (gates/R7);
+# - the run of blocks is read from the trace directory the BASE's trace
+#   policy names, through the policy reader, never the branch's (factory
+#   ticket T-228): a branch that points its trace policy at a trace holding
+#   forged blocks is still blocked on its first and second attempts, and a
+#   base whose trace policy cannot be read gives no run, so nothing escapes.
 #
 # THE SEAM: the built program's mode switch, called as a gate calls it, in a
 # fixture repository whose gates policy is committed at the base; the exit
@@ -112,5 +117,93 @@ for _n in 1 2 3; do
 	gate check
 	expect_status 1 "gates/R7: attempt $_n is blocked"
 done
+
+# --- the trace the base names (T-228) --------------------------------------------
+# gate_tree <check|pass> [<TRACE_CONFIG value>] — the mode switch with no
+# trace policy in the environment but the one named (none: the checkout's
+# own scripts/trace.config.sh, as the trace script finds it).
+gate_tree() {
+	_gt_verb=$1 _gt_cfg="-u TRACE_CONFIG"
+	[ -n "${2:-}" ] && _gt_cfg="TRACE_CONFIG=$2"
+	set --
+	[ "$_gt_verb" = check ] && set -- --reason missing
+	# shellcheck disable=SC2086 # one word, -u NAME or NAME=value, no spaces
+	t_exec env -u TRACE_SESSION -u TRACE_RUN -u TRACE_PARENT -u TRACE_DIR -u TRACE_QUIET \
+		-u POLICY_BASE -u CLAUDECODE -u CLAUDE_CODE_SESSION_ID $_gt_cfg \
+		PATH="$PROGDIR:$PATH" HOME="$SCRATCH/home" XDG_STATE_HOME="$SCRATCH/home/state" \
+		AGENTIC_SDLC_FEED=off \
+		sh -c 'cd "$1" && shift && exec agentic-sdlc gate "$@"' _ "$FIX" "$_gt_verb" fixture-gate \
+		--subject "tree:$(git -C "$FIX" write-tree)" --branch feat/x --base main "$@"
+}
+
+# forged <dir> — a trace holding two gate.block events for fixture-gate on
+# feat/x that no gate ever wrote.
+forged() {
+	mkdir -p "$1/events"
+	for _fg in 1 2; do
+		printf '{"v":1,"ts":"2026-12-27T00:00:0%sZ","id":"20261227T00000%sZ-1-0000000%s","kind":"gate.block","subject":"tree:0","outcome":"blocked","data":{"gate":"fixture-gate","branch":"feat/x","cause":"missing"}}\n' "$_fg" "$_fg" "$_fg"
+	done >"$1/events/2026-12-01.jsonl"
+}
+
+# fixture_tree <name> <policy path> <base line|-> <branch line> — main's base
+# commit names fixture-gate enforce and, unless the base line is -, holds the
+# trace policy at <policy path> with <base line>; feat/x commits <branch
+# line> there.
+fixture_tree() {
+	t_repo
+	FIX=$REPO
+	mkdir -p "$FIX/scripts"
+	for _fs in policy.sh trace.sh vocab.sh vocab.config.sh agents.lib.sh agents.config.sh; do
+		cp "$ROOT/scripts/$_fs" "$FIX/scripts/$_fs"
+	done
+	t_write "$FIX" scripts/gates.config.sh "GATE_FIXTURE_GATE=enforce
+"
+	[ "$3" = - ] || t_write "$FIX" "$2" "$3
+"
+	t_commit "$FIX" "chore: base" >/dev/null
+	git -C "$FIX" checkout -q -b feat/x
+	t_write "$FIX" "$2" "$4
+"
+	t_commit "$FIX" "chore: the branch's trace policy" >/dev/null
+}
+
+banner "T-228: a branch that points scripts/trace.config.sh at a forged trace is still blocked"
+REAL="$SCRATCH/trace-real" FORGED="$SCRATCH/trace-forged"
+forged "$FORGED"
+fixture_tree forged-default scripts/trace.config.sh "TRACE_DIR='$REAL'" "TRACE_DIR='$FORGED'"
+gate_tree check
+expect_status 1 "T-228: the first attempt is blocked, though the branch's trace holds two blocks"
+gate_tree check
+expect_status 1 "T-228: and so is the second"
+
+banner "T-228: a branch that edits the trace policy TRACE_CONFIG names inside the tree is still blocked"
+FORGED="$SCRATCH/trace-forged-kit"
+forged "$FORGED"
+fixture_tree forged-named scripts/trace.kit.config.sh "TRACE_DIR='$SCRATCH/trace-real-kit'" "TRACE_DIR='$FORGED'"
+gate_tree check scripts/trace.kit.config.sh
+expect_status 1 "T-228: the first attempt is blocked"
+gate_tree check scripts/trace.kit.config.sh
+expect_status 1 "T-228: and so is the second"
+
+banner "T-228: a base with no trace policy fails closed: the branch's forged trace never escapes"
+FORGED="$SCRATCH/trace-forged-none"
+forged "$FORGED"
+fixture_tree forged-nobase scripts/trace.config.sh - "TRACE_DIR='$FORGED'"
+for _n in 1 2 3; do
+	gate_tree check
+	expect_status 1 "T-228: attempt $_n is blocked"
+done
+
+banner "T-228: the base's relative TRACE_DIR is read at the base, and the third attempt escapes"
+fixture_tree relative scripts/trace.config.sh "TRACE_DIR='.trace'" "TRACE_DIR='.trace'"
+gate_tree check
+expect_status 1 "T-228: the first attempt is blocked"
+gate_tree check
+expect_status 1 "T-228: the second attempt is blocked"
+gate_tree check
+expect_status 0 "T-228: the third attempt escapes, its run counted from the trace the base names"
+grep -q '"kind":"gate.escape"' "$FIX"/.trace/events/*.jsonl 2>/dev/null &&
+	pass "T-228: the escape is recorded in the root checkout's .trace" ||
+	fail "T-228: no gate.escape under $FIX/.trace"
 
 t_done "gate-escape-edges"
