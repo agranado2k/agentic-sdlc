@@ -45,6 +45,7 @@ mod vocab;
 mod tests;
 
 use archive::Entry;
+use std::ffi::OsString;
 use std::fs;
 use std::os::unix::fs::{symlink, PermissionsExt};
 use std::path::{Path, PathBuf};
@@ -71,8 +72,40 @@ const USAGE: &str = "usage: agentic-sdlc version
        agentic-sdlc bootstrap [bootstrap.sh's options] [\"My Project\" [\"One line.\"]]";
 
 fn main() -> ExitCode {
-    let raw: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
-    let args: Vec<String> = raw.iter().map(|a| a.to_string_lossy().into_owned()).collect();
+    let raw: Vec<OsString> = std::env::args_os().skip(1).collect();
+    match raw.first().and_then(|a| a.to_str()) {
+        // The wave-1 ports (T-115, T-116, T-117): each sh file forwards
+        // here, byte for byte its own lines, so none asks the feed. They read their
+        // arguments as bytes, so they are the one place a non-UTF-8
+        // argument is not refused (T-230).
+        Some("failure-signature") => ExitCode::from(failure_signature::run(&raw[1..])),
+        Some("coverage") => ExitCode::from(coverage::run(&raw[1..])),
+        Some("check-table") => ExitCode::from(check_table::run(&raw[1..])),
+        Some("vocab") => ExitCode::from(vocab::run(&raw[1..])),
+        Some("stamp") => ExitCode::from(stamp::run(&raw[1..])),
+        Some("policy") => ExitCode::from(policy_reader::run(&raw[1..])),
+        _ => match text_args(&raw) {
+            Ok(args) => run_text(&args),
+            Err(position) => {
+                eprintln!("agentic-sdlc: argument {position} is not valid UTF-8");
+                ExitCode::from(2)
+            }
+        },
+    }
+}
+
+/// Every argument as text, or the 1-based position of the first that is not
+/// valid UTF-8: a command that reads text refuses it rather than run on a
+/// lossily replaced path (T-230).
+fn text_args(raw: &[OsString]) -> Result<Vec<String>, usize> {
+    raw.iter()
+        .enumerate()
+        .map(|(i, a)| a.to_str().map(str::to_owned).ok_or(i + 1))
+        .collect()
+}
+
+/// The commands that read their arguments as text, every one already checked.
+fn run_text(args: &[String]) -> ExitCode {
     match args.first().map(String::as_str) {
         Some("version") if args.len() == 1 => {
             nudge::warn_newer_project(VERSION);
@@ -92,15 +125,6 @@ fn main() -> ExitCode {
         Some("gate") if args.get(1).map(String::as_str) == Some("pass") => ExitCode::from(gate::pass(&args[2..])),
         // The suite's stdout is its record of each script, so it asks no feed.
         Some("suite") => ExitCode::from(suite::run(&args[1..])),
-        // The wave-1 ports (T-115): each sh file forwards here, byte for
-        // byte its own lines, so none asks the feed.
-        Some("failure-signature") => ExitCode::from(failure_signature::run(&raw[1..])),
-        Some("coverage") => ExitCode::from(coverage::run(&raw[1..])),
-        Some("check-table") => ExitCode::from(check_table::run(&raw[1..])),
-        Some("vocab") => ExitCode::from(vocab::run(&raw[1..])),
-        // The wave-1 ports (T-116): the stamp reader and the policy reader.
-        Some("stamp") => ExitCode::from(stamp::run(&raw[1..])),
-        Some("policy") => ExitCode::from(policy_reader::run(&raw[1..])),
         // No newer-project warning here: `update` is its remedy.
         Some("update") if args.len() == 1 => update::run(),
         Some("update") if args.len() == 2 && args[1] == "--migrate" => migrate::run(VERSION, HISTORY),
