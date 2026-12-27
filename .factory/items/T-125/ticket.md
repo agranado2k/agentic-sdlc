@@ -37,6 +37,13 @@ Test-tier: R1 suite
 Test-tier: R2 suite
 Test-tier: R3 suite
 Test-tier: R10 manual
+Accept-test: R1 tests/port-agent-dispatch.test.sh::R1 the-dispatchers-and-the-budget-librarys-own-suites-pass-against-the-forward
+Accept-test: R1 tests/port-agent-dispatch.test.sh::R1 each-suite-that-drives-the-dispatcher-passes-against-the-forward
+Accept-test: R2 tests/port-agent-dispatch.test.sh::R2 the-dispatchers-file-is-the-forward-and-its-sh-body-is-gone
+Accept-test: R2 tests/port-agent-dispatch.test.sh::R2 the-inventory-lists-the-dispatcher-rust-and-the-budget-library-sh-and-holds-the-tree
+Accept-test: R3 tests/port-agent-dispatch.test.sh::R3 the-programs-agent-dispatch-prints-the-sh-dispatchers-lines-staged-files-and-trace
+Accept-test: R3 tests/port-agent-dispatch.test.sh::R3 the-budget-runs-in-the-program-with-no-budget-library-beside-it
+Accept-test: R3 tests/port-agent-dispatch.test.sh::R3 the-dispatchers-forward-gives-what-the-program-gives
 Tier: implementer
 Confidence: low
 Label: none
