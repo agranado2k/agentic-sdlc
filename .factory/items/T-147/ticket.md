@@ -35,6 +35,13 @@ Test-tier: R12 suite
 Test-tier: R13 suite
 Test-tier: R14 suite
 Test-tier: R21 suite
+Accept-test: R12 tests/trace-cost-missing.test.sh::R12 the-summary-counts-the-windows-spawns-and-sessions-with-no-usage
+Accept-test: R13 tests/trace-cost-missing.test.sh::R13 above-5-percent-missing-prints-cost-unknown-and-no-total
+Accept-test: R13 tests/trace-cost-missing.test.sh::R13 the-threshold-is-a-trace-policy-value-read-at-the-base
+Accept-test: R14 tests/trace-cost-missing.test.sh::R14 five-percent-or-fewer-missing-prints-the-total-and-the-count-missing
+Accept-test: R21 tests/trace-cost-missing.test.sh::R21 the-summary-runs-in-the-program-behind-the-trace-forward
+Accept-test: R21 tests/trace-cost-missing.test.sh::R21 the-trace-suites-pass-against-the-forward
+Accept-test: R21 tests/trace-cost-missing.test.sh::R21 the-fragment-lands-unreleased-and-self-host-reports-each-moved-file
 Tier: implementer
 Confidence: high
 Label: none
