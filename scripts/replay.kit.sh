@@ -140,6 +140,21 @@
 # - Either way it prints `false-alarm:`, the share of the control cases'
 #   trials whose kit review raised a CRITICAL or HIGH finding.
 #
+# - Then (T-105) `tokens-per-review:` and `cost-per-review:` — every model's
+#   four stored counts, the reviewer's and the verifier's, over the run's
+#   reviews (one per trial), and those counts priced by the trace policy's
+#   TRACE_PRICE_<MODEL> table, USD per million tokens. A trial with a spawn
+#   whose usage is `missing <reason>` is counted on `usage-missing:`, and the
+#   cost reads `partial`, as it does when a model has no price.
+# - Against the previous test-set run — the one just older than the newest —
+#   one `verdict:` line: `better` when recall rose and cost per review did not,
+#   or cost fell and recall did not, `worse` when recall fell and cost did not
+#   fall, `flag` otherwise; `verdict: not comparable — <why>` in its place when
+#   the two runs' case lists differ or the previous run was read through
+#   another judge. Recall here is raw. Each reading is kept as
+#   `<run>/measure`, the judge on its first line, so a run keeps the judge it
+#   was read through; a previous run never read is read through today's.
+#
 # A ratio is written with at most two decimals and no trailing zero, then its
 # counts (`0.6 3/5`). A trial whose report the broker did not find valid
 # found nothing.
@@ -1001,35 +1016,79 @@ report_matched() {
 	return 0
 }
 
-# report reads the newest stored run on the fixed test set and prints, for
-# its defect cases, recall at three stages — a trial counts when the judge
-# matched one of the kit review's findings to the case's key (raw), one the
-# verifier also confirmed (confirmed), or such a one or one of the verifier's
-# own findings (with-verifier) — and pass^k for k from 1 to the run's trials,
-# the chance that k of a case's trials drawn without replacement all matched
-# raw, C(c,k)/C(n,k) averaged over the defect cases; and, for its control
-# cases, the share of trials whose kit review raised a CRITICAL or HIGH
-# finding (false-alarm). With an unchecked or invalid judge the recall and
-# pass^k lines give way to `judge: unchecked` or `judge: invalid`: both are
-# read through the judge. A trial whose report the broker did not find valid
-# counts as one that found nothing.
-cmd_report() {
-	[ $# -eq 0 ] || usage
-	out=$(replay_dir)
-	[ -f "$out/split" ] || die "report: no split under $out — run 'sh scripts/replay.kit.sh cases' first"
-	run=''
-	for _r in "$out"/runs/*/; do
-		grep -qx 'set: test' "$_r/run" 2>/dev/null && run=${_r%/}
+# price_of <model> — the trace policy's price for <model>, folded as the
+# trace folds it (TRACE_PRICE_<MODEL>, upper case, every other character an
+# underscore): `<in>,<out>,<cache_write>,<cache_read>`, USD per million
+# tokens; nothing when the policy sets none or a value not of that shape.
+price_of() {
+	_po_v=$(printf '%s' "$1" | tr 'a-z' 'A-Z' | sed 's/[^A-Z0-9]/_/g')
+	case $_po_v in '' | *[!A-Z0-9_]*) return 0 ;; esac
+	_po_p=$(
+		[ -f "$KIT/scripts/trace.kit.config.sh" ] && . "$KIT/scripts/trace.kit.config.sh" >/dev/null 2>&1
+		eval "printf '%s' \"\${TRACE_PRICE_$_po_v:-}\""
+	)
+	printf '%s\n' "$_po_p" | grep -qxE '([0-9]+(\.[0-9]+)?,){3}[0-9]+(\.[0-9]+)?' && printf '%s\n' "$_po_p"
+	return 0
+}
+
+# measure_cost <run> — the run's spend, from each trial's stored usage: sets
+# $reviews (its trials, one review each), $missing (the trials with a spawn
+# whose usage is `missing <reason>`), $tokens_pr and $cost_pr (every model's
+# four counts, reviewer's and verifier's, over the reviews, and those counts
+# priced by the trace policy's table) and $partial (`partial` when a trial's
+# usage is missing or a model has no price, else empty), naming each unpriced
+# model on stderr.
+measure_cost() {
+	: >"$tmp/usage"
+	reviews=0 missing=0
+	for _mc_pr in $prs; do
+		_mc_k=1
+		while [ "$_mc_k" -le "$trials" ]; do
+			reviews=$((reviews + 1))
+			_mc_miss=no
+			for _mc_role in reviewer verifier; do
+				_mc_f="$1/pr-$_mc_pr/trial-$_mc_k/$_mc_role.usage"
+				[ -f "$_mc_f" ] || continue
+				if grep -q '^missing' "$_mc_f"; then _mc_miss=yes; else cat "$_mc_f" >>"$tmp/usage"; fi
+			done
+			[ "$_mc_miss" = yes ] && missing=$((missing + 1))
+			_mc_k=$((_mc_k + 1))
+		done
 	done
-	[ -n "$run" ] || die "report: no stored run on the test set — run 'sh scripts/replay.kit.sh run' first"
+	: >"$tmp/prices"
+	for _mc_m in $(awk 'NF == 5 { print $1 }' "$tmp/usage" | LC_ALL=C sort -u); do
+		_mc_p=$(price_of "$_mc_m")
+		if [ -n "$_mc_p" ]; then
+			printf '%s %s\n' "$_mc_m" "$_mc_p" >>"$tmp/prices"
+		else
+			echo "!  replay: no price for $_mc_m in the trace policy (TRACE_PRICE_<MODEL>) — its tokens are counted, not priced" >&2
+		fi
+	done
+	set -- $(awk -v n="$reviews" '
+		FILENAME == ARGV[1] { split($2, p, ","); for (i = 1; i <= 4; i++) price[$1, i] = p[i]; have[$1] = 1; next }
+		NF == 5 && $2 ~ /^[0-9]+$/ && $3 ~ /^[0-9]+$/ && $4 ~ /^[0-9]+$/ && $5 ~ /^[0-9]+$/ {
+			for (i = 1; i <= 4; i++) { tok += $(i + 1); if ($1 in have) usd += $(i + 1) * price[$1, i] / 1000000 }
+			if (!($1 in have)) unpriced = 1
+			next
+		}
+		NF { unpriced = 1 }
+		END { if (!n) n = 1; printf "%.6f %.6f %d\n", tok / n, usd / n, unpriced + 0 }' "$tmp/prices" "$tmp/usage")
+	tokens_pr=$1 cost_pr=$2 partial=''
+	[ "$missing" -gt 0 ] || [ "$3" = 1 ] && partial=partial
+	return 0
+}
+
+# measure_run <run> — read one stored test-set run: its recall and pass^k
+# through the judge when $status is valid, its false alarms and its spend;
+# sets $raw $confirmed $withv $dtrials $alarms $ctrials, $tmp/hits (each
+# defect case's raw-matched trials) and measure_cost's values, and keeps the
+# reading as `<run>/measure`, the judge it was read through on its first
+# line, so a later report compares against the judge a run was read with.
+measure_run() {
+	run=$1
 	trials=$(sed -n 's/^trials: //p' "$run/run")
 	case $trials in [1-5]) ;; *) die "report: $run/run names no number of trials from 1 to 5" ;; esac
 	prs=$(sed -n 's/^cases: //p' "$run/run")
-	status=$(judge_status)
-	echo "run: $(basename "$run"), $trials trial(s) per case"
-	[ "$status" = valid ] && judge_setup report
-	judge_scratch report
-	asked=0
 	raw=0 confirmed=0 withv=0 dtrials=0 alarms=0 ctrials=0
 	: >"$tmp/hits"
 	for pr in $prs; do
@@ -1073,6 +1132,85 @@ cmd_report() {
 		done
 		[ "$kind" = defect ] && echo "$c" >>"$tmp/hits"
 	done
+	measure_cost "$run"
+	{
+		if [ "$status" = valid ]; then
+			printf 'judge: %s %s\nrecall: %s %s\n' "$value" "$hash" "$raw" "$dtrials"
+		else
+			printf 'judge: %s\n' "$status"
+		fi
+		printf 'cost-per-review: %s\n' "$cost_pr"
+	} >"$run/measure" || die "report: cannot write $run/measure"
+}
+
+# verdict_against <previous run> — the verdict line against the previous run
+# on the test set, read after measure_run on the newest: `not comparable` and
+# why when the previous run holds another case list or was read through
+# another judge, nothing when the judge gives no recall now, else `better`
+# when recall rose and cost per review did not, or cost fell and recall did
+# not, `worse` when recall fell and cost did not fall, `flag` otherwise. A
+# previous run never read, or read with no recall, is read now, through the
+# judge the newest was.
+verdict_against() {
+	_va_id=$(basename "$1")
+	if [ "$(sed -n 's/^cases: //p' "$1/run")" != "$prs" ]; then
+		echo "verdict: not comparable — the previous run $_va_id was on another test set: its case list differs, a refreeze between them"
+		return 0
+	fi
+	[ "$status" = valid ] || return 0
+	if ! grep -q '^recall: ' "$1/measure" 2>/dev/null; then
+		set -- "$1" "$run" "$raw" "$dtrials" "$cost_pr"
+		measure_run "$1"
+		run=$2 raw=$3 dtrials=$4 cost_pr=$5
+	fi
+	_va_judge=$(sed -n 's/^judge: //p' "$1/measure")
+	if [ "$_va_judge" != "$value $hash" ]; then
+		echo "verdict: not comparable — the previous run $_va_id was read through another judge (${_va_judge%% *}, now $value) or another question"
+		return 0
+	fi
+	set -- "$1" $(sed -n 's/^recall: //p' "$1/measure") "$(sed -n 's/^cost-per-review: //p' "$1/measure")"
+	awk -v r="$raw" -v d="$dtrials" -v pr="$2" -v pd="$3" -v c="$cost_pr" -v pc="$4" -v id="$_va_id" "$FMT2"'
+	BEGIN {
+		rn = d ? r / d : 0; rp = pd ? pr / pd : 0
+		up = rn > rp; down = rn < rp; cheaper = c + 0 < pc + 0; dearer = c + 0 > pc + 0
+		if ((up && !dearer) || (cheaper && !down)) v = "better"
+		else if (down && !cheaper) v = "worse"
+		else v = "flag"
+		printf "verdict: %s — recall %s %d/%d against %s %d/%d, cost per review %s against %s, previous run %s\n",
+			v, fmt2(rn), r, d, fmt2(rp), pr, pd, fmt4(c), fmt4(pc), id
+	}
+	function fmt4(x,   s) { s = sprintf("%.4f", x); sub(/0+$/, "", s); sub(/\.$/, "", s); return s }'
+}
+
+# report reads the newest stored run on the fixed test set and prints, for
+# its defect cases, recall at three stages — a trial counts when the judge
+# matched one of the kit review's findings to the case's key (raw), one the
+# verifier also confirmed (confirmed), or such a one or one of the verifier's
+# own findings (with-verifier) — and pass^k for k from 1 to the run's trials,
+# the chance that k of a case's trials drawn without replacement all matched
+# raw, C(c,k)/C(n,k) averaged over the defect cases; and, for its control
+# cases, the share of trials whose kit review raised a CRITICAL or HIGH
+# finding (false-alarm). With an unchecked or invalid judge the recall and
+# pass^k lines give way to `judge: unchecked` or `judge: invalid`: both are
+# read through the judge. A trial whose report the broker did not find valid
+# counts as one that found nothing. Then the run's tokens and cost per
+# review, the trials whose usage is missing, and the verdict against the
+# previous test-set run (T-105).
+cmd_report() {
+	[ $# -eq 0 ] || usage
+	out=$(replay_dir)
+	[ -f "$out/split" ] || die "report: no split under $out — run 'sh scripts/replay.kit.sh cases' first"
+	newest='' previous=''
+	for _r in "$out"/runs/*/; do
+		grep -qx 'set: test' "$_r/run" 2>/dev/null && previous=$newest newest=${_r%/}
+	done
+	[ -n "$newest" ] || die "report: no stored run on the test set — run 'sh scripts/replay.kit.sh run' first"
+	status=$(judge_status)
+	[ "$status" = valid ] && judge_setup report
+	judge_scratch report
+	asked=0
+	measure_run "$newest"
+	echo "run: $(basename "$run"), $trials trial(s) per case"
 	if [ "$status" = valid ]; then
 		echo "recall-raw: $(ratio "$raw" "$dtrials")"
 		echo "recall-confirmed: $(ratio "$confirmed" "$dtrials")"
@@ -1092,6 +1230,15 @@ cmd_report() {
 		echo "judge: $status"
 	fi
 	echo "false-alarm: $(ratio "$alarms" "$ctrials")"
+	awk -v t="$tokens_pr" -v c="$cost_pr" -v p="$partial" -v n="$reviews" '
+	function trim(x, d,   s) { s = sprintf("%." d "f", x); if (d) { sub(/0+$/, "", s); sub(/\.$/, "", s) }; return s }
+	BEGIN {
+		print "tokens-per-review: " trim(t, 0) " over " n " review(s)"
+		print "cost-per-review: " trim(c, 4) (p != "" ? " partial" : "") " USD over " n " review(s)"
+	}'
+	[ "$missing" -gt 0 ] && echo "usage-missing: $missing trial(s) with a spawn that reported no usage"
+	[ -n "$previous" ] && verdict_against "$previous"
+	return 0
 }
 
 cmd_judge() {
