@@ -242,10 +242,6 @@ fn git_quiet(args: &[&[u8]]) -> Option<Vec<u8>> {
     o.status.success().then(|| chomp(o.stdout))
 }
 
-fn lines_of(text: &[u8]) -> Vec<&[u8]> {
-    req::lines(text)
-}
-
 /// `^[A-Za-z_][A-Za-z0-9_]*$`.
 fn is_name(v: &[u8]) -> bool {
     matches!(v.first(), Some(c) if c.is_ascii_alphabetic() || *c == b'_') && v.iter().all(|c| c.is_ascii_alphanumeric() || *c == b'_')
@@ -265,7 +261,7 @@ fn list_entries(rev: &[u8], file: &[u8], var: &[u8]) -> Option<(Vec<u8>, Vec<Vec
         .filter(|o| o.status.success())?
         .stdout;
     let lead = cat(&[var, b"="]);
-    let rows = lines_of(&blob);
+    let rows = req::lines(&blob);
     let mut hit = rows.iter().filter(|l| l.starts_with(&lead));
     let line = *hit.next()?;
     if hit.next().is_some() {
@@ -280,7 +276,7 @@ fn list_entries(rev: &[u8], file: &[u8], var: &[u8]) -> Option<(Vec<u8>, Vec<Vec
     let value = value.strip_suffix(b"\"").unwrap_or(value);
     let words: Vec<&[u8]> = value.split(|&c| c == b' ' || c == b'\t').filter(|w| !w.is_empty()).collect();
     let sorted = if words.is_empty() { Vec::new() } else { sort_u(&words.join(&b'\n')) };
-    Some((rest, lines_of(&sorted).into_iter().map(<[u8]>::to_vec).collect()))
+    Some((rest, req::lines(&sorted).into_iter().map(<[u8]>::to_vec).collect()))
 }
 
 /// `list_only`: the entries the list file gained, when its only change is
@@ -294,7 +290,7 @@ fn list_only(base: &[u8], head: &[u8], file: &[u8], var: &[u8], entry_re: &[u8])
     }
     let added: Vec<Vec<u8>> = new.iter().filter(|n| !old.contains(n)).cloned().collect();
     let adds = git_quiet(&[b"diff", b"--name-only", b"--diff-filter=A", base, head]).unwrap_or_default();
-    let adds = lines_of(&adds);
+    let adds = req::lines(&adds);
     let mut ok = !added.is_empty();
     // The sh loop read `$added` from a here-document: none is one empty line.
     let each: Vec<&[u8]> = if added.is_empty() { vec![b""] } else { added.iter().map(Vec::as_slice).collect() };
@@ -401,9 +397,9 @@ pub fn pairing(here: &[u8], args: &[Vec<u8>]) -> u8 {
     let list_file = policy.get("GUARD_LIST_FILE");
     let list_var = policy.get("GUARD_LIST_VAR");
     let entry_re = policy.get("GUARD_LIST_ENTRY_RE");
-    if !list_file.is_empty() && !entry_re.is_empty() && is_name(list_var) && lines_of(&src).contains(&list_file) {
+    if !list_file.is_empty() && !entry_re.is_empty() && is_name(list_var) && req::lines(&src).contains(&list_file) {
         if let Some(added) = list_only(&base, &head, list_file, list_var, entry_re) {
-            src = lines_of(&src).into_iter().filter(|l| *l != list_file).collect::<Vec<_>>().join(&b'\n');
+            src = req::lines(&src).into_iter().filter(|l| *l != list_file).collect::<Vec<_>>().join(&b'\n');
             say(&[
                 "\u{b7} ".as_bytes(),
                 &label,
@@ -420,7 +416,7 @@ pub fn pairing(here: &[u8], args: &[Vec<u8>]) -> u8 {
     if !src.is_empty() && tests.is_empty() {
         say(&[b""]);
         say(&[b"x ", &label, b": source changes with no test changes (TDD pairing guard):"]);
-        for l in lines_of(&src) {
+        for l in req::lines(&src) {
             say(&[b"    ", l]);
         }
         say(&[b"  ", &hint]);

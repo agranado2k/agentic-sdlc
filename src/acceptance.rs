@@ -13,6 +13,7 @@
 //! ticket is printed but ticket ids, requirement ids, approval commits and
 //! `Accept-test:` lines the checker accepted.
 
+use crate::guards::print;
 use crate::policy_reader::date_ok;
 use crate::requirement::{self as req, cat, chomp, covers_ids, is_file, library_defines, os, physical};
 use std::ffi::OsString;
@@ -39,11 +40,6 @@ fn closed(reason: &str, p: &[u8]) -> End {
 /// The first line of a reader's `fail-closed` answer, as `head -n 1` gives it.
 fn first_line(v: &[u8]) -> Vec<u8> {
     v.split(|&c| c == b'\n').next().unwrap_or(b"").to_vec()
-}
-
-fn out(bytes: &[u8]) {
-    let mut o = std::io::stdout().lock();
-    let _ = o.write_all(bytes).and_then(|()| o.flush());
 }
 
 /// A child in the C locale, in the repository's top level, with no forward
@@ -506,7 +502,7 @@ pub fn run(args: &[OsString]) -> u8 {
     let a: Vec<Vec<u8>> = args.iter().map(|x| x.clone().into_vec()).collect();
     match judge(&here, &a) {
         Ok((answer, code)) => {
-            out(&answer);
+            print(&answer);
             code
         }
         Err(End::Die(why)) => {
@@ -514,7 +510,7 @@ pub fn run(args: &[OsString]) -> u8 {
             2
         }
         Err(End::Closed(line)) => {
-            out(&cat(&[&line, b"\n"]));
+            print(&cat(&[&line, b"\n"]));
             3
         }
     }

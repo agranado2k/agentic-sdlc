@@ -21,15 +21,15 @@
 //! `yes`, then hands over to the new program's `update --migrate`, which
 //! commits each release's migration on a review branch.
 
+mod acceptance;
 mod archive;
+mod behavior_delta;
 mod check_table;
 mod coverage;
 mod ere;
 mod failure_signature;
 mod gate;
 mod guards;
-mod acceptance;
-mod behavior_delta;
 mod history;
 mod json;
 mod migrate;
