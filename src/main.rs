@@ -80,30 +80,37 @@ const USAGE: &str = "usage: agentic-sdlc version
 
 fn main() -> ExitCode {
     let raw: Vec<OsString> = std::env::args_os().skip(1).collect();
-    match raw.first().and_then(|a| a.to_str()) {
-        // The wave-1 ports (T-115 to T-118): each sh file forwards
-        // here, byte for byte its own lines, so none asks the feed. They read their
-        // arguments as bytes, so they are the one place a non-UTF-8
-        // argument is not refused (T-230).
-        Some("failure-signature") => ExitCode::from(failure_signature::run(&raw[1..])),
-        Some("coverage") => ExitCode::from(coverage::run(&raw[1..])),
-        Some("check-table") => ExitCode::from(check_table::run(&raw[1..])),
-        Some("vocab") => ExitCode::from(vocab::run(&raw[1..])),
-        Some("stamp") => ExitCode::from(stamp::run(&raw[1..])),
-        Some("policy") => ExitCode::from(policy_reader::run(&raw[1..])),
-        // The guards (T-118), closing wave 1.
-        Some("acceptance-guard") => ExitCode::from(acceptance::run(&raw[1..])),
-        Some("tdd-pairing-guard") => ExitCode::from(guards::pairing_run(&raw[1..])),
-        Some("tdd-pairing-guard-ci") => ExitCode::from(guards::ci_run(&raw[1..])),
-        Some("behavior-delta") => ExitCode::from(behavior_delta::run(&raw[1..])),
-        _ => match text_args(&raw) {
-            Ok(args) => run_text(&args),
-            Err(position) => {
-                eprintln!("agentic-sdlc: argument {position} is not valid UTF-8");
-                ExitCode::from(2)
-            }
-        },
+    if let Some(code) = raw.first().and_then(|a| a.to_str()).and_then(|name| run_bytes(name, &raw[1..])) {
+        return ExitCode::from(code);
     }
+    match text_args(&raw) {
+        Ok(args) => run_text(&args),
+        Err(position) => {
+            eprintln!("agentic-sdlc: argument {position} is not valid UTF-8");
+            ExitCode::from(2)
+        }
+    }
+}
+
+/// The wave-1 ports (T-115 to T-118): each sh file forwards here, byte for
+/// byte its own lines, so none asks the feed. They read their arguments as
+/// bytes, so they are the one place a non-UTF-8 argument is not refused
+/// (T-230); `None` for every other command.
+fn run_bytes(name: &str, args: &[OsString]) -> Option<u8> {
+    Some(match name {
+        "failure-signature" => failure_signature::run(args),
+        "coverage" => coverage::run(args),
+        "check-table" => check_table::run(args),
+        "vocab" => vocab::run(args),
+        "stamp" => stamp::run(args),
+        "policy" => policy_reader::run(args),
+        // The guards (T-118), closing wave 1.
+        "acceptance-guard" => acceptance::run(args),
+        "tdd-pairing-guard" => guards::pairing_run(args),
+        "tdd-pairing-guard-ci" => guards::ci_run(args),
+        "behavior-delta" => behavior_delta::run(args),
+        _ => return None,
+    })
 }
 
 /// Every argument as text, or the 1-based position of the first that is not

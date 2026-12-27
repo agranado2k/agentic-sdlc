@@ -1032,6 +1032,37 @@ fn a_ticket_id_and_a_stamp_value_are_read_as_the_sh_read_them() {
     assert_eq!(value_of(b"Accept-test:  a/R1 x \r"), b"a/R1 x");
 }
 
+/// The acceptance guard folds a stamp line's key over `[ \t_]` only, as its
+/// awk did — a form feed or a trailing CR leaves the key unmatched — where
+/// the stamp reader's `key_of` folds all of `[[:space:]]`. The difference is
+/// the sh tool's, kept on purpose (PR #1157, H-2).
+#[test]
+fn the_acceptance_guard_folds_a_key_over_blanks_only_as_its_awk_did() {
+    use crate::acceptance::folded_key;
+    use crate::stamp::key_of;
+    assert_eq!(folded_key(b"Accept\ttest: a/R1 x"), b"accept-test");
+    assert_eq!(folded_key(b"Accept\x0ctest: a/R1 y"), b"accept\x0ctest");
+    assert_eq!(folded_key(b"Accept_test\r: a/R1 z"), b"accept-test\r");
+    assert_eq!(key_of(b"Accept\x0ctest: a/R1 y"), b"accept-test");
+    assert_eq!(key_of(b"Accept_test\r: a/R1 z"), b"accept-test");
+}
+
+/// The four guards read their arguments as bytes, as the other wave-1
+/// forwards do: a non-UTF-8 argument reaches the tool, unrefused (T-230,
+/// T-118). Run directly, each then refuses for want of a forward, exit 2.
+#[test]
+fn the_guards_take_a_non_utf8_argument_as_bytes() {
+    use std::os::unix::ffi::OsStringExt;
+    if std::env::var_os("AGENTIC_SDLC_SCRIPT").is_some() {
+        return;
+    }
+    let bad = std::ffi::OsString::from_vec(vec![b'x', 0xff]);
+    for name in ["acceptance-guard", "tdd-pairing-guard", "tdd-pairing-guard-ci", "behavior-delta"] {
+        assert_eq!(crate::run_bytes(name, &[bad.clone()]), Some(2), "{name}");
+    }
+    assert_eq!(crate::run_bytes("version", &[bad]), None);
+}
+
 /// behavior-delta reads a subject's Conventional Commit type as its sed did.
 #[test]
 fn a_commit_type_is_read_as_the_sed_expression_read_it() {
