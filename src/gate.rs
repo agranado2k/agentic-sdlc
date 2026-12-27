@@ -25,9 +25,17 @@
 //! one `gate.pass` only when a run of blocks stands, so a pass that ends none
 //! writes nothing. The run is per clone's trace; an unconfigured trace holds
 //! none, so nothing ever escapes there.
+//!
+//! The run is read from the trace directory THE BASE's trace policy names
+//! (factory ticket T-228): an environment `TRACE_DIR` first, as the trace
+//! script takes it; else the policy file `TRACE_CONFIG` names, or
+//! `scripts/trace.config.sh` — read at the base through the policy reader
+//! when it lies in the checkout, so a branch that points its trace policy at
+//! forged blocks counts none of them. A trace policy the reader cannot give
+//! is no run: a block stays a block.
 
 use std::env;
-use std::path::Path;
+use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 
 use crate::{ere, json, trace};
@@ -38,6 +46,9 @@ const PASS_USAGE: &str = "usage: agentic-sdlc gate pass <gate> --subject <type:r
 /// The blocks in a row a gate refuses before its next attempt escapes.
 const ESCAPE_AFTER: usize = 2;
 const POLICY: &str = "scripts/gates.config.sh";
+/// The trace policy the trace script finds in a checkout when `TRACE_CONFIG`
+/// names none.
+const TRACE_POLICY: &str = "scripts/trace.config.sh";
 
 #[derive(Debug, PartialEq)]
 pub enum Mode {
@@ -134,10 +145,11 @@ fn mode(top: Option<&Path>, call: &Call) -> Mode {
 }
 
 /// The ids of the gate's `gate.block` events on the branch since its last
-/// `gate.pass` or `gate.escape` there, oldest first, from the checkout's
-/// trace; none when the trace is unconfigured or unreadable.
+/// `gate.pass` or `gate.escape` there, oldest first, from the trace the
+/// base's trace policy names; none when that trace is unconfigured or
+/// unreadable, or the policy cannot be read at the base.
 fn run_of_blocks(top: Option<&Path>, call: &Call) -> Vec<String> {
-    let Some(dir) = top.and_then(trace_dir) else { return Vec::new() };
+    let Some(dir) = top.and_then(|t| trace_dir(t, call)) else { return Vec::new() };
     let Ok(entries) = std::fs::read_dir(dir.join("events")) else { return Vec::new() };
     let mut files: Vec<_> =
         entries.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "jsonl")).collect();
@@ -166,15 +178,83 @@ pub(crate) fn run_in(lines: &str, gate: &str, branch: &str) -> Vec<String> {
     run
 }
 
-/// The trace directory the checkout's `scripts/trace.sh dir` names, or none.
-fn trace_dir(top: &Path) -> Option<std::path::PathBuf> {
-    let writer = top.join("scripts/trace.sh");
-    if !writer.is_file() {
+/// The trace directory the run of blocks is read from, found as the trace
+/// script finds it but never from the branch's working tree: the
+/// environment's `TRACE_DIR`, else the trace policy's, read at the base. A
+/// relative directory resolves against the root checkout, the parent of
+/// git's common directory. None when the trace is off, or when the policy
+/// cannot be read — the gate fails closed to no run.
+fn trace_dir(top: &Path, call: &Call) -> Option<PathBuf> {
+    let dir = match env::var_os("TRACE_DIR") {
+        Some(d) => d.to_string_lossy().into_owned(),
+        None => {
+            let copy = match trace_policy(top)? {
+                TracePolicy::InTree(rel) => policy_copy(top, &base_of(top, call).ok()?, &rel).ok()?,
+                TracePolicy::Outside(path) => path,
+            };
+            value(&copy, "TRACE_DIR", "the trace policy").ok()??
+        }
+    };
+    if dir.is_empty() {
         return None;
     }
-    let out = scrubbed("sh").arg(&writer).arg("dir").current_dir(top).stderr(std::process::Stdio::null()).output().ok()?;
-    let dir = String::from_utf8_lossy(&out.stdout).trim().to_string();
-    (out.status.success() && !dir.is_empty()).then(|| dir.into())
+    let dir = PathBuf::from(dir);
+    if dir.is_absolute() {
+        return Some(dir);
+    }
+    let common = trace::git(&["-C", &top.to_string_lossy(), "rev-parse", "--path-format=absolute", "--git-common-dir"])?;
+    Some(Path::new(&common).parent()?.join(dir))
+}
+
+/// Where the trace policy lies: a path in the checkout, read only at the
+/// base, or a file outside it that the caller's environment named.
+#[derive(Debug, PartialEq)]
+pub(crate) enum TracePolicy {
+    InTree(String),
+    Outside(PathBuf),
+}
+
+/// The trace policy `TRACE_CONFIG` names, or the checkout's default. A
+/// named path counts as in the checkout when it lies under the toplevel by
+/// its spelling or once resolved, so neither a symlink the branch commits
+/// nor an alias of the toplevel turns a branch file into an outside one.
+/// None for an outside path that names no file, as the trace script refuses
+/// one.
+fn trace_policy(top: &Path) -> Option<TracePolicy> {
+    let Some(named) = env::var_os("TRACE_CONFIG").filter(|v| !v.is_empty()) else {
+        return Some(TracePolicy::InTree(TRACE_POLICY.into()));
+    };
+    let cwd = env::current_dir().ok()?;
+    let path = cwd.join(&named);
+    let mut spellings = vec![lexical(&path)];
+    spellings.extend(cwd.canonicalize().ok().map(|c| lexical(&c.join(&named))));
+    spellings.extend(path.canonicalize().ok());
+    let tops: Vec<PathBuf> = std::iter::once(top.to_path_buf()).chain(top.canonicalize().ok()).collect();
+    in_tree(&spellings, &tops).or_else(|| path.is_file().then_some(TracePolicy::Outside(path)))
+}
+
+/// The first spelling under one of the toplevels, as a repository-relative
+/// path with `/` separators.
+pub(crate) fn in_tree(spellings: &[PathBuf], tops: &[PathBuf]) -> Option<TracePolicy> {
+    spellings.iter().flat_map(|s| tops.iter().filter_map(move |t| s.strip_prefix(t).ok())).next().map(|rel| {
+        TracePolicy::InTree(rel.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/"))
+    })
+}
+
+/// A path with its `.` and `..` components folded by spelling alone,
+/// following no symlink.
+pub(crate) fn lexical(path: &Path) -> PathBuf {
+    let mut out = PathBuf::new();
+    for c in path.components() {
+        match c {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                out.pop();
+            }
+            other => out.push(other),
+        }
+    }
+    out
 }
 
 pub(crate) fn parse(args: &[String]) -> Result<Call, String> {
@@ -265,17 +345,28 @@ pub fn mode_of(word: Option<&str>) -> Result<Mode, String> {
 
 fn read_mode(top: Option<&Path>, call: &Call) -> Result<Mode, String> {
     let top = top.ok_or("not inside a git repository")?;
-    let base = match &call.base {
-        Some(b) => b.clone(),
-        None => default_base(top).ok_or("no base: no --base, no POLICY_BASE, and no origin/HEAD, main or master")?,
-    };
+    let copy = policy_copy(top, &base_of(top, call)?, POLICY)?;
+    mode_of(value(&copy, &variable(&call.gate), "the gates policy")?.as_deref())
+}
+
+/// The base the call judges at: its `--base`, else the default base.
+fn base_of(top: &Path, call: &Call) -> Result<String, String> {
+    match &call.base {
+        Some(b) => Ok(b.clone()),
+        None => default_base(top).ok_or_else(|| "no base: no --base, no POLICY_BASE, and no origin/HEAD, main or master".into()),
+    }
+}
+
+/// The policy reader's copy of one judging file as the base has it, or the
+/// reader's fail-closed line.
+fn policy_copy(top: &Path, base: &str, path: &str) -> Result<PathBuf, String> {
     let reader = top.join("scripts/policy.sh");
     if !reader.is_file() {
         return Err("no policy reader at scripts/policy.sh".into());
     }
     let out = scrubbed("sh")
         .arg(&reader)
-        .args(["read", POLICY, "--base", &base])
+        .args(["read", path, "--base", base])
         .current_dir(top)
         .output()
         .map_err(|e| format!("cannot run the policy reader: {e}"))?;
@@ -284,12 +375,12 @@ fn read_mode(top: Option<&Path>, call: &Call) -> Result<Mode, String> {
         let line = said.lines().next().unwrap_or("").to_string();
         return Err(if line.is_empty() { format!("the policy reader exited {}", out.status) } else { line });
     }
-    mode_of(value(Path::new(&said), &variable(&call.gate))?.as_deref())
+    Ok(PathBuf::from(said))
 }
 
 /// The policy copy's value for one variable, evaluated in a child sh as the
 /// policy reader evaluates a shell judging file: `None` when it is unset.
-fn value(copy: &Path, var: &str) -> Result<Option<String>, String> {
+fn value(copy: &Path, var: &str, what: &str) -> Result<Option<String>, String> {
     let out = scrubbed("sh")
         .arg("-c")
         .arg(r#". "$1" >/dev/null 2>&1 || exit 3; eval "set -- \${$2+set} \"\${$2-}\""; printf '%s\n%s' "$1" "$2""#)
@@ -299,7 +390,7 @@ fn value(copy: &Path, var: &str) -> Result<Option<String>, String> {
         .output()
         .map_err(|e| format!("cannot run sh: {e}"))?;
     if !out.status.success() {
-        return Err(format!("the gates policy at the base cannot be sourced ({})", out.status));
+        return Err(format!("{what} at the base cannot be sourced ({})", out.status));
     }
     let text = String::from_utf8_lossy(&out.stdout).to_string();
     let (set, val) = text.split_once('\n').unwrap_or((text.as_str(), ""));
@@ -346,4 +437,36 @@ pub(crate) fn emit(top: Option<&Path>, fields: &[String]) -> bool {
         .stdout(std::process::Stdio::null())
         .status()
         .is_ok_and(|s| s.success())
+}
+
+#[cfg(test)]
+mod trace_policy_tests {
+    use super::*;
+
+    #[test]
+    fn lexical_folds_dots_without_following_links() {
+        assert_eq!(lexical(Path::new("/r/scripts/./d/../trace.kit.config.sh")), PathBuf::from("/r/scripts/trace.kit.config.sh"));
+    }
+
+    #[test]
+    fn a_path_in_the_tree_by_spelling_stays_in_it_whatever_it_resolves_to() {
+        // A branch-committed symlink resolves outside; the spelling keeps it in.
+        let spellings = [PathBuf::from("/r/scripts/trace.kit.config.sh"), PathBuf::from("/tmp/forged.sh")];
+        assert_eq!(
+            in_tree(&spellings, &[PathBuf::from("/r")]),
+            Some(TracePolicy::InTree("scripts/trace.kit.config.sh".into()))
+        );
+    }
+
+    #[test]
+    fn an_alias_of_the_toplevel_is_still_the_tree() {
+        let spellings = [PathBuf::from("/alias/scripts/x.config.sh"), PathBuf::from("/real/scripts/x.config.sh")];
+        let tops = [PathBuf::from("/alias-not"), PathBuf::from("/real")];
+        assert_eq!(in_tree(&spellings, &tops), Some(TracePolicy::InTree("scripts/x.config.sh".into())));
+    }
+
+    #[test]
+    fn a_path_outside_every_toplevel_is_none() {
+        assert_eq!(in_tree(&[PathBuf::from("/tmp/p.sh")], &[PathBuf::from("/r")]), None);
+    }
 }

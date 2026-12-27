@@ -1122,6 +1122,8 @@ sh tests/replay-cli.test.sh                            # the replay's caller err
 sh tests/replay-run.test.sh                            # the replay's run reviews each case with stub reviewer and verifier, posting nothing
 sh tests/replay-judge.test.sh                          # the replay's judge is checked against the operator's labels before it counts
 sh tests/replay-report.test.sh                         # the replay's report prints recall at three stages, pass^k and false alarms
+sh tests/replay-cost.test.sh                           # the replay's report prints tokens and cost per review, and a verdict against the last run
+sh tests/replay-verdict-edges.test.sh                  # the replay's verdict refuses an unread previous run and says a partial or unpriced cost
 sh tests/worktree-cleanup.test.sh                      # the pruning rule
 sh tests/exclusions.test.sh                            # EXCLUSIONS.md has not gone stale
 sh tests/agents-tiers.test.sh                          # the capability-tier resolver
