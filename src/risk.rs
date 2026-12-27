@@ -50,6 +50,42 @@ impl Drop for Scratch {
     }
 }
 
+/// The scratch directory and the stand-in in it, for the signal handler.
+static SCRATCH_PATHS: std::sync::OnceLock<[std::ffi::CString; 2]> = std::sync::OnceLock::new();
+
+extern "C" {
+    fn raise(sig: std::ffi::c_int) -> std::ffi::c_int;
+    fn rmdir(path: *const std::ffi::c_char) -> std::ffi::c_int;
+}
+
+/// HUP, INT or TERM: the scratch goes, as risk.sh's trap took it, then the
+/// signal ends the run. Only async-signal-safe calls.
+extern "C" fn on_signal(sig: std::ffi::c_int) {
+    // SAFETY: the paths are NUL-terminated and live for the program's life;
+    // unlink, rmdir, signal and raise are async-signal-safe, and SIG_DFL
+    // (None) then raise ends the process by the signal itself.
+    unsafe {
+        if let Some([dir, gh]) = SCRATCH_PATHS.get() {
+            crate::requirement::unlink(gh.as_ptr());
+            rmdir(dir.as_ptr());
+        }
+        crate::requirement::signal(sig, None);
+        raise(sig);
+    }
+}
+
+impl Scratch {
+    /// Remove the directory on HUP, INT or TERM as well as on drop.
+    fn on_signals(&self) {
+        let c = |p: &std::path::Path| std::ffi::CString::new(p.as_os_str().as_bytes()).ok();
+        if let (Some(dir), Some(gh)) = (c(&self.0), c(&self.0.join("gh"))) {
+            if SCRATCH_PATHS.set([dir, gh]).is_ok() {
+                crate::requirement::on_terminating_signals(on_signal);
+            }
+        }
+    }
+}
+
 /// `agentic-sdlc risk …`, its exit status.
 pub fn run(args: &[OsString]) -> u8 {
     // The siblings run beside the forward, never from the current directory:
@@ -98,6 +134,7 @@ pub fn run(args: &[OsString]) -> u8 {
         return die("the base and the head share no history");
     }
     let Some(tmp) = Scratch::new() else { return die("no scratch directory") };
+    tmp.on_signals();
     let pr = s(&pr);
 
     let planner = planner_risk(&tmp, &ticket, &ticket_file);
