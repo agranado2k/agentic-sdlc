@@ -4,7 +4,7 @@ type: ticket
 title: The test-hygiene lens slice selects the program unit tests
 parent: agentic-sdlc
 class: toil
-stage: build
+stage: review
 created: 2026-12-26
 updated: 2026-12-27
 deps: []
@@ -13,6 +13,9 @@ stages:
   - {stage: proposed, at: 2026-12-26T21:34Z}
   - {stage: ready, at: 2026-12-27T14:47Z}
   - {stage: build, at: 2026-12-27T15:48Z}
+  - {stage: review, at: 2026-12-27T15:51Z}
+links:
+  pr: "#1148"
 approved_by: "agranado"
 approved_at: 2026-12-27T14:47Z
 ---
