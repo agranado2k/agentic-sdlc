@@ -14,7 +14,7 @@
 //! is). `--settled` counts each area's 20 most recent settled landings,
 //! digits only, for the risk rule.
 
-use super::read::{days, envelope, tr_str, tr_unesc};
+use super::read::{data, days, envelope, lossy, tr_str, tr_unesc};
 use super::sh::{byte_records, find, first_line, out, today, Sh};
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -58,18 +58,6 @@ pub fn dstr(d: &[u8], key: &str) -> String {
         return String::new();
     }
     String::from_utf8_lossy(&v).into_owned()
-}
-
-/// `tr_data` of a whole line.
-pub fn data_of(line: &[u8]) -> &[u8] {
-    match find(line, b",\"data\":{") {
-        Some(d) if line.len() > d + 8 => &line[d + 8..line.len() - 1],
-        _ => b"",
-    }
-}
-
-fn s(b: Vec<u8>) -> String {
-    String::from_utf8_lossy(&b).into_owned()
 }
 
 /// The hex value of `"<key>":"[0-9a-f]+"` in a data map.
@@ -169,12 +157,12 @@ pub fn record(sh: &mut Sh, args: &[String]) -> u8 {
         let bytes = fs::read(&f).unwrap_or_default();
         for line in byte_records(&bytes) {
             let e = envelope(line);
-            let k = s(tr_str(e, "kind"));
-            let subj = s(tr_str(e, "subject"));
-            let t = s(tr_str(e, "ts"));
-            let d = data_of(line);
+            let k = lossy(&tr_str(e, "kind"));
+            let subj = lossy(&tr_str(e, "subject"));
+            let t = lossy(&tr_str(e, "ts"));
+            let d = data(line);
             match k.as_str() {
-                "merge.land" if s(tr_str(e, "outcome")) == "landed" => {
+                "merge.land" if lossy(&tr_str(e, "outcome")) == "landed" => {
                     let m = hex_value(d, "merge_sha");
                     let prev = land.get(&subj).map_or("", |l| l.ts.as_str());
                     if !m.is_empty() && !subj.is_empty() && t.as_str() >= prev {
@@ -184,19 +172,19 @@ pub fn record(sh: &mut Sh, args: &[String]) -> u8 {
                         land.insert(subj.clone(), Landing { ts: t, pr: subj, sha: m, vf: dstr(d, "verified"), rv: dstr(d, "reviewed") });
                     }
                 }
-                "merge.outcome" if !subj.is_empty() => outcomes.push((subj, s(tr_str(e, "outcome")), dstr(d, "files"))),
+                "merge.outcome" if !subj.is_empty() => outcomes.push((subj, lossy(&tr_str(e, "outcome")), dstr(d, "files"))),
                 "finding.raise" if !subj.is_empty() => {
                     let i = dstr(d, "id");
                     let w = dstr(d, "where");
                     if !i.is_empty() && !w.is_empty() {
                         let ver = i.starts_with("V-") || dstr(d, "agent") == "verifier";
-                        raises.push(Raise { ts: t, pr: subj, path: wpath(&w), id: i, run: s(tr_str(e, "run")), where_: w, ver });
+                        raises.push(Raise { ts: t, pr: subj, path: wpath(&w), id: i, run: lossy(&tr_str(e, "run")), where_: w, ver });
                     }
                 }
                 "finding.triage" if !subj.is_empty() => {
                     let i = dstr(d, "id");
                     if is_finding_id(&i) {
-                        triages.push((t, subj, i, s(tr_str(e, "outcome"))));
+                        triages.push((t, subj, i, lossy(&tr_str(e, "outcome"))));
                     }
                 }
                 "finding.dismiss" if !subj.is_empty() => {
@@ -206,14 +194,14 @@ pub fn record(sh: &mut Sh, args: &[String]) -> u8 {
                     }
                 }
                 "verify.verdict" if !subj.is_empty() => {
-                    let o = s(tr_str(e, "outcome"));
+                    let o = lossy(&tr_str(e, "outcome"));
                     let g = dstr(d, "rung");
                     if (o == "pass" || o == "blocked") && (g == "cross-provider" || g == "same-provider") {
                         verdicts.push((t, subj, g));
                     }
                 }
                 "finding.verify" if !subj.is_empty() => {
-                    let o = s(tr_str(e, "outcome"));
+                    let o = lossy(&tr_str(e, "outcome"));
                     let i = dstr(d, "id");
                     if (o == "confirmed" || o == "disputed") && is_finding_id(&i) && !i.starts_with("V-") {
                         fverdicts.push((t, subj, i, o));

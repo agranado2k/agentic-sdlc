@@ -12,18 +12,14 @@
 //! reads nothing from a commit message but the type token and, for a revert
 //! that removes no line, a 40-hex sha. A second run writes nothing.
 
-use super::read::{envelope, tr_str};
-use super::record::{data_of, fix_window, hex_value};
+use super::read::{data, envelope, lossy, tr_str};
+use super::record::{fix_window, hex_value};
 use super::sh::{byte_records, die, outln, Sh};
 use std::fs;
 use std::process::{Command, Stdio};
 
 /// How long one `data.files` list may grow before the rest is left off.
 const FILES_BYTES: usize = 2000;
-
-fn s(b: Vec<u8>) -> String {
-    String::from_utf8_lossy(&b).into_owned()
-}
 
 /// git in the caller's directory: (success, stdout with trailing newlines
 /// dropped), stderr closed.
@@ -75,10 +71,10 @@ fn read_events(sh: &Sh) -> Events {
         let bytes = fs::read(&f).unwrap_or_default();
         for line in byte_records(&bytes) {
             let e = envelope(line);
-            let k = s(tr_str(e, "kind"));
-            let subj = s(tr_str(e, "subject"));
-            let d = data_of(line);
-            let o = s(tr_str(e, "outcome"));
+            let k = lossy(&tr_str(e, "kind"));
+            let subj = lossy(&tr_str(e, "subject"));
+            let d = data(line);
+            let o = lossy(&tr_str(e, "outcome"));
             if k == "merge.land" && o == "landed" && is_pr_subject(&subj) {
                 let m = hex40(d, "merge_sha");
                 if !m.is_empty() && !ev.landed.iter().any(|(x, _)| *x == m) {

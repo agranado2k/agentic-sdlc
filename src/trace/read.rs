@@ -39,7 +39,7 @@ pub fn envelope(line: &[u8]) -> &[u8] {
 
 /// `tr_data`: the data map, its brace to the character before the line's
 /// last, or nothing.
-fn data(line: &[u8]) -> &[u8] {
+pub(super) fn data(line: &[u8]) -> &[u8] {
     match find(line, DATA) {
         Some(d) if line.len() > d + 8 => &line[d + 8..line.len() - 1],
         _ => b"",
@@ -206,7 +206,7 @@ fn tokens(env: &[u8]) -> (f64, f64, f64, f64) {
     (num(&tr_num(env, "tok_in")), num(&tr_num(env, "tok_out")), num(&tr_num(env, "tok_cache_w")), num(&tr_num(env, "tok_cache_r")))
 }
 
-fn lossy(b: &[u8]) -> String {
+pub(super) fn lossy(b: &[u8]) -> String {
     String::from_utf8_lossy(b).into_owned()
 }
 
@@ -473,19 +473,17 @@ impl Scan {
             for e in self.required.split(' ').filter(|e| !e.is_empty()) {
                 let Some(fld) = e.strip_prefix(&format!("{k}=")) else { continue };
                 let present = if fld == "outcome" {
-                    find(env, b",\"outcome\":\"").is_some_and(|_| {
-                        let mut from = 0;
-                        let mut ok = false;
-                        while let Some(i) = find(&env[from..], b",\"outcome\":\"") {
-                            let at = from + i + 12;
-                            if env.get(at).is_some_and(|&c| c != b'"') {
-                                ok = true;
-                                break;
-                            }
-                            from = from + i + 1;
+                    let mut from = 0;
+                    let mut ok = false;
+                    while let Some(i) = find(&env[from..], b",\"outcome\":\"") {
+                        let at = from + i + 12;
+                        if env.get(at).is_some_and(|&c| c != b'"') {
+                            ok = true;
+                            break;
                         }
-                        ok
-                    })
+                        from = from + i + 1;
+                    }
+                    ok
                 } else {
                     data_has(m, fld.get(5..).unwrap_or(""))
                 };
