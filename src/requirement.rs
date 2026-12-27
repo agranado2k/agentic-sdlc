@@ -104,6 +104,24 @@ pub fn covers_value(line: &[u8]) -> &[u8] {
     trim_with(rest, is_space)
 }
 
+/// The parts joined into one byte string.
+pub fn cat(parts: &[&[u8]]) -> Vec<u8> {
+    parts.concat()
+}
+
+/// Bytes as an argument or a path for a child process.
+pub fn os(b: &[u8]) -> &OsStr {
+    OsStr::from_bytes(b)
+}
+
+/// The sh tools' `$(…)`: every trailing newline dropped.
+pub fn chomp(mut v: Vec<u8>) -> Vec<u8> {
+    while v.last() == Some(&b'\n') {
+        v.pop();
+    }
+    v
+}
+
 /// `[ \t]`: a blank, as awk's and sed's bracket reads it.
 pub fn is_blank(c: u8) -> bool {
     c == b' ' || c == b'\t'
@@ -215,6 +233,17 @@ pub fn path(p: &[u8]) -> &Path {
 
 extern "C" {
     fn access(path: *const std::ffi::c_char, mode: std::ffi::c_int) -> std::ffi::c_int;
+    /// signal(2): `None` is SIG_DFL.
+    pub fn signal(sig: std::ffi::c_int, handler: Option<extern "C" fn(std::ffi::c_int)>) -> usize;
+    pub fn unlink(path: *const std::ffi::c_char) -> std::ffi::c_int;
+}
+
+/// Install `handler` for HUP, INT and TERM — the signals the sh tools trapped.
+pub fn on_terminating_signals(handler: extern "C" fn(std::ffi::c_int)) {
+    for sig in [1, 2, 15] {
+        // SAFETY: handler is an extern "C" fn(c_int), the shape signal(2) takes.
+        unsafe { signal(sig, Some(handler)) };
+    }
 }
 
 /// `test -r` / `test -w`: access(2) for the real user.

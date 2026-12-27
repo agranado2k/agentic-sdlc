@@ -18,7 +18,7 @@
 //! `records-only`; any other diff, an empty file included, owes one
 //! `missing-row:` per covered id, exit 1. No line of the file is printed.
 
-use crate::requirement::{self as req, is_blank as blank, is_space, keyed_lines, read, trim_with};
+use crate::requirement::{self as req, chomp, is_blank as blank, is_space, keyed_lines, read, trim_with};
 use std::ffi::{OsStr, OsString};
 use std::io::Write;
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
@@ -93,14 +93,6 @@ fn vocab_run(vocab: &[u8], verb: &str, input: &[u8]) -> (bool, Vec<u8>) {
 fn field(fields: &[u8], prefix: &[u8]) -> Vec<u8> {
     let vals: Vec<&[u8]> = req::lines(fields).into_iter().filter_map(|l| l.strip_prefix(prefix)).collect();
     vals.join(&b'\n')
-}
-
-/// The sh tool's `$(…)`: trailing newlines dropped.
-fn chomp(mut v: Vec<u8>) -> Vec<u8> {
-    while v.last() == Some(&b'\n') {
-        v.pop();
-    }
-    v
 }
 
 /// The lines `printf '%s\n' "$lines"` gives, for a lifted set.
