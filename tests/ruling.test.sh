@@ -159,8 +159,10 @@ for arg in "by=operator" "data.by=operator" "--by" "--by=operator"; do
 done
 n=$(rulings "$T3" | grep -c '"by":"operator"')
 [ "$n" = 0 ] && pass "runtime/R145: no caller argument ever wrote by=operator" || fail "runtime/R145: $n operator rulings written"
-# The recorder's markers are the pre-commit hook's, word for word.
-rm_list=$(sed -n "s/^agent_markers='\(.*\)'$/\1/p" "$REC")
+# The recorder's markers are the pre-commit hook's, word for word. Since its
+# port (T-120) they are the program's AGENT_MARKERS, the forward holding no
+# code but its exec line.
+rm_list=$(sed -n '/AGENT_MARKERS: &str =/{n;s/^ *"\(.*\)";$/\1/p;}' "$KIT/src/ruling.rs")
 hook_list=$(sed -n "s/^agent_markers='\(.*\)'$/\1/p" "$KIT/.githooks/pre-commit")
 [ -n "$rm_list" ] && [ "$rm_list" = "$hook_list" ] && pass "runtime/R145: the recorder's agent markers are the pre-commit hook's" ||
 	fail "runtime/R145: the recorder's markers '$rm_list' differ from the hook's '$hook_list'"

@@ -56,8 +56,8 @@ scripts/failure-signature.sh 1 rust
 scripts/trace.sh 2 sh
 
 # Wave 3 — the chain's judges and landing
-scripts/risk.sh 3 sh
-scripts/ruling.sh 3 sh
+scripts/risk.sh 3 rust
+scripts/ruling.sh 3 rust
 scripts/land.kit.sh 3 sh
 
 # Wave 4 — the resolver, the dispatchers, the broker, and their libraries
