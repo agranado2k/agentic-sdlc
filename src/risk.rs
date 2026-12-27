@@ -17,6 +17,7 @@ use crate::requirement::is_space;
 use crate::sibling::{self, commit, committed_at, digits, envelope, field, git, lines, s, say_out, sh};
 use std::ffi::{OsStr, OsString};
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
+use std::os::unix::fs::DirBuilderExt;
 use std::path::PathBuf;
 
 const USAGE: &str =
@@ -38,7 +39,7 @@ impl Scratch {
     fn new() -> Option<Scratch> {
         let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok()?.subsec_nanos();
         let p = std::env::temp_dir().join(format!("risk.{}{nanos:x}", std::process::id()));
-        std::fs::create_dir(&p).ok()?;
+        std::fs::DirBuilder::new().mode(0o700).create(&p).ok()?;
         Some(Scratch(p))
     }
 }
@@ -393,6 +394,14 @@ fn risk_checked(v: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_scratch_directory_is_the_callers_alone() {
+        use std::os::unix::fs::PermissionsExt;
+        let tmp = Scratch::new().unwrap();
+        let mode = std::fs::metadata(&tmp.0).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o700);
+    }
 
     #[test]
     fn the_planners_risk_is_the_first_risk_line_squeezed() {
