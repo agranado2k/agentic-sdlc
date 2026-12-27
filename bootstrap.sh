@@ -678,6 +678,11 @@ KIT_ONLY="scripts/worktree-cleanup.kit.sh scripts/port-inventory.kit.sh scripts/
 # not the resolver: a kit tree older than the resolver (the docs demo's 0.3.0
 # kit) still carries the checker, and still has agent types to strip.
 TIER_NAMES=$(sh "$(dirname -- "$0")/scripts/vocab.sh" fields 2>/dev/null | sed -n 's/^tier: //p')
+# The checker forwards to the agentic-sdlc program (T-117), and bootstrap runs
+# on sh and git alone: with no program on PATH, the tier line of the policy
+# beside it is read instead — its plain single-quoted assignment, never run.
+[ -n "$TIER_NAMES" ] || TIER_NAMES=$(sed -n "s/^VOCAB_TIER='\([a-z0-9 -]*\)'[[:space:]]*\$/\1/p" \
+	"$(dirname -- "$0")/scripts/vocab.config.sh" 2>/dev/null | tail -n 1)
 [ -n "$TIER_NAMES" ] || die "cannot read the tier names from scripts/vocab.sh beside $0"
 _tier_agents=
 for _tn in $TIER_NAMES; do _tier_agents="$_tier_agents .claude/agents/$_tn.md"; done
