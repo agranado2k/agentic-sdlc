@@ -4,9 +4,9 @@ type: ticket
 title: The setup demo builds its kit copy with the shared kit-tree builder
 parent: agentic-sdlc
 class: toil
-stage: review
+stage: done
 created: 2026-12-21
-updated: 2026-12-26
+updated: 2026-12-27
 deps: []
 priority: 3
 links:
@@ -16,8 +16,19 @@ stages:
   - {stage: ready, at: 2026-12-26T17:31Z}
   - {stage: build, at: 2026-12-26T18:04Z}
   - {stage: review, at: 2026-12-26T18:25Z}
+  - {stage: qa, at: 2026-12-27T14:47Z}
+  - {stage: done, at: 2026-12-27T14:47Z}
 approved_by: "agranado"
 approved_at: 2026-12-26T17:31Z
+review:
+  outcome: approved
+  commit: "dbfe75ee05ba1cc62236d89bbc66d2f84fb29ff9"
+  by: "agranado"
+  at: 2026-12-27T14:47Z
+qa:
+  outcome: pass
+  by: "agranado"
+  at: 2026-12-27T14:47Z
 ---
 
 # T-220 · The setup demo builds its kit copy with the shared kit-tree builder

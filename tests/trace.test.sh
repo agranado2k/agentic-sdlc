@@ -4374,4 +4374,123 @@ expect_status 0 "the review ends its run by id"
 t_exec dr_run end "$DR_ITER" outcome=ok
 expect_status 0 "and the iteration its own"
 
+# ---------------------------------------------------------------------------
+banner "48. A stale stack run whose checkout was removed is closed by its id, stopped (T-222)"
+# A run begun on a linked worktree's stack is registered with that checkout.
+# Remove the worktree and nothing can reach the run: `end <run>` reads the
+# caller's own stack, `end --unregistered` refuses a registered run, and the
+# id stays on the removed checkout's stack file, so `runs` read it live for
+# ever. `runs` now reads it stale once its checkout is gone, and `end --stale
+# <run> reason=<text>` closes it from anywhere: one run.end, outcome=stopped,
+# data.via=stale, its id off its stack file and its registry entry gone. A
+# run whose checkout still exists is exit 2, nothing written.
+t_repo
+SR_REPO=$REPO
+mkdir -p "$SR_REPO/scripts"
+cp "$TRACE" "$SR_REPO/scripts/trace.sh"
+t_commit "$SR_REPO" "chore: carry the trace script" >/dev/null
+SR="$SCRATCH/stale-222"; SRON=$(policy "$SR")
+# sr_in <dir> [NAME=value …] <trace.sh args…> — as ur_in, on this section's trace.
+sr_in() {
+	(
+		cd "$1" || exit 2
+		shift
+		unset TRACE_RUN TRACE_PARENT
+		export TRACE_CONFIG="$SRON"
+		while case ${1:-} in [A-Z]*=*) true ;; *) false ;; esac; do
+			export "$1"
+			shift
+		done
+		exec sh scripts/trace.sh "$@"
+	)
+}
+sr_snap() {
+	(
+		cd "$SR" || exit 0
+		cat events/*.jsonl 2>/dev/null
+		ls runs 2>/dev/null
+		for _ss_f in current/*; do [ -f "$_ss_f" ] && { echo "$_ss_f"; cat "$_ss_f"; }; done
+	) 2>/dev/null
+}
+sr_ends() { grep -h '"kind":"run.end"' "$SR"/events/*.jsonl 2>/dev/null | grep -cF "\"run\":\"$1\""; }
+# sr_state <run> — the state `runs` prints for <run>.
+sr_state() { sr_in "$SR_REPO" runs 2>/dev/null | awk -v r="$1" '$1 == r { print $3 }'; }
+SR_WT="$SCRATCH/stale-wt"
+git -C "$SR_REPO" worktree add -q "$SR_WT" -b stale-wt 2>/dev/null
+SR_OUTER=$(sr_in "$SR_WT" TRACE_SESSION=sr-old begin implement 2>/dev/null)
+SR_INNER=$(sr_in "$SR_WT" TRACE_SESSION=sr-old begin review-pr 2>/dev/null)
+[ "$(sr_state "$SR_INNER")" = live ] && pass "fixture: a run begun in a linked worktree reads live while the worktree exists" ||
+	fail "fixture: $SR_INNER reads '$(sr_state "$SR_INNER")' before its worktree is removed"
+# sr_refused <label> <run> [<args>…] — exit 2 and the trace exactly as it was.
+sr_refused() {
+	_sr_label=$1
+	shift
+	_sr_before=$(sr_snap)
+	t_exec sr_in "$SR_REPO" TRACE_SESSION=sr-now end --stale "$@"
+	[ "$T_STATUS" = 2 ] && [ -z "$T_OUT" ] && [ "$(sr_snap)" = "$_sr_before" ] &&
+		pass "$_sr_label: exit 2, nothing written" ||
+		fail "$_sr_label: exit $T_STATUS, stdout '$T_OUT', stderr '$T_ERR', trace changed: $([ "$(sr_snap)" = "$_sr_before" ] && echo no || echo yes)"
+}
+sr_refused "a run whose linked worktree still exists" "$SR_INNER" reason=x
+expect_said "still exists"
+git -C "$SR_REPO" worktree remove --force "$SR_WT"
+[ "$(sr_state "$SR_INNER")" = stale ] && [ "$(sr_state "$SR_OUTER")" = stale ] &&
+	pass "runs reads a stack run stale once its checkout is removed, though its id is still on that checkout's stack" ||
+	fail "after the worktree went, runs reads inner '$(sr_state "$SR_INNER")', outer '$(sr_state "$SR_OUTER")'"
+case $(sr_in "$SR_REPO" runs "$SR_INNER" 2>/dev/null) in *state=stale*) pass "and runs <id> says state=stale" ;;
+*) fail "runs $SR_INNER does not say state=stale" ;; esac
+sr_refused "no reason" "$SR_INNER"
+expect_said "reason"
+sr_refused "an empty reason" "$SR_INNER" reason=
+sr_refused "an outcome of the caller's own — the form sets it" "$SR_INNER" outcome=ok reason=x
+sr_refused "a value no run id has the shape of" "not-a-run" reason=x
+sr_refused "no run at all" reason=x
+t_exec sr_in "$SR_REPO" TRACE_SESSION=sr-now end --stale "$SR_INNER" reason='its worktree was removed'
+[ "$T_STATUS" = 0 ] && [ -z "$T_OUT" ] && pass "end --stale closes it from another checkout: exit 0, nothing on stdout" ||
+	fail "end --stale on a removed checkout's run: exit $T_STATUS, stdout '$T_OUT', stderr '$T_ERR'"
+[ "$(sr_ends "$SR_INNER")" = 1 ] && pass "and writes exactly one run.end for it" || fail "run.end lines for $SR_INNER: $(sr_ends "$SR_INNER")"
+_sr_line=$(grep -h '"kind":"run.end"' "$SR"/events/*.jsonl | grep -F "\"run\":\"$SR_INNER\"")
+case $_sr_line in *'"outcome":"stopped","reason":"its worktree was removed"'*) pass "outcome=stopped, with the reason given" ;;
+*) fail "the run.end does not carry outcome=stopped and the reason: $_sr_line" ;; esac
+case $_sr_line in *"\"run\":\"$SR_INNER\",\"parent\":\"$SR_OUTER\""*) pass "and the parent its registry entry named" ;;
+*) fail "the run.end does not carry the parent $SR_OUTER: $_sr_line" ;; esac
+case $_sr_line in *'"via":"stale"'*) pass "marked data.via=stale, so a reader tells it from an owner's end" ;;
+*) fail "the run.end carries no data.via=stale: $_sr_line" ;; esac
+[ ! -e "$SR/runs/$SR_INNER" ] && pass "its registry entry is gone" || fail "end --stale left the registry entry of $SR_INNER"
+! cat "$SR"/current/*.runs 2>/dev/null | grep -qxF "$SR_INNER" && cat "$SR"/current/*.runs 2>/dev/null | grep -qxF "$SR_OUTER" &&
+	pass "and its id left its stack file, the outer run's staying" || fail "the stack files after end --stale: $(cat "$SR"/current/*.runs 2>/dev/null | tr '\n' ' ')"
+sr_refused "the same run again, now closed" "$SR_INNER" reason=again
+if [ "$(id -u)" != 0 ]; then
+	_sr_stk=$(grep -lxF "$SR_OUTER" "$SR"/current/*.runs | head -n 1)
+	chmod 000 "$_sr_stk"
+	sr_refused "a stack of the removed checkout that cannot be read — never read as 'not on it'" "$SR_OUTER" reason=x
+	expect_said "cannot be read"
+	chmod 600 "$_sr_stk"
+else
+	skip "running as root — chmod 000 denies no read, so the unreadable-stack case cannot be driven"
+fi
+expect_exit 0 "the outer run closes the same way" -- sr_in "$SR_REPO" end --stale "$SR_OUTER" reason='its worktree was removed'
+[ -z "$(sr_in "$SR_REPO" runs 2>/dev/null)" ] && ! cat "$SR"/current/*.runs 2>/dev/null | grep -q . &&
+	pass "runs lists neither, and no stack holds either" || fail "after both closes runs reads '$(sr_in "$SR_REPO" runs 2>/dev/null)'"
+SR_LIVE=$(sr_in "$SR_REPO" TRACE_SESSION=sr-live begin implement 2>/dev/null)
+sr_refused "a live run on the root checkout's stack" "$SR_LIVE" reason=x
+expect_said "still exists"
+SR_DET=$(sr_in "$SR_REPO" begin --detached dispatch 2>/dev/null)
+sr_refused "a detached run — its owner ends it by id" "$SR_DET" reason=x
+expect_said "is a detached run"
+SR_PRE=$(sr_in "$SR_REPO" id)
+sr_in "$SR_REPO" emit kind=run.start skill=retro run="$SR_PRE" 2>/dev/null
+sr_refused "a run with no registry entry — end --unregistered's case" "$SR_PRE" reason=x
+expect_said "has no open-run registry entry"
+t_exec env TRACE_CONFIG="$OFF" sh "$SR_REPO/scripts/trace.sh" end --stale "$SR_LIVE" reason=x
+[ "$T_STATUS" = 0 ] && [ -z "$T_OUT" ] && pass "unconfigured, it is the silent no-op every call is" ||
+	fail "unconfigured end --stale: exit $T_STATUS, stdout '$T_OUT'"
+t_exec sh "$TRACE"
+case $T_ERR in *'trace.sh end --stale <run> reason=<text>'*) pass "the usage names end --stale" ;;
+*) fail "the usage does not name 'trace.sh end --stale <run> reason=<text>': $T_ERR" ;; esac
+sed -n '2,24p' "$TRACE" | grep -qF 'sh scripts/trace.sh end --stale <run> reason=<text>' &&
+	pass "and so does the script's header" || fail "the header's command list does not name end --stale"
+grep -F 'scripts/trace.sh' "$KIT/AGENTS.md" | grep -qF '`end --stale <run> reason=<text>`' &&
+	pass "the root manual's trace row names it" || fail "AGENTS.md's trace row does not name \`end --stale <run> reason=<text>\`"
+
 t_done "trace script"
