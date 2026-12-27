@@ -36,39 +36,11 @@
 #              unresolvable merge base). A gate that cannot run must not report
 #              green, so 2 fails the job · 3 POLICY_BASE is set and the guards
 #              policy cannot be read at it: failed closed, which fails the job.
-
-set -u
-
-EXEMPT_LABEL=tdd-exempt
-
-[ -n "${BASE_SHA:-}" ] && [ -n "${HEAD_SHA:-}" ] || {
-	echo "x ci: BASE_SHA and HEAD_SHA must be set (the PR's base/head commits)." >&2
-	exit 2
-}
-
-# The escape hatch, read straight from the event payload. Fails CLOSED: an
-# absent, unreadable or unparseable payload means "not exempt", never "exempt".
-if [ -n "${GITHUB_EVENT_PATH:-}" ] && [ -f "$GITHUB_EVENT_PATH" ] && command -v node >/dev/null 2>&1 && node -e '
-  const fs = require("node:fs");
-  const payload = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
-  const labels = payload?.pull_request?.labels ?? [];
-  process.exit(labels.some((l) => l?.name === process.argv[2]) ? 0 : 1);
-' "$GITHUB_EVENT_PATH" "$EXEMPT_LABEL" 2>/dev/null; then
-	echo "::notice title=TDD pairing guard::Skipped — this PR carries the \`$EXEMPT_LABEL\` label. The source-changes-need-test-changes rule was NOT enforced here; the label is the record of that choice."
-	exit 0
-fi
-
-# The MERGE BASE, not BASE_SHA itself: the base branch may have moved on since
-# the fork, and the rule compares two trees — commits that landed on the base
-# branch after the fork point would otherwise read as changes made by this PR (a
-# source file advanced on the base branch looks "modified" from the PR tree's
-# older copy) and fail a PR that never touched it.
-base=$(git merge-base "$BASE_SHA" "$HEAD_SHA" 2>/dev/null) || base=
-[ -n "$base" ] || {
-	echo "x ci: cannot find the merge base of $BASE_SHA and $HEAD_SHA (is the checkout shallow? this job needs fetch-depth: 0)." >&2
-	exit 2
-}
-
-hint="Write the failing test first, or label this PR \`$EXEMPT_LABEL\` to override the gate on the record."
-
-sh "$(dirname "$0")/tdd-pairing-guard.sh" "$base" "$HEAD_SHA" --label ci --hint "$hint"
+#
+# THE FORWARD (PRD-18, T-118; docs/specs/port.md, ruling 5): the body is the
+# agentic-sdlc program's `tdd-pairing-guard-ci`, which this file runs with the same
+# arguments and streams. The pairing rule runs inside the same program, and the label lookup is still
+# node's, run by the program: without node it is not exempt.
+# With no program on PATH it prints one line naming the install command and
+# exits 127.
+command -v agentic-sdlc >/dev/null 2>&1 || { echo "x tdd-pairing-guard-ci: the agentic-sdlc program is not installed — install it with the kit's install.sh (UPDATING.md)" >&2; exit 127; }; AGENTIC_SDLC_SCRIPT=$0 exec agentic-sdlc tdd-pairing-guard-ci "$@"
