@@ -43,6 +43,16 @@ that ends no run writes nothing, and its exit is 0 but for a caller error, 2.
 The run is per clone's trace, so a worker in another clone does not share it,
 and an unconfigured trace holds no run: nothing escapes there.
 
+The run is read from the trace directory **the base's** trace policy names
+(T-228), never the branch's: an environment `TRACE_DIR` first, as the trace
+script takes it; else the policy file `TRACE_CONFIG` names, or
+`scripts/trace.config.sh` — read at the base through the policy reader when it
+lies in the checkout, by its spelling or once resolved. A branch that points
+its trace policy at a trace holding forged blocks therefore counts none of
+them, and a trace policy the reader cannot give at the base fails closed to no
+run: a block stays a block. Only a `TRACE_CONFIG` outside the checkout, which
+the caller's environment names and no branch commits, is read as it stands.
+
 ## The suite runner's rulings
 
 The operator ruled on T-135's decision brief (operator, 2026-12-15):
