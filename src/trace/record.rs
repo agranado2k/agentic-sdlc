@@ -1,5 +1,5 @@
-//! The record reader, `record [--settled]` (the kit's ADR-0036, ADR-0044,
-//! ADR-0045): each review area's earned record, computed on read and stored
+//! The record reader, `record [--settled]` (the kit's ADR-0036, the kit's
+//! ADR-0044 and the kit's ADR-0045): each review area's earned record, computed on read and stored
 //! nowhere, ported line for line from `trace.sh`'s `trace_record` (PRD-18
 //! wave 2, T-119).
 //!

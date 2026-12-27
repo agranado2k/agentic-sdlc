@@ -256,6 +256,12 @@
 # the install line and exits 127 — save the call a hook makes on a trace
 # nobody configured, `begin` or `emit` with no TRACE_DIR in the environment
 # or the policy file, which stays the silent no-op it always was.
+#
+# A relative TRACE_DIR resolves, as it always did, against the parent of the
+# repository's common directory, asked from this file's directory as
+#   git rev-parse --path-format=absolute --git-common-dir
+# so every worktree of a clone writes the one trace (the retro skill's export
+# resolves it the same way).
 
 TRACE_SCHEMA=1
 # The exit status for a trace this reader cannot judge, kept as a name because

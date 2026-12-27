@@ -3,8 +3,8 @@
 //! open-run registry and the run verbs — `begin`, `end`, `stack`, `current`,
 //! `runs`, `id`, `blob`, `dir` — and the dispatch of every subcommand
 //! (PRD-18 wave 2, T-119). Each function is the sh function it is named
-//! after, its lines, statuses and files kept: the kit's ADR-0024, ADR-0026
-//! and ADR-0028 are its records.
+//! after, its lines, statuses and files kept: the kit's ADR-0024, the kit's
+//! ADR-0026 and the kit's ADR-0028 are its records.
 //!
 //! A POLICY FILE IS READ, NEVER RUN: the policy-file parser (`policy.rs`)
 //! reads it to the values sourcing it gave, and a line that is no

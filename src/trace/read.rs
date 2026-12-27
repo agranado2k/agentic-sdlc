@@ -275,9 +275,25 @@ pub fn show(sh: &mut Sh, args: &[String]) -> u8 {
     let run_q = format!(",\"run\":\"{run}\"");
     let parent_q = format!(",\"parent\":\"{run}\"");
     let kind_q = format!("\"kind\":\"{kind}\"");
+    // The sh reader ran awk once per file: a file awk cannot open said so on
+    // stderr, and the last file's status was the reader's.
+    let mut status = 0;
     for f in sh.files(&since) {
+        let bytes = match fs::read(&f) {
+            Ok(b) => {
+                status = 0;
+                b
+            }
+            Err(e) => {
+                let why = if e.kind() == std::io::ErrorKind::PermissionDenied { "Permission denied".to_string() } else { e.to_string() };
+                let _ = std::io::Write::flush(&mut std::io::stdout());
+                eprintln!("awk: fatal: cannot open file `{f}' for reading: {why}");
+                status = 2;
+                continue;
+            }
+        };
         let mut text = Vec::new();
-        for line in lines_of(&f) {
+        for line in byte_records(&bytes).into_iter().map(<[u8]>::to_vec) {
             let env = envelope(&line);
             let mut hit = subject.is_empty() || contains(env, subj_q.as_bytes());
             if !hit {
@@ -299,7 +315,7 @@ pub fn show(sh: &mut Sh, args: &[String]) -> u8 {
         }
         out(&text);
     }
-    0
+    status
 }
 
 // ---- the advisory scans ------------------------------------------------------
