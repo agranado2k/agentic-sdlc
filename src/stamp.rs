@@ -99,7 +99,8 @@ impl Scratch {
         let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.subsec_nanos());
         for n in 0..100u32 {
             let dir = std::path::Path::new(&base).join(format!("stamp.{}{seed:x}{n}", std::process::id()));
-            if std::fs::create_dir(&dir).is_ok() {
+            use std::os::unix::fs::DirBuilderExt;
+            if std::fs::DirBuilder::new().mode(0o700).create(&dir).is_ok() {
                 return Some(Scratch(dir));
             }
         }
@@ -335,6 +336,7 @@ pub fn run(args: &[OsString]) -> u8 {
                 .current_dir(path(&root))
                 .arg("stamp")
                 .arg(os(t))
+                .stdin(Stdio::inherit())
                 .stderr(Stdio::null())
                 .output();
             let (rc, out) = match o {
@@ -362,6 +364,7 @@ pub fn run(args: &[OsString]) -> u8 {
             let fetch = || {
                 child("gh")
                     .args([os(b"issue"), os(b"view"), os(n), os(b"--json"), os(b"body"), os(b"--jq"), os(b".body")])
+                    .stdin(Stdio::inherit())
                     .stderr(Stdio::inherit())
                     .output()
                     .ok()

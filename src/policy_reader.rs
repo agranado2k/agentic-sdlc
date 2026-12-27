@@ -290,6 +290,7 @@ impl Reader {
             .is_ok_and(|s| s.success());
         if !wrote {
             let _ = std::fs::remove_file(path(&tmp));
+            track(None);
             return Err(Stop::Closed("unreadable"));
         }
         if p.ends_with(b".sh") {
@@ -303,6 +304,7 @@ impl Reader {
                 .is_ok_and(|s| s.success());
             if !parses {
                 let _ = std::fs::remove_file(path(&tmp));
+            track(None);
                 return Err(Stop::Closed("invalid"));
             }
         }
@@ -311,8 +313,10 @@ impl Reader {
         let moved = std::fs::create_dir_all(path(&parent)).is_ok() && std::fs::rename(path(&tmp), path(&dest)).is_ok();
         if !moved {
             let _ = std::fs::remove_file(path(&tmp));
+            track(None);
             return Err(Stop::Die(cat(&[b"cannot write ", &dest])));
         }
+        track(None);
         Ok(dest)
     }
 
@@ -345,11 +349,51 @@ impl Reader {
     }
 }
 
+/// The temporary copy being written, for the signal handler; null when none.
+static TMP: std::sync::atomic::AtomicPtr<std::ffi::c_char> = std::sync::atomic::AtomicPtr::new(std::ptr::null_mut());
+
+extern "C" {
+    fn signal(sig: std::ffi::c_int, handler: Option<extern "C" fn(std::ffi::c_int)>) -> usize;
+    fn unlink(path: *const std::ffi::c_char) -> std::ffi::c_int;
+    fn _exit(status: std::ffi::c_int) -> !;
+}
+
+/// HUP, INT or TERM: the temporary copy goes, then exit 130 — the sh tool's
+/// `trap … EXIT` and `trap 'exit 130' INT TERM HUP`. Only async-signal-safe
+/// calls: an atomic load, unlink and _exit.
+extern "C" fn on_signal(_sig: std::ffi::c_int) {
+    let t = TMP.load(std::sync::atomic::Ordering::SeqCst);
+    // SAFETY: t is null or a CString leaked by `track`, never freed.
+    unsafe {
+        if !t.is_null() {
+            unlink(t);
+        }
+        _exit(130);
+    }
+}
+
+/// Name the temporary copy the signal handler removes (None: no copy now),
+/// installing the handler on first use.
+fn track(tmp: Option<&[u8]>) {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        for sig in [1, 2, 15] {
+            // SAFETY: on_signal is an extern "C" fn(c_int), the handler shape signal(2) takes.
+            unsafe { signal(sig, Some(on_signal)) };
+        }
+    });
+    let p = tmp.and_then(|t| std::ffi::CString::new(t).ok()).map_or(std::ptr::null_mut(), |c| c.into_raw());
+    TMP.store(p, std::sync::atomic::Ordering::SeqCst);
+}
+
 /// A fresh file under `dir`, opened for writing.
 fn temp_in(dir: &[u8]) -> Option<(Vec<u8>, std::fs::File)> {
     for n in 0..100u32 {
         let name = cat(&[dir, format!("/.tmp.{}.{n}", std::process::id()).as_bytes()]);
-        if let Ok(f) = std::fs::OpenOptions::new().write(true).create_new(true).open(path(&name)) {
+        use std::os::unix::fs::OpenOptionsExt;
+        // 0600, as mktemp made it: a copy a caller later sources is no one else's to write.
+        if let Ok(f) = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(path(&name)) {
+            track(Some(&name));
             return Some((name, f));
         }
     }
@@ -518,7 +562,8 @@ fn touched(r: &mut Reader, a: &[Vec<u8>]) -> u8 {
 
 fn value(r: &mut Reader, a: &[Vec<u8>]) -> u8 {
     let base = match a.len() {
-        4 if a[2] == b"--base" => Some(&a[3]),
+        // An empty --base reads the working tree, as `[ -z "$ref" ]` did.
+        4 if a[2] == b"--base" => Some(&a[3]).filter(|b| !b.is_empty()),
         2 => None,
         _ => return die(USAGE),
     };
