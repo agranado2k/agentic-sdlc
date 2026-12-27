@@ -3,7 +3,7 @@ id: T-105
 type: ticket
 title: The replay reports tokens and cost per review, and a verdict against the last run
 parent: PRD-16
-stage: build
+stage: review
 created: 2026-12-04
 updated: 2026-12-27
 deps: [T-104, T-101]
@@ -11,6 +11,9 @@ priority: 3
 stages:
   - {stage: ready, at: 2026-12-04T21:38Z}
   - {stage: build, at: 2026-12-27T15:37Z}
+  - {stage: review, at: 2026-12-27T16:10Z}
+links:
+  pr: "#1152"
 tests:
   commit: "c7e752ff19f22c65803d77cef9946a3d386377b0"
   by: "agranado"
