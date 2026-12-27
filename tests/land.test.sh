@@ -33,7 +33,7 @@ t_init
 # --- the stub forge CLI ------------------------------------------------------
 # The PR's state is one `name=value` line per field — state, isDraft,
 # mergeable, mergeStateStatus, reviewDecision, baseRefName, ticket,
-# headRefName, title — and the head commit's is oid and committedDate. The
+# headRefName, title, url — and the head commit's is oid and committedDate. The
 # script reads each field by its name, never by its line (#684), so
 # STUB_ORDER=reversed answers the same fields bottom-up. STUB_* variables set
 # the forge's answers.
@@ -84,7 +84,8 @@ case " $* " in
 	[ -z "${STUB_MERGEABLE_SEQ:-}" ] || STUB_MERGEABLE=$(seq_at "$STUB_MERGEABLE_SEQ" "$_rd")
 	printf '%s\n' "state=${STUB_PRSTATE:-OPEN}" "isDraft=${STUB_DRAFT:-false}" "mergeable=${STUB_MERGEABLE:-MERGEABLE}" \
 		"mergeStateStatus=${STUB_MSS:-CLEAN}" "reviewDecision=${STUB_REVIEW-APPROVED}" baseRefName=main "ticket=${STUB_TICKET-77}" \
-		"headRefName=${STUB_BRANCH-feat/x}" "title=${STUB_TITLE:-feat(x): a slice}" | order
+		"headRefName=${STUB_BRANCH-feat/x}" "title=${STUB_TITLE:-feat(x): a slice}" \
+		"url=${STUB_PR_URL-https://github.com/o/r/pull/1}" | order
 	;;
 *" pr list "*)
 	# A revert PR the lane opened before, found by its head branch
@@ -171,7 +172,9 @@ case " $* " in
 *" api "*"/actions/jobs/"*)
 	# One job's record, read by its id (T-209): the job of that id in
 	# STUB_RUN_JSON, keyed as the REST endpoint keys it — `id`, and the
-	# `run_id` STUB_JOB_RUN names (901 unless a case says otherwise) — with
+	# `run_id` STUB_JOB_RUN names (901 unless a case says otherwise), and the
+	# `head_sha` STUB_JOB_HEAD names (the PR's head unless a case says
+	# otherwise, T-211) — with
 	# the script's own --jq program run over it. STUB_API_502 answers that
 	# many reads of the endpoint, the first ones, with a server error, `always`
 	# every read; a job the run does not hold is a 404.
@@ -212,7 +215,8 @@ case " $* " in
 	[ "$_n" -gt "${STUB_API_502:-0}" ] || { echo 'gh: Server Error (HTTP 502)' >&2; exit 1; }
 	_jid=$(printf '%s\n' "$*" | sed -n 's|.*/actions/jobs/\([0-9][0-9]*\).*|\1|p')
 	jq --argjson id "$_jid" --argjson run "${STUB_JOB_RUN:-901}" \
-		'.jobs[] | select(.databaseId == $id) | del(.databaseId) + {id: $id, run_id: $run}' \
+		--arg sha "${STUB_JOB_HEAD-${STUB_HEAD_OID-1234567890123456789012345678901234567890}}" \
+		'.jobs[] | select(.databaseId == $id) | del(.databaseId) + {id: $id, run_id: $run, head_sha: $sha}' \
 		"${STUB_RUN_JSON:-/dev/null}" >"$STUB_LOG.job" 2>/dev/null
 	[ -s "$STUB_LOG.job" ] || { echo 'gh: Not Found (HTTP 404)' >&2; exit 1; }
 	STUB_PR_JSON=$STUB_LOG.job
@@ -3135,6 +3139,18 @@ for _l26_w in 'exits 1' 'cancelled after it started' 'cancelled before a runner 
 		fail "the manual's lane failure clause lacks: $_l26_w — it reads: $_l26_clause"
 done
 
+# The runtime spec's R100 and the landing script's lane-notice comment say the
+# same (T-219).
+_l26_r100=$(grep '^R100\. ' "$KIT/docs/specs/runtime.md")
+_l26_note=$(sed -n '/^# --- 3L\. /,/^NOTICE=$/p' "$KIT/scripts/land.kit.sh")
+for _l26_w in 'cancelled after it started' 'cancelled before a runner took' 'ADR-0057'; do
+	printf '%s\n' "$_l26_r100" | grep -qF "$_l26_w" && pass "runtime/R100 says: $_l26_w" ||
+		fail "runtime/R100 lacks: $_l26_w — it reads: $_l26_r100"
+	printf '%s\n' "$_l26_note" | tr '\n' ' ' | sed 's/ *# */ /g' | grep -qF "$_l26_w" &&
+		pass "the landing script's lane-notice comment says: $_l26_w" ||
+		fail "the landing script's lane-notice comment lacks: $_l26_w"
+done
+
 # The next lane run holds with base-red while the base branch's latest run is red.
 land STUB_PR_FILES=scripts/feature.sh STUB_BASE_RUNS='failure success' 9195 --lane
 lane_held 9195 base-red "runtime/R86: the lane run after a red base branch"
@@ -3556,6 +3572,60 @@ if command -v jq >/dev/null 2>&1; then
 
 	land STUB_JOB_RUN=902 STUB_MSS=UNSTABLE STUB_CHECKS_JSON="$SCRATCH/l28-checks-cancel.json" STUB_RUN_JSON="$SCRATCH/l28-unrun.json" 9725
 	not_landed 9725 "a cancelled check whose job belongs to another run than its link names"
+
+	# --- an excused check belongs to this repository's run for the PR's head (T-211)
+	# A check's link is the forge's, but a check run's details URL is the
+	# check author's to write: one crafted to name a job that never took a
+	# runner — in another repository, or in a run of another commit — could
+	# excuse a red check. The link must name this repository's Actions run
+	# and job, spelled exactly as the forge spells it, and the job must be of
+	# a run for the PR's head commit; anything else is red, read or not.
+	iterated 9751 9752 9753 9754 9755 9756 9757 9758
+	l28_cancel_at "$SCRATCH/t211-foreign-repo.json" "https://github.com/evil/r/actions/runs/901/job/73"
+	land STUB_MSS=UNSTABLE STUB_CHECKS_JSON="$SCRATCH/t211-foreign-repo.json" STUB_RUN_JSON="$SCRATCH/l28-unrun.json" 9751
+	not_landed 9751 "a cancelled check whose link names a run in another repository"
+	expect_err_has "UNSTABLE, not clean" "the refusal is the gate's, as before"
+	[ "$(api_reads)" = 0 ] && pass "a foreign-repository link is never followed to a job read" ||
+		fail "the landing read $(api_reads) job(s) through a foreign-repository link"
+
+	l28_cancel_at "$SCRATCH/t211-lookalike.json" "https://github.com/o/r-evil/actions/runs/901/job/73"
+	land STUB_MSS=UNSTABLE STUB_CHECKS_JSON="$SCRATCH/t211-lookalike.json" STUB_RUN_JSON="$SCRATCH/l28-unrun.json" 9752
+	not_landed 9752 "a cancelled check whose repository's name only begins with this one's"
+
+	l28_cancel_at "$SCRATCH/t211-foreign-host.json" "https://evil.example/o/r/actions/runs/901/job/73"
+	land STUB_MSS=UNSTABLE STUB_CHECKS_JSON="$SCRATCH/t211-foreign-host.json" STUB_RUN_JSON="$SCRATCH/l28-unrun.json" 9753
+	not_landed 9753 "a cancelled check whose link names another host"
+
+	l28_cancel_at "$SCRATCH/t211-suffix.json" "https://evil.example/x?u=https://github.com/o/r/actions/runs/901/job/73"
+	land STUB_MSS=UNSTABLE STUB_CHECKS_JSON="$SCRATCH/t211-suffix.json" STUB_RUN_JSON="$SCRATCH/l28-unrun.json" 9754
+	not_landed 9754 "a cancelled check whose link only carries this repository's job link inside it"
+
+	l28_cancel_at "$SCRATCH/t211-trailing.json" "https://github.com/o/r/actions/runs/901/job/73/../../../../../evil/r/actions/runs/901/job/73"
+	land STUB_MSS=UNSTABLE STUB_CHECKS_JSON="$SCRATCH/t211-trailing.json" STUB_RUN_JSON="$SCRATCH/l28-unrun.json" 9755
+	not_landed 9755 "a cancelled check whose link runs on past the job id"
+
+	land STUB_JOB_HEAD=feedfacefeedfacefeedfacefeedfacefeedface STUB_MSS=UNSTABLE \
+		STUB_CHECKS_JSON="$SCRATCH/l28-checks-cancel.json" STUB_RUN_JSON="$SCRATCH/l28-unrun.json" 9756
+	not_landed 9756 "a cancelled check whose job is of a run for another commit than the PR's head"
+	[ "$(api_reads)" = 1 ] && pass "its job was read, and its run's commit refused it" ||
+		fail "the job of a run for another commit was read $(api_reads) time(s), not once"
+	expect_err_has "UNSTABLE, not clean" "the refusal is the gate's, as before"
+
+	land STUB_PR_URL=https://github.com/elsewhere/r/pull/9757 STUB_MSS=UNSTABLE \
+		STUB_CHECKS_JSON="$SCRATCH/l28-checks-cancel.json" STUB_RUN_JSON="$SCRATCH/l28-unrun.json" 9757
+	not_landed 9757 "a cancelled check in a repository the PR is not in"
+
+	land STUB_PR_URL= STUB_MSS=UNSTABLE STUB_CHECKS_JSON="$SCRATCH/l28-checks-cancel.json" STUB_RUN_JSON="$SCRATCH/l28-unrun.json" 9758
+	not_landed 9758 "a cancelled check when the forge names no URL for the PR"
+
+	# The pass path is the one this repository's run for the head walks: the
+	# head's own job, unrun, linked as the forge links it — excused, as today.
+	iterated 9759
+	land STUB_JOB_HEAD=1234567890123456789012345678901234567890 STUB_MSS=UNSTABLE \
+		STUB_CHECKS_JSON="$SCRATCH/l28-checks-cancel.json" STUB_RUN_JSON="$SCRATCH/l28-unrun.json" 9759
+	expect_status 0 "this repository's unrun job for the PR's head is excused: exit 0"
+	grep -q '^ARGV: api repos/{owner}/{repo}/actions/jobs/73 ' "$STUB_LOG" && pass "the landing read job 73 by its id" ||
+		fail "the landing did not read job 73: $(grep '^ARGV: api' "$STUB_LOG")"
 else
 	skip "no jq on PATH — the script's own job-record programs are not run by this suite here"
 fi
@@ -3720,6 +3790,45 @@ if command -v jq >/dev/null 2>&1; then
 else
 	skip "no jq on PATH — the script's own job-record programs are not run by this suite here"
 fi
+
+# ---------------------------------------------------------------------------
+banner "T-223 the job-read retry count is the LAND_JOB_READ_TRIES knob"
+# ---------------------------------------------------------------------------
+# The bound T-209 and T-216 hold at three reads is an environment knob in the
+# LAND_ family, defaulting to 3 (the suites above run with it unset). A value
+# that is not a positive whole number is refused before any forge call.
+# l223 <tries> <pr> — a landing whose job read the forge always answers 429,
+# with LAND_JOB_READ_TRIES as given.
+l223() {
+	printf "STUB_API_LIMIT='always'\nSTUB_CHECKS_RC='1'\nSTUB_CHECKS_JSON='%s'\nSTUB_RUN_JSON='%s'\n" \
+		"$SCRATCH/l28-checks-cancel.json" "$SCRATCH/l28-unrun.json" >"$STUB_KNOBS"
+	: >"$STUB_LOG"
+	t_exec env LAND_POLL_SECONDS=0 LAND_JOB_READ_TRIES="$1" sh "$LAND" "$2" </dev/null
+	: >"$STUB_KNOBS"
+}
+if command -v jq >/dev/null 2>&1; then
+	api_reads() { grep -c '^ARGV: api .*/actions/jobs/' "$STUB_LOG" | tr -d ' '; }
+	iterated 2231 2235
+	for n in 1 5; do
+		l223 "$n" "223$n"
+		not_landed "223$n" "T-223: a job read that always fails, LAND_JOB_READ_TRIES=$n"
+		[ "$(api_reads)" = "$n" ] && pass "T-223: LAND_JOB_READ_TRIES=$n reads the job exactly $n time(s)" ||
+			fail "T-223: LAND_JOB_READ_TRIES=$n read the job $(api_reads) time(s), not $n"
+		expect_err_has "could not read job 73 of run 901 after $n read(s)" "T-223: stderr names the $n read(s)"
+	done
+else
+	skip "no jq on PATH — the script's own job-record programs are not run by this suite here"
+fi
+for bad in 0 -1 abc 1.5 ' 3' 2x; do
+	l223 "$bad" 2239
+	expect_status 2 "T-223: LAND_JOB_READ_TRIES='$bad' is refused: exit 2"
+	expect_err_has "LAND_JOB_READ_TRIES" "T-223: the refusal of '$bad' names the knob"
+	grep -q '^ARGV:' "$STUB_LOG" && fail "T-223: LAND_JOB_READ_TRIES='$bad' still reached the forge: $(grep '^ARGV:' "$STUB_LOG" | sed -n 1p)" ||
+		pass "T-223: LAND_JOB_READ_TRIES='$bad' is refused before any forge call"
+done
+grep -q 'LAND_JOB_READ_TRIES' "$LAND" && sed -n '1,/^set -u/p' "$LAND" | grep -q 'LAND_JOB_READ_TRIES' &&
+	pass "T-223: the script's header names LAND_JOB_READ_TRIES" ||
+	fail "T-223: the script's header does not name LAND_JOB_READ_TRIES"
 
 # ---------------------------------------------------------------------------
 banner "T-197 a merge state of UNKNOWN is read again for a bounded time"

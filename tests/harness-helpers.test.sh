@@ -221,4 +221,37 @@ rc_tree
 printf "# per the kit's\n# ADR-0006\n" >>"$SCRATCH/rc-tree/scripts/a.sh"
 says "a qualifier on the line before does not count" FAIL t_assert_no_kit_record_cite "$SCRATCH/rc-tree" "a leak"
 
+# ---------------------------------------------------------------------------
+banner "7. host_platform and sha256_of — one copy, in the harness (T-201)"
+# ---------------------------------------------------------------------------
+# The update, install and install-edges suites once each carried their own
+# copy; the harness holds the one copy now, and those suites define neither.
+HP="$SCRATCH/hp-bin"
+mkdir -p "$HP"
+cat >"$HP/uname" <<'EOF2'
+#!/bin/sh
+case $1 in -s) echo "$HP_S" ;; -m) echo "$HP_M" ;; esac
+EOF2
+chmod +x "$HP/uname"
+hp() { (PATH="$HP:$PATH" HP_S=$1 HP_M=$2 host_platform); }
+for row in 'Linux x86_64 linux-x86_64' 'Linux amd64 linux-x86_64' 'Linux aarch64 linux-aarch64' \
+	'Darwin arm64 macos-aarch64' 'Darwin x86_64 macos-x86_64'; do
+	set -- $row
+	[ "$(hp "$1" "$2")" = "$3" ] && pass "host_platform: $1 $2 is $3" ||
+		fail "host_platform: $1 $2 printed '$(hp "$1" "$2")', not $3"
+done
+[ -z "$(hp FreeBSD x86_64)" ] && pass "host_platform: an unknown system prints nothing" ||
+	fail "host_platform: FreeBSD printed '$(hp FreeBSD x86_64)'"
+[ -z "$(hp Linux riscv64)" ] && pass "host_platform: an unknown machine prints nothing" ||
+	fail "host_platform: riscv64 printed '$(hp Linux riscv64)'"
+printf 'abc' >"$SCRATCH/abc"
+[ "$(sha256_of "$SCRATCH/abc")" = ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad ] &&
+	pass "sha256_of: the file's SHA-256, hex, alone" ||
+	fail "sha256_of: printed '$(sha256_of "$SCRATCH/abc")'"
+for suite in update install install-edges; do
+	grep -qE '^[[:space:]]*(host_platform|sha256_of)[[:space:]]*\(\)' "$ROOT/tests/$suite.test.sh" &&
+		fail "tests/$suite.test.sh defines its own copy of a harness helper" ||
+		pass "tests/$suite.test.sh defines neither helper"
+done
+
 t_done "harness helpers"

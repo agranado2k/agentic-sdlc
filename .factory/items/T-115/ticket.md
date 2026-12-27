@@ -3,13 +3,18 @@ id: T-115
 type: ticket
 title: Port failure-signature.sh, coverage.sh and check-table.sh to the program
 parent: PRD-18
-stage: ready
+stage: build
 created: 2026-12-05
-updated: 2026-12-11
+updated: 2026-12-26
 deps: [T-114, T-185]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+  - {stage: build, at: 2026-12-26T18:32Z}
+tests:
+  commit: "dd108f579ae10114dc1c796b6e8487bea65ee177"
+  by: "agranado"
+  at: 2026-12-26T17:31Z
 ---
 
 # T-115 · Port failure-signature.sh, coverage.sh and check-table.sh to the program
@@ -35,6 +40,13 @@ Covers: R1, R2, R3
 Test-tier: R1 suite
 Test-tier: R2 suite
 Test-tier: R3 suite
+Accept-test: R1 tests/port-first-tools.test.sh::R1 each-tools-existing-suite-passes-against-the-forward
+Accept-test: R2 tests/port-first-tools.test.sh::R2 each-tools-file-is-the-forward-and-its-sh-body-is-gone
+Accept-test: R2 tests/port-first-tools.test.sh::R2 the-inventory-lists-each-tool-rust-and-holds-the-tree
+Accept-test: R3 tests/port-first-tools.test.sh::R3 the-programs-failure-signature-prints-the-sh-tools-lines-and-statuses
+Accept-test: R3 tests/port-first-tools.test.sh::R3 the-programs-coverage-prints-the-sh-tools-lines-and-statuses
+Accept-test: R3 tests/port-first-tools.test.sh::R3 the-programs-check-table-prints-the-sh-tools-lines-and-statuses
+Accept-test: R3 tests/port-first-tools.test.sh::R3 each-tools-forward-gives-what-the-program-gives
 Tier: implementer
 Confidence: high
 Label: none

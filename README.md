@@ -926,6 +926,12 @@ skeleton (K0).
   it red first — a job with none, a timeout only on a step or in a comment, an
   install step unbounded or bounded no tighter than its job — then the kit's
   own workflows go green (#882).
+- `sh tests/ci-program-step.test.sh` holds the kit's CI to one step that puts
+  the agentic-sdlc program on PATH, the composite action
+  `.github/actions/program-on-path`: a workflow job that pastes its own copy
+  fails it, each job that had the program on PATH is pinned to call the
+  action, and a job that judges from the base commit may call no local
+  action, since one is read from the pull request's checkout (T-204).
 - `sh tests/mutation-kit.test.sh` drives the kit's own mutation wrapper,
   `scripts/mutation.kit.sh`, through a stub Stryker: the pinned `--dry-run`
   command, usage errors and a non-kit tree refused with exit 2, the run made
@@ -1166,6 +1172,7 @@ sh tests/mutation-kit.test.sh                          # the kit's own mutation 
 sh tests/suite-budget.test.sh                          # every suite runs inside the worker budget
 sh tests/budget-lib.test.sh                            # the worker Budget, through its four functions
 sh tests/ci-timeouts.test.sh                           # every kit CI job and package install carries a timeout
+sh tests/ci-program-step.test.sh                       # one shared step puts the program on PATH in every kit CI job that needs it
 sh tests/ruleset-drift.test.sh                         # the default branch's rules drift from their snapshot, named by field, through a stub forge CLI
 sh tests/factory-no-mirror.test.sh                      # no factory ticket created on or after the stop date carries a GitHub issue line
 sh tests/shell-parse.test.sh                            # every tracked shell file parses under bash 3.2 (macOS's /bin/sh) and dash
@@ -1175,13 +1182,17 @@ sh tests/nudge.test.sh                                  # the agentic-sdlc progr
 sh tests/nudge-off.test.sh                              # the release nudge is off in every suite (AGENTIC_SDLC_FEED=off), and its default feed fetches release metadata only
 sh tests/trace-program.test.sh                          # trace.sh emit forwards to agentic-sdlc trace emit, which writes the sh writer's event; absent, one line names install.sh
 sh tests/gate-mode.test.sh                              # a gate reads its mode from the gates policy at the base: off silent, observe records, enforce blocks, unreadable means enforce
+sh tests/gate-escape.test.sh                            # an enforced gate lets the third attempt after two blocks in a row through with one gate.escape; a pass restarts the count
+sh tests/gate-escape-edges.test.sh                      # an escape whose record cannot be written is blocked; a pass in off records nothing; an unconfigured trace never escapes
 sh tests/gate-env.test.sh                               # the mode switch reads the policy of the checkout it stands in, whatever GIT_DIR a hook hands it; no policy reader is enforce, no trace writer changes no exit
 sh tests/suite-run.test.sh                              # agentic-sdlc suite runs every tests/*.sh from the top and records one suite.run naming the tree it ran on, the working tree's content when it differs from the index
 sh tests/port-inventory.test.sh                         # the port inventory lists every shipped sh tool with its wave and state; a rust tool with an sh body, or an unlisted tool, is named
 sh tests/port-inventory-edges.test.sh                   # the port inventory checker names a library assignment that runs a command, a bad line once, and refuses a caller error
 sh tests/policy-forward.test.sh                         # agentic-sdlc policy-values reads every policy file to sh's values and refuses any other line, exit 78; a forward passes arguments, stdin, streams and status through, or prints the install line, exit 127
+sh tests/port-first-tools.test.sh                       # agentic-sdlc failure-signature, coverage and check-table give the sh tools' stdout, stderr and status byte for byte; each sh file is the forward, listed rust, and its own suite passes against it
 sh tests/update.test.sh                                 # agentic-sdlc update lists the releases and their migrations, changes nothing before a yes, and replaces itself only on a matching checksum
 sh tests/update-migrate.test.sh                         # once update has replaced the program, it commits each release's migration in order on kit-update/v<new>, and stops at an edited shared-layer file
+sh tests/tag-history.test.sh                           # a program cargo install builds at one tag, asked to migrate from a release it does not carry, names the missing tag and install.sh, and changes nothing
 sh tests/release.test.sh                                # a version tag's release workflow builds four platforms with SHA256SUMS (both macOS on one runner; a dispatch republishes an existing tag), and cargo install at a tag carries that tag
 sh tests/release-runtime.test.sh                        # the built program, copied alone and run with no PATH, reports its version: no toolchain, no runtime
 sh tests/install.test.sh                                # install.sh asks before it downloads, checks SHA256SUMS, installs and bootstraps, against a fake local release

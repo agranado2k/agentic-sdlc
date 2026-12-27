@@ -4,7 +4,7 @@ type: ticket
 title: The landing script's job-read retry count is an environment knob
 parent: agentic-sdlc
 class: toil
-stage: ready
+stage: review
 created: 2026-12-21
 updated: 2026-12-26
 deps: []
@@ -12,8 +12,12 @@ priority: 3
 stages:
   - {stage: proposed, at: 2026-12-21T03:55Z}
   - {stage: ready, at: 2026-12-26T17:31Z}
+  - {stage: build, at: 2026-12-26T18:05Z}
+  - {stage: review, at: 2026-12-26T18:17Z}
 approved_by: "agranado"
 approved_at: 2026-12-26T17:31Z
+links:
+  pr: "#1125"
 ---
 
 # T-223 · The landing script's job-read retry count is an environment knob

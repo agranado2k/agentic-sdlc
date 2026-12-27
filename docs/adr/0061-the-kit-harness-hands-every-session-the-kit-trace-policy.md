@@ -1,4 +1,4 @@
-# ADR-0059: The kit's agent-harness settings hand every session the kit's trace policy
+# ADR-0061: The kit's agent-harness settings hand every session the kit's trace policy
 
 - **Status**: Accepted
 - **Date**: 2026-12-26

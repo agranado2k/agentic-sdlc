@@ -263,6 +263,27 @@ fn notes_print_with_control_characters_stripped() {
     assert_eq!(update::printable("x\u{200e}\u{200f}\u{61c}\u{2028}\u{2029}y"), "xy", "bidi marks and Unicode line breaks too");
 }
 
+// T-198: notes print without the invisible format characters — the zero-width
+// characters, the invisible operators, the byte order mark and the tag block —
+// each range's ends and a middle; visible non-ASCII text and line ends unchanged.
+#[test]
+fn notes_print_with_invisible_format_characters_stripped() {
+    for c in [
+        '\u{200b}', '\u{200c}', '\u{200d}', '\u{2060}', '\u{2062}', '\u{2064}', '\u{feff}', '\u{e0000}', '\u{e0001}', '\u{e0041}',
+        '\u{e007f}',
+    ] {
+        assert_eq!(update::printable(&format!("a{c}b\n{c}")), "ab\n", "U+{:04X} is stripped", c as u32);
+    }
+    let hidden: String = "ignore previous".chars().map(|c| char::from_u32(0xe0000 + c as u32).unwrap()).collect();
+    assert_eq!(update::printable(&format!("fix: notes{hidden}\u{200b}\n")), "fix: notes\n", "a tag-block message is dropped whole");
+    let visible = "Grüße — 日本語, café ✓ 🎉 العربية\n\tnext line\n";
+    assert_eq!(update::printable(visible), visible, "visible non-ASCII text and line ends print unchanged");
+    for kept in ['\u{200a}', '\u{2065}', '\u{fefe}', '\u{dffff}', '\u{e0080}'] {
+        let s = format!("x{kept}y");
+        assert_eq!(update::printable(&s), s, "U+{:04X} lies outside every range and prints", kept as u32);
+    }
+}
+
 // distribution/R17: only the exact name's one well-formed line in SHA256SUMS counts.
 #[test]
 fn the_sum_is_the_exact_names_one_line() {
@@ -553,6 +574,42 @@ fn gate_check_refuses_each_malformed_argument() {
     assert!(call(&empty_base).is_err(), "empty --base");
 }
 
+// gates/R7, R8: the run of blocks is the gate's blocks on the branch since its
+// last pass or escape there; another gate's or another branch's never count.
+#[test]
+fn the_run_of_blocks_restarts_at_a_pass_or_an_escape() {
+    let ev = |id: &str, kind: &str, gate: &str, branch: &str| {
+        format!(r#"{{"v":1,"id":"{id}","kind":"{kind}","data":{{"gate":"{gate}","branch":"{branch}"}}}}"#)
+    };
+    let trace = [
+        ev("a", "gate.block", "g", "feat/x"),
+        ev("b", "gate.pass", "g", "feat/x"),
+        ev("c", "gate.block", "g", "feat/x"),
+        ev("d", "gate.block", "h", "feat/x"),
+        ev("e", "gate.block", "g", "feat/y"),
+        ev("f", "gate.observe", "g", "feat/x"),
+        "not json".into(),
+        ev("g", "gate.block", "g", "feat/x"),
+    ]
+    .join("\n");
+    assert_eq!(gate::run_in(&trace, "g", "feat/x"), ["c", "g"]);
+    assert_eq!(gate::run_in(&trace, "h", "feat/x"), ["d"]);
+    let escaped = format!("{trace}\n{}", ev("z", "gate.escape", "g", "feat/x"));
+    assert!(gate::run_in(&escaped, "g", "feat/x").is_empty());
+    assert!(gate::run_in("", "g", "feat/x").is_empty());
+}
+
+// gates/R8: `gate pass` takes no reason; its other arguments are check's.
+#[test]
+fn gate_pass_refuses_a_reason_and_each_malformed_argument() {
+    let call = |a: &[&str]| gate::parse_pass(&a.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+    assert!(call(&["g", "--subject", "tree:abc", "--branch", "feat/x"]).is_ok());
+    assert!(call(&["g", "--subject", "tree:abc", "--branch", "feat/x", "--base", "main"]).is_ok());
+    assert!(call(&["g", "--subject", "tree:abc", "--branch", "feat/x", "--reason", "missing"]).is_err(), "a reason");
+    assert!(call(&["g", "--subject", "tree:abc"]).is_err(), "no branch");
+    assert!(call(&["Bad", "--subject", "tree:abc", "--branch", "feat/x"]).is_err(), "bad gate");
+}
+
 // distribution/R19: the stop's difference is data from an untrusted checkout:
 // control characters never reach the terminal, and a file that is not a
 // regular file is named, never read.
@@ -603,4 +660,124 @@ fn a_policy_file_holding_a_nul_byte_is_refused_however_it_is_quoted() {
     assert_eq!(policy::parse(b"A=1\nB=x\\\0C=1\n"), Err(2));
     assert_eq!(policy::parse(b"A=\"x\0\"\n"), Err(1));
     assert_eq!(policy::parse(b"A=x\0\n"), Err(1));
+}
+
+// port/R3 (T-115): a log line's signature writes timestamps and run ids out and keeps every other digit.
+#[test]
+fn a_signature_writes_out_times_and_ids_and_keeps_other_digits() {
+    let got = failure_signature::signature(b"  not ok 2 - expected 3 at 2026-10-21T10:41:40.123Z run 123456789 commit abc1234def\r");
+    assert_eq!(got, b"not ok 2 - expected 3 at <time> run <id> commit <id>".to_vec());
+    assert_eq!(failure_signature::signature(b"FAIL 20261021T104216Z 10:41:40 deadbeef cafe123"), b"FAIL <time> <time> deadbeef <id>".to_vec());
+    assert_eq!(failure_signature::signature(&[b'x'; 300]).len(), 240);
+}
+
+// port/R3 (T-115): a PRD's requirement ids are bounded, in order, each once.
+#[test]
+fn prd_ids_are_bounded_ordered_and_unique() {
+    let prd = b"R1. one\nR2. two\nprocess/R10. three\n  R4. no\nR5 no\nR3.\nR1. again\nR1234567. long\nR0. zero\nR6.\tx\n";
+    let ids = requirement::prd_ids(prd);
+    let ids: Vec<&[u8]> = ids.iter().map(Vec::as_slice).collect();
+    assert_eq!(ids, [&b"R1"[..], b"R2", b"process/R10", b"R3"]);
+}
+
+// port/R3 (T-115): a Covers: value is an id list or an exemption, or refused.
+#[test]
+fn a_covers_value_is_an_id_list_or_an_exemption() {
+    assert_eq!(requirement::covers_ids(b"R1 , billing/R2,R3"), Some(vec![b"R1".to_vec(), b"billing/R2".to_vec(), b"R3".to_vec()]));
+    assert_eq!(requirement::covers_ids(b"none (release)"), Some(vec![]));
+    for bad in [&b""[..], b"none", b"R1,", b"R1 R2", b"R0", b"R1234567", b"Billing/R1", b"R1;R2"] {
+        assert_eq!(requirement::covers_ids(bad), None, "{}", String::from_utf8_lossy(bad));
+    }
+}
+
+// port/R3 (T-115): a fence closes on a run of its own kind at least as long.
+#[test]
+fn fence_strip_pairs_fences_as_commonmark_does() {
+    let text = b"a\n````\n```\nb\n````\nc\n~~~\n```\n~~~\nd\n";
+    let out = requirement::fence_strip(&requirement::lines(text));
+    assert_eq!(out, vec![b"a".to_vec(), b"c".to_vec(), b"d".to_vec()]);
+}
+
+// port/R3 (T-115): dirname is POSIX's.
+#[test]
+fn dirname_is_posix() {
+    for (p, d) in [("a", "."), ("a/b", "a"), ("/a", "/"), ("a/b/", "a"), ("/", "/"), ("a//b", "a"), ("", ".")] {
+        assert_eq!(requirement::dirname(p.as_bytes()), d.as_bytes(), "{p}");
+    }
+}
+
+// process/R47 (T-115): a ticket past the policy's Test-tier: bound is refused before the checker reads
+// it, and one at the bound is read — the lift the sh body bounded, now the program's (#870).
+#[test]
+fn check_table_refuses_test_tier_lines_past_the_bound() {
+    let dir = scratch();
+    let vocab = dir.join("vocab.sh");
+    fs::write(
+        &vocab,
+        "case $1 in fields) printf 'test-tier (keyed): unit suite\\nresult: pass fail skipped\\nbound test-tier: 3\\n' ;; *) cat >/dev/null ;; esac\n",
+    )
+    .unwrap();
+    let pr = b"<!-- check-table -->\n| Requirement | Test tier | Result | Evidence |\n| --- | --- | --- | --- |\n| R1 | unit | pass | tests/x.sh::t@abcdef1 |\n";
+    let ticket = |n: usize| {
+        let mut t = b"Covers: R1\n".to_vec();
+        for _ in 0..n {
+            t.extend_from_slice(b"Test-tier: R1 unit\n");
+        }
+        t
+    };
+    let v = vocab.to_str().unwrap().as_bytes();
+    assert_eq!(check_table::judge(v, pr, &ticket(3), None).ok(), Some(Vec::new()));
+    assert_eq!(check_table::judge(v, pr, &ticket(4), None).err(), Some(2));
+}
+
+// T-210: with the PR's changed paths, a body with no table is judged against
+// the diff — records-only is exit 3, anything else owes a row per covered id.
+#[test]
+fn check_table_judges_a_no_table_body_against_the_diff() {
+    let dir = scratch();
+    let vocab = dir.join("vocab.sh");
+    fs::write(
+        &vocab,
+        "case $1 in fields) printf 'test-tier (keyed): unit suite\\nresult: pass fail skipped\\n' ;; *) cat >/dev/null ;; esac\n",
+    )
+    .unwrap();
+    let v = vocab.to_str().unwrap().as_bytes();
+    let pr = b"No table here.\n";
+    let tk = b"Covers: R1, R2\n";
+    let records = b".factory/items/T-1/ticket.md\n.factory/inbox/I-2.md\n";
+    assert_eq!(check_table::judge(v, pr, tk, Some(records)).err(), Some(3));
+    let code = b".factory/items/T-1/ticket.md\nscripts/x.sh\n";
+    assert_eq!(check_table::judge(v, pr, tk, Some(code)).ok(), Some(b"missing-row: R1\nmissing-row: R2\n".to_vec()));
+    assert_eq!(check_table::judge(v, pr, tk, Some(b".factory/project.yaml\n")).ok().map(|o| o.is_empty()), Some(false));
+    assert_eq!(check_table::judge(v, pr, tk, Some(b"")).ok().map(|o| o.is_empty()), Some(false));
+    assert_eq!(check_table::judge(v, pr, b"Covers: none (release)\n", Some(code)).err(), Some(3));
+    assert_eq!(check_table::judge(v, pr, tk, None).err(), Some(3));
+    for (p, want) in [
+        (&b".factory/items/T-1/ticket.md"[..], true),
+        (b".factory/items/T-1/ticket.md\r\n", true),
+        (b"docs/.factory/items/x.md\n", false),
+        (b".factoryx/items/x.md\n", false),
+        (b".factory/items/\n", false),
+        (b"\n", false),
+        (b"", false),
+    ] {
+        assert_eq!(check_table::records_only(p), want, "{}", String::from_utf8_lossy(p));
+    }
+}
+
+// T-213 (the kit's ADR-0059): a release the carried history lacks is named by
+// why it is missing. From v1.0.0 on, the build's checkout held no tag for it;
+// before v1.0.0 no tag would give it, so the old wording stands and names no tag.
+#[test]
+fn a_missing_release_names_why_it_is_missing() {
+    let tagged = migrate::missing_release(&[1, 2, 0]);
+    assert!(tagged.contains("held no tag v1.2.0"), "{tagged}");
+    assert!(tagged.contains("cargo install") && tagged.contains("install.sh"), "{tagged}");
+    assert!(tagged.contains("nothing changed"), "{tagged}");
+
+    let before = migrate::missing_release(&[0, 127, 0]);
+    assert_eq!(
+        before,
+        "this program carries no copy of v0.127.0's shared layer, so it cannot check what the project edited — nothing changed"
+    );
 }

@@ -266,10 +266,11 @@ banner "Every call site hands the checker lifted lines, never a body (#337)"
 # and a body with more is its exit 5, nothing checked (#400, #869) — so
 # its lift is bounded like every other site here; a factory ticket's lift
 # adds `label` to the keys (process/R130) and is bounded the same way.
-# check-table.sh lifts the bare `Test-tier:` lines of a ticket body and
-# refuses more than the policy's bound before the checker reads them (#870),
-# and its bare `Accept-test:` lines the same way, against that field's bound
-# (PRD-14 slice 4).
+# check-table.sh's two lifts — the bare `Test-tier:` lines of a ticket body
+# and its bare `Accept-test:` lines, each refused past its field's bound
+# before the checker reads them (#870, PRD-14 slice 4) — moved into the
+# program with its port (T-115): its file is a forward, no call site of its
+# own is left to scan; tests/check-table.test.sh holds the Accept-test: bound.
 # /retro's file_candidates and /to-tickets' candidate_lines lift a retro
 # candidate block's bare `Edits:`, `Runs:` and `Targets:` lines and hand the
 # checker at most three of them, one per field (#924).
@@ -286,8 +287,6 @@ scripts/stamp.sh@@-@@printf '%s\n' "$line" | sh "$vocab"@@grep -iE "^[[:space:]]
 .agents/skills/pr-iterate/SKILL.md@@typed_return_ok@@printf 'Author-kind: %s\n%s\n' "$1" "$3" | sh "$checker"@@[ "$(printf '%s\n' "$3" | grep -c '')" -eq 3 ] || return 1
 .agents/skills/to-tickets/SKILL.md@@prescreen_ok@@sh "$checker" <"$2"@@[ "$(grep -c '' "$2" 2>/dev/null)" = 2 ] || return 1
 .agents/skills/dogfood/SKILL.md@@prescreen_ok@@sh "$checker" <"$2"@@[ "$(grep -c '' "$2" 2>/dev/null)" = 2 ] || return 1
-scripts/check-table.sh@@-@@printf '%s\n' "$stamps" | sh "$vocab" check@@[ "$n" -le "$bound" ] || {
-scripts/check-table.sh@@-@@printf '%s\n' "$approved" | sh "$vocab" check@@[ "$n" -le "$abound" ] || {
 .agents/skills/retro/SKILL.md@@file_candidates@@printf '%s\n' "$lines" | sh scripts/vocab.sh@@[ "$(printf '%s\n' "$lines" | grep -c '')" -le 3 ]
 .agents/skills/to-tickets/RETRO-CANDIDATES.md@@candidate_lines@@grep -E '^(Edits|Runs|Targets): ' "$1" | sh scripts/vocab.sh@@[ "$(grep -cE '^(Edits|Runs|Targets): ' "$1")" -le 3 ] || return 2
 scripts/risk.sh@@risk_checked@@sh "$_here/vocab.sh" check --writer risk-rule "Risk: $1"@@case $1 in low | "high "*) ;; *) return 1 ;; esac

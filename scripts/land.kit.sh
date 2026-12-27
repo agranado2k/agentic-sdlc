@@ -168,7 +168,10 @@
 #   landing it also files one notice issue, assigned to the lane's operator,
 #   naming the landed PR, its merge commit and each failed run; merge.land
 #   carries its number as data.notice and stdout ends `lane: base-red notice
-#   issue:#<N>` — runtime/R100; the next lane run holds with `base-red`.)
+#   issue:#<N>` — runtime/R100; the next lane run holds with `base-red`. A
+#   failure is a job that ran and failed, or was cancelled after it started;
+#   a job cancelled before a runner took it is no failure, so it neither
+#   exits 1 nor files the notice — ADR-0057.)
 #   So does a merge commit the forge never names (data.workflows=unknown, no sha), and
 #   one no run appeared for within the wait while the base branch's workflows
 #   declare a push trigger, or could not be read (data.workflows=unknown,
@@ -194,6 +197,14 @@
 # scripts/trace.kit.sh runs; a caller's TRACE_CONFIG still wins (the broker's
 # arrangement).
 #
+# THE KNOBS, each read from the environment, each with its default:
+# LAND_POLL_TRIES (12) and LAND_POLL_SECONDS (10) — how many times, and how
+# far apart, a read that waits on the forge is made again; LAND_RATE_WAIT_MAX
+# (60) — the longest wait a rate-limited read takes; LAND_JOB_READ_TRIES (3)
+# — how many reads in all a job read makes before it gives up, a positive
+# whole number, anything else refused, exit 2, before any forge call (T-223);
+# LAND_ROOT_CHECKOUT — the checkout step 6 fast-forwards.
+#
 # exit: 0 landed (or swept) · 1 merge rejected, a post-merge workflow failed, no merge commit named, or a release left untagged · 2 usage, the PR refused, or no base to sweep · 4 the lane held it (or stopped the sweep) · 69 no forge CLI
 #
 # tests/land.test.sh drives this file against a stub `gh` on PATH, and a stub
@@ -207,6 +218,15 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 # UNKNOWN again for the same bound (T-197). The suite sets the wait to 0.
 POLL_TRIES=${LAND_POLL_TRIES:-12}
 POLL_SECONDS=${LAND_POLL_SECONDS:-10}
+# How many reads in all forge_read makes of one job before it gives up —
+# digits with no leading zero, so 0 and 00 are refused with the rest.
+JOB_READ_TRIES=${LAND_JOB_READ_TRIES:-3}
+case $JOB_READ_TRIES in
+'' | *[!0-9]* | 0*)
+	echo "land: LAND_JOB_READ_TRIES must be a positive whole number, not '$JOB_READ_TRIES' — nothing read, nothing merged" >&2
+	exit 2
+	;;
+esac
 
 usage() {
 	cat >&2 <<'EOF'
@@ -280,12 +300,11 @@ unrun_only() {
 }
 # forge_read <what> <consequence> <path> <jq> — one read of the forge's REST
 # API, the program's lines on stdout. A failed read is read again —
-# JOB_READ_TRIES reads in all, LAND_POLL_SECONDS apart — unless the forge
+# LAND_JOB_READ_TRIES reads in all, LAND_POLL_SECONDS apart — unless the forge
 # answered 4xx, which another read will not change; then exit 1, the failed
 # read named on stderr with what follows from it. A rate limit is the one 4xx
 # that clears (T-216): see rate_wait. The read asks for the answer's headers
 # (-i), for its Retry-After, and cuts them from what it prints.
-JOB_READ_TRIES=3
 forge_read() {
 	_fr_err=$(mktemp "${TMPDIR:-/tmp}/land-read.XXXXXX") || return 1
 	_fr_n=0
@@ -339,15 +358,15 @@ rate_wait() {
 		[ "$_fr_wait" -le "$RATE_WAIT_MAX" ] || _fr_wait=$RATE_WAIT_MAX
 	fi
 }
-# job_read <run id> <job id> — one job's record, read by its id through the
-# Actions jobs endpoint: UNRUN_ONE's word on the first line and, for an unrun
-# job, UNRUN_NAME's name on the second; `red` for a job of another run than
-# <run id>. Not the run's whole job list: on a 73-job run the forge answered
-# that list with HTTP 502 for over an hour, and a green PR could not land
-# (#1091, T-209). Read through forge_read, its retry bounded.
+# job_read <run id> <job id> <head> — one job's record, read by its id through
+# the Actions jobs endpoint: UNRUN_ONE's word on the first line and, for an
+# unrun job, UNRUN_NAME's name on the second; `red` for a job of another run
+# than <run id>, or of a run for another commit than <head> (T-211). Not the
+# run's whole job list: on a 73-job run the forge answered that list with
+# HTTP 502 for over an hour, and a green PR could not land (#1091, T-209). Read through forge_read, its retry bounded.
 job_read() {
 	forge_read "job $2 of run $1" "its cancelled check stays red" "repos/{owner}/{repo}/actions/jobs/$2" \
-		"if .run_id != $1 then \"red\" else ($UNRUN_ONE), ($UNRUN_NAME) end"
+		"if .run_id != $1 or .head_sha != \"$3\" then \"red\" else ($UNRUN_ONE), ($UNRUN_NAME) end"
 }
 # run_jobs <run id> <jq over one job> <consequence> — the program's lines for
 # every job of the run, read JOB_PAGE jobs a page through the run's jobs
@@ -378,9 +397,14 @@ run_jobs() {
 # pr_checks_unrun_only — exit 0 when every check of the PR that did not pass
 # is skipped, or cancelled with its job unrun (read through the check's link
 # to its run and job), and one passed; exit 1 otherwise, or when the forge
-# cannot answer.
+# cannot answer. A check run's link is its author's to write, so a cancelled
+# check is read only through a link that names this repository's own Actions
+# run and job — the PR's URL up to /pull/, then /actions/runs/<run>/job/<job>
+# and nothing after — and its job only as a job of a run for the PR's head
+# (T-211). Any other link leaves the check red, its job never read.
 pr_checks_unrun_only() {
 	_pc=$(gh pr checks "$PR" --json bucket,link --jq '.[] | "\(.bucket) \(.link)"' 2>/dev/null) || return 1
+	_pc_repo=$(field url | sed -n 's|^\(https://[A-Za-z0-9.-]*/[A-Za-z0-9._-]*/[A-Za-z0-9._-]*\)/pull/[0-9][0-9]*$|\1|p')
 	_pc_words= _pc_names=
 	while read -r _pc_bucket _pc_link; do
 		case $_pc_bucket in
@@ -388,8 +412,15 @@ pr_checks_unrun_only() {
 		skipping | '') continue ;;
 		cancel)
 			_pc_word=red
-			_pc_ids=$(printf '%s\n' "$_pc_link" | sed -n 's|.*/actions/runs/\([0-9][0-9]*\)/job/\([0-9][0-9]*\).*|\1 \2|p')
-			if [ -n "$_pc_ids" ] && _pc_job=$(job_read "${_pc_ids% *}" "${_pc_ids#* }"); then
+			_pc_ids=
+			case $_pc_link in "$_pc_repo"/actions/runs/*)
+				[ -z "$_pc_repo" ] ||
+					_pc_ids=$(printf '%s\n' "${_pc_link#"$_pc_repo"/actions/runs/}" | sed -n 's|^\([0-9][0-9]*\)/job/\([0-9][0-9]*\)$|\1 \2|p')
+				;;
+			esac
+			[ -z "$_pc_ids" ] || [ -n "${HEAD_OID:-}" ] || read_head
+			case $HEAD_OID in *[!0-9a-f]* | '') _pc_ids= ;; esac
+			if [ -n "$_pc_ids" ] && _pc_job=$(job_read "${_pc_ids% *}" "${_pc_ids#* }" "$HEAD_OID"); then
 				if [ "$(printf '%s\n' "$_pc_job" | sed -n 1p)" = unrun ]; then
 					_pc_word=unrun
 					_pc_names="$_pc_names$(printf '%s\n' "$_pc_job" | sed -n 2p)
@@ -408,6 +439,10 @@ EOF_PC
 }
 
 PR=
+# The head commit, read once (read_head): by the gate when an excused check
+# needs it, else after the gate. Never taken from the environment.
+HEAD_OID=
+HEAD_AT=
 TICKET=
 UNASKED=
 NO_ITERATION=
@@ -710,15 +745,26 @@ fi
 # read back by its name (#684): reordering the query, or a forge answering the
 # fields in another order, never shifts one field into another.
 read_state() {
-	STATE=$(gh pr view "$PR" --json state,isDraft,mergeable,mergeStateStatus,reviewDecision,baseRefName,closingIssuesReferences,headRefName,title \
+	STATE=$(gh pr view "$PR" --json state,isDraft,mergeable,mergeStateStatus,reviewDecision,baseRefName,closingIssuesReferences,headRefName,title,url \
 		--jq '{state, isDraft, mergeable, mergeStateStatus, reviewDecision: (.reviewDecision // ""), baseRefName,
-			ticket: ((.closingIssuesReferences // []) | map(.number|tostring) | first // ""), headRefName: (.headRefName // ""), title}
+			ticket: ((.closingIssuesReferences // []) | map(.number|tostring) | first // ""), headRefName: (.headRefName // ""), title,
+			url: (.url // "")}
 			| to_entries[] | "\(.key)=\(.value | tostring | gsub("[\r\n]"; " "))"') ||
 		refuse "the forge did not answer for it"
 }
 # named <answer> <name> — the value of the one line named <name>, or nothing.
 named() { printf '%s\n' "$1" | sed -n "s/^$2=//p" | head -n 1; }
 field() { named "$STATE" "$1"; }
+# read_head — the PR's head commit and its date, HEAD_OID and HEAD_AT;
+# HEAD_OID is `<unnamed>` when the forge names no commit.
+read_head() {
+	HEAD=$(gh pr view "$PR" --json headRefOid,commits --jq '.headRefOid as $h
+		| {oid: $h, committedDate: ((.commits // []) | map(select(.oid == $h)) | last | .committedDate // "")}
+		| to_entries[] | "\(.key)=\(.value | tostring | gsub("[\r\n]"; " "))"' 2>/dev/null) || HEAD=
+	HEAD_OID=$(named "$HEAD" oid)
+	HEAD_AT=$(named "$HEAD" committedDate)
+	case $HEAD_OID in '' | *[!0-9a-f]*) HEAD_OID='<unnamed>' ;; esac
+}
 # Right after a merge the forge recomputes the PRs left open, and answers
 # UNKNOWN for their merge state and mergeability meanwhile (T-197). Such an
 # answer is read again, LAND_POLL_TRIES times LAND_POLL_SECONDS apart, and the
@@ -788,13 +834,9 @@ at_head() {
 			END { exit !f }'
 }
 # The head commit and its date: the trace checks here and the shared-layer
-# check below (#728) read the same one.
-HEAD=$(gh pr view "$PR" --json headRefOid,commits --jq '.headRefOid as $h
-	| {oid: $h, committedDate: ((.commits // []) | map(select(.oid == $h)) | last | .committedDate // "")}
-	| to_entries[] | "\(.key)=\(.value | tostring | gsub("[\r\n]"; " "))"' 2>/dev/null) || HEAD=
-HEAD_OID=$(named "$HEAD" oid)
-HEAD_AT=$(named "$HEAD" committedDate)
-case $HEAD_OID in '' | *[!0-9a-f]*) HEAD_OID='<unnamed>' ;; esac
+# check below (#728) read the same one — the gate's, when an excused check
+# already read it (T-211).
+[ -n "${HEAD_OID:-}" ] || read_head
 if [ -z "$(trace_read dir)" ]; then
 	note "the trace is unconfigured — whether /pr-iterate ran and /review-pr recorded a verdict at the head of PR #$PR is not checked"
 else
@@ -1428,7 +1470,9 @@ fi
 WAITED=$(($(date +%s) - START))
 
 # --- 3L. a red base branch after a lane landing: one notice (runtime/R100) ----
-# The lane merged and a base-branch workflow failed: the exit stays 1, as
+# The lane merged and a base-branch workflow failed — a job that ran and
+# failed, or was cancelled after it started; a job cancelled before a runner
+# took it is no failure and files no notice (ADR-0057): the exit stays 1, as
 # below, and the lane's operator gets one notice — a forge issue assigned to
 # the login the lane policy named, its body the landed PR, its merge commit
 # and each failed run, closed tokens and digits only (runtime/R102). Its

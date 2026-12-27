@@ -4,14 +4,18 @@ type: ticket
 title: The root guard allows discarding a root-checkout factory record that origin/main already supersedes
 parent: agentic-sdlc
 class: toil
-stage: ready
+stage: review
 created: 2026-12-14
-updated: 2026-12-15
+updated: 2026-12-26
 deps: []
 priority: 3
+links:
+  pr: "#1135"
 stages:
   - {stage: proposed, at: 2026-12-14T20:09Z}
   - {stage: ready, at: 2026-12-15T19:45Z}
+  - {stage: build, at: 2026-12-26T20:03Z}
+  - {stage: review, at: 2026-12-26T20:28Z}
 approved_by: "agranado"
 approved_at: 2026-12-15T19:45Z
 ---
