@@ -9,6 +9,7 @@
 #   sh scripts/trace.sh begin --detached <skill> [subject=<type:ref>] [<field>=<value> …]
 #   sh scripts/trace.sh end <run> [outcome=<outcome>] [reason=<text>] [<field>=<value> …]
 #   sh scripts/trace.sh end --unregistered <run> reason=<text> [<field>=<value> …]
+#   sh scripts/trace.sh end --stale <run> reason=<text> [<field>=<value> …]
 #   sh scripts/trace.sh show <type:ref> [--since YYYY-MM-DD] [--kind <kind>]
 #   sh scripts/trace.sh show --kind <kind> [--since YYYY-MM-DD]
 #   sh scripts/trace.sh summary [--by kind|skill|model|session|tier|domain] [--since YYYY-MM-DD]
@@ -149,16 +150,20 @@
 # run of a dispatched worker or a cascade, whose owner holds the id and ends it
 # with `end <run>` from wherever it stands; `end` removes the entry of the run
 # it closes. `runs` prints one line per entry, `runs <id>` one entry's fields.
-# A stack run reads `stale` once it is on no run stack, a detached one once
-# its process is gone from this host; a stale entry stays: only `end` removes
-# one. The registry answers "what is running now"; the
+# A stack run reads `stale` once it is on no run stack or the checkout it was
+# begun in no longer exists, a detached one once its process is gone from this
+# host; a stale entry stays: only `end` removes one. The registry answers "what is running now"; the
 # event log stays the durable record. A run begun BEFORE the registry existed
 # has no entry, and the checkout whose stack held it may be gone, so no `end
 # <run>` reaches it: `end --unregistered <run> reason=<text>` closes it,
 # outcome `stopped`, only while the log has its run.start and no run.end, the
 # registry has no entry for it, and no stack of a checkout that still exists
 # holds it — any other run is exit 2, nothing written (#772,
-# the kit's ADR-0028).
+# the kit's ADR-0028). A REGISTERED stack run whose checkout was removed is
+# just as unreachable: `end --stale <run> reason=<text>` closes it from
+# anywhere, outcome `stopped`, data.via=stale, takes its id off its stack file
+# and removes its entry — only while the checkout its entry names no longer
+# exists; any other run is exit 2, nothing written (T-222).
 #
 # A BLOB IS A PAYLOAD THAT DOES NOT FIT ON A LINE — a prompt, a tool result,
 # spike evidence. `--blob <file>` (or `--blob=<file>`, the same thing; or `-`
@@ -337,6 +342,7 @@ usage: sh scripts/trace.sh emit kind=<kind> [subject=<type:ref>] [<field>=<value
        sh scripts/trace.sh begin --detached <skill> [subject=<type:ref>] [<field>=<value> …]
        sh scripts/trace.sh end <run> [outcome=<outcome>] [reason=<text>] [<field>=<value> …]
        sh scripts/trace.sh end --unregistered <run> reason=<text> [<field>=<value> …]
+       sh scripts/trace.sh end --stale <run> reason=<text> [<field>=<value> …]
        sh scripts/trace.sh show <type:ref> [--since YYYY-MM-DD] [--kind <kind>]
        sh scripts/trace.sh show --kind <kind> [--since YYYY-MM-DD]
        sh scripts/trace.sh summary [--by kind|skill|model|session|tier|domain] [--since YYYY-MM-DD]
@@ -1066,8 +1072,9 @@ trace_unregister() {
 trace_reg_field() { sed -n "s/^$2=//p" "$1" 2>/dev/null | sed -n '1p'; }
 
 # trace_reg_state <entry file> — a STACK run's state is its stack's: `live`
-# while its id is on a run stack, `stale` once it is on none, `unknown` when a
-# stack that exists cannot be read — never judged by pid, because an agent
+# while its id is on a run stack, `stale` once it is on none or the checkout
+# its entry names no longer exists (T-222: that stack has nobody left to read
+# it), `unknown` when a stack that exists cannot be read — never judged by pid, because an agent
 # harness's one-command shell, the process a begin names, is gone the moment
 # the command returns while the run is still open. A run id is minted unique,
 # so the stack that holds it is its session's. A DETACHED run's state is its
@@ -1078,6 +1085,11 @@ trace_reg_field() { sed -n "s/^$2=//p" "$1" 2>/dev/null | sed -n '1p'; }
 trace_reg_state() {
 	if [ "$(trace_reg_field "$1" opened)" = stack ]; then
 		_rs_run=${1##*/}
+		_rs_co=$(trace_reg_field "$1" checkout)
+		if [ -n "$_rs_co" ] && [ ! -e "$_rs_co" ]; then
+			echo stale
+			return 0
+		fi
 		_rs_state=stale
 		_rs_set=$-
 		set +f
@@ -1289,6 +1301,11 @@ trace_end() {
 		trace_end_unregistered "$@"
 		return 0
 	fi
+	if [ "${1-}" = --stale ]; then
+		shift
+		trace_end_stale "$@"
+		return 0
+	fi
 	_en_want=
 	_en_named=
 	if [ $# -ge 1 ]; then
@@ -1402,6 +1419,80 @@ trace_end_unregistered() {
 	else
 		trace_emit kind=run.end run="$_eu_run" outcome=stopped "$@" data.via=unregistered
 	fi
+}
+
+# trace_end_stale <run> reason=<text> [<field>=<value> …] — `end --stale`:
+# closes, with one run.end whose outcome is `stopped`, a REGISTERED stack run
+# whose checkout was removed (T-222). Its owner's `end <run>` reads the stack
+# of the checkout it stands in, and that checkout is gone; `end --unregistered`
+# refuses a run with an entry. It closes <run> only when its entry exists,
+# says `opened=stack`, names a checkout that no longer exists, and the log has
+# no run.end for it. Any other run is exit 2 and nothing is written: a run
+# whose checkout exists is its owner's to end there by name, a detached run is
+# ended by id with `end <run>`, and one with no entry is --unregistered's. The
+# run.end carries the parent its entry names and data.via=stale; then its id
+# leaves the removed checkout's stack files and its entry goes. The outcome is
+# the form's own and a reason is required, as for --unregistered.
+trace_end_stale() {
+	[ $# -ge 1 ] || usage
+	_es_run=$1
+	shift
+	case $_es_run in -* | ?*=*) usage ;; esac
+	_es_reason=
+	for _es_a in "$@"; do
+		case $_es_a in
+		outcome=*) die "end --stale sets outcome itself — it is always stopped — drop it" ;;
+		reason=*) _es_reason=${_es_a#reason=} ;;
+		esac
+	done
+	trace_reject_owned end "$@"
+	trace_arg_session "$@"
+	[ -n "$_es_reason" ] || die "end --stale needs reason=<text> — why the run is closed by somebody other than its owner"
+	trace_matches "$_es_run" "$TRACE_RUN_ID_ERE" || die "'$_es_run' is not a run id — sh scripts/trace.sh end --stale <run> reason=<text>"
+	trace_dir || { trace_unconfigured_note; return 0; }
+	_es_f="$TRACE_ROOT_DIR/runs/$_es_run"
+	[ -e "$_es_f" ] ||
+		die "$_es_run has no open-run registry entry — end --stale closes only a registered run; one with a run.start and no entry closes with sh scripts/trace.sh end --unregistered $_es_run reason=<text>"
+	[ -r "$_es_f" ] || die "the open-run registry entry at $_es_f exists and cannot be read"
+	[ "$(trace_reg_field "$_es_f" opened)" = stack ] ||
+		die "$_es_run is a detached run — on no stack, it is ended by id from anywhere: sh scripts/trace.sh end $_es_run"
+	_es_co=$(trace_reg_field "$_es_f" checkout)
+	[ -n "$_es_co" ] || die "the registry entry of $_es_run names no checkout — no verdict on whether it still exists"
+	[ ! -e "$_es_co" ] ||
+		die "$_es_run was begun in $_es_co, a checkout that still exists — end it there by name, sh scripts/trace.sh end $_es_run, with the session its stack is keyed on"
+	_es_log=$(trace_run_ends "$_es_run") || die "cannot read the event log under $TRACE_ROOT_DIR/events — no verdict on $_es_run"
+	case $_es_log in *end*) die "$_es_run already has a run.end — it is closed" ;; esac
+	# The removed checkout's stacks: every session's, keyed as trace_key keys
+	# them. Each one holding the run must be readable BEFORE the event is
+	# written, so a refusal writes nothing.
+	_es_key=$(printf '%s' "$_es_co" | trace_hash_stdin)
+	[ -n "$_es_key" ] || die "cannot name the run stack of $_es_co: git could not hash its path"
+	_es_stacks=
+	_es_set=$-
+	set +f
+	for _es_stk in "$TRACE_ROOT_DIR/current/$_es_key.runs" "$TRACE_ROOT_DIR/current/$_es_key".*.runs; do
+		[ -e "$_es_stk" ] || continue
+		[ -r "$_es_stk" ] || die "the run stack at $_es_stk exists and cannot be read — no verdict on $_es_run"
+		grep -qxF -- "$_es_run" "$_es_stk" 2>/dev/null && _es_stacks="$_es_stacks$_es_stk$_trace_nl"
+	done
+	case $_es_set in *f*) set -f ;; esac
+	_es_parent=$(trace_reg_field "$_es_f" parent)
+	if [ -n "$_es_parent" ]; then
+		trace_emit kind=run.end run="$_es_run" parent="$_es_parent" outcome=stopped "$@" data.via=stale
+	else
+		trace_emit kind=run.end run="$_es_run" outcome=stopped "$@" data.via=stale
+	fi
+	while IFS= read -r _es_stk; do
+		[ -n "$_es_stk" ] || continue
+		_trace_stage=$(mktemp "$_es_stk.XXXXXX") || die "cannot stage the run stack beside $_es_stk"
+		grep -vxF -- "$_es_run" "$_es_stk" >"$_trace_stage" 2>/dev/null
+		[ $? -le 1 ] || die "cannot read the run stack at $_es_stk"
+		mv "$_trace_stage" "$_es_stk" || die "cannot replace the run stack at $_es_stk"
+		_trace_stage=
+	done <<EOF
+$_es_stacks
+EOF
+	trace_unregister "$_es_run"
 }
 
 # trace_run_ends <run> — what the log says of <run>'s two ends: `start
