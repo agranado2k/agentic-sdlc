@@ -368,6 +368,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # The tool this suite drives is, or reads through, a forward to the
+      # agentic-sdlc program (PRD-18, T-116): the program goes on PATH.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -605,6 +609,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # The tool this suite drives is, or reads through, a forward to the
+      # agentic-sdlc program (PRD-18, T-116): the program goes on PATH.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - name: Stamp reader suite
         run: sh tests/stamp.test.sh
 
@@ -640,6 +648,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # The tool this suite drives is, or reads through, a forward to the
+      # agentic-sdlc program (PRD-18, T-116): the program goes on PATH.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - name: Policy reader suite
         run: sh tests/policy.test.sh
 
@@ -649,6 +661,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # The tool this suite drives is, or reads through, a forward to the
+      # agentic-sdlc program (PRD-18, T-116): the program goes on PATH.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - name: Acceptance guard suite
         run: sh tests/acceptance-guard.test.sh
 
@@ -658,6 +674,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # The tool this suite drives is, or reads through, a forward to the
+      # agentic-sdlc program (PRD-18, T-116): the program goes on PATH.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - name: Acceptance tripwires suite
         run: sh tests/acceptance-tripwires.test.sh
 
@@ -689,6 +709,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # The tool this suite drives is, or reads through, a forward to the
+      # agentic-sdlc program (PRD-18, T-116): the program goes on PATH.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - name: Factory configuration reads suite
         run: sh tests/factory-config.test.sh
 
