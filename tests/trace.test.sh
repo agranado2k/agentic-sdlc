@@ -4460,6 +4460,15 @@ case $_sr_line in *'"via":"stale"'*) pass "marked data.via=stale, so a reader te
 ! cat "$SR"/current/*.runs 2>/dev/null | grep -qxF "$SR_INNER" && cat "$SR"/current/*.runs 2>/dev/null | grep -qxF "$SR_OUTER" &&
 	pass "and its id left its stack file, the outer run's staying" || fail "the stack files after end --stale: $(cat "$SR"/current/*.runs 2>/dev/null | tr '\n' ' ')"
 sr_refused "the same run again, now closed" "$SR_INNER" reason=again
+if [ "$(id -u)" != 0 ]; then
+	_sr_stk=$(grep -lxF "$SR_OUTER" "$SR"/current/*.runs | head -n 1)
+	chmod 000 "$_sr_stk"
+	sr_refused "a stack of the removed checkout that cannot be read — never read as 'not on it'" "$SR_OUTER" reason=x
+	expect_said "cannot be read"
+	chmod 600 "$_sr_stk"
+else
+	skip "running as root — chmod 000 denies no read, so the unreadable-stack case cannot be driven"
+fi
 expect_exit 0 "the outer run closes the same way" -- sr_in "$SR_REPO" end --stale "$SR_OUTER" reason='its worktree was removed'
 [ -z "$(sr_in "$SR_REPO" runs 2>/dev/null)" ] && ! cat "$SR"/current/*.runs 2>/dev/null | grep -q . &&
 	pass "runs lists neither, and no stack holds either" || fail "after both closes runs reads '$(sr_in "$SR_REPO" runs 2>/dev/null)'"
