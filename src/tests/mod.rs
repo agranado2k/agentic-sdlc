@@ -1003,13 +1003,33 @@ fn a_ticket_is_read_as_the_acceptance_guards_awk_read_it() {
     assert_eq!(t.rec, "yes");
     assert_eq!((t.commit.as_slice(), t.by.as_slice(), t.at.as_slice()), (&b"abc123"[..], &b"op"[..], &b"2026-11-03"[..]));
     assert_eq!(t.lines, vec![b"Covers: a/R1".to_vec(), b"Test tier: a/R1 suite".to_vec(), b"accept_test: a/R1 t.sh::x".to_vec()]);
+}
+
+/// A flow-style `tests:` record, or one written twice, reads `bad`; an empty
+/// one reads `none`, as the awk reader judged them (T-118).
+#[test]
+fn a_tests_record_the_awk_reader_refused_reads_bad() {
+    use crate::acceptance::parse;
     assert_eq!(parse(b"---\ntests: {commit: x}\n---\n").rec, "bad");
     assert_eq!(parse(b"---\ntests:\n  commit: a\ntests:\n  by: b\n---\n").rec, "bad");
     assert_eq!(parse(b"---\ntests:\n---\n").rec, "none");
-    // No front matter: the first line is the body's.
-    assert_eq!(parse(b"Covers: a/R1\n").lines, vec![b"Covers: a/R1".to_vec()]);
-    assert!(crate::acceptance::ticket_id_ok(b"T-1.a_b") && !crate::acceptance::ticket_id_ok(b"..") && !crate::acceptance::ticket_id_ok(b"a/b"));
-    assert_eq!(crate::acceptance::value_of(b"Accept-test:  a/R1 x \r"), b"a/R1 x");
+}
+
+/// With no front matter, the ticket's first line is its body's (T-118).
+#[test]
+fn a_ticket_with_no_front_matter_is_all_body() {
+    assert_eq!(crate::acceptance::parse(b"Covers: a/R1\n").lines, vec![b"Covers: a/R1".to_vec()]);
+}
+
+/// A ticket id is held to the charset that keeps its path inside
+/// `.factory/items/`, and a stamp line's value is trimmed as the sh did (T-118).
+#[test]
+fn a_ticket_id_and_a_stamp_value_are_read_as_the_sh_read_them() {
+    use crate::acceptance::{ticket_id_ok, value_of};
+    assert!(ticket_id_ok(b"T-1.a_b"));
+    assert!(!ticket_id_ok(b".."));
+    assert!(!ticket_id_ok(b"a/b"));
+    assert_eq!(value_of(b"Accept-test:  a/R1 x \r"), b"a/R1 x");
 }
 
 /// behavior-delta reads a subject's Conventional Commit type as its sed did.
