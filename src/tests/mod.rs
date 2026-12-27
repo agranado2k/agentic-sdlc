@@ -1022,14 +1022,20 @@ fn a_ticket_with_no_front_matter_is_all_body() {
 }
 
 /// A ticket id is held to the charset that keeps its path inside
-/// `.factory/items/`, and a stamp line's value is trimmed as the sh did (T-118).
+/// `.factory/items/` (T-118).
 #[test]
-fn a_ticket_id_and_a_stamp_value_are_read_as_the_sh_read_them() {
-    use crate::acceptance::{ticket_id_ok, value_of};
+fn a_ticket_id_is_held_to_the_path_safe_charset() {
+    use crate::acceptance::ticket_id_ok;
     assert!(ticket_id_ok(b"T-1.a_b"));
     assert!(!ticket_id_ok(b".."));
     assert!(!ticket_id_ok(b"a/b"));
-    assert_eq!(value_of(b"Accept-test:  a/R1 x \r"), b"a/R1 x");
+}
+
+/// A stamp line's value is trimmed of `[[:space:]]`, a trailing CR included,
+/// as the sh did (T-118).
+#[test]
+fn a_stamp_values_blanks_and_cr_are_trimmed() {
+    assert_eq!(crate::acceptance::value_of(b"Accept-test:  a/R1 x \r"), b"a/R1 x");
 }
 
 /// The acceptance guard folds a stamp line's key over `[ \t_]` only, as its
@@ -1053,14 +1059,28 @@ fn the_acceptance_guard_folds_a_key_over_blanks_only_as_its_awk_did() {
 #[test]
 fn the_guards_take_a_non_utf8_argument_as_bytes() {
     use std::os::unix::ffi::OsStringExt;
-    if std::env::var_os("AGENTIC_SDLC_SCRIPT").is_some() {
-        return;
-    }
     let bad = std::ffi::OsString::from_vec(vec![b'x', 0xff]);
-    for name in ["acceptance-guard", "tdd-pairing-guard", "tdd-pairing-guard-ci", "behavior-delta"] {
-        assert_eq!(crate::run_bytes(name, &[bad.clone()]), Some(2), "{name}");
+    if let Some(name) = std::env::var_os("GUARD_BYTES_CHILD") {
+        let code = crate::run_bytes(name.to_str().unwrap(), &[bad]).map_or(99, i32::from);
+        std::process::exit(code);
     }
-    assert_eq!(crate::run_bytes("version", &[bad]), None);
+    // Run in a child with no forward named, so the check holds whatever the
+    // caller's environment carries.
+    let child = |name: &str| {
+        std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["tests::the_guards_take_a_non_utf8_argument_as_bytes", "--exact", "--nocapture"])
+            .env("GUARD_BYTES_CHILD", name)
+            .env_remove("AGENTIC_SDLC_SCRIPT")
+            .output()
+            .unwrap()
+    };
+    for name in ["acceptance-guard", "tdd-pairing-guard", "tdd-pairing-guard-ci", "behavior-delta"] {
+        let o = child(name);
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert_eq!(o.status.code(), Some(2), "{name} stderr: {err}");
+        assert!(!err.contains("not valid UTF-8"), "{name} stderr: {err}");
+    }
+    assert_eq!(child("version").status.code(), Some(99), "version is no byte-for-byte command");
 }
 
 /// behavior-delta reads a subject's Conventional Commit type as its sed did.
