@@ -37,6 +37,12 @@ Test-tier: R1 suite
 Test-tier: R2 suite
 Test-tier: R3 suite
 Test-tier: R10 manual
+Accept-test: R1 tests/port-skill-dispatch.test.sh::R1 each-suite-that-drives-the-dispatcher-passes-against-the-forward
+Accept-test: R2 tests/port-skill-dispatch.test.sh::R2 the-tools-file-is-the-forward-and-its-sh-body-is-gone
+Accept-test: R2 tests/port-skill-dispatch.test.sh::R2 the-program-asks-the-tier-resolver-through-its-command-line-never-sources-it
+Accept-test: R2 tests/port-skill-dispatch.test.sh::R2 the-inventory-lists-the-tool-rust-and-holds-the-tree
+Accept-test: R3 tests/port-skill-dispatch.test.sh::R3 the-programs-skill-dispatch-kit-prints-the-sh-tools-lines-statuses-and-staged-files
+Accept-test: R3 tests/port-skill-dispatch.test.sh::R3 the-forward-gives-what-the-program-gives
 Tier: implementer
 Confidence: low
 Label: none
