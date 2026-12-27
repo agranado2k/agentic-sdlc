@@ -245,8 +245,7 @@ else
 			sh -c 'cd "$1" && shift && exec "$@" </dev/null' _ "$U8" "$BIN" "$@"
 		_u8_label="agentic-sdlc $(printf '%s ' "$@" | sed "s/$BAD/<non-UTF-8>/g")"
 		expect_status 2 "$_u8_label exits 2"
-		[ -z "$T_OUT" ] && pass "$_u8_label prints nothing on stdout" ||
-			fail "$_u8_label printed on stdout: $T_OUT"
+		expect_out_is "" "$_u8_label prints nothing on stdout"
 		[ "$T_ERR" = "agentic-sdlc: argument $_u8_pos is not valid UTF-8" ] &&
 			pass "$_u8_label names argument $_u8_pos, on one line" ||
 			fail "$_u8_label said: $T_ERR"
