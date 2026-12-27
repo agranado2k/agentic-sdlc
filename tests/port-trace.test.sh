@@ -43,13 +43,18 @@
 #
 # - THE FORWARD PASSES THE PROGRAM THROUGH (port/R3). `sh scripts/trace.sh`
 #   gives what the program run directly gives, on the readers' cases and the
-#   run verbs, called by an absolute path and by a relative one.
+#   run verbs, called by an absolute path and by a relative one; every reader
+#   calls the program (tests/trace-program.test.sh's R21, in which only emit
+#   did, is retired).
 #
-# - THE SH FILE IS THE FORWARD (port/R2). scripts/trace.sh's last code line
-#   is ruling 5's guarded exec line, with no function and no command before
-#   it — at most one-line single-quoted assignments, which run nothing; the
-#   inventory lists it `2 rust` and holds the tree, its own forward check the
-#   stricter judge; with no program it prints the install line and exits 127.
+# - THE SH FILE IS THE FORWARD (port/R2). scripts/trace.sh is its data
+#   tables — one-line literal assignments — and one forward line, which ends
+#   in ruling 5's exec, with no function (the operator's ruling on T-119); the
+#   inventory lists it `2 rust`, holds the tree, and its forward rule accepts
+#   that shape and still names a function body. With no program a reader or
+#   an explicit subcommand prints the install line and exits 127, while a
+#   hook's begin or emit on an unconfigured trace stays the reference's
+#   silent no-op, exit 0.
 #
 # - THE TRACE'S SUITES PASS AGAINST THE FORWARD (port/R1). The trace's
 #   suites, the hooks' trace suite, the push guard's and the outcome
@@ -1030,48 +1035,101 @@ case_add "relative: stack" clean - fx - raw stack .
 replay relprog "the program" rel "the forward, called relatively"
 compare_scenario nest relprog "the program" rel "the forward, called relatively" - "the forward, called relatively: a nested run"
 
-# --- R2 ------------------------------------------------------------------------------
-# forward_line — the one exec line of the trace's forward (port.md ruling 5),
-# spelled as tests/port-inventory.test.sh spells it.
-FORWARD_LINE="command -v agentic-sdlc >/dev/null 2>&1 || { echo \"x trace: the agentic-sdlc program is not installed — install it with the kit's install.sh (UPDATING.md)\" >&2; exit 127; }; AGENTIC_SDLC_SCRIPT=\$0 exec agentic-sdlc trace \"\$@\""
+# Every reader goes through the program now: tests/trace-program.test.sh's
+# R21, in which only emit called it, is the arrangement this port retires.
+CALLS="$SCRATCH/calls"
+mkdir -p "$SCRATCH/shimbin"
+printf '#!/bin/sh\nprintf "%%s\\n" "$*" >>"%s"\nexec "%s" "$@"\n' "$CALLS" "$BIN" >"$SCRATCH/shimbin/agentic-sdlc"
+chmod +x "$SCRATCH/shimbin/agentic-sdlc"
+for sub in dir 'show pr:#101' summary verify runs; do
+	: >"$CALLS"
+	fresh_trace clean
+	RUN_PATH="$SCRATCH/shimbin:$NOPROG_PATH"
+	# shellcheck disable=SC2086
+	fwd "$SCRATCH/shim" fx - $sub
+	RUN_PATH=$WITHPROG_PATH
+	grep -qx "trace $sub" "$CALLS" && pass "trace.sh $sub calls agentic-sdlc trace $sub" ||
+		fail "trace.sh $sub did not call the program as 'trace $sub': $(tr '\n' '|' <"$CALLS")"
+done
 
-# is_forward — 0 when scripts/trace.sh is the shebang, comments, blanks and
-# the forward line, the last code line, with no function and no other
-# command before it: any other code line is a one-line assignment of a
-# single-quoted literal, which runs nothing (port.md ruling 3's allowance; the
-# inventory's own check, in the banner below, is the stricter judge).
+# --- R2 ------------------------------------------------------------------------------
+# The forward's install note and its exec, as port.md ruling 5 spells them.
+INSTALL_NOTE="x trace: the agentic-sdlc program is not installed — install it with the kit's install.sh (UPDATING.md)"
+FORWARD_EXEC='AGENTIC_SDLC_SCRIPT=$0 exec agentic-sdlc trace "$@"'
+
+# is_forward <file> — 0 when the file is the shebang, comments, blanks, the
+# trace's data tables and one forward line (the operator's ruling on T-119):
+# every code line but the last a one-line assignment of a literal —
+# single-quoted, or a bare word with no expansion — which runs nothing; no
+# function; and the last code line the forward, which prints the install note
+# and exits 127 and ends in ruling 5's exec. Comments may follow it.
 is_forward() {
-	_if_f="$ROOT/scripts/trace.sh"
+	_if_f=$1
 	[ "$(head -1 "$_if_f")" = '#!/bin/sh' ] || return 1
 	_if_code=$(sed '1d' "$_if_f" | grep -v '^[[:space:]]*#' | grep -v '^[[:space:]]*$')
-	[ "$(printf '%s\n' "$_if_code" | tail -1)" = "$FORWARD_LINE" ] || return 1
-	[ "$(printf '%s\n' "$_if_code" | grep -cxF "$FORWARD_LINE")" = 1 ] || return 1
-	printf '%s\n' "$_if_code" | sed '$d' | grep -v "^[A-Z_][A-Z0-9_]*='[^']*'\$" | grep -q . && return 1
+	_if_last=$(printf '%s\n' "$_if_code" | tail -1)
+	case $_if_last in *"$FORWARD_EXEC") ;; *) return 1 ;; esac
+	case $_if_last in *"echo \"$INSTALL_NOTE\" >&2"*) ;; *) return 1 ;; esac
+	case $_if_last in *'exit 127'*) ;; *) return 1 ;; esac
+	printf '%s\n' "$_if_code" | grep -Eq '^[[:space:]]*[A-Za-z_][A-Za-z0-9_]*[[:space:]]*\(\)' && return 1
+	printf '%s\n' "$_if_code" | sed '$d' | grep -Ev "^[A-Z_][A-Z0-9_]*=('[^']*'|[A-Za-z0-9_.:/-]*)\$" | grep -q . && return 1
 	return 0
 }
 
 banner "R2 trace-sh-is-the-forward-and-its-sh-body-is-gone"
-if is_forward; then
-	pass "scripts/trace.sh is the forward: the guarded exec line, no function, no other command"
+if is_forward "$ROOT/scripts/trace.sh"; then
+	pass "scripts/trace.sh is the forward: its data tables and one forward line, no function"
 else
 	fail "scripts/trace.sh is not the forward — its sh body is still there ($(grep -c '^[a-z_]*()' "$ROOT/scripts/trace.sh") functions)"
 fi
-# With no program, the forward prints its install line and exits 127, for a
-# reader as for the writer.
-for sub in dir 'show pr:#101' verify 'begin implement' 'emit kind=note outcome=x'; do
+# absent <label> <env tokens> <args…> — run the tree's trace.sh with no
+# program on PATH, into $SCRATCH/absent.*; ref_absent the same through the
+# reference.
+absent_run() {
+	_ab_p=$1 _ab_e=$2
+	shift 2
+	[ "$_ab_e" = - ] && _ab_e=
 	fresh_trace clean
+	# shellcheck disable=SC2086
+	(cd "$FX" && env -u TRACE_QUIET -u TRACE_SESSION -u TRACE_RUN -u TRACE_PARENT PATH="$NOPROG_PATH" HOME="$HOMEDIR" \
+		AGENTIC_SDLC_FEED=off TRACE_DIR="$TD" TRACE_CONFIG="$CONF" AGENTS_CONFIG="$AGCONF" GIT_CEILING_DIRECTORIES="$SCRATCH" \
+		$_ab_e sh "$SCRIPT" "$@") </dev/null >"$_ab_p.out" 2>"$_ab_p.err"
+	echo $? >"$_ab_p.status"
+	snap "$TD" >"$_ab_p.tree"
+}
+# With no program, a reader and an explicit subcommand print the install note
+# and exit 127, configured or not, writing nothing.
+for c in '-|dir' '-|show pr:#101' '-|verify' '-|summary' '-|runs' '-|begin implement' '-|emit kind=note outcome=x' \
+	'TRACE_DIR=|show pr:#101' 'TRACE_DIR=|verify'; do
 	use_scripts cur
 	# shellcheck disable=SC2086
-	(cd "$FX" && env PATH="$NOPROG_PATH" HOME="$HOMEDIR" AGENTIC_SDLC_FEED=off TRACE_DIR="$TD" TRACE_CONFIG="$CONF" \
-		sh "$SCRIPT" $sub) </dev/null >"$SCRATCH/absent.out" 2>"$SCRATCH/absent.err"
-	st=$?
-	want="x trace: the agentic-sdlc program is not installed — install it with the kit's install.sh (UPDATING.md)"
-	if [ "$st" = 127 ] && [ ! -s "$SCRATCH/absent.out" ] && [ "$(cat "$SCRATCH/absent.err")" = "$want" ] &&
-		[ "$(snap "$TD")" = "$(snap "$TRACES/clean")" ]; then
-		pass "trace.sh $sub with no program: the one install line, exit 127, nothing written"
+	absent_run "$SCRATCH/absent" "${c%%|*}" ${c#*|}
+	if [ "$(cat "$SCRATCH/absent.status")" = 127 ] && [ ! -s "$SCRATCH/absent.out" ] &&
+		[ "$(cat "$SCRATCH/absent.err")" = "$INSTALL_NOTE" ] && [ "$(cat "$SCRATCH/absent.tree")" = "$(snap "$TRACES/clean")" ]; then
+		pass "trace.sh ${c#*|} with no program (${c%%|*}): the one install line, exit 127, nothing written"
 	else
-		fail "trace.sh $sub with no program: expected exit 127, the one line '$want' and the trace untouched (got exit $st)"
+		fail "trace.sh ${c#*|} with no program (${c%%|*}): expected exit 127, the one line '$INSTALL_NOTE' and the trace untouched (got exit $(cat "$SCRATCH/absent.status"))"
 		sed 's/^/        | /' "$SCRATCH/absent.err" | head -3
+	fi
+done
+# A hook's call on an unconfigured trace stays the no-op it was with no
+# program: begin and emit exit 0, print nothing on stdout, and say on stderr
+# what the reference said — nothing at all when TRACE_QUIET=1.
+for c in 'TRACE_DIR=|begin implement' 'TRACE_DIR=|emit kind=note outcome=x' \
+	'TRACE_DIR= TRACE_QUIET=1|begin implement' 'TRACE_DIR= TRACE_QUIET=1|emit kind=note outcome=x'; do
+	use_scripts ref
+	# shellcheck disable=SC2086
+	absent_run "$SCRATCH/absent-ref" "${c%%|*}" ${c#*|}
+	use_scripts cur
+	# shellcheck disable=SC2086
+	absent_run "$SCRATCH/absent" "${c%%|*}" ${c#*|}
+	_ab_quiet=1
+	case ${c%%|*} in *TRACE_QUIET=1*) [ -s "$SCRATCH/absent.err" ] && _ab_quiet=0 ;; esac
+	if [ "$(cat "$SCRATCH/absent.status")" = 0 ] && [ ! -s "$SCRATCH/absent.out" ] && [ "$_ab_quiet" = 1 ] &&
+		same_run "$SCRATCH/absent-ref" "$SCRATCH/absent"; then
+		pass "trace.sh ${c#*|} with no program (${c%%|*}): exit 0, the reference's silence, nothing written"
+	else
+		differ "trace.sh ${c#*|} with no program (${c%%|*}), expected exit 0 and no stdout" "the sh trace" "$SCRATCH/absent-ref" "the forward" "$SCRATCH/absent"
 	fi
 done
 
@@ -1088,14 +1146,41 @@ else
 	fail "the inventory does not hold the tree:"
 	printf '%s\n' "$out" | sed 's/^/        | /' | head -8
 fi
+# The inventory's forward rule takes the trace's shape — its tables kept above
+# one forward line — and still names an sh body: a fixture root holding only
+# this tree's scripts/trace.sh, listed `2 rust`, then the same file with a
+# function put back above its forward line.
+INVFX="$SCRATCH/invfx"
+inv_fixture() {
+	rm -rf "$INVFX"
+	mkdir -p "$INVFX/scripts"
+	git -C "$INVFX" init -q -b main
+	cp "$1" "$INVFX/scripts/trace.sh"
+	printf '# a fixture inventory\n\nscripts/trace.sh 2 rust\n' >"$INVFX/scripts/port-inventory.kit.txt"
+	git -C "$INVFX" add -A
+}
+inv_fixture "$ROOT/scripts/trace.sh"
+if out=$(sh "$ROOT/scripts/port-inventory.kit.sh" "$INVFX" 2>&1); then
+	pass "the inventory's forward rule accepts trace.sh's shape: its tables and one forward line"
+else
+	fail "the inventory's forward rule does not accept this tree's trace.sh as a forward:"
+	printf '%s\n' "$out" | sed 's/^/        | /' | head -4
+fi
+awk 'f == 0 && /exec agentic-sdlc trace/ { print "trace_dir() { :; }"; f = 1 } { print }' "$ROOT/scripts/trace.sh" >"$SCRATCH/trace-with-body.sh"
+inv_fixture "$SCRATCH/trace-with-body.sh"
+out=$(sh "$ROOT/scripts/port-inventory.kit.sh" "$INVFX" 2>&1)
+st=$?
+[ "$st" = 1 ] && printf '%s\n' "$out" | grep -qx 'sh-body: scripts/trace.sh' &&
+	pass "and it still names a trace.sh with a function body above its forward line: sh-body, exit 1" ||
+	fail "a trace.sh with a function body put back was not named sh-body (exit $st): $(printf '%s' "$out" | head -3 | tr '\n' '|')"
 
 # --- R1 ------------------------------------------------------------------------------
 banner "R1 the-trace-suites-pass-against-the-forward"
-# tests/trace-program.test.sh is not among them: its R21 holds the writer's
-# port, in which every subcommand but emit stayed sh, the arrangement this
-# port ends.
+# tests/trace-program.test.sh is not among them: its R21, in which every
+# subcommand but emit stayed sh, is retired by the operator's ruling on T-119,
+# and the forward banner above holds the readers calling the program instead.
 for s in trace trace-hooks trace-skills trace-prices outcome-recorder push-trace-guard; do
-	if ! is_forward; then
+	if ! is_forward "$ROOT/scripts/trace.sh"; then
 		fail "tests/$s.test.sh: scripts/trace.sh is not yet the forward, so the suite judges the sh body, not the program"
 		continue
 	fi
