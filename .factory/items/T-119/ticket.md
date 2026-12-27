@@ -5,11 +5,15 @@ title: "Port trace.sh to the program: every reader and the run registry"
 parent: PRD-18
 stage: ready
 created: 2026-12-05
-updated: 2026-12-14
+updated: 2026-12-27
 deps: [T-112, T-115]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+tests:
+  commit: "920cb4fc308abcec1126ec0a8e76c9775ed242f8"
+  by: "agranado"
+  at: 2026-12-27T14:47Z
 ---
 
 # T-119 · Port trace.sh to the program: every reader and the run registry
@@ -36,6 +40,14 @@ Covers: R1, R2, R3
 Test-tier: R1 suite
 Test-tier: R2 suite
 Test-tier: R3 suite
+Accept-test: R1 tests/port-trace.test.sh::R1 the-trace-suites-pass-against-the-forward
+Accept-test: R2 tests/port-trace.test.sh::R2 trace-sh-is-the-forward-and-its-sh-body-is-gone
+Accept-test: R2 tests/port-trace.test.sh::R2 the-inventory-lists-trace-sh-rust-and-holds-the-tree
+Accept-test: R3 tests/port-trace.test.sh::R3 the-programs-trace-readers-print-the-sh-readers-lines-and-statuses
+Accept-test: R3 tests/port-trace.test.sh::R3 the-program-reads-the-trace-policy-through-the-policy-parser
+Accept-test: R3 tests/port-trace.test.sh::R3 the-programs-run-verbs-keep-the-sh-registry-and-stacks
+Accept-test: R3 tests/port-trace.test.sh::R3 a-trace-written-by-the-previous-release-reads-the-same
+Accept-test: R3 tests/port-trace.test.sh::R3 the-forward-gives-what-the-program-gives
 Tier: implementer
 Confidence: low
 Label: none

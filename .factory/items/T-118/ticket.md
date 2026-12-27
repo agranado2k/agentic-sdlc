@@ -5,11 +5,15 @@ title: Port acceptance-guard.sh, tdd-pairing-guard.sh, tdd-pairing-guard-ci.sh a
 parent: PRD-18
 stage: ready
 created: 2026-12-05
-updated: 2026-12-11
+updated: 2026-12-27
 deps: [T-115, T-117]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+tests:
+  commit: "31b07e142040c1c571ef97f216b78ac4de2e52fc"
+  by: "agranado"
+  at: 2026-12-27T14:47Z
 ---
 
 # T-118 · Port acceptance-guard.sh, tdd-pairing-guard.sh, tdd-pairing-guard-ci.sh and behavior-delta.sh to the program
@@ -35,6 +39,17 @@ Covers: R1, R2, R3
 Test-tier: R1 suite
 Test-tier: R2 suite
 Test-tier: R3 suite
+Accept-test: R1 tests/port-guards.test.sh::R1 each-tools-own-suite-passes-against-the-forward
+Accept-test: R1 tests/port-guards.test.sh::R1 the-guards-demo-passes-against-the-forward
+Accept-test: R1 tests/port-guards.test.sh::R1 each-remaining-callers-suite-passes-against-the-forward
+Accept-test: R2 tests/port-guards.test.sh::R2 each-tools-file-is-the-forward-and-its-sh-body-is-gone
+Accept-test: R2 tests/port-guards.test.sh::R2 the-inventory-lists-each-tool-rust-closes-wave-1-and-holds-the-tree
+Accept-test: R2 tests/port-guards.test.sh::R2 the-fragment-names-each-moved-file-and-self-host-reports-it-unreleased
+Accept-test: R3 tests/port-guards.test.sh::R3 the-programs-acceptance-guard-prints-the-sh-tools-lines-and-statuses
+Accept-test: R3 tests/port-guards.test.sh::R3 the-programs-tdd-pairing-guard-prints-the-sh-tools-lines-and-statuses
+Accept-test: R3 tests/port-guards.test.sh::R3 the-programs-tdd-pairing-guard-ci-prints-the-sh-tools-lines-and-statuses
+Accept-test: R3 tests/port-guards.test.sh::R3 the-programs-behavior-delta-prints-the-sh-tools-lines-and-statuses
+Accept-test: R3 tests/port-guards.test.sh::R3 each-tools-forward-gives-what-the-program-gives
 Tier: implementer
 Confidence: medium
 Label: none
