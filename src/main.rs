@@ -78,6 +78,9 @@ fn main() -> ExitCode {
             nudge::after_merge(VERSION);
             ExitCode::SUCCESS
         }
+        // Forwarded by `scripts/trace.sh`, every subcommand is the program's
+        // (T-119); called directly, `trace emit` keeps the environment's context.
+        Some("trace") if std::env::var_os("AGENTIC_SDLC_SCRIPT").is_some() => ExitCode::from(trace::sh::main(&args[1..])),
         Some("trace") if args.get(1).map(String::as_str) == Some("emit") => ExitCode::from(trace::emit(&args[2..])),
         // A policy file is read by every ported tool on every call: no feed.
         Some("policy-values") => ExitCode::from(policy::run(&args[1..])),

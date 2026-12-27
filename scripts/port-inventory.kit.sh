@@ -31,6 +31,15 @@
 # on one line, where <stem> is the file name minus `.sh` and <subcommand> is
 # <stem> with its dots turned into hyphens.
 #
+# THE TRACE'S FORWARD (operator, 2026-12-27, T-119): `scripts/trace.sh`
+# keeps its data tables above the forward line — each code line before it a
+# one-line assignment of a literal, single-quoted or a bare word with no
+# expansion, which runs nothing — and its forward line opens with the one
+# carve-out a hook needs: `begin` or `emit` on a trace nobody configured stays
+# the silent no-op it was, exit 0, with no program on PATH. That prefix is
+# held byte for byte below (PI_TRACE_HOOK); any other text, or a function,
+# is an sh body.
+#
 # A LIBRARY'S FORWARD (Q2, Q3): a `*.lib.sh` is sourced, so it stays a
 # sourceable file. Each code line is either one function forward —
 #   <fn>() { command -v agentic-sdlc >/dev/null 2>&1 || { echo "x <stem>: …
@@ -103,6 +112,9 @@ git -C "$root" ls-files --cached --others --exclude-standard |
 		is_named "$p" || echo "unlisted: $p"
 	done >>"$found"
 
+# The trace's carve-out, the text its forward line opens with.
+PI_TRACE_HOOK='case ${1-} in begin|emit) if [ -z "${TRACE_DIR-}" ] && { [ -n "${TRACE_DIR+x}" ] || ! grep -Eq "^[[:space:]]*TRACE_DIR=['"'"'\"]?[^'"'"'\" ]" "${TRACE_CONFIG:-${0%/*}/trace.config.sh}" 2>/dev/null; } && ! command -v agentic-sdlc >/dev/null 2>&1; then [ "${TRACE_QUIET-}" = 1 ] || echo "!  trace: unconfigured — set TRACE_DIR in scripts/trace.config.sh to record decisions; nothing was written." >&2; exit 0; fi ;; esac; '
+
 # is_forward <path> — 0 when the file at <path> is the forward its name asks.
 is_forward() {
 	_stem=$(basename "$1")
@@ -110,17 +122,25 @@ is_forward() {
 	_sub=$(printf '%s' "$_stem" | tr . -)
 	_note="echo \"x $_stem: the agentic-sdlc program is not installed — install it with the kit's install.sh (UPDATING.md)\" >&2"
 	_guard="command -v agentic-sdlc >/dev/null 2>&1 || { $_note;"
+	_pre=
 	case $1 in
 	*.lib.sh) _lib=1 ;;
+	scripts/trace.sh) _lib=2 _pre=$PI_TRACE_HOOK ;;
 	*) _lib=0 ;;
 	esac
-	PI_TOOL="$_guard exit 127; }; AGENTIC_SDLC_SCRIPT=\$0 exec agentic-sdlc $_sub \"\$@\"" \
+	PI_TOOL="$_pre$_guard exit 127; }; AGENTIC_SDLC_SCRIPT=\$0 exec agentic-sdlc $_sub \"\$@\"" \
 		PI_FN_HEAD="$_guard return 127; }; agentic-sdlc $_sub " \
 		PI_WORD="^('[^']*'|\"[^\"]*\"|[^ \t;&|<>'\"()\\\\]+)*\$" \
 		awk -v lib="$_lib" '
 		/^[ \t]*(#|$)/ { next }
 		{ code++ }
 		lib == 0 { if ($0 != ENVIRON["PI_TOOL"]) bad = 1; next }
+		# the trace: literal tables, then the forward as its last code line
+		lib == 2 {
+			if (last != "" && last !~ /^[A-Z_][A-Z0-9_]*=(\047[^\047]*\047|[A-Za-z0-9_.:\/-]*)$/) bad = 1
+			last = $0
+			next
+		}
 		# an assignment that runs no command: its value is one shell word of
 		# single-quoted, double-quoted and bare parts, arithmetic `$((…))`
 		# read as a digit; outside single quotes, no `$(` and no backquote
@@ -153,7 +173,10 @@ is_forward() {
 			next
 		}
 		{ bad = 1 }
-		END { exit (bad || (lib == 0 && code != 1)) ? 1 : 0 }
+		END {
+			if (lib == 2 && last != ENVIRON["PI_TOOL"]) bad = 1
+			exit (bad || (lib == 0 && code != 1)) ? 1 : 0
+		}
 	' "$root/$1"
 }
 

@@ -37,8 +37,10 @@
 #     runs `AGENTIC_SDLC_SCRIPT=$0 exec agentic-sdlc <subcommand> "$@"`, the
 #     subcommand being the file name minus `.sh`, dots turned into hyphens.
 #
-# The trace's file stays `sh` in wave 2: its writer forwards already (PRD-17),
-# and its readers port in wave 2.
+# The trace's file is `rust` from wave 2 (T-119): its writer forwarded first
+# (PRD-17), and its readers and run registry followed. Its forward keeps the
+# trace's data tables above the forward line, and opens that line with the
+# unconfigured hook call's no-op (operator, 2026-12-27).
 
 # Wave 1 — guards and gates
 scripts/tdd-pairing-guard.sh 1 sh
@@ -53,7 +55,7 @@ scripts/policy.sh 1 sh
 scripts/failure-signature.sh 1 rust
 
 # Wave 2 — the trace's readers
-scripts/trace.sh 2 sh
+scripts/trace.sh 2 rust
 
 # Wave 3 — the chain's judges and landing
 scripts/risk.sh 3 sh

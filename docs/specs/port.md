@@ -64,6 +64,15 @@ The operator ruled on T-114's decision brief (operator, 2026-12-15):
    ruling 5's for the stem `trace`, exit 127, carried as a shared-layer move
    in a fragment with no bump; the rest of `scripts/trace.sh` stays sh until
    wave 2.
+10. **The trace's forward keeps its tables** (operator, 2026-12-27, T-119).
+    `scripts/trace.sh` is its data tables — one literal assignment each, which
+    runs nothing — then one forward line, and no function; the program reads
+    the tables from the file that forwarded to it. The inventory's forward rule
+    takes that shape for this one file. The forward line opens with one
+    carve-out: `begin` or `emit` on a trace nobody configured stays the silent
+    no-op it was, exit 0, even with no program on PATH; every other call with
+    no program prints the install line and exits 127. The "only emit calls the
+    program" half of T-112's suite is retired with it.
 
 ## Requirements
 

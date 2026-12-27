@@ -1,34 +1,40 @@
-//! `agentic-sdlc trace emit` — the decision trace's writer (PRD-17 R21, the
-//! kit's ADR-0056). It writes the event line, the blob
-//! and the exit status the sh writer in `scripts/trace.sh` wrote, which is
-//! now a forward to this command; every other trace subcommand stays in sh.
+//! `agentic-sdlc trace` — the decision trace, every subcommand of it (PRD-17
+//! R21, the kit's ADR-0056; PRD-18 wave 2, T-119). `scripts/trace.sh` is a
+//! forward to this command: its data tables and one line that runs it.
 //!
-//! WHAT IT READS: its arguments, standard input for `--blob -`, and the
-//! environment — never a policy file, which is sh to be sourced. `trace.sh`
-//! sources the policy and hands over what it resolved:
+//! This file is the WRITER, `trace emit`, which writes the event line, the
+//! blob and the exit status the sh writer wrote. The readers, the run verbs
+//! and the open-run registry are the modules under `trace/`.
+//!
+//! WHAT THE WRITER READS comes in a `Ctx`: the trace directory, the policy's
+//! numbered types, factory ids and agent-types directory, the directory whose
+//! `vocab.sh` and `agents.lib.sh` judge a severity, a surface and a spawn's
+//! model, the session, run and parent, and the tables. Called through the
+//! forward (`AGENTIC_SDLC_SCRIPT` set), `trace/sh.rs` builds it as `trace.sh`
+//! did: the policy file read through the policy-file parser, the run stack,
+//! the tables of the forwarding `trace.sh`. Called directly, `trace emit`
+//! builds it from the environment, as the writer always has:
 //!
 //! - `TRACE_DIR` — the trace directory; empty or unset is the unconfigured
 //!   no-op. A relative value resolves against the root checkout of the
-//!   repository the caller stands in, as the sh writer's did.
+//!   repository the caller stands in.
 //! - `TRACE_NUMBERED_TYPES`, `TRACE_FACTORY_IDS`, `TRACE_AGENT_TYPES_DIR` —
 //!   the policy's values (a relative agent-types directory resolves against
 //!   the caller's checkout).
-//! - `TRACE_SCRIPTS_DIR` — the directory whose `vocab.sh` and `agents.lib.sh`
-//!   judge a severity, a surface and a spawn's model, as the checkers beside
-//!   `trace.sh` did; unset, the `scripts/` of the checkout the caller stands
-//!   in. No checker there, and its rule is off, as it was.
-//! - `TRACE_SESSION`, `TRACE_RUN`, `TRACE_PARENT` — the identity. `trace.sh`
-//!   reads the run stack (its own, with `begin` and `end`) and hands the
-//!   answer over here; a field on the line still wins.
-//!
+//! - `TRACE_SCRIPTS_DIR` — the checkers' directory; unset, the `scripts/` of
+//!   the checkout the caller stands in. No checker there, and its rule is off.
+//! - `TRACE_SESSION`, `TRACE_RUN`, `TRACE_PARENT` — the identity; a field on
+//!   the line still wins.
 //! - `TRACE_KINDS`, `TRACE_OUTCOMES`, `TRACE_SHAPES`, `TRACE_REQUIRED` — the
-//!   tables of the `trace.sh` that forwards, so a line is held to the tables
-//!   its own checkout's readers judge it by, whatever the program's version.
+//!   tables, when set.
 //!
-//! THE TABLES the environment does not hand over — those four, called
-//! directly, and the field lists, the cap and the schema always — are read
-//! from `scripts/trace.sh` as the program was built: one table, never a copy
-//! to drift.
+//! THE TABLES nothing hands over are read from `scripts/trace.sh` as the
+//! program was built: one table, never a copy to drift.
+
+mod outcomes;
+mod read;
+mod record;
+pub mod sh;
 
 use crate::ere;
 use std::env;
@@ -53,38 +59,101 @@ fn die<T>(why: impl Into<String>) -> Result<T, Stop> {
     Err(Stop::Die(why.into()))
 }
 
-/// `trace emit <argument…>` — the exit status.
+/// `trace emit <argument…>`, called directly — the exit status. Its
+/// context is the environment's.
 pub fn emit(args: &[String]) -> u8 {
+    match Policy::from_env() {
+        Ok(policy) => emit_with(args, &policy),
+        Err(stop) => said(stop),
+    }
+}
+
+/// An emit with its context built — the exit status, a refusal said on
+/// stderr.
+pub fn emit_with(args: &[String], policy: &Policy) -> u8 {
     let mut staged = Staged(None);
-    match run(args, &mut staged) {
+    match run(args, policy, &mut staged) {
         Ok(()) => 0,
-        Err(Stop::Usage) => {
+        Err(stop) => said(stop),
+    }
+}
+
+fn said(stop: Stop) -> u8 {
+    match stop {
+        Stop::Usage => {
             eprintln!("{USAGE}");
             2
         }
-        Err(Stop::Die(why)) => {
+        Stop::Die(why) => {
             eprintln!("x trace: {why}");
             2
         }
     }
 }
 
-/// One of the four tables `trace.sh` hands over: the environment's when set,
-/// else the one the program was built with.
-fn handed(name: &str) -> String {
-    env::var(name).ok().filter(|v| !v.is_empty()).unwrap_or_else(|| table(name).to_string())
+/// The tables a line is held to, and the field lists, the cap and the
+/// schema it is written with.
+#[derive(Clone)]
+pub struct Tables {
+    pub kinds: String,
+    pub outcomes: String,
+    pub shapes: String,
+    pub required: String,
+    pub strings: String,
+    pub tokens: String,
+    pub cap: usize,
+    pub schema: String,
+    pub run_id_ere: String,
+}
+
+impl Tables {
+    /// The tables of a `trace.sh` text, each one it does not carry the one
+    /// the program was built with.
+    pub fn from_text(text: &str) -> Tables {
+        let get = |name: &str| table_in(text, name).map_or_else(|| table(name).to_string(), str::to_string);
+        Tables {
+            kinds: get("TRACE_KINDS"),
+            outcomes: get("TRACE_OUTCOMES"),
+            shapes: get("TRACE_SHAPES"),
+            required: get("TRACE_REQUIRED"),
+            strings: get("TRACE_STRING_FIELDS"),
+            tokens: get("TRACE_TOKEN_FIELDS"),
+            cap: get("TRACE_EVENT_CAP").parse().unwrap_or_else(|_| table("TRACE_EVENT_CAP").parse().expect("a number")),
+            schema: get("TRACE_SCHEMA"),
+            run_id_ere: get("TRACE_RUN_ID_ERE"),
+        }
+    }
+
+    /// The four tables `trace.sh` once handed over through the environment,
+    /// the environment's when set, the rest as the program was built.
+    fn from_env() -> Tables {
+        let mut t = Tables::from_text(TRACE_SH);
+        let handed = |name: &str, slot: &mut String| {
+            if let Some(v) = env::var(name).ok().filter(|v| !v.is_empty()) {
+                *slot = v;
+            }
+        };
+        handed("TRACE_KINDS", &mut t.kinds);
+        handed("TRACE_OUTCOMES", &mut t.outcomes);
+        handed("TRACE_SHAPES", &mut t.shapes);
+        handed("TRACE_REQUIRED", &mut t.required);
+        t
+    }
+}
+
+/// The value of a text's first `NAME='…'` (or `NAME=…`) line.
+fn table_in<'a>(text: &'a str, name: &str) -> Option<&'a str> {
+    let prefix = format!("{name}=");
+    text.lines()
+        .find_map(|l| l.strip_prefix(&prefix))
+        .map(|v| v.strip_prefix('\'').and_then(|v| v.strip_suffix('\'')).unwrap_or(v))
 }
 
 /// One table of `scripts/trace.sh` as the program was built: the value of
 /// its `NAME='…'` (or `NAME=…`) assignment line, the first one at the start
 /// of a line.
 pub fn table(name: &str) -> &'static str {
-    let prefix = format!("{name}=");
-    TRACE_SH
-        .lines()
-        .find_map(|l| l.strip_prefix(&prefix))
-        .map(|v| v.strip_prefix('\'').and_then(|v| v.strip_suffix('\'')).unwrap_or(v))
-        .unwrap_or_else(|| panic!("scripts/trace.sh carries no {name} table"))
+    table_in(TRACE_SH, name).unwrap_or_else(|| panic!("scripts/trace.sh carries no {name} table"))
 }
 
 /// A payload staged for a blob, removed however the emit ends unless it was
@@ -143,10 +212,9 @@ fn set_blob(slot: &mut Option<String>, src: Option<String>) -> Result<(), Stop> 
     Ok(())
 }
 
-fn run(args: &[String], staged: &mut Staged) -> Result<(), Stop> {
-    let string_fields: Vec<&str> = table("TRACE_STRING_FIELDS").split(' ').collect();
-    let token_fields: Vec<&str> = table("TRACE_TOKEN_FIELDS").split(' ').collect();
-    let policy = Policy::from_env()?;
+fn run(args: &[String], policy: &Policy, staged: &mut Staged) -> Result<(), Stop> {
+    let string_fields: Vec<&str> = policy.tables.strings.split(' ').collect();
+    let token_fields: Vec<&str> = policy.tables.tokens.split(' ').collect();
     let mut line = Line::default();
     let mut dry = false;
     let mut blob_src: Option<String> = None;
@@ -162,7 +230,7 @@ fn run(args: &[String], staged: &mut Staged) -> Result<(), Stop> {
         } else if arg.starts_with("--") {
             return Err(Stop::Usage);
         } else if let Some((key, val)) = arg.split_once('=') {
-            take(&mut line, key, val, &policy, &string_fields, &token_fields)?;
+            take(&mut line, key, val, policy, &string_fields, &token_fields)?;
         } else {
             return Err(Stop::Usage);
         }
@@ -170,7 +238,7 @@ fn run(args: &[String], staged: &mut Staged) -> Result<(), Stop> {
     if line.kind.is_empty() {
         return die("emit needs kind=<kind>");
     }
-    check(&mut line, &policy)?;
+    check(&mut line, policy)?;
 
     let root = policy.trace_dir.clone();
 
@@ -180,7 +248,7 @@ fn run(args: &[String], staged: &mut Staged) -> Result<(), Stop> {
         if !line.field(f).is_empty() {
             continue;
         }
-        let v = env::var(env_name(f)).unwrap_or_default();
+        let v = policy.identity(f);
         if v.is_empty() {
             continue;
         }
@@ -225,7 +293,7 @@ fn run(args: &[String], staged: &mut Staged) -> Result<(), Stop> {
 
     // The cap is one write made checkable (ADR-0024 clause 5): over it, the
     // answer is a blob, never a truncated field and never two writes.
-    let cap: usize = table("TRACE_EVENT_CAP").parse().expect("TRACE_EVENT_CAP is a number");
+    let cap = policy.tables.cap;
     let bytes = out.len() + 1;
     if bytes > cap {
         return die(format!(
@@ -246,7 +314,7 @@ fn run(args: &[String], staged: &mut Staged) -> Result<(), Stop> {
     }
     let events = root.join("events");
     fs::create_dir_all(&events).map_err(|_| Stop::Die(format!("cannot create {}", events.display())))?;
-    write_schema(&root)?;
+    write_schema(&root, &policy.tables.schema)?;
     let file = events.join(format!("{}.jsonl", &stamp(now, true)[..10]));
     let mut f = OpenOptions::new()
         .create(true)
@@ -257,14 +325,6 @@ fn run(args: &[String], staged: &mut Staged) -> Result<(), Stop> {
     f.write_all(out.as_bytes()).map_err(|_| Stop::Die(format!("cannot append to {}", file.display())))
 }
 
-fn env_name(field: &str) -> &'static str {
-    match field {
-        "session" => "TRACE_SESSION",
-        "run" => "TRACE_RUN",
-        _ => "TRACE_PARENT",
-    }
-}
-
 /// One `<key>=<value>` argument, checked and kept, in the sh writer's order.
 fn take(line: &mut Line, key: &str, val: &str, policy: &Policy, strings: &[&str], tokens: &[&str]) -> Result<(), Stop> {
     match key.strip_prefix("data.") {
@@ -273,8 +333,8 @@ fn take(line: &mut Line, key: &str, val: &str, policy: &Policy, strings: &[&str]
         _ => {}
     }
     if key == "kind" {
-        if !is_kind(val) {
-            return die(format!("unknown kind '{val}' — the vocabulary is closed: {}", handed("TRACE_KINDS")));
+        if !is_kind(val, &policy.tables.kinds) {
+            return die(format!("unknown kind '{val}' — the vocabulary is closed: {}", policy.tables.kinds));
         }
         line.kind = val.to_string();
     } else if let Some(sub) = key.strip_prefix("data.") {
@@ -333,10 +393,10 @@ fn take(line: &mut Line, key: &str, val: &str, policy: &Policy, strings: &[&str]
 fn check(line: &mut Line, policy: &Policy) -> Result<(), Stop> {
     let kind = line.kind.clone();
     if !line.outcome.is_empty() {
-        check_outcome(&kind, &line.outcome).or_else(die)?;
+        check_outcome(&kind, &line.outcome, &policy.tables.outcomes).or_else(die)?;
     }
-    check_shapes(line).or_else(die)?;
-    check_required(line)?;
+    check_shapes(line, &policy.tables.shapes).or_else(die)?;
+    check_required(line, &policy.tables.required)?;
     if kind == "finding.raise" {
         check_severity(line, policy).or_else(die)?;
     }
@@ -377,13 +437,12 @@ fn is_agent_type(s: &str) -> bool {
     !b.is_empty() && b[0].is_ascii_lowercase() && b.iter().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'-')
 }
 
-fn is_kind(v: &str) -> bool {
-    !v.is_empty() && !v.contains(' ') && handed("TRACE_KINDS").split(' ').any(|k| k == v)
+pub(crate) fn is_kind(v: &str, kinds: &str) -> bool {
+    !v.is_empty() && !v.contains(' ') && kinds.split(' ').any(|k| k == v)
 }
 
 /// The kind's own outcome vocabulary, read from TRACE_OUTCOMES.
-fn check_outcome(kind: &str, value: &str) -> Result<(), String> {
-    let outcomes = handed("TRACE_OUTCOMES");
+fn check_outcome(kind: &str, value: &str, outcomes: &str) -> Result<(), String> {
     let Some(words) = outcomes.split(' ').find_map(|e| e.strip_prefix(kind).and_then(|r| r.strip_prefix('='))) else {
         return Err(format!("{kind} has no row in TRACE_OUTCOMES — the table and the kind list have drifted"));
     };
@@ -402,8 +461,8 @@ fn check_outcome(kind: &str, value: &str) -> Result<(), String> {
 }
 
 /// Every TRACE_SHAPES row for the kind, in order, the first refusal the answer.
-fn check_shapes(line: &Line) -> Result<(), String> {
-    for row in handed("TRACE_SHAPES").split(' ') {
+fn check_shapes(line: &Line, shapes: &str) -> Result<(), String> {
+    for row in shapes.split(' ') {
         let Some((head, rest)) = row.split_once('=') else { continue };
         let when = if head == line.kind {
             None
@@ -456,8 +515,8 @@ fn shape_holds(when: &str, line: &Line) -> Result<bool, String> {
 }
 
 /// Every TRACE_REQUIRED entry for the kind is on the line, non-empty.
-fn check_required(line: &Line) -> Result<(), Stop> {
-    for entry in handed("TRACE_REQUIRED").split(' ') {
+fn check_required(line: &Line, required: &str) -> Result<(), Stop> {
+    for entry in required.split(' ') {
         let Some(f) = entry.strip_prefix(&line.kind).and_then(|r| r.strip_prefix('=')) else { continue };
         let present = if f == "outcome" {
             !line.outcome.is_empty()
@@ -567,40 +626,33 @@ fn check_spawn_model(model: &str, policy: &Policy) -> Result<(), String> {
     ))
 }
 
-/// The policy's values, as `trace.sh` handed them over.
-struct Policy {
-    trace_dir: Option<PathBuf>,
-    numbered: Vec<String>,
-    factory: Vec<(String, String)>,
-    agent_types: String,
-    scripts: Option<PathBuf>,
+/// An emit's context: the policy's values, the tables, the checkers'
+/// directory and the identity.
+pub struct Policy {
+    pub tables: Tables,
+    pub trace_dir: Option<PathBuf>,
+    pub numbered: Vec<String>,
+    pub factory: Vec<(String, String)>,
+    pub agent_types: String,
+    pub scripts: Option<PathBuf>,
+    pub session: String,
+    pub run: String,
+    pub parent: String,
 }
 
 impl Policy {
+    fn identity(&self, field: &str) -> &str {
+        match field {
+            "session" => &self.session,
+            "run" => &self.run,
+            _ => &self.parent,
+        }
+    }
+
     fn from_env() -> Result<Policy, Stop> {
         let var = |n: &str| env::var(n).unwrap_or_default();
-        let numbered: Vec<String> = var("TRACE_NUMBERED_TYPES").split_ascii_whitespace().map(str::to_string).collect();
-        for w in &numbered {
-            if !w.bytes().all(|b| b.is_ascii_lowercase()) {
-                return die(format!("TRACE_NUMBERED_TYPES word '{w}' in the environment is not a lowercase type"));
-            }
-        }
-        let mut factory = Vec::new();
-        for w in var("TRACE_FACTORY_IDS").split_ascii_whitespace() {
-            let ok = w.split_once('=').filter(|(t, p)| {
-                !t.is_empty()
-                    && numbered.iter().any(|n| n == t)
-                    && !p.is_empty()
-                    && p.len() <= 8
-                    && p.bytes().all(|b| b.is_ascii_uppercase())
-            });
-            let Some((t, p)) = ok else {
-                return die(format!(
-                    "TRACE_FACTORY_IDS word '{w}' in the environment is not <type>=<PREFIX> — a type TRACE_NUMBERED_TYPES names, then 1 to 8 uppercase letters"
-                ));
-            };
-            factory.push((t.to_string(), p.to_string()));
-        }
+        let (numbered, factory) = Policy::pairs(&var("TRACE_NUMBERED_TYPES"), &var("TRACE_FACTORY_IDS"), "in the environment")
+            .map_err(Stop::Die)?;
         let dir = var("TRACE_DIR");
         let trace_dir = if dir.is_empty() {
             None
@@ -613,7 +665,46 @@ impl Policy {
             Some(d) => Some(PathBuf::from(d)),
             None => toplevel().map(|t| t.join("scripts")),
         };
-        Ok(Policy { trace_dir, numbered, factory, agent_types: var("TRACE_AGENT_TYPES_DIR"), scripts })
+        Ok(Policy {
+            tables: Tables::from_env(),
+            trace_dir,
+            numbered,
+            factory,
+            agent_types: var("TRACE_AGENT_TYPES_DIR"),
+            scripts,
+            session: var("TRACE_SESSION"),
+            run: var("TRACE_RUN"),
+            parent: var("TRACE_PARENT"),
+        })
+    }
+
+    /// The numbered types and the factory-id pairings, each word checked;
+    /// a refusal names where the words came from.
+    #[allow(clippy::type_complexity)]
+    pub fn pairs(numbered: &str, factory_ids: &str, from: &str) -> Result<(Vec<String>, Vec<(String, String)>), String> {
+        let numbered: Vec<String> = numbered.split_ascii_whitespace().map(str::to_string).collect();
+        for w in &numbered {
+            if !w.bytes().all(|b| b.is_ascii_lowercase()) {
+                return Err(format!("TRACE_NUMBERED_TYPES word '{w}' {from} is not a lowercase type"));
+            }
+        }
+        let mut factory = Vec::new();
+        for w in factory_ids.split_ascii_whitespace() {
+            let ok = w.split_once('=').filter(|(t, p)| {
+                !t.is_empty()
+                    && numbered.iter().any(|n| n == t)
+                    && !p.is_empty()
+                    && p.len() <= 8
+                    && p.bytes().all(|b| b.is_ascii_uppercase())
+            });
+            let Some((t, p)) = ok else {
+                return Err(format!(
+                    "TRACE_FACTORY_IDS word '{w}' {from} is not <type>=<PREFIX> — a type TRACE_NUMBERED_TYPES names, then 1 to 8 uppercase letters"
+                ));
+            };
+            factory.push((t.to_string(), p.to_string()));
+        }
+        Ok((numbered, factory))
     }
 
     fn checker(&self, name: &str) -> Option<PathBuf> {
@@ -622,7 +713,7 @@ impl Policy {
 
     /// `<type>:<reference>`; a numbered type's reference `#<digits>`, or a
     /// paired factory id. Err carries the form the value should have taken.
-    fn check_subject(&self, v: &str) -> Result<(), String> {
+    pub fn check_subject(&self, v: &str) -> Result<(), String> {
         let mut form = String::from("<type>:<reference>");
         if !subject_form(v) {
             return Err(form);
@@ -699,7 +790,7 @@ pub fn json_str(v: &str) -> Option<String> {
     Some(v.replace('\\', "\\\\").replace('"', "\\\"").replace('\t', "\\t"))
 }
 
-fn unconfigured_note() {
+pub(crate) fn unconfigured_note() {
     if env::var("TRACE_QUIET").as_deref() != Ok("1") {
         eprintln!("!  trace: unconfigured — set TRACE_DIR in scripts/trace.config.sh to record decisions; nothing was written.");
     }
@@ -789,14 +880,14 @@ fn store_blob(root: &Path, hash: &str, staged: &mut Staged) -> Result<(), Stop> 
 
 /// The trace directory says which schema its lines are: written once, by
 /// rename, and repaired when a first write left it naming nothing.
-fn write_schema(root: &Path) -> Result<(), Stop> {
+fn write_schema(root: &Path, schema: &str) -> Result<(), Stop> {
     let file = root.join("SCHEMA");
     if fs::read_to_string(&file).is_ok_and(|t| !t.lines().next().unwrap_or("").is_empty()) {
         return Ok(());
     }
     let cannot = || Stop::Die(format!("cannot write {}", file.display()));
     let (stage, mut f) = mktemp(root, "SCHEMA").map_err(|_| Stop::Die(format!("cannot stage {}", file.display())))?;
-    let landed = writeln!(f, "{}", table("TRACE_SCHEMA")).is_ok() && fs::rename(&stage, &file).is_ok();
+    let landed = writeln!(f, "{schema}").is_ok() && fs::rename(&stage, &file).is_ok();
     if !landed {
         let _ = fs::remove_file(&stage);
         return Err(cannot());
@@ -805,7 +896,7 @@ fn write_schema(root: &Path) -> Result<(), Stop> {
 }
 
 /// A new file `<dir>/<prefix>.XXXXXX`, created exclusively.
-fn mktemp(dir: &Path, prefix: &str) -> io::Result<(PathBuf, File)> {
+pub(crate) fn mktemp(dir: &Path, prefix: &str) -> io::Result<(PathBuf, File)> {
     for _ in 0..100 {
         let p = dir.join(format!("{prefix}.{}", &hex(random())[..6]));
         match OpenOptions::new().write(true).create_new(true).open(&p) {
@@ -817,7 +908,7 @@ fn mktemp(dir: &Path, prefix: &str) -> io::Result<(PathBuf, File)> {
     Err(io::Error::other("no free name"))
 }
 
-fn random() -> u32 {
+pub(crate) fn random() -> u32 {
     let mut b = [0u8; 4];
     if File::open("/dev/urandom").and_then(|mut f| f.read_exact(&mut b)).is_ok() {
         return u32::from_be_bytes(b);
@@ -830,13 +921,13 @@ fn hex(n: u32) -> String {
     format!("{n:08x}")
 }
 
-fn now_secs() -> u64 {
+pub(crate) fn now_secs() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
 /// A run id: the UTC second, this process's id, eight hex digits — the shape
 /// `trace.sh id` mints.
-fn run_id(secs: u64) -> String {
+pub(crate) fn run_id(secs: u64) -> String {
     format!("{}-{}-{}", stamp(secs, false), std::process::id(), hex(random()))
 }
 
