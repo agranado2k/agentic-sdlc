@@ -90,24 +90,23 @@ fn quoted(s: &[u8]) -> Vec<u8> {
     cat(&[b"'", s, b"'"])
 }
 
-/// `[[:space:]]` in the C locale.
-fn is_space(c: u8) -> bool {
-    req::is_space(c)
+/// The trailing newlines command substitution drops.
+fn chomp(mut s: Vec<u8>) -> Vec<u8> {
+    while s.last() == Some(&b'\n') {
+        s.pop();
+    }
+    s
 }
 
 /// What `$(printf '%s' "$1" | sed …)` gives: the sed script run on each line,
 /// then the trailing newlines command substitution drops.
 fn per_line(s: &[u8], f: impl Fn(&[u8]) -> Vec<u8>) -> Vec<u8> {
-    let mut out: Vec<u8> = s.split(|&c| c == b'\n').map(f).collect::<Vec<_>>().join(&b'\n');
-    while out.last() == Some(&b'\n') {
-        out.pop();
-    }
-    out
+    chomp(s.split(|&c| c == b'\n').map(f).collect::<Vec<_>>().join(&b'\n'))
 }
 
 /// `vocab_trim`.
 fn trim(s: &[u8]) -> Vec<u8> {
-    per_line(s, |l| req::trim_with(l, is_space).to_vec())
+    per_line(s, |l| req::trim_with(l, req::is_space).to_vec())
 }
 
 /// `vocab_field_key`: trimmed, each run of blanks and underscores one hyphen,
@@ -116,8 +115,8 @@ fn field_key(s: &[u8]) -> Vec<u8> {
     per_line(s, |l| {
         let mut out = Vec::new();
         let mut run = false;
-        for &c in req::trim_with(l, is_space) {
-            if is_space(c) || c == b'_' {
+        for &c in req::trim_with(l, req::is_space) {
+            if req::is_space(c) || c == b'_' {
                 if !run {
                     out.push(b'-');
                 }
@@ -142,9 +141,7 @@ fn in_list(list: &[u8], x: &[u8]) -> bool {
     if x.is_empty() || x.contains(&b' ') {
         return false;
     }
-    let hay = cat(&[b" ", list, b" "]);
-    let needle = cat(&[b" ", x, b" "]);
-    hay.windows(needle.len()).any(|w| w == needle.as_slice())
+    in_padded(&cat(&[b" ", list, b" "]), x)
 }
 
 fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
@@ -296,22 +293,13 @@ struct Checker {
     keyed: Vec<(Vec<u8>, Vec<u8>, Vec<u8>)>,
     seen: HashMap<Vec<u8>, Vec<u8>>,
     req_loaded: bool,
-    err: Vec<u8>,
 }
 
 impl Checker {
     /// `vocab_refuse`: one stderr line; the first flips the exit.
     fn refuse(&mut self, why: &[u8]) {
         self.bad = true;
-        self.err.extend_from_slice(b"x vocab: ");
-        self.err.extend_from_slice(why);
-        self.err.push(b'\n');
-        self.flush();
-    }
-
-    fn flush(&mut self) {
-        let _ = std::io::stderr().write_all(&self.err);
-        self.err.clear();
+        say_err(&[b"x vocab: ", why]);
     }
 
     fn get(&self, name: &[u8]) -> Vec<u8> {
@@ -392,11 +380,8 @@ impl Checker {
             return;
         }
         for line in found {
-            self.err.extend_from_slice(b"x vocab: ");
-            self.err.extend_from_slice(&line);
-            self.err.push(b'\n');
+            say_err(&[b"x vocab: ", &line]);
         }
-        self.flush();
         self.bad = true;
     }
 
@@ -668,23 +653,23 @@ impl Checker {
     }
 
     /// `vocab_pin_ok`.
-    fn pin_ok(&mut self, f: &[u8], pin: &[u8]) -> bool {
+    fn pin_ok(&mut self, f: &[u8], pin: &[u8]) {
         let pre = cat(&[f, b": the test pin"]);
         if pin.iter().any(|&c| !(b' '..=b'~').contains(&c)) {
             self.refuse(&cat(&[&pre, b" holds a byte outside printable ASCII"]));
-            return false;
+            return;
         }
         if pin.len() > PIN_MAX {
             self.refuse(&cat(&[&pre, format!(" is longer than {PIN_MAX} bytes").as_bytes()]));
-            return false;
+            return;
         }
         if pin.contains(&b'|') {
             self.refuse(&cat(&[&pre, b" holds a |"]));
-            return false;
+            return;
         }
         let Some(i) = find(pin, b"::") else {
             self.refuse(&cat(&[&pre, b" is not <path>::<test-name>"]));
-            return false;
+            return;
         };
         let (path, name) = (&pin[..i], &pin[i + 2..]);
         let why: Option<&[u8]> = if path.is_empty() {
@@ -700,12 +685,8 @@ impl Checker {
         } else {
             None
         };
-        match why {
-            Some(w) => {
-                self.refuse(&cat(&[&pre, w]));
-                false
-            }
-            None => true,
+        if let Some(w) = why {
+            self.refuse(&cat(&[&pre, w]));
         }
     }
 
@@ -1104,11 +1085,7 @@ fn toplevel(dir: Option<&[u8]>) -> Option<Vec<u8>> {
     if !out.status.success() {
         return None;
     }
-    let mut s = out.stdout;
-    while s.last() == Some(&b'\n') {
-        s.pop();
-    }
-    Some(s)
+    Some(chomp(out.stdout))
 }
 
 /// What a policy file assigns, read through the policy-file parser; a line
@@ -1200,14 +1177,8 @@ fn policy_at_base(here: &[u8], top: &[u8], over: Option<&[u8]>, base: &[u8]) -> 
         say_err(&[b"policy: the policy reader gave no answer for ", &path, b" at ", base, b" (exit 1)."]);
         return AtBase::Closed(Vec::new());
     };
-    let strip = |mut s: Vec<u8>| {
-        while s.last() == Some(&b'\n') {
-            s.pop();
-        }
-        s
-    };
-    let copy = strip(out.stdout);
-    let why = strip(out.stderr);
+    let copy = chomp(out.stdout);
+    let why = chomp(out.stderr);
     let rc = out.status.code().unwrap_or(1);
     match rc {
         0 => {}
@@ -1322,7 +1293,6 @@ fn run_with(args: &[Vec<u8>]) -> Result<u8, Exit> {
         keyed: Vec::new(),
         seen: HashMap::new(),
         req_loaded: false,
-        err: Vec::new(),
     };
     c.validate_policy();
     if c.bad {
