@@ -781,3 +781,17 @@ fn a_missing_release_names_why_it_is_missing() {
         "this program carries no copy of v0.127.0's shared layer, so it cannot check what the project edited — nothing changed"
     );
 }
+
+// T-230: arguments read as text are all UTF-8, or the first that is not is
+// named by its 1-based position, never replaced lossily.
+#[test]
+fn text_args_names_the_first_non_utf8_position() {
+    use std::os::unix::ffi::OsStringExt;
+    let ok: Vec<OsString> = vec!["gate".into(), "check".into()];
+    assert_eq!(text_args(&ok), Ok(vec!["gate".to_string(), "check".to_string()]));
+    let bad = |b: &[u8]| OsString::from_vec(b.to_vec());
+    let args = vec!["trace".into(), bad(b"x\xffy"), bad(b"\xfe")];
+    assert_eq!(text_args(&args), Err(2));
+    assert_eq!(text_args(&[bad(b"\xff")]), Err(1));
+    assert_eq!(text_args(&[]), Ok(vec![]));
+}
