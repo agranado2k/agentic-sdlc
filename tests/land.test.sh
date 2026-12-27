@@ -2673,6 +2673,17 @@ lane_held 9164 path "process/R146: the review skill's bridge, retargeted"
 land STUB_LANE=kit STUB_EFFECTIVE=low STUB_PR_FILES=.agents/skills/tdd/SKILL.md 9163 --lane
 expect_status 0 "process/R146: a PR touching only another skill is not held by path, and lands"
 expect_out_lacks 'lane: held' "process/R146: another skill's edit prints no hold"
+# The program the risk rule and the ruling recorder run in since their port
+# (T-120): a lane landing never moves its sources or its build, so the judge
+# cannot rewrite itself through the lane.
+iterated 9165 9166 9167
+for _lv in 9165 9166 9167; do vverdict "$_lv" pass; done
+land STUB_LANE=kit STUB_EFFECTIVE=low STUB_PR_FILES=src/risk.rs 9165 --lane
+lane_held 9165 path "T-120: the ported risk rule's source, the risk rule's effective low"
+land STUB_LANE=kit STUB_EFFECTIVE=low STUB_PR_FILES='docs/a.md Cargo.lock' 9166 --lane
+lane_held 9166 path "T-120: the program's lock file, beside a file no pattern holds"
+land STUB_LANE=kit STUB_EFFECTIVE=low STUB_PR_FILES='Cargo.toml build.rs' 9167 --lane
+lane_held 9167 path "T-120: the program's manifest and build script"
 grep -q 'ADR-0048' "$KIT/scripts/lane.kit.config.sh" &&
 	pass "process/R146: the kit's lane policy cites the record its lens hold rests on" ||
 	fail "process/R146: scripts/lane.kit.config.sh does not cite ADR-0048 for the lens hold"
