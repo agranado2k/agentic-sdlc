@@ -34,6 +34,15 @@ Covers: R1, R2, R3
 Test-tier: R1 suite
 Test-tier: R2 suite
 Test-tier: R3 suite
+Accept-test: R1 tests/port-lens-slice.test.sh::R1 the-slicers-own-suite-passes-against-the-forward
+Accept-test: R1 tests/port-lens-slice.test.sh::R1 each-suite-that-sources-the-guards-library-passes-against-the-forward
+Accept-test: R1 tests/port-lens-slice.test.sh::R1 each-remaining-callers-suite-passes-against-the-forward
+Accept-test: R2 tests/port-lens-slice.test.sh::R2 each-tools-file-is-the-forward-and-its-sh-body-is-gone
+Accept-test: R2 tests/port-lens-slice.test.sh::R2 the-inventory-lists-each-tool-rust-and-holds-the-tree
+Accept-test: R2 tests/port-lens-slice.test.sh::R2 the-fragment-names-each-moved-file-and-self-host-reports-it-unreleased
+Accept-test: R3 tests/port-lens-slice.test.sh::R3 the-programs-lens-slice-prints-the-sh-slicers-lines-and-writes-its-slices
+Accept-test: R3 tests/port-lens-slice.test.sh::R3 the-programs-lens-slice-areas-prints-the-sh-slicers-lines
+Accept-test: R3 tests/port-lens-slice.test.sh::R3 the-forward-gives-what-the-program-gives
 Tier: implementer
 Confidence: high
 Label: none

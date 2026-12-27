@@ -944,6 +944,21 @@ jobs:
       - name: Wave 1's first port suite
         run: sh tests/port-first-tools.test.sh
 
+  port-lens-slice:
+    name: The lens slicer and the guards library run in the program, byte for byte, and their callers' suites pass against the forward
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      # Full history: the suite compares against the sh slicer as a commit
+      # before the port had it, and fails naming why on a shallow clone.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # cargo is on the runner. The suite builds the program from this tree and
+      # FAILS, never skips, when it cannot; the release feed is off.
+      - name: Wave 4's lens slicer port suite
+        run: sh tests/port-lens-slice.test.sh
+
   policy-forward:
     name: The program reads policy files as sh does, and a forward passes everything through or names the install command
     runs-on: ubuntu-latest
