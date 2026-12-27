@@ -4,9 +4,9 @@ type: ticket
 title: A program built from a tag carries the release history it migrates from
 parent: agentic-sdlc
 class: toil
-stage: review
+stage: done
 created: 2026-12-15
-updated: 2026-12-26
+updated: 2026-12-27
 deps: []
 priority: 3
 stages:
@@ -14,10 +14,21 @@ stages:
   - {stage: ready, at: 2026-12-20T16:13Z}
   - {stage: build, at: 2026-12-26T21:09Z}
   - {stage: review, at: 2026-12-26T21:18Z}
+  - {stage: qa, at: 2026-12-27T14:47Z}
+  - {stage: done, at: 2026-12-27T14:47Z}
 approved_by: "agranado"
 approved_at: 2026-12-20T16:13Z
 links:
   pr: "#1138"
+review:
+  outcome: approved
+  commit: "d2aaac4c0f55abbedf8ddab300b978834c28e1e8"
+  by: "agranado"
+  at: 2026-12-27T14:47Z
+qa:
+  outcome: pass
+  by: "agranado"
+  at: 2026-12-27T14:47Z
 ---
 
 # T-213 · A program built from a tag carries the release history it migrates from

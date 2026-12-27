@@ -3,9 +3,9 @@ id: T-137
 type: ticket
 title: An enforced gate lets the third consecutive attempt on a branch through with a gate escape
 parent: PRD-19
-stage: review
+stage: done
 created: 2026-12-05
-updated: 2026-12-26
+updated: 2026-12-27
 deps: [T-133]
 priority: 3
 links:
@@ -14,10 +14,21 @@ stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
   - {stage: build, at: 2026-12-26T18:40Z}
   - {stage: review, at: 2026-12-26T21:18Z}
+  - {stage: qa, at: 2026-12-27T14:47Z}
+  - {stage: done, at: 2026-12-27T14:47Z}
 tests:
   commit: "e50ac7bf161037dbada3b745c79caf393787a0d5"
   by: "agranado"
   at: 2026-12-26T17:31Z
+review:
+  outcome: approved
+  commit: "562ee772ba87ae831c44011983e86f3bc5a0629a"
+  by: "agranado"
+  at: 2026-12-27T14:47Z
+qa:
+  outcome: pass
+  by: "agranado"
+  at: 2026-12-27T14:47Z
 ---
 
 # T-137 · An enforced gate lets the third consecutive attempt on a branch through with a gate escape
