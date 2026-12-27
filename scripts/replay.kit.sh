@@ -153,7 +153,8 @@
 #   the two runs' case lists differ or the previous run was read through
 #   another judge. Recall here is raw. Each reading is kept as
 #   `<run>/measure`, the judge on its first line, so a run keeps the judge it
-#   was read through; a previous run never read is read through today's.
+#   was read through; a previous run never read through a valid judge is
+#   not comparable, since it keeps none.
 #
 # A ratio is written with at most two decimals and no trailing zero, then its
 # counts (`0.6 3/5`). A trial whose report the broker did not find valid
@@ -1139,7 +1140,7 @@ measure_run() {
 		else
 			printf 'judge: %s\n' "$status"
 		fi
-		printf 'cost-per-review: %s\n' "$cost_pr"
+		printf 'cost-per-review: %s%s\n' "$cost_pr" "${partial:+ $partial}"
 	} >"$run/measure" || die "report: cannot write $run/measure"
 }
 
@@ -1149,8 +1150,8 @@ measure_run() {
 # another judge, nothing when the judge gives no recall now, else `better`
 # when recall rose and cost per review did not, or cost fell and recall did
 # not, `worse` when recall fell and cost did not fall, `flag` otherwise. A
-# previous run never read, or read with no recall, is read now, through the
-# judge the newest was.
+# previous run never read through a valid judge keeps no judge, so it is not
+# comparable either. A partial cost on either side is said on the line.
 verdict_against() {
 	_va_id=$(basename "$1")
 	if [ "$(sed -n 's/^cases: //p' "$1/run")" != "$prs" ]; then
@@ -1159,25 +1160,25 @@ verdict_against() {
 	fi
 	[ "$status" = valid ] || return 0
 	if ! grep -q '^recall: ' "$1/measure" 2>/dev/null; then
-		set -- "$1" "$run" "$raw" "$dtrials" "$cost_pr"
-		measure_run "$1"
-		run=$2 raw=$3 dtrials=$4 cost_pr=$5
+		echo "verdict: not comparable — the previous run $_va_id was never read through a valid judge, so it keeps no judge to compare; run report after each run"
+		return 0
 	fi
 	_va_judge=$(sed -n 's/^judge: //p' "$1/measure")
 	if [ "$_va_judge" != "$value $hash" ]; then
 		echo "verdict: not comparable — the previous run $_va_id was read through another judge (${_va_judge%% *}, now $value) or another question"
 		return 0
 	fi
-	set -- "$1" $(sed -n 's/^recall: //p' "$1/measure") "$(sed -n 's/^cost-per-review: //p' "$1/measure")"
-	awk -v r="$raw" -v d="$dtrials" -v pr="$2" -v pd="$3" -v c="$cost_pr" -v pc="$4" -v id="$_va_id" "$FMT2"'
+	set -- "$1" $(sed -n 's/^recall: //p' "$1/measure") $(sed -n 's/^cost-per-review: //p' "$1/measure")
+	awk -v r="$raw" -v d="$dtrials" -v pr="$2" -v pd="$3" -v c="$cost_pr" -v pc="$4" -v id="$_va_id" \
+		-v part="$partial${5:-}" "$FMT2"'
 	BEGIN {
 		rn = d ? r / d : 0; rp = pd ? pr / pd : 0
 		up = rn > rp; down = rn < rp; cheaper = c + 0 < pc + 0; dearer = c + 0 > pc + 0
 		if ((up && !dearer) || (cheaper && !down)) v = "better"
 		else if (down && !cheaper) v = "worse"
 		else v = "flag"
-		printf "verdict: %s — recall %s %d/%d against %s %d/%d, cost per review %s against %s, previous run %s\n",
-			v, fmt2(rn), r, d, fmt2(rp), pr, pd, fmt4(c), fmt4(pc), id
+		printf "verdict: %s — recall %s %d/%d against %s %d/%d, cost per review %s against %s%s, previous run %s\n",
+			v, fmt2(rn), r, d, fmt2(rp), pr, pd, fmt4(c), fmt4(pc), (part != "" ? " (a partial cost)" : ""), id
 	}
 	function fmt4(x,   s) { s = sprintf("%.4f", x); sub(/0+$/, "", s); sub(/\.$/, "", s); return s }'
 }
