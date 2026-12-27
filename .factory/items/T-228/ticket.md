@@ -4,13 +4,16 @@ type: ticket
 title: The gate escape reads its block count from the trace the base names, not the branch
 parent: agentic-sdlc
 class: toil
-stage: proposed
+stage: ready
 created: 2026-12-26
-updated: 2026-12-26
+updated: 2026-12-27
 deps: [T-137]
 priority: 3
 stages:
   - {stage: proposed, at: 2026-12-26T21:34Z}
+  - {stage: ready, at: 2026-12-27T14:47Z}
+approved_by: "agranado"
+approved_at: 2026-12-27T14:47Z
 ---
 
 # T-228 · The gate escape reads its block count from the trace the base names, not the branch
