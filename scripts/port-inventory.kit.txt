@@ -41,10 +41,10 @@
 # and its readers port in wave 2.
 
 # Wave 1 — guards and gates
-scripts/tdd-pairing-guard.sh 1 sh
-scripts/tdd-pairing-guard-ci.sh 1 sh
-scripts/behavior-delta.sh 1 sh
-scripts/acceptance-guard.sh 1 sh
+scripts/tdd-pairing-guard.sh 1 rust
+scripts/tdd-pairing-guard-ci.sh 1 rust
+scripts/behavior-delta.sh 1 rust
+scripts/acceptance-guard.sh 1 rust
 scripts/vocab.sh 1 rust
 scripts/coverage.sh 1 rust
 scripts/check-table.sh 1 rust

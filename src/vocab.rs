@@ -13,7 +13,9 @@
 //! Every message, and the order they come in, is the sh checker's byte for
 //! byte; the comments name the sh function each piece ports.
 
+use crate::guards::{policy_at_base, AtBase};
 use crate::policy;
+use crate::requirement::{is_file, physical, toplevel};
 use crate::requirement as req;
 use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
@@ -1109,29 +1111,6 @@ fn env_nonempty(name: &str) -> Option<Vec<u8>> {
     std::env::var_os(name).map(OsString::into_vec).filter(|v| !v.is_empty())
 }
 
-fn is_file(p: &[u8]) -> bool {
-    std::fs::metadata(req::path(p)).is_ok_and(|m| m.is_file())
-}
-
-/// `pwd -P` of a directory, when it can be entered.
-fn physical(p: &[u8]) -> Option<Vec<u8>> {
-    std::fs::canonicalize(req::path(p)).ok().map(|p| p.into_os_string().into_vec())
-}
-
-/// `git rev-parse --show-toplevel`, from `dir` with the git environment
-/// scrubbed, or from the cwd with it kept.
-fn toplevel(dir: Option<&[u8]>) -> Option<Vec<u8>> {
-    let mut cmd = Command::new("git");
-    if let Some(d) = dir {
-        cmd.arg("-C").arg(OsStr::from_bytes(d)).env_remove("GIT_DIR").env_remove("GIT_WORK_TREE");
-    }
-    let out = cmd.args(["rev-parse", "--show-toplevel"]).stdin(Stdio::null()).stderr(Stdio::null()).output().ok()?;
-    if !out.status.success() {
-        return None;
-    }
-    Some(chomp(out.stdout))
-}
-
 /// What a policy file assigns, read through the policy-file parser; a line
 /// it refuses ends the run with exit 78 (ruling 8).
 fn read_policy(file: &[u8]) -> Result<HashMap<Vec<u8>, Vec<u8>>, Exit> {
@@ -1165,91 +1144,10 @@ fn fail_closed(line: &[u8], base: &[u8]) -> Exit {
     Exit(3)
 }
 
-/// What `policy_at_base` (scripts/guards.lib.sh) answers.
-enum AtBase {
-    Copy(Vec<u8>),
-    /// An override outside the judging set: read as given.
-    Outside,
-    /// Fails closed, with the reader's `fail-closed` line when it gave one.
-    Closed(Vec<u8>),
-}
-
 fn say_err(parts: &[&[u8]]) {
     let mut e = parts.concat();
     e.push(b'\n');
     to_stderr(&e);
-}
-
-/// `policy_at_base`: the policy reader beside the checker asked for `path`
-/// (or the override, when it names a file inside `top`) at the base.
-fn policy_at_base(here: &[u8], top: &[u8], over: Option<&[u8]>, base: &[u8]) -> AtBase {
-    let path = match over {
-        Some(o) => {
-            let mut abs = if o.starts_with(b"/") {
-                o.to_vec()
-            } else {
-                let cwd = std::env::current_dir().ok().and_then(|d| std::fs::canonicalize(d).ok()).unwrap_or_default();
-                cat(&[cwd.as_os_str().as_bytes(), b"/", o])
-            };
-            if let Some(dir) = physical(&req::dirname(&abs)) {
-                let name = abs.rsplit(|&c| c == b'/').next().unwrap_or(&[]).to_vec();
-                abs = cat(&[&dir, b"/", &name]);
-            }
-            match abs.strip_prefix(cat(&[top, b"/"]).as_slice()) {
-                Some(p) => p.to_vec(),
-                None => return AtBase::Outside,
-            }
-        }
-        None => b"scripts/vocab.config.sh".to_vec(),
-    };
-    let reader = req::join(here, "policy.sh");
-    if here.is_empty() || !is_file(&reader) {
-        say_err(&[b"policy: POLICY_BASE is set but no policy reader sits beside the judge (", &reader, b"); the policy at ", base, b" cannot be read."]);
-        return AtBase::Closed(Vec::new());
-    }
-    let out = Command::new("sh")
-        .arg(OsStr::from_bytes(&reader))
-        .arg("read")
-        .arg(OsStr::from_bytes(&path))
-        .arg("--base")
-        .arg(OsStr::from_bytes(base))
-        .current_dir(req::path(top))
-        .env_remove("AGENTIC_SDLC_SCRIPT")
-        .stdin(Stdio::null())
-        .output();
-    let Ok(out) = out else {
-        say_err(&[b"policy: the policy reader gave no answer for ", &path, b" at ", base, b" (exit 1)."]);
-        return AtBase::Closed(Vec::new());
-    };
-    let copy = chomp(out.stdout);
-    let why = chomp(out.stderr);
-    let rc = out.status.code().unwrap_or(1);
-    match rc {
-        0 => {}
-        2 => {
-            if find(&why, b"not a judging file").is_some() {
-                return AtBase::Outside;
-            }
-            say_err(&[&why]);
-            say_err(&[b"policy: the policy reader could not read ", &path, b" at ", base, b" (exit 2)."]);
-            return AtBase::Closed(Vec::new());
-        }
-        _ => {
-            if copy.starts_with(b"fail-closed ") {
-                return AtBase::Closed(copy);
-            }
-            if !why.is_empty() {
-                say_err(&[&why]);
-            }
-            say_err(&[b"policy: the policy reader gave no answer for ", &path, b" at ", base, format!(" (exit {rc}).").as_bytes()]);
-            return AtBase::Closed(Vec::new());
-        }
-    }
-    if !is_file(&copy) {
-        say_err(&[b"policy: the policy reader named no readable copy of ", &path, b" at ", base, b"."]);
-        return AtBase::Closed(Vec::new());
-    }
-    AtBase::Copy(copy)
 }
 
 /// `vocab_load_at_base`: Ok(None) when the caller reads the policy as given.
@@ -1282,7 +1180,7 @@ fn load_at_base(here: &[u8], base: &[u8]) -> Result<Option<Vec<u8>>, Exit> {
         say_err(&[b"x vocab: POLICY_BASE is set but guards.lib.sh, the base read, is missing beside this checker."]);
         return Err(fail_closed(b"", base));
     }
-    match policy_at_base(here, &top, over.as_deref(), base) {
+    match policy_at_base(here, &top, over.as_deref(), base, b"scripts/vocab.config.sh", &say_err) {
         AtBase::Copy(c) => Ok(Some(c)),
         AtBase::Outside => Ok(None),
         AtBase::Closed(line) => Err(fail_closed(&line, base)),

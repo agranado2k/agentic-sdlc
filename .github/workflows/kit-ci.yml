@@ -1026,6 +1026,21 @@ jobs:
       - name: The vocabulary checker's port suite
         run: sh tests/port-vocab.test.sh
 
+  port-guards:
+    name: The acceptance guard, the pairing guard, its CI caller and behavior-delta run in the program, byte for byte
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # Full history: the suite compares against the sh tools as a commit
+      # before the port had them, and fails naming why on a shallow clone.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # cargo and node are on the runner. The suite builds the program from
+      # this tree and FAILS, never skips, when it cannot; the release feed is off.
+      - name: The guards' port suite
+        run: sh tests/port-guards.test.sh
+
   port-stamp-policy:
     name: The stamp reader and the policy reader run in the program, byte for byte
     runs-on: ubuntu-latest

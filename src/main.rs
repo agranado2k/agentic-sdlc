@@ -9,7 +9,7 @@
 //! writes the event `scripts/trace.sh emit` forwards to it (PRD-17 R21).
 //! Every command but a usage error, `trace emit`, `policy-values`, `gate
 //! check`, `gate pass`, `suite` and the ported tools (`failure-signature`,
-//! `coverage`, `check-table`, `stamp`, `policy`, `vocab`) may print one release line on stderr (`nudge`),
+//! `coverage`, `check-table`, `stamp`, `policy`, `vocab`, the guards) may print one release line on stderr (`nudge`),
 //! never touching its stdout or exit status; an emit runs from hooks many
 //! times a minute, so it asks no feed, and nor does `gate check`, the mode
 //! switch a kit gate hands a would-block case to (PRD-19, the kit's
@@ -27,6 +27,9 @@ mod coverage;
 mod ere;
 mod failure_signature;
 mod gate;
+mod guards;
+mod acceptance;
+mod behavior_delta;
 mod history;
 mod json;
 mod migrate;
@@ -67,6 +70,10 @@ const USAGE: &str = "usage: agentic-sdlc version
        agentic-sdlc vocab [check] [--writer <w>] [<line> …] | fields
        agentic-sdlc stamp <issue-number> | T-<n>
        agentic-sdlc policy read <path> --base <ref> | touched <base> <head> | thresholds --base <ref> | value <name> [--base <ref>]
+       agentic-sdlc acceptance-guard check <base> <head> | tests <ticket> --base <ref> | held --base <ref>
+       agentic-sdlc tdd-pairing-guard <base-ref> <head-ref> [--label <text>] [--hint <text>]
+       agentic-sdlc tdd-pairing-guard-ci
+       agentic-sdlc behavior-delta [<base-ref>]
        agentic-sdlc update [--migrate]
        agentic-sdlc bootstrap [bootstrap.sh's options] [\"My Project\" [\"One line.\"]]";
 
@@ -101,6 +108,11 @@ fn main() -> ExitCode {
         // The wave-1 ports (T-116): the stamp reader and the policy reader.
         Some("stamp") => ExitCode::from(stamp::run(&raw[1..])),
         Some("policy") => ExitCode::from(policy_reader::run(&raw[1..])),
+        // The wave-1 ports (T-118): the guards, closing wave 1.
+        Some("acceptance-guard") => ExitCode::from(acceptance::run(&raw[1..])),
+        Some("tdd-pairing-guard") => ExitCode::from(guards::pairing_run(&raw[1..])),
+        Some("tdd-pairing-guard-ci") => ExitCode::from(guards::ci_run(&raw[1..])),
+        Some("behavior-delta") => ExitCode::from(behavior_delta::run(&raw[1..])),
         // No newer-project warning here: `update` is its remedy.
         Some("update") if args.len() == 1 => update::run(),
         Some("update") if args.len() == 2 && args[1] == "--migrate" => migrate::run(VERSION, HISTORY),

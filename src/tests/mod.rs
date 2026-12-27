@@ -970,3 +970,76 @@ fn a_signal_removes_the_policy_readers_copy_and_exits_130() {
     }
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// The acceptance guard reads a ticket's front matter as the sh tool's awk
+/// did: the approval record nested under `tests:`, quoted and bare scalars
+/// with a trailing comment, a record written twice as bad, and the stamp
+/// lines of the body only (T-118).
+#[test]
+fn a_ticket_is_read_as_the_acceptance_guards_awk_read_it() {
+    use crate::acceptance::parse;
+    let t = parse(b"---\r\nid: T-1\r\nstage: build # now\r\ncreated: \"2026-11-02\"\r\ntests:\r\n  commit: \"abc123\"\r\n  by: 'op'\r\n  at: 2026-11-03\r\n---\r\n\r\nCovers: a/R1\r\nTest tier: a/R1 suite\r\naccept_test: a/R1 t.sh::x\r\nNot: me\r\n");
+    assert_eq!(t.stage, b"build");
+    assert_eq!(t.created, b"2026-11-02");
+    assert_eq!(t.rec, "yes");
+    assert_eq!((t.commit.as_slice(), t.by.as_slice(), t.at.as_slice()), (&b"abc123"[..], &b"op"[..], &b"2026-11-03"[..]));
+    assert_eq!(t.lines, vec![b"Covers: a/R1".to_vec(), b"Test tier: a/R1 suite".to_vec(), b"accept_test: a/R1 t.sh::x".to_vec()]);
+    assert_eq!(parse(b"---\ntests: {commit: x}\n---\n").rec, "bad");
+    assert_eq!(parse(b"---\ntests:\n  commit: a\ntests:\n  by: b\n---\n").rec, "bad");
+    assert_eq!(parse(b"---\ntests:\n---\n").rec, "none");
+    // No front matter: the first line is the body's.
+    assert_eq!(parse(b"Covers: a/R1\n").lines, vec![b"Covers: a/R1".to_vec()]);
+    assert!(crate::acceptance::ticket_id_ok(b"T-1.a_b") && !crate::acceptance::ticket_id_ok(b"..") && !crate::acceptance::ticket_id_ok(b"a/b"));
+    assert_eq!(crate::acceptance::value_of(b"Accept-test:  a/R1 x \r"), b"a/R1 x");
+}
+
+/// behavior-delta reads a subject's Conventional Commit type as its sed did.
+#[test]
+fn a_commit_type_is_read_as_the_sed_expression_read_it() {
+    use crate::behavior_delta::commit_type;
+    assert_eq!(commit_type(b"refactor(api): tidy"), b"refactor");
+    assert_eq!(commit_type(b"refactor!: drop"), b"refactor");
+    assert_eq!(commit_type(b"style(tests)!:\tx"), b"style");
+    assert_eq!(commit_type(b"Refactor everything"), b"");
+    assert_eq!(commit_type(b"refactor:nospace"), b"");
+    assert_eq!(commit_type(b"refactor(open: x"), b"");
+}
+
+/// Run directly with no forward naming the kit, each guard refuses with exit
+/// 2 and never runs a policy reader planted under the current directory (the
+/// session ruling carried from T-116's M-6).
+#[test]
+fn a_guard_run_directly_never_runs_a_planted_reader() {
+    if let Some(which) = std::env::var_os("GUARD_PLANTED_CHILD") {
+        let a: Vec<std::ffi::OsString> = ["check", "HEAD", "HEAD"].iter().map(std::ffi::OsString::from).collect();
+        let code = match which.to_str() {
+            Some("acceptance") => crate::acceptance::run(&a),
+            Some("pairing") => crate::guards::pairing_run(&a[1..]),
+            Some("ci") => crate::guards::ci_run(&[]),
+            _ => crate::behavior_delta::run(&[]),
+        };
+        std::process::exit(i32::from(code));
+    }
+    let dir = std::env::temp_dir().join(format!("guard-planted.{}", std::process::id()));
+    let scripts = dir.join("scripts");
+    std::fs::create_dir_all(&scripts).unwrap();
+    let ran = dir.join("ran");
+    for f in ["policy.sh", "vocab.sh", "requirement.lib.sh"] {
+        std::fs::write(scripts.join(f), format!("echo {f} >>'{}'\n", ran.display())).unwrap();
+    }
+    for which in ["acceptance", "pairing", "ci", "delta"] {
+        let o = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["tests::a_guard_run_directly_never_runs_a_planted_reader", "--exact", "--nocapture"])
+            .current_dir(&dir)
+            .env("GUARD_PLANTED_CHILD", which)
+            .env("POLICY_BASE", "HEAD")
+            .env_remove("AGENTIC_SDLC_SCRIPT")
+            .output()
+            .unwrap();
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert_eq!(o.status.code(), Some(2), "{which} stderr: {err}");
+        assert!(err.contains("AGENTIC_SDLC_SCRIPT names no kit"), "{which} stderr: {err}");
+    }
+    assert!(!ran.exists(), "a planted script ran: {}", std::fs::read_to_string(&ran).unwrap_or_default());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
