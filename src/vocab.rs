@@ -1041,8 +1041,52 @@ impl Checker {
     }
 }
 
+thread_local! {
+    /// The stderr of an in-process check (`refusal`), in place of the stream.
+    static CAPTURE: std::cell::RefCell<Option<Vec<u8>>> = const { std::cell::RefCell::new(None) };
+}
+
+fn capturing() -> bool {
+    CAPTURE.with(|c| c.borrow().is_some())
+}
+
+/// Every stderr line goes through here: to the stream, or to the capture.
+fn to_stderr(bytes: &[u8]) {
+    CAPTURE.with(|c| match c.borrow_mut().as_mut() {
+        Some(buf) => buf.extend_from_slice(bytes),
+        None => {
+            let _ = std::io::stderr().write_all(bytes);
+        }
+    });
+}
+
+/// The checker beside the trace, asked in process when its file is the
+/// forward — the trace writer is the program, so a second program would be a
+/// second call — or run by sh when it is an sh body. None when it accepts
+/// `line`, else its stderr, trailing newlines dropped.
+pub fn refusal(vocab: &std::path::Path, line: &str) -> Option<String> {
+    let forward = std::fs::read(vocab).is_ok_and(|t| find(&t, b"exec agentic-sdlc vocab").is_some());
+    let (ok, err) = if forward {
+        let dir = req::dirname(vocab.as_os_str().as_bytes());
+        let here = physical(&dir).unwrap_or(dir);
+        CAPTURE.with(|c| *c.borrow_mut() = Some(Vec::new()));
+        let code = match run_in(&here, &[line.as_bytes().to_vec()]) {
+            Ok(code) | Err(Exit(code)) => code,
+        };
+        let err = CAPTURE.with(|c| c.borrow_mut().take()).unwrap_or_default();
+        (code == 0, err)
+    } else {
+        let out = Command::new("sh").arg(vocab).arg(line).stdout(Stdio::null()).stderr(Stdio::piped()).output().ok()?;
+        (out.status.success(), out.stderr)
+    };
+    if ok {
+        return None;
+    }
+    Some(String::from_utf8_lossy(&chomp(err)).into_owned())
+}
+
 fn usage() -> Exit {
-    let _ = std::io::stderr().write_all(USAGE.as_bytes());
+    to_stderr(USAGE.as_bytes());
     Exit(2)
 }
 
@@ -1097,7 +1141,7 @@ fn read_policy(file: &[u8]) -> Result<HashMap<Vec<u8>, Vec<u8>>, Exit> {
         Err(line) => {
             let mut e = cat(&[b"x ", file]);
             e.extend_from_slice(format!(":{line}: not a comment, a blank or an assignment \u{2014} a policy file is read, never run\n").as_bytes());
-            let _ = std::io::stderr().write_all(&e);
+            to_stderr(&e);
             Err(Exit(78))
         }
     }
@@ -1109,11 +1153,11 @@ fn defaults() -> HashMap<Vec<u8>, Vec<u8>> {
 
 /// `vocab_fail_closed`: the reader's line on stdout, the refusal, exit 3.
 fn fail_closed(line: &[u8], base: &[u8]) -> Exit {
-    if !line.is_empty() {
+    if !line.is_empty() && !capturing() {
         let _ = std::io::stdout().write_all(&cat(&[line, b"\n"]));
         let _ = std::io::stdout().flush();
     }
-    let _ = std::io::stderr().write_all(&cat(&[
+    to_stderr(&cat(&[
         b"x vocab: the vocabulary policy at POLICY_BASE=",
         base,
         b" cannot be read \xe2\x80\x94 failing closed.\n",
@@ -1133,7 +1177,7 @@ enum AtBase {
 fn say_err(parts: &[&[u8]]) {
     let mut e = parts.concat();
     e.push(b'\n');
-    let _ = std::io::stderr().write_all(&e);
+    to_stderr(&e);
 }
 
 /// `policy_at_base`: the policy reader beside the checker asked for `path`
@@ -1283,7 +1327,12 @@ pub fn run(args: &[OsString]) -> u8 {
 
 fn run_with(args: &[Vec<u8>]) -> Result<u8, Exit> {
     let dir = req::script_dir();
-    let here = physical(&dir).unwrap_or(dir);
+    run_in(&physical(&dir).unwrap_or(dir), args)
+}
+
+/// The checker run from `here`, the directory its forward sits in.
+fn run_in(here: &[u8], args: &[Vec<u8>]) -> Result<u8, Exit> {
+    let here = here.to_vec();
     let policy = load(&here)?;
     let mut c = Checker {
         here,
