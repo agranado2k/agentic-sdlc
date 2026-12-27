@@ -19,6 +19,10 @@ T-103 added R14 to R17, the judge: `judge --label`, `judge --check` and
 clauses bind with it. R19 reads pass^k as the unbiased estimator over a
 case's trials, by the operator's ruling of 2026-12-15: PRD-16's "each of its
 first k trials" gave a single case's pass^1 only 0 or 1.
+T-105 added R21 to R24: `report`'s tokens and cost per review, its
+`usage-missing:` line, and its verdict against the previous test-set run. A
+run's judge is the one its report was read through, kept with the run, so a
+judge re-pointed and checked again makes the runs before it not comparable.
 A known residual of R8: a linked worktree's history reaches the case's fix
 commit, so a worker holding a shell could read the answer key — the spawns
 hold no shell: on Claude Code the replay's template takes the adapter's
@@ -51,4 +55,8 @@ R17. The replay SHALL pass a finding and an answer key to the judge as state, ne
 R18. WHEN the operator runs `report` with a valid judge, the replay SHALL print recall on the test set at three stages: the kit review's findings, those the verifier confirmed, and those plus the verifier's own findings. [UC3 6]
 R19. The replay SHALL print pass^k for each k from 1 to the number of trials run: for each defect case, the chance that k of its n trials drawn without replacement all had a kit finding the judge matched to its defect, C(c,k)/C(n,k) for c such trials, averaged over the defect cases. [UC3 6]
 R20. The replay SHALL print the share of control-case trials that raised a CRITICAL or HIGH finding as the false-alarm rate. [UC3 6]
+R21. The replay SHALL print tokens and cost per review from each spawn's reported usage priced by the trace policy's price table. [UC3 6]
+R22. IF a trial's spawn reported no usage, THEN the replay SHALL count it on a `usage-missing:` line and SHALL mark the cost partial. [UC3 4a]
+R23. WHEN a previous run exists on the same test set and judge, `report` SHALL print one verdict: `better` when recall rose and cost per review did not, or cost fell and recall did not; `worse` when recall fell and cost did not fall; and `flag` otherwise. [UC4 2]
+R24. IF the previous run used a different test set or judge, THEN `report` SHALL print `not comparable` with the reason and no verdict. [UC4 2a]
 R25. The replay SHALL be kit-only: bootstrap SHALL strip it, and no file a consumer receives SHALL name it. [UC3]

@@ -4,9 +4,9 @@ type: ticket
 title: An excused check must belong to this repository's run
 parent: agentic-sdlc
 class: toil
-stage: review
+stage: done
 created: 2026-12-15
-updated: 2026-12-26
+updated: 2026-12-27
 deps: []
 links:
   pr: "#1136"
@@ -16,8 +16,19 @@ stages:
   - {stage: ready, at: 2026-12-20T16:13Z}
   - {stage: build, at: 2026-12-26T20:18Z}
   - {stage: review, at: 2026-12-26T20:54Z}
+  - {stage: qa, at: 2026-12-27T14:47Z}
+  - {stage: done, at: 2026-12-27T14:47Z}
 approved_by: "agranado"
 approved_at: 2026-12-20T16:13Z
+review:
+  outcome: approved
+  commit: "611a2aaec12727cb9cd5f435a12c3df00dafe001"
+  by: "agranado"
+  at: 2026-12-27T14:47Z
+qa:
+  outcome: pass
+  by: "agranado"
+  at: 2026-12-27T14:47Z
 ---
 
 # T-211 · An excused check must belong to this repository's run
