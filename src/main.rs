@@ -9,7 +9,8 @@
 //! writes the event `scripts/trace.sh emit` forwards to it (PRD-17 R21).
 //! Every command but a usage error, `trace emit`, `policy-values`, `gate
 //! check`, `gate pass`, `suite` and the ported tools (`failure-signature`,
-//! `coverage`, `check-table`, `stamp`, `policy`, `vocab`, the guards) may print one release line on stderr (`nudge`),
+//! `coverage`, `check-table`, `stamp`, `policy`, `vocab`, the guards, `risk`,
+//! `ruling`) may print one release line on stderr (`nudge`),
 //! never touching its stdout or exit status; an emit runs from hooks many
 //! times a minute, so it asks no feed, and nor does `gate check`, the mode
 //! switch a kit gate hands a would-block case to (PRD-19, the kit's
@@ -37,7 +38,10 @@ mod nudge;
 mod policy;
 mod policy_reader;
 mod requirement;
+mod risk;
+mod ruling;
 mod sha256;
+mod sibling;
 mod stamp;
 mod suite;
 mod trace;
@@ -75,6 +79,8 @@ const USAGE: &str = "usage: agentic-sdlc version
        agentic-sdlc tdd-pairing-guard <base-ref> <head-ref> [--label <text>] [--hint <text>]
        agentic-sdlc tdd-pairing-guard-ci
        agentic-sdlc behavior-delta [<base-ref>]
+       agentic-sdlc risk <base> <head> --pr <N> [--ticket <N>|T-<n>] [--ticket-file <path>]
+       agentic-sdlc ruling <PR> <A2-n> keep|change [--head <commit>] | <PR> --unruled [--head <commit>] | <PR> --defaults --base <ref> [--head <commit>]
        agentic-sdlc update [--migrate]
        agentic-sdlc bootstrap [bootstrap.sh's options] [\"My Project\" [\"One line.\"]]";
 
@@ -109,6 +115,9 @@ fn run_bytes(name: &str, args: &[OsString]) -> Option<u8> {
         "tdd-pairing-guard" => guards::pairing_run(args),
         "tdd-pairing-guard-ci" => guards::ci_run(args),
         "behavior-delta" => behavior_delta::run(args),
+        // The risk rule and the ruling recorder (T-120), opening wave 3.
+        "risk" => risk::run(args),
+        "ruling" => ruling::run(args),
         _ => return None,
     })
 }
