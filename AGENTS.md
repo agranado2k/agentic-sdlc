@@ -126,7 +126,9 @@ pushes straight past both gates.
     `scripts/lane.kit.config.sh` as `lane_command`'s policy where `/pr-iterate`'s
     lane step reads `scripts/lane.config.sh`. The plain command
     is correct for a consumer; here it reads the empty shipped policy file and
-    silently does nothing. See "Capability tiers" below.
+    silently does nothing. A fenced skill body run as written takes no
+    substitution: `.claude/settings.json`'s `env` hands the plain trace script
+    the kit's trace policy instead (ADR-0061). See "Capability tiers" below.
 
 ## Capability tiers
 

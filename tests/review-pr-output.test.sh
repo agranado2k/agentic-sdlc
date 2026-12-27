@@ -2534,4 +2534,35 @@ bait_copy "$WORKER_ABS" "$SCRATCH/bait926w.md" 's/`surface: <token>` right after
 	fail "bait: a worker contract with no surface rule was not caught — or the bait planted nothing"
 rm -f "$SCRATCH/bait926w.md"
 
+# ---------------------------------------------------------------------------
+banner "31. The fenced lens_raise, run as written in the kit, records in the kit's trace (T-221)"
+# ---------------------------------------------------------------------------
+# lens_raise names the plain trace script, and must: the skill ships. In this
+# repo the plain script alone reads the shipped, empty trace policy and records
+# nothing, and a fenced body run verbatim takes no hard-rule-10 substitution.
+# The kit-only route: the kit's agent-harness settings hand every session the
+# kit's trace policy through the environment, as they hand it to the hooks. The
+# fence is run as written in a copy of the kit's scripts, under that
+# environment alone and no TRACE_DIR, and its raises must land in the trace the
+# kit's policy names. That the agent harness delivers the settings' env to a
+# session's Bash calls is assumed, not exercised: the suite holds the settings
+# key and the fence run under its value, never the harness itself.
+S31="$ROOT/.claude/settings.json"
+tc31=$(awk '/^  "env": \{/ { on = 1; next } on && /^  \}/ { on = 0 } on' "$S31" 2>/dev/null |
+	sed -n 's/^ *"TRACE_CONFIG": *"\([^"]*\)",\{0,1\}$/\1/p')
+[ "$tc31" = scripts/trace.kit.config.sh ] &&
+	pass "the kit's harness settings hand every session the kit's trace policy" ||
+	fail ".claude/settings.json's env names no TRACE_CONFIG=scripts/trace.kit.config.sh: '$tc31'"
+K31="$SCRATCH/t221-kit"
+rm -rf "$K31" && mkdir -p "$K31" && git -C "$K31" init -q && cp -R "$ROOT/scripts" "$K31/scripts"
+printf '%s\n' 'Raise: H-1 scripts/a.sh:3' 'Raises: 1' >"$SCRATCH/t221-ret"
+(
+	cd "$K31" && unset TRACE_DIR TRACE_CONFIG && { [ -z "$tc31" ] || export TRACE_CONFIG="$tc31"; } &&
+		. "$SCRATCH/834-fn.sh" && TRACE_QUIET=1 lens_raise 12 security yes "$SCRATCH/t221-ret" "$SCRATCH/t221-tally"
+) >/dev/null 2>&1
+cat "$K31"/.trace/events/*.jsonl 2>/dev/null | grep -F '"kind":"finding.raise"' | grep -qF '"id":"H-1"' &&
+	pass "the fence run as written records its raise in the trace the kit's policy names" ||
+	fail "the fence run as written recorded nothing in the kit's trace"
+rm -rf "$K31" "$SCRATCH/t221-ret" "$SCRATCH/t221-tally"
+
 t_done "/review-pr output contract"

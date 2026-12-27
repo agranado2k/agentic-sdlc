@@ -458,6 +458,13 @@ done
 [ -e "$PROJ/.claude/settings.json" ] &&
 	fail ".claude/settings.json leaked into the project — the kit's own session hooks reached a consumer" ||
 	pass "no .claude/settings.json in the project — the trace hooks stayed dormant"
+# T-221: the kit's fenced lens_raise records through that settings file's
+# environment, never through the skill — the shipped fence names only the plain
+# trace script, and no kit-only file.
+LR221="$PROJ/.agents/skills/review-pr/LENS-RETURN.md"
+grep -qF 'sh scripts/trace.sh emit kind=finding.raise' "$LR221" 2>/dev/null && ! grep -qF '.kit.' "$LR221" &&
+	pass "the project's lens_raise names only the plain trace script" ||
+	fail "the project's LENS-RETURN.md lost the plain trace script or names a kit-only file"
 [ -f "$PROJ/adapters/claude-code/hooks/session-start.sh" ] &&
 	pass "the adapter's hooks themselves did reach the project, as reference material" ||
 	fail "adapters/claude-code/hooks/session-start.sh did not reach the project — adapters/ arrives intact"
