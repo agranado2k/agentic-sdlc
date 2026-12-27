@@ -50,8 +50,8 @@ scripts/acceptance-guard.sh 1 sh
 scripts/vocab.sh 1 sh
 scripts/coverage.sh 1 rust
 scripts/check-table.sh 1 rust
-scripts/stamp.sh 1 sh
-scripts/policy.sh 1 sh
+scripts/stamp.sh 1 rust
+scripts/policy.sh 1 rust
 scripts/failure-signature.sh 1 rust
 
 # Wave 2 — the trace's readers
