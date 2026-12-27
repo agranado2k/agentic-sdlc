@@ -1122,6 +1122,8 @@ sh tests/replay-cli.test.sh                            # the replay's caller err
 sh tests/replay-run.test.sh                            # the replay's run reviews each case with stub reviewer and verifier, posting nothing
 sh tests/replay-judge.test.sh                          # the replay's judge is checked against the operator's labels before it counts
 sh tests/replay-report.test.sh                         # the replay's report prints recall at three stages, pass^k and false alarms
+sh tests/replay-cost.test.sh                           # the replay's report prints tokens and cost per review, and a verdict against the last run
+sh tests/replay-verdict-edges.test.sh                  # the replay's verdict refuses an unread previous run and says a partial or unpriced cost
 sh tests/worktree-cleanup.test.sh                      # the pruning rule
 sh tests/exclusions.test.sh                            # EXCLUSIONS.md has not gone stale
 sh tests/agents-tiers.test.sh                          # the capability-tier resolver
@@ -1190,6 +1192,8 @@ sh tests/port-inventory.test.sh                         # the port inventory lis
 sh tests/port-inventory-edges.test.sh                   # the port inventory checker names a library assignment that runs a command, a bad line once, and refuses a caller error
 sh tests/policy-forward.test.sh                         # agentic-sdlc policy-values reads every policy file to sh's values and refuses any other line, exit 78; a forward passes arguments, stdin, streams and status through, or prints the install line, exit 127
 sh tests/port-first-tools.test.sh                       # agentic-sdlc failure-signature, coverage and check-table give the sh tools' stdout, stderr and status byte for byte; each sh file is the forward, listed rust, and its own suite passes against it
+sh tests/port-vocab.test.sh                             # agentic-sdlc vocab gives the sh checker's stdout, stderr and status byte for byte, its policy read at the base too; vocab.sh is the forward, listed rust, and its suites and its callers' pass against it
+sh tests/port-stamp-policy.test.sh                      # agentic-sdlc stamp and policy give the sh tools' stdout, stderr, status, stand-in calls and copies byte for byte; each sh file is the forward, listed rust, and its suites and the policy reader's callers' suites pass against it
 sh tests/update.test.sh                                 # agentic-sdlc update lists the releases and their migrations, changes nothing before a yes, and replaces itself only on a matching checksum
 sh tests/update-migrate.test.sh                         # once update has replaced the program, it commits each release's migration in order on kit-update/v<new>, and stops at an edited shared-layer file
 sh tests/tag-history.test.sh                           # a program cargo install builds at one tag, asked to migrate from a release it does not carry, names the missing tag and install.sh, and changes nothing

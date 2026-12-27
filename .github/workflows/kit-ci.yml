@@ -118,6 +118,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      # Under POLICY_BASE the harness reads its config through the policy
+      # reader, a forward to the agentic-sdlc program (T-116).
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -368,6 +372,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # The tool this suite drives is, or reads through, a forward to the
+      # agentic-sdlc program (PRD-18, T-116): the program goes on PATH.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -464,6 +472,25 @@ jobs:
       # template, answering from a fixed table; hand-written run directories.
       - name: Replay report suite
         run: sh tests/replay-report.test.sh
+  replay-cost:
+    name: The review replay reports cost per review and a verdict
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      # NO NETWORK, NO MODEL: a stub judge through the tier policy's harness
+      # template, answering from a fixed table; hand-written runs, stub usage.
+      - name: Replay cost suite
+        run: sh tests/replay-cost.test.sh
+  replay-verdict-edges:
+    name: The review replay's verdict at its edges
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      # NO NETWORK, NO MODEL: the replay-cost fixture, a stub judge.
+      - name: Replay verdict edges suite
+        run: sh tests/replay-verdict-edges.test.sh
   fixture-builders:
     name: The harness's fixture builders
     runs-on: ubuntu-latest
@@ -569,6 +596,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # The tool this suite drives is, or reads through, a forward to the
+      # agentic-sdlc program (PRD-18, T-116, T-117): the program goes on PATH.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - name: Vocabulary checker suite
         run: sh tests/vocab.test.sh
 
@@ -578,6 +609,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # A tool this suite drives runs the vocabulary checker, a forward to the
+      # agentic-sdlc program (PRD-18, T-117), so the program goes on PATH.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - name: Vocabulary policy suite
         run: sh tests/vocab-policy.test.sh
 
@@ -587,6 +622,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # A tool this suite drives runs the vocabulary checker, a forward to the
+      # agentic-sdlc program (PRD-18, T-117), so the program goes on PATH.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - name: Typed return suite
         run: sh tests/typed-return.test.sh
 
@@ -596,6 +635,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # A tool this suite drives runs the vocabulary checker, a forward to the
+      # agentic-sdlc program (PRD-18, T-117), so the program goes on PATH.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - name: Pre-screen return suite
         run: sh tests/prescreen-return.test.sh
 
@@ -605,6 +648,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # The tool this suite drives is, or reads through, a forward to the
+      # agentic-sdlc program (PRD-18, T-116, T-117): the program goes on PATH.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - name: Stamp reader suite
         run: sh tests/stamp.test.sh
 
@@ -640,6 +687,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # The tool this suite drives is, or reads through, a forward to the
+      # agentic-sdlc program (PRD-18, T-116): the program goes on PATH.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - name: Policy reader suite
         run: sh tests/policy.test.sh
 
@@ -649,6 +700,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # The tool this suite drives is, or reads through, a forward to the
+      # agentic-sdlc program (PRD-18, T-116, T-117): the program goes on PATH.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - name: Acceptance guard suite
         run: sh tests/acceptance-guard.test.sh
 
@@ -658,6 +713,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # The tool this suite drives is, or reads through, a forward to the
+      # agentic-sdlc program (PRD-18, T-116, T-117): the program goes on PATH.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - name: Acceptance tripwires suite
         run: sh tests/acceptance-tripwires.test.sh
 
@@ -689,6 +748,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # The tool this suite drives is, or reads through, a forward to the
+      # agentic-sdlc program (PRD-18, T-116): the program goes on PATH.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - name: Factory configuration reads suite
         run: sh tests/factory-config.test.sh
 
@@ -905,6 +968,10 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      # The tool this suite drives is, or reads through, a forward to the
+      # agentic-sdlc program (PRD-18, T-116): the program goes on PATH.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       # cargo is on the runner. The suite builds the program from this tree and
       # FAILS, never skips, when it cannot; the release feed is off.
       - name: Gate mode suite
@@ -943,6 +1010,36 @@ jobs:
       # FAILS, never skips, when it cannot; the release feed is off.
       - name: Wave 1's first port suite
         run: sh tests/port-first-tools.test.sh
+
+  port-vocab:
+    name: The vocabulary checker runs in the program, byte for byte
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # Full history: the suite compares against the sh checker as a commit
+      # before the port had it, and fails naming why on a shallow clone.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # cargo is on the runner. The suite builds the program from this tree and
+      # FAILS, never skips, when it cannot; the release feed is off.
+      - name: The vocabulary checker's port suite
+        run: sh tests/port-vocab.test.sh
+
+  port-stamp-policy:
+    name: The stamp reader and the policy reader run in the program, byte for byte
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      # Full history: the suite compares against the sh tools as a commit
+      # before the port had them, and fails naming why on a shallow clone.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # cargo is on the runner. The suite builds the program from this tree and
+      # FAILS, never skips, when it cannot; the release feed is off.
+      - name: Wave 1's stamp and policy port suite
+        run: sh tests/port-stamp-policy.test.sh
 
   policy-forward:
     name: The program reads policy files as sh does, and a forward passes everything through or names the install command

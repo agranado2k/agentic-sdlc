@@ -225,9 +225,9 @@ fi
 # is not valid UTF-8 — exit 2, one stderr line naming its position, nothing on
 # stdout — before doing anything, so it never acts on a mangled path. Each runs
 # from a throwaway git repository holding its own HOME and trace directory, and
-# that tree must be byte for byte what it was. The three byte-for-byte forwards
-# (failure-signature, coverage, check-table) read bytes, never text, and are not
-# refused: their own suite, port-first-tools, holds what they print.
+# that tree must be byte for byte what it was. The byte-for-byte forwards
+# (failure-signature, coverage, check-table, vocab, stamp, policy) read bytes,
+# never text, and are not refused: their own port suites hold what they print.
 banner "a non-UTF-8 argument is refused with exit 2 and no side effect"
 if [ -z "$BIN" ]; then
 	fail "the non-UTF-8 refusal cannot run — $BUILD_WHY"
@@ -268,6 +268,12 @@ else
 	# A byte-for-byte forward reads the argument as bytes: no refusal.
 	t_exec "$BIN" coverage "$SCRATCH/$BAD" "$SCRATCH/$BAD"
 	expect_unsaid 'not valid UTF-8' "coverage reads a non-UTF-8 path as bytes, unrefused"
+	t_exec "$BIN" vocab "Tier: $BAD"
+	expect_unsaid 'not valid UTF-8' "vocab reads a non-UTF-8 line as bytes, unrefused"
+	t_exec "$BIN" stamp "$BAD"
+	expect_unsaid 'not valid UTF-8' "stamp reads a non-UTF-8 argument as bytes, unrefused"
+	t_exec "$BIN" policy read "$BAD" --base origin/main
+	expect_unsaid 'not valid UTF-8' "policy reads a non-UTF-8 path as bytes, unrefused"
 fi
 
 t_done "the agentic-sdlc program"
