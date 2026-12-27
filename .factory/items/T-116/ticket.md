@@ -3,17 +3,19 @@ id: T-116
 type: ticket
 title: Port stamp.sh and policy.sh to the program
 parent: PRD-18
-stage: ready
+stage: build
 created: 2026-12-05
 updated: 2026-12-27
 deps: [T-115]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+  - {stage: build, at: 2026-12-27T15:38Z}
 tests:
   commit: "ba0ac83dc4e8dc3c5299b6d013b5e2950ebdd70d"
   by: "agranado"
   at: 2026-12-27T14:47Z
+forced: true
 ---
 
 # T-116 · Port stamp.sh and policy.sh to the program
