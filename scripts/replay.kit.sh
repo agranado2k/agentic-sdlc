@@ -975,6 +975,8 @@ judge_status() {
 # FMT2 — the awk function every ratio is written with: at most two decimals
 # and no trailing zero, `0.6`, `0.25`, `0`.
 FMT2='function fmt2(x,   r) { r = sprintf("%.2f", x); sub(/0+$/, "", r); sub(/\.$/, "", r); return r }'
+# FMT4 — the same at four decimals, for a cost in USD.
+FMT4='function fmt4(x,   r) { r = sprintf("%.4f", x); sub(/0+$/, "", r); sub(/\.$/, "", r); return r }'
 
 # ratio <num> <den> — <num>/<den> as fmt2 writes it, then the counts:
 # `0.6 3/5`; `- 0/0` with nothing to count.
@@ -1170,7 +1172,7 @@ verdict_against() {
 	fi
 	set -- "$1" $(sed -n 's/^recall: //p' "$1/measure") $(sed -n 's/^cost-per-review: //p' "$1/measure")
 	awk -v r="$raw" -v d="$dtrials" -v pr="$2" -v pd="$3" -v c="$cost_pr" -v pc="$4" -v id="$_va_id" \
-		-v part="$partial${5:-}" "$FMT2"'
+		-v part="$partial${5:-}" "$FMT2$FMT4"'
 	BEGIN {
 		rn = d ? r / d : 0; rp = pd ? pr / pd : 0
 		up = rn > rp; down = rn < rp; cheaper = c + 0 < pc + 0; dearer = c + 0 > pc + 0
@@ -1179,8 +1181,7 @@ verdict_against() {
 		else v = "flag"
 		printf "verdict: %s — recall %s %d/%d against %s %d/%d, cost per review %s against %s%s, previous run %s\n",
 			v, fmt2(rn), r, d, fmt2(rp), pr, pd, fmt4(c), fmt4(pc), (part != "" ? " (a partial cost)" : ""), id
-	}
-	function fmt4(x,   s) { s = sprintf("%.4f", x); sub(/0+$/, "", s); sub(/\.$/, "", s); return s }'
+	}'
 }
 
 # report reads the newest stored run on the fixed test set and prints, for
@@ -1231,11 +1232,10 @@ cmd_report() {
 		echo "judge: $status"
 	fi
 	echo "false-alarm: $(ratio "$alarms" "$ctrials")"
-	awk -v t="$tokens_pr" -v c="$cost_pr" -v p="$partial" -v n="$reviews" '
-	function trim(x, d,   s) { s = sprintf("%." d "f", x); if (d) { sub(/0+$/, "", s); sub(/\.$/, "", s) }; return s }
+	awk -v t="$tokens_pr" -v c="$cost_pr" -v p="$partial" -v n="$reviews" "$FMT4"'
 	BEGIN {
-		print "tokens-per-review: " trim(t, 0) " over " n " review(s)"
-		print "cost-per-review: " trim(c, 4) (p != "" ? " partial" : "") " USD over " n " review(s)"
+		print "tokens-per-review: " sprintf("%.0f", t) " over " n " review(s)"
+		print "cost-per-review: " fmt4(c) (p != "" ? " partial" : "") " USD over " n " review(s)"
 	}'
 	[ "$missing" -gt 0 ] && echo "usage-missing: $missing trial(s) with a spawn that reported no usage"
 	[ -n "$previous" ] && verdict_against "$previous"
