@@ -1022,7 +1022,10 @@ report_matched() {
 # price_of <model> — the trace policy's price for <model>, folded as the
 # trace folds it (TRACE_PRICE_<MODEL>, upper case, every other character an
 # underscore): `<in>,<out>,<cache_write>,<cache_read>`, USD per million
-# tokens; nothing when the policy sets none or a value not of that shape.
+# tokens; nothing when the policy sets none, and nothing but a stderr line
+# naming the variable for a value not of that shape. A deliberate copy of
+# trace.sh's fold and shape check: trace.sh is shared layer, and a lookup
+# command of its own would be a release action (hard rule 3).
 price_of() {
 	_po_v=$(printf '%s' "$1" | tr 'a-z' 'A-Z' | sed 's/[^A-Z0-9]/_/g')
 	case $_po_v in '' | *[!A-Z0-9_]*) return 0 ;; esac
@@ -1030,7 +1033,12 @@ price_of() {
 		[ -f "$KIT/scripts/trace.kit.config.sh" ] && . "$KIT/scripts/trace.kit.config.sh" >/dev/null 2>&1
 		eval "printf '%s' \"\${TRACE_PRICE_$_po_v:-}\""
 	)
-	printf '%s\n' "$_po_p" | grep -qxE '([0-9]+(\.[0-9]+)?,){3}[0-9]+(\.[0-9]+)?' && printf '%s\n' "$_po_p"
+	[ -n "$_po_p" ] || return 0
+	if printf '%s\n' "$_po_p" | grep -qxE '([0-9]+(\.[0-9]+)?,){3}[0-9]+(\.[0-9]+)?'; then
+		printf '%s\n' "$_po_p"
+	else
+		echo "!  replay: TRACE_PRICE_$_po_v is not four prices — <in>,<out>,<cache_write>,<cache_read>, each a non-negative number of USD per million tokens" >&2
+	fi
 	return 0
 }
 

@@ -14,7 +14,8 @@
 #     judge, so the verdict is `not comparable` and says it was never read;
 #   - a partial cost on either side is said on the verdict line;
 #   - a model with no price in the trace policy is counted, not priced: the
-#     cost reads partial and stderr names the model.
+#     cost reads partial and stderr names the model; a malformed price is
+#     named as malformed.
 #
 # Usage: sh tests/replay-verdict-edges.test.sh
 
@@ -352,6 +353,19 @@ word2_is cost-per-review partial "the newest run's cost is partial"
 printf '%s\n' "$T_OUT" | grep -qE '^verdict: better .*\(a partial cost\)'
 _t_expect $? "and its verdict line says a partial cost" "the verdict line names no partial cost"
 rm -rf "$A" "$B"
+# The previous run's partial cost, kept in its reading, is said too.
+P=$(store_run 36 11 one)
+echo 'missing no-usage' >"$P/pr-158/trial-5/reviewer.usage"
+report
+Q=$(store_run 37 14 one)
+report
+! printf '%s\n' "$T_OUT" | grep -E '^cost-per-review: ' | grep -qw partial
+_t_expect $? "the newest run's cost is whole" "the newest cost line says partial"
+# 14/30 at cost one against 11/30 at a partial 0.99: recall rose and the
+# cost rose with it, so the verdict is flag, partial on its line.
+printf '%s\n' "$T_OUT" | grep -qE '^verdict: flag .*\(a partial cost\)'
+_t_expect $? "and the verdict line says the previous run's partial cost" "the verdict line names no partial cost"
+rm -rf "$P" "$Q"
 
 # ---------------------------------------------------------------------------
 banner "replay/R21: a model with no price is counted, not priced, and the cost reads partial"
@@ -365,5 +379,14 @@ num_is cost-per-review 0.6 "only the reviewer priced: cost-per-review 0.6"
 word2_is cost-per-review partial "and the cost reads partial"
 expect_err_has "no price for model-for-verifying" "stderr names the unpriced model"
 no_line usage-missing "no usage is missing: no usage-missing: line"
+rm -rf "$U"
+
+# A price not of the table's shape is said to be malformed, never priced.
+printf "TRACE_PRICE_MODEL_FOR_VERIFYING='1,5'\n" >>"$TREE/scripts/trace.kit.config.sh"
+V=$(store_run 38 11 one)
+report
+expect_status 0 "report exits 0 on a malformed price"
+expect_err_has "TRACE_PRICE_MODEL_FOR_VERIFYING is not four prices" "stderr names the malformed price"
+word2_is cost-per-review partial "and the cost reads partial"
 
 t_done "replay-verdict-edges"
