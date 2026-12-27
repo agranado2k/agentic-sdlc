@@ -13,7 +13,7 @@
 //! `policy-values`' parser — read, never run.
 
 use crate::policy;
-use crate::sibling::{self, committed_at, envelope, field, git, is_iso, lines, say_out, sh};
+use crate::sibling::{self, commit, committed_at, digits, envelope, field, git, is_iso, lines, paths_listing, s, say_out, sh};
 use std::ffi::OsString;
 use std::os::unix::ffi::OsStringExt;
 
@@ -53,14 +53,6 @@ pub fn run(args: &[OsString]) -> u8 {
             code
         }
     }
-}
-
-fn digits(v: &[u8]) -> bool {
-    !v.is_empty() && v.iter().all(u8::is_ascii_digit)
-}
-
-fn s(v: &[u8]) -> String {
-    String::from_utf8_lossy(v).into_owned()
 }
 
 fn record(args: &[Vec<u8>]) -> Result<(), Stop> {
@@ -183,13 +175,7 @@ fn head_of(pr: &str, head_arg: &[u8]) -> Result<(Vec<u8>, Vec<u8>), Stop> {
         };
         (pick(b"oid="), pick(b"committedDate="))
     } else {
-        let mut spec = head_arg.to_vec();
-        spec.extend_from_slice(b"^{commit}");
-        let r = git(&[b"rev-parse", b"--verify", b"--quiet", &spec]);
-        if !r.ok() {
-            return Err(die("--head names no commit here"));
-        }
-        let head = r.text();
+        let Some(head) = commit(head_arg) else { return Err(die("--head names no commit here")) };
         let at = committed_at(&head);
         (head, at)
     };
@@ -415,13 +401,8 @@ fn defaults(pr: &str, head: &[u8], base_arg: &[u8], state: &State) -> Result<(),
         return Ok(());
     }
     let entries = default_entries(&copy);
-    let mut bspec = base_arg.to_vec();
-    bspec.extend_from_slice(b"^{commit}");
-    let b = git(&[b"rev-parse", b"--verify", b"--quiet", &bspec]);
-    if !b.ok() {
-        return Err(die("the base names no commit here"));
-    }
-    let mb = git(&[b"merge-base", &b.text(), head]);
+    let Some(base) = commit(base_arg) else { return Err(die("the base names no commit here")) };
+    let mb = git(&[b"merge-base", &base, head]);
     if !mb.ok() {
         return Err(die("the base and the head share no history — nothing recorded"));
     }
@@ -519,16 +500,6 @@ fn entry_fault(e: &[u8], roster: &[Vec<u8>]) -> Option<&'static str> {
         return Some("its surface is not in the vocabulary, or is other");
     }
     None
-}
-
-/// Paths one a line, for the lens slicer's stdin.
-pub fn paths_listing(paths: &[Vec<u8>]) -> Vec<u8> {
-    let mut v = Vec::new();
-    for p in paths {
-        v.extend_from_slice(p);
-        v.push(b'\n');
-    }
-    v
 }
 
 #[cfg(test)]

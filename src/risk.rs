@@ -13,7 +13,8 @@
 
 use crate::policy;
 use crate::ruling;
-use crate::sibling::{self, committed_at, envelope, field, git, lines, say_out, sh};
+use crate::requirement::is_space;
+use crate::sibling::{self, commit, committed_at, digits, envelope, field, git, lines, s, say_out, sh};
 use std::ffi::{OsStr, OsString};
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::PathBuf;
@@ -28,14 +29,6 @@ fn say(why: &str) {
 fn die(why: &str) -> u8 {
     say(why);
     2
-}
-
-fn s(v: &[u8]) -> String {
-    String::from_utf8_lossy(v).into_owned()
-}
-
-fn digits(v: &[u8]) -> bool {
-    !v.is_empty() && v.iter().all(u8::is_ascii_digit)
 }
 
 /// A scratch directory, removed when dropped.
@@ -92,11 +85,6 @@ pub fn run(args: &[OsString]) -> u8 {
     if !ticket_file.is_empty() && !std::path::Path::new(OsStr::from_bytes(&ticket_file)).is_file() {
         return die("--ticket-file is not a file");
     }
-    let commit = |r: &[u8]| {
-        let mut spec = r.to_vec();
-        spec.extend_from_slice(b"^{commit}");
-        rev_parse(&spec)
-    };
     let Some(base) = commit(base_ref) else { return die("the base names no commit here") };
     let Some(head) = commit(head_ref) else { return die("the head names no commit here") };
     let mb = git(&[b"merge-base", &base, &head]);
@@ -110,7 +98,7 @@ pub fn run(args: &[OsString]) -> u8 {
 
     // The review areas the diff touches, in the roster's order.
     let paths = sibling::changed_paths(&mb.text(), &head);
-    let a = sh("lens-slice.sh", &[b"--areas"], &[], Some(&ruling::paths_listing(&paths)));
+    let a = sh("lens-slice.sh", &[b"--areas"], &[], Some(&sibling::paths_listing(&paths)));
     if !a.ok() {
         return die("the lens-slice policy cannot be read");
     }
@@ -266,12 +254,6 @@ pub fn run(args: &[OsString]) -> u8 {
     0
 }
 
-fn rev_parse(spec: &[u8]) -> Option<Vec<u8>> {
-    // The sh rule left git's stderr to the caller here; --quiet keeps it empty.
-    let r = git(&[b"rev-parse", b"--verify", b"--quiet", spec]);
-    r.ok().then(|| r.text())
-}
-
 /// awk's reading of a field as a number: its leading digits.
 fn num(v: &[u8]) -> f64 {
     let d: String = v.iter().take_while(|c| c.is_ascii_digit()).map(|&c| c as char).collect();
@@ -334,10 +316,6 @@ fn planner_risk(tmp: &Scratch, ticket: &[u8], ticket_file: &[u8]) -> String {
         return UNCLEAR.into();
     }
     risk_of(&r.out).unwrap_or_else(|| UNCLEAR.into())
-}
-
-fn is_space(c: u8) -> bool {
-    matches!(c, b' ' | b'\t' | b'\n' | b'\x0b' | b'\x0c' | b'\r')
 }
 
 /// The value of the first `Risk:` line, blanks squeezed, when it is `low` or

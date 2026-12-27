@@ -5,6 +5,7 @@
 //! `AGENTIC_SDLC_SCRIPT` taken out so a tool that forwards in turn names its
 //! own file.
 
+pub use crate::requirement::lines;
 use crate::requirement::script_dir;
 use std::ffi::OsStr;
 use std::io::Write;
@@ -39,6 +40,34 @@ pub fn tool(name: &str) -> PathBuf {
     p.push(b'/');
     p.extend_from_slice(name.as_bytes());
     PathBuf::from(OsStr::from_bytes(&p))
+}
+
+/// Whether a value is one or more ASCII digits.
+pub fn digits(v: &[u8]) -> bool {
+    !v.is_empty() && v.iter().all(u8::is_ascii_digit)
+}
+
+/// Bytes as text, for a message or an event field.
+pub fn s(v: &[u8]) -> String {
+    String::from_utf8_lossy(v).into_owned()
+}
+
+/// The commit a ref names here (`git rev-parse --verify --quiet <ref>^{commit}`).
+pub fn commit(r: &[u8]) -> Option<Vec<u8>> {
+    let mut spec = r.to_vec();
+    spec.extend_from_slice(b"^{commit}");
+    let out = git(&[b"rev-parse", b"--verify", b"--quiet", &spec]);
+    out.ok().then(|| out.text())
+}
+
+/// Paths one a line, for the lens slicer's stdin.
+pub fn paths_listing(paths: &[Vec<u8>]) -> Vec<u8> {
+    let mut v = Vec::new();
+    for p in paths {
+        v.extend_from_slice(p);
+        v.push(b'\n');
+    }
+    v
 }
 
 fn base(program: &str) -> Command {
@@ -121,15 +150,6 @@ pub fn envelope(line: &[u8]) -> (&[u8], &[u8]) {
     }
 }
 
-/// The lines of a byte string, as `while read` sees them.
-pub fn lines(v: &[u8]) -> Vec<&[u8]> {
-    let mut out: Vec<&[u8]> = v.split(|&c| c == b'\n').collect();
-    if v.last() == Some(&b'\n') || v.is_empty() {
-        out.pop();
-    }
-    out
-}
-
 /// The review areas a diff touched: each `(area, path)`.
 pub type Hits = Vec<(Vec<u8>, Vec<u8>)>;
 
@@ -161,4 +181,43 @@ pub fn is_iso(v: &[u8]) -> bool {
 pub fn say_out(line: &[u8]) {
     let mut o = std::io::stdout().lock();
     let _ = o.write_all(line).and_then(|()| o.write_all(b"\n")).and_then(|()| o.flush());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_field_is_its_first_quoted_value() {
+        let l = br#"{"ts":"2025-01-01T00:00:00Z","data":{"by":"operator","item":"A2-1"}}"#;
+        assert_eq!(field(l, "by"), Some(&b"operator"[..]));
+        assert_eq!(field(l, "head"), None);
+        assert_eq!(field(br#""by":"open"#, "by"), None);
+    }
+
+    #[test]
+    fn an_envelope_ends_where_the_data_map_starts() {
+        let (e, m) = envelope(br#"{"kind":"x","data":{"axis":"2"}}"#);
+        assert_eq!(e, br#"{"kind":"x""#);
+        assert_eq!(m, br#","data":{"axis":"2"}}"#);
+        assert_eq!(envelope(b"{}"), (&b"{}"[..], &b""[..]));
+        assert_eq!(find(b"abc", b"c"), Some(2));
+        assert_eq!(find(b"abc", b"d"), None);
+    }
+
+    #[test]
+    fn the_areas_listing_splits_roster_from_hits() {
+        let (roster, hits) = areas(b"security\t\npattern\t\npattern\tscripts/a.sh\n");
+        assert_eq!(roster, vec![b"security".to_vec(), b"pattern".to_vec()]);
+        assert_eq!(hits, vec![(b"pattern".to_vec(), b"scripts/a.sh".to_vec())]);
+    }
+
+    #[test]
+    fn an_iso_second_is_the_whole_value() {
+        assert!(is_iso(b"2025-01-01T00:00:00Z"));
+        assert!(!is_iso(b"2025-01-01"));
+        assert!(!is_iso(b"2025-01-01T00:00:00Z "));
+        assert!(digits(b"0920") && !digits(b"") && !digits(b"9a"));
+        assert_eq!(paths_listing(&[b"a".to_vec(), b"b".to_vec()]), b"a\nb\n");
+    }
 }
