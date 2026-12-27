@@ -597,7 +597,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # The tool this suite drives is, or reads through, a forward to the
-      # agentic-sdlc program (PRD-18, T-116): the program goes on PATH.
+      # agentic-sdlc program (PRD-18, T-116, T-117): the program goes on PATH.
       - name: Put the agentic-sdlc program on PATH
         uses: ./.github/actions/program-on-path
       - name: Vocabulary checker suite
@@ -609,6 +609,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # A tool this suite drives runs the vocabulary checker, a forward to the
+      # agentic-sdlc program (PRD-18, T-117), so the program goes on PATH.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - name: Vocabulary policy suite
         run: sh tests/vocab-policy.test.sh
 
@@ -618,6 +622,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # A tool this suite drives runs the vocabulary checker, a forward to the
+      # agentic-sdlc program (PRD-18, T-117), so the program goes on PATH.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - name: Typed return suite
         run: sh tests/typed-return.test.sh
 
@@ -627,6 +635,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # A tool this suite drives runs the vocabulary checker, a forward to the
+      # agentic-sdlc program (PRD-18, T-117), so the program goes on PATH.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - name: Pre-screen return suite
         run: sh tests/prescreen-return.test.sh
 
@@ -637,7 +649,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # The tool this suite drives is, or reads through, a forward to the
-      # agentic-sdlc program (PRD-18, T-116): the program goes on PATH.
+      # agentic-sdlc program (PRD-18, T-116, T-117): the program goes on PATH.
       - name: Put the agentic-sdlc program on PATH
         uses: ./.github/actions/program-on-path
       - name: Stamp reader suite
@@ -689,7 +701,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # The tool this suite drives is, or reads through, a forward to the
-      # agentic-sdlc program (PRD-18, T-116): the program goes on PATH.
+      # agentic-sdlc program (PRD-18, T-116, T-117): the program goes on PATH.
       - name: Put the agentic-sdlc program on PATH
         uses: ./.github/actions/program-on-path
       - name: Acceptance guard suite
@@ -702,7 +714,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # The tool this suite drives is, or reads through, a forward to the
-      # agentic-sdlc program (PRD-18, T-116): the program goes on PATH.
+      # agentic-sdlc program (PRD-18, T-116, T-117): the program goes on PATH.
       - name: Put the agentic-sdlc program on PATH
         uses: ./.github/actions/program-on-path
       - name: Acceptance tripwires suite
@@ -998,6 +1010,21 @@ jobs:
       # FAILS, never skips, when it cannot; the release feed is off.
       - name: Wave 1's first port suite
         run: sh tests/port-first-tools.test.sh
+
+  port-vocab:
+    name: The vocabulary checker runs in the program, byte for byte
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # Full history: the suite compares against the sh checker as a commit
+      # before the port had it, and fails naming why on a shallow clone.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # cargo is on the runner. The suite builds the program from this tree and
+      # FAILS, never skips, when it cannot; the release feed is off.
+      - name: The vocabulary checker's port suite
+        run: sh tests/port-vocab.test.sh
 
   port-stamp-policy:
     name: The stamp reader and the policy reader run in the program, byte for byte
