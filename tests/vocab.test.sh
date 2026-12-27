@@ -431,6 +431,9 @@ bad=$(unlifted "$KIT")
 BAIT="$SCRATCH/lift-bait"
 bait_reset() {
 	rm -rf "$BAIT"
+	# scripts/ even when no lifted site is a script (risk.sh is a forward since
+	# T-120): the last-file bait plants a script of its own there.
+	mkdir -p "$BAIT/scripts"
 	for f in $(printf '%s\n' "$LIFTED" | sed 's/@@.*//' | sort -u); do
 		mkdir -p "$BAIT/$(dirname "$f")" && cp "$KIT/$f" "$BAIT/$f"
 	done
