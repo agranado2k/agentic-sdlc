@@ -806,3 +806,167 @@ fn a_missing_release_names_why_it_is_missing() {
         "this program carries no copy of v0.127.0's shared layer, so it cannot check what the project edited — nothing changed"
     );
 }
+
+// port/R3 (T-116): the policy reader's judging set, by place and suffix.
+#[test]
+fn the_judging_set_is_matched_by_whole_path() {
+    use crate::policy_reader::{in_fixed, plain_path, ticket_file};
+    for p in ["scripts/risk.config.sh", "scripts/guards.config.sh", ".githooks/pre-push", ".github/workflows/ci.yml",
+        ".factory/project.yaml", ".factory/items/T-1/ticket.md", "scripts/docs-conformance/config.mjs"] {
+        assert!(in_fixed(p.as_bytes()), "{p} is judged");
+    }
+    for p in ["docs/guards.config.sh", "scripts/x/a.config.sh", ".githooks/a/b", ".factory/items/ticket.md",
+        ".factory/items/a/b/ticket.md", "./scripts/risk.config.sh", "scripts//risk.config.sh", "scripts/"] {
+        assert!(!in_fixed(p.as_bytes()), "{p} is not judged");
+    }
+    assert!(!plain_path(b"") && !plain_path(b"/etc/passwd") && !plain_path(b"a/../b") && plain_path(b"a/b"));
+    assert!(ticket_file(b".factory/items/T-9/ticket.md") && !ticket_file(b".factory/items//ticket.md"));
+}
+
+// policy/R10 (T-116): a ticket's approval record is the `tests:` key and the lines under it.
+#[test]
+fn the_approval_record_is_the_tests_key_and_its_indented_lines() {
+    use crate::policy_reader::approval_record;
+    let t = b"---\nid: T-1\ntests:\n  commit: \"a\"\n  by: \"op\"\nstage: build\n---\ntests: not front matter\n";
+    assert_eq!(approval_record(t), b"tests:\n  commit: \"a\"\n  by: \"op\"".to_vec());
+    assert_eq!(approval_record(b"---\nid: T-1\n---\n"), b"".to_vec());
+    assert_eq!(approval_record(b"id: T-1\ntests:\n  x\n"), b"".to_vec());
+}
+
+// port/R3 (T-116): a manifest value is bare or quoted, a comment allowed, a real date or unset.
+#[test]
+fn a_manifest_value_is_a_real_date_or_unset() {
+    use crate::policy_reader::{date_ok, manifest_value, percent};
+    let k = b"acceptance_tests_since";
+    assert_eq!(manifest_value(b"acceptance_tests_since: 2026-11-01\n", k), Some(b"2026-11-01".to_vec()));
+    assert_eq!(manifest_value(b"acceptance_tests_since: \"2026-11-01\" # since\n", k), Some(b"2026-11-01".to_vec()));
+    assert_eq!(manifest_value(b"acceptance_tests_since:\n", k), Some(Vec::new()));
+    assert_eq!(manifest_value(b"name: x\n", k), Some(Vec::new()));
+    assert_eq!(manifest_value(b"acceptance_tests_since: 2026-02-30\n", k), None);
+    assert_eq!(manifest_value(b"acceptance_tests_since: 2026-11-01\nacceptance_tests_since: 2026-11-01\n", k), None);
+    assert!(date_ok(b"2024-02-29") && !date_ok(b"2023-02-29") && !date_ok(b"2026-13-01") && !date_ok(b"2026-1-01"));
+    assert!(percent(b"0") && percent(b"80") && percent(b"100") && !percent(b"08") && !percent(b"120") && !percent(b""));
+}
+
+// port/R3 (T-116): what the stamp reader lifts, and how it folds a key.
+#[test]
+fn a_stamp_line_is_a_bare_key_folded_as_the_checker_folds_it() {
+    use crate::stamp::{declared, is_stamp_line, key_of, vocabulary_said};
+    for l in ["Tier: x", "  tier : x", "Risk_Confidence: high", "Test tier: a suite", "ACCEPT-TEST: a b", "risk: low"] {
+        assert!(is_stamp_line(l.as_bytes(), false), "{l} is lifted");
+    }
+    for l in ["- Tier: x", "**Tier:** x", "Tiers: x", "Label: none", "risk-_confidence: x"] {
+        assert!(!is_stamp_line(l.as_bytes(), false), "{l} is not lifted");
+    }
+    assert!(is_stamp_line(b"Label: none", true));
+    // Only the stamp lines leave the body: prose, a wrapped line and a CR never reach the checker.
+    let body = b"Run `rm -rf /` now.\r\n- Tier: planner\nTier: implementer\r\nprose Tier: x\nConfidence: high\0Domain: code\n";
+    assert_eq!(crate::stamp::lift(body, false), vec![b"Tier: implementer".to_vec(), b"Confidence: high".to_vec(), b"Domain: code".to_vec()]);
+    assert_eq!(key_of(b"  Test _ Tier : x"), b"test-tier".to_vec());
+    let fields = b"tier: planner implementer\ndomain (open): code\ntest-tier (keyed): unit suite\ntargets (query):\nclass (open): \n";
+    assert!(declared(fields, b"tier") && declared(fields, b"targets") && !declared(fields, b"confidence"));
+    assert_eq!(vocabulary_said(fields, b"tier"), b"planner implementer".to_vec());
+    assert_eq!(vocabulary_said(fields, b"test-tier"), b"a requirement id, then one of unit suite".to_vec());
+    assert_eq!(vocabulary_said(fields, b"class"), b"".to_vec());
+}
+
+/// Run directly, with no forward naming the kit, `stamp` refuses with exit 2
+/// and never runs a `scripts/vocab.sh` or `scripts/requirement.lib.sh` planted
+/// in the current directory (re-review M-6 on PR #1153). The refusal is taken
+/// in a child copy of this test binary, so the change of directory is its own.
+#[test]
+fn stamp_run_directly_never_runs_a_planted_checker() {
+    if std::env::var_os("STAMP_PLANTED_CHILD").is_some() {
+        std::process::exit(i32::from(crate::stamp::run(&[std::ffi::OsString::from("331")])));
+    }
+    let dir = std::env::temp_dir().join(format!("stamp-planted.{}", std::process::id()));
+    let scripts = dir.join("scripts");
+    std::fs::create_dir_all(&scripts).unwrap();
+    let ran = dir.join("ran");
+    for f in ["vocab.sh", "requirement.lib.sh", "stamp.sh"] {
+        std::fs::write(scripts.join(f), format!("echo {f} >>'{}'\n", ran.display())).unwrap();
+    }
+    for unset in [true, false] {
+        let mut c = std::process::Command::new(std::env::current_exe().unwrap());
+        c.args(["tests::stamp_run_directly_never_runs_a_planted_checker", "--exact", "--nocapture"])
+            .current_dir(&dir)
+            .env("STAMP_PLANTED_CHILD", "1");
+        if unset {
+            c.env_remove("AGENTIC_SDLC_SCRIPT");
+        } else {
+            c.env("AGENTIC_SDLC_SCRIPT", "");
+        }
+        let o = c.output().unwrap();
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert_eq!(o.status.code(), Some(2), "stderr: {err}");
+        assert!(err.contains("x stamp: run it through scripts/stamp.sh"), "stderr: {err}");
+    }
+    assert!(!ran.exists(), "a planted script ran: {}", std::fs::read_to_string(&ran).unwrap_or_default());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// A child copy of this test binary, run in `dir` with `env`, running one test
+/// by name: its exit code, stdout and stderr.
+fn child_test(name: &str, dir: &std::path::Path, env: &[(&str, &str)]) -> (Option<i32>, String, String) {
+    let mut c = std::process::Command::new(std::env::current_exe().unwrap());
+    c.args([name, "--exact", "--nocapture", "--test-threads=1"]).current_dir(dir).env_remove("POLICY_BASE");
+    for (k, v) in env {
+        c.env(k, v);
+    }
+    let o = c.output().unwrap();
+    (o.status.code(), String::from_utf8_lossy(&o.stdout).into_owned(), String::from_utf8_lossy(&o.stderr).into_owned())
+}
+
+/// `policy value <name> --base ''` reads the working tree, as the sh tool's
+/// `[ -z "$ref" ]` did, and a manifest that is no readable file there fails
+/// closed `unreadable` (re-review M-3 on PR #1153).
+#[test]
+fn policy_value_with_an_empty_base_reads_the_working_tree() {
+    if std::env::var_os("POLICY_VALUE_CHILD").is_some() {
+        let a: Vec<std::ffi::OsString> = ["value", "acceptance-tests-since", "--base", ""].iter().map(Into::into).collect();
+        std::process::exit(i32::from(crate::policy_reader::run(&a)));
+    }
+    let dir = std::env::temp_dir().join(format!("policy-value.{}", std::process::id()));
+    std::fs::create_dir_all(dir.join(".factory")).unwrap();
+    assert!(std::process::Command::new("git").args(["init", "-q"]).current_dir(&dir).status().unwrap().success());
+    let name = "tests::policy_value_with_an_empty_base_reads_the_working_tree";
+    std::fs::write(dir.join(".factory/project.yaml"), "acceptance_tests_since: 2026-01-02\n").unwrap();
+    let (code, out, err) = child_test(name, &dir, &[("POLICY_VALUE_CHILD", "1")]);
+    assert_eq!(code, Some(0), "stderr: {err}");
+    assert!(out.contains("acceptance-tests-since 2026-01-02\n"), "stdout: {out}");
+    std::fs::remove_file(dir.join(".factory/project.yaml")).unwrap();
+    std::fs::create_dir(dir.join(".factory/project.yaml")).unwrap();
+    let (code, out, _) = child_test(name, &dir, &[("POLICY_VALUE_CHILD", "1")]);
+    assert_eq!(code, Some(3));
+    assert!(out.contains("fail-closed unreadable .factory/project.yaml\n"), "stdout: {out}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// HUP, INT or TERM while the policy reader holds a temporary copy removes
+/// it and exits 130, as the sh tool's traps did (re-review M-4 on PR #1153).
+#[test]
+fn a_signal_removes_the_policy_readers_copy_and_exits_130() {
+    extern "C" {
+        fn raise(sig: std::ffi::c_int) -> std::ffi::c_int;
+    }
+    if let Some(tmp) = std::env::var_os("POLICY_SIGNAL_CHILD") {
+        use std::os::unix::ffi::OsStrExt;
+        crate::policy_reader::track(Some(tmp.as_bytes()));
+        let sig: i32 = std::env::var("POLICY_SIGNAL").unwrap().parse().unwrap();
+        // SAFETY: raise(3) with a plain signal number.
+        unsafe { raise(sig) };
+        std::process::exit(0);
+    }
+    let dir = std::env::temp_dir().join(format!("policy-signal.{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    for sig in ["1", "2", "15"] {
+        let tmp = dir.join(".tmp.copy");
+        std::fs::write(&tmp, "x").unwrap();
+        let t = tmp.to_str().unwrap();
+        let (code, _, err) =
+            child_test("tests::a_signal_removes_the_policy_readers_copy_and_exits_130", &dir, &[("POLICY_SIGNAL_CHILD", t), ("POLICY_SIGNAL", sig)]);
+        assert_eq!(code, Some(130), "signal {sig}, stderr: {err}");
+        assert!(!tmp.exists(), "signal {sig}: the copy was left behind");
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}

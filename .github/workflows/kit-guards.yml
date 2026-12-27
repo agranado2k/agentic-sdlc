@@ -120,9 +120,10 @@ jobs:
   # called by the guards job above only, which builds from and judges this
   # pull request's own checkout. The acceptance job below never calls it: a
   # local action is read from the PR's checkout, so a PR could change what
-  # the base's judge runs. Its judge runs the vocabulary checker, a forward
-  # to the program since T-117, so it builds the program from the base
-  # commit's own sources instead (tests/ci-program-step.test.sh).
+  # the base's judge runs. Since T-116 the base's policy reader is a forward
+  # to the program, so the job builds the BASE's program from the base
+  # commit's own checkout and installs it into cargo's bin directory, which
+  # is on the runner's PATH (tests/ci-program-step.test.sh).
   #
   # The acceptance guard, run from the BASE commit's copy of itself on every
   # pull request (PRD-14, the kit's ADR-0046). The kit is a factory project,
@@ -140,31 +141,32 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      # The base's judge reads its policy through the base's policy reader,
+      # a forward to the agentic-sdlc program: build that program from the
+      # base commit, never from this pull request's tree. A base with no
+      # program carries an sh judge that needs none.
+      - name: The base commit's agentic-sdlc program
+        timeout-minutes: 12
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if ! git cat-file -e "$BASE_SHA:Cargo.toml" 2>/dev/null; then
+            echo "::notice::No program at the base commit: its judge needs none."
+            exit 0
+          fi
+          base=$(mktemp -d)/base
+          git worktree add -q --detach "$base" "$BASE_SHA"
+          # From inside the base worktree, so cargo and rustup read their
+          # configuration (.cargo/config.toml, rust-toolchain.toml) from the
+          # base's tree alone, never from this pull request's checkout.
+          (cd "$base" && cargo install --locked --quiet --path .)
+          command -v agentic-sdlc
       # The acceptance guard: a factory ticket's approved acceptance test
       # files may not change until the ticket is done. THE JUDGE IS THE
       # BASE'S: the guard and the scripts it reads through are taken from the
       # base commit's objects, never this pull request's copy, so a PR cannot
       # edit the guard that judges it. A base with no guard yet holds nothing.
       # Outside a factory project (no .factory/project.yaml) it passes.
-      # The base's judge reads the vocabulary checker, a forward to the
-      # agentic-sdlc program (PRD-18, T-117): the program it runs is built
-      # from the BASE commit's sources, in a worktree of its own, never from
-      # this pull request's. A base with no program sources builds nothing.
-      - name: Build the base's agentic-sdlc program
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          if ! git cat-file -e "$BASE_SHA:Cargo.toml" 2>/dev/null; then
-            echo "::notice::No program sources at the base commit."
-            exit 0
-          fi
-          prog="$RUNNER_TEMP/base-program"
-          git worktree add -q --detach "$prog" "$BASE_SHA"
-          # From inside the base worktree, so cargo and rustup read their
-          # configuration (.cargo/config.toml, rust-toolchain.toml) from the
-          # base's tree alone, never from this pull request's checkout.
-          (cd "$prog" && cargo build --release --locked --quiet)
-          echo "$prog/target/release" >> "$GITHUB_PATH"
       - name: Approved acceptance tests unchanged
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}

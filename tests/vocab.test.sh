@@ -275,11 +275,10 @@ banner "Every call site hands the checker lifted lines, never a body (#337)"
 # removed is named and fails — the baits below prove each of the three. So is
 # an entry no call matches: the inventory holds no more than the tree.
 #
-# stamp.sh lifts by KEY and bounds the count: at most the policy's bound of
-# one key (8, 32 for Test-tier: and Accept-test:; 8 when it publishes none) reach the checker,
-# and a body with more is its exit 5, nothing checked (#400, #869) — so
-# its lift is bounded like every other site here; a factory ticket's lift
-# adds `label` to the keys (process/R130) and is bounded the same way.
+# stamp.sh's lift — by KEY, at most the policy's bound of one key reaching
+# the checker, a body with more its exit 5 (#400, #869) — moved into the
+# program with its port (T-116): its file is a forward, no call site of its
+# own is left to scan; tests/stamp.test.sh holds the bound.
 # check-table.sh's two lifts — the bare `Test-tier:` lines of a ticket body
 # and its bare `Accept-test:` lines, each refused past its field's bound
 # before the checker reads them (#870, PRD-14 slice 4) — moved into the
@@ -296,8 +295,6 @@ banner "Every call site hands the checker lifted lines, never a body (#337)"
 # heredoc text included (tests/shell-parse.test.sh).
 lifted_sites() {
 	cat <<'EOLIFT'
-scripts/stamp.sh@@-@@sh "$vocab" <"$_stamp_tmp/lines"@@grep -iE "^[[:space:]]*(${_lift_label}tier|confidence|domain|targets|class|covers|risk|risk(-|[[:space:]_]+)confidence|test(-|[[:space:]_]+)tier|accept(-|[[:space:]_]+)test)[[:space:]]*:"
-scripts/stamp.sh@@-@@printf '%s\n' "$line" | sh "$vocab"@@grep -iE "^[[:space:]]*(${_lift_label}tier|confidence|domain|targets|class|covers|risk|risk(-|[[:space:]_]+)confidence|test(-|[[:space:]_]+)tier|accept(-|[[:space:]_]+)test)[[:space:]]*:"
 .agents/skills/pr-iterate/SKILL.md@@typed_return_ok@@printf 'Author-kind: %s\n%s\n' "$1" "$3" | sh "$checker"@@[ "$(printf '%s\n' "$3" | grep -c '')" -eq 3 ] || return 1
 .agents/skills/to-tickets/SKILL.md@@prescreen_ok@@sh "$checker" <"$2"@@[ "$(grep -c '' "$2" 2>/dev/null)" = 2 ] || return 1
 .agents/skills/dogfood/SKILL.md@@prescreen_ok@@sh "$checker" <"$2"@@[ "$(grep -c '' "$2" 2>/dev/null)" = 2 ] || return 1
@@ -456,9 +453,6 @@ bait_reset
 bait_edit .agents/skills/pr-iterate/SKILL.md "/grep -c '')\" -eq 3 \] || return 1/s/^/# /"
 bait_named .agents/skills/pr-iterate/SKILL.md "the typed return's line count is commented out"
 bait_reset
-bait_edit scripts/stamp.sh 's|sh "$vocab" <"$_stamp_tmp/lines"|sh "$vocab" <"$_stamp_tmp/body"|'
-bait_named scripts/stamp.sh "the fetched body is handed over in place of the lifted lines"
-bait_reset
 bait_edit .agents/skills/dogfood/SKILL.md 's|sh "$checker" <"$2"|sh "$checker" <"$1"|'
 bait_named .agents/skills/dogfood/SKILL.md "the pre-screen checks the output it screened instead of the return"
 bait_reset
@@ -486,10 +480,11 @@ planted "with an option before the checker" '\tsh -e "$checker" <"$body"\n'
 planted "on the variable unquoted" '\tsh $checker <"$body"\n'
 planted "with braces on \$vocab" '\tsh "${vocab}" <"$body"\n'
 planted "continued on the file's last line" '\tsh "$checker" <"$body" \\\n'
-# … and on the last file the audit reads, where only the end of input is left
+# … and on the last file the audit reads, where only the end of input is left:
+# a script of its own, named to sort after every other file the audit reads.
 bait_reset
-printf '\tsh "$vocab" <"$body" \\\n' >>"$BAIT/scripts/stamp.sh"
-bait_named scripts/stamp.sh "a call continued on the last file's last line hands a body"
+printf '\tsh "$vocab" <"$body" \\\n' >"$BAIT/scripts/zz-bait.sh"
+bait_named scripts/zz-bait.sh "a call continued on the last file's last line hands a body"
 # A continued call is named at its first line, where a reader would look.
 bait_reset
 first=$(($(grep -c '' "$BAIT/.agents/skills/to-tickets/SKILL.md") + 1))
@@ -501,8 +496,8 @@ esac
 # A backtick closes a prose mention only in prose: in a script it opens a
 # command substitution, and the call inside it is a call.
 bait_reset
-printf '%s\n' 'out=`printf x | sh "$vocab"`' >>"$BAIT/scripts/stamp.sh"
-bait_named scripts/stamp.sh "a call in a backtick substitution hands a body"
+printf '%s\n' 'out=`printf x | sh "$vocab"`' >"$BAIT/scripts/zz-bait.sh"
+bait_named scripts/zz-bait.sh "a call in a backtick substitution hands a body"
 # A longer name is not the checker: `$checker_x` is somebody else's variable.
 bait_reset
 printf '\tsh "$checker_x" <"$body"\n' >>"$BAIT/.agents/skills/to-tickets/SKILL.md"
@@ -547,7 +542,7 @@ rewritten .agents/skills/dogfood/SKILL.md "under a comment carrying the old inpu
 	sh "$checker" <"$body"|'
 rewritten .agents/skills/dogfood/SKILL.md "under a line quoting the old input" "s|sh \"\$checker\" <\"\$2\"|: 'sh \"\$checker\" <\"\$2\"'\\
 	sh \"\$checker\" <\"\$body\"|"
-rewritten scripts/stamp.sh "beside the old input in another command" 's|{ sh "$vocab" <"$_stamp_tmp/lines"|{ : <"$_stamp_tmp/lines"; sh "$vocab" <"$_stamp_tmp/body"|'
+rewritten .agents/skills/dogfood/SKILL.md "beside the old input in another command" 's|sh "$checker" <"$2"|: <"$2"; sh "$checker" <"$body"|'
 # beside <file> <how> <sed script> — a second call planted beside the lifted
 # one in <file>, sharing its line but not its command; the audit names it.
 beside() {
@@ -559,7 +554,7 @@ beside .agents/skills/dogfood/SKILL.md "glued to the lifted call by a bare \`;\`
 beside .agents/skills/dogfood/SKILL.md "after the lifted call and a lone \`&\`" 's|sh "$checker" <"$2"|sh "$checker" <"$2" \& sh "$checker" <"$body"|'
 beside .agents/skills/dogfood/SKILL.md "after the lifted call and \`&&\`" 's|sh "$checker" <"$2"|sh "$checker" <"$2" \&\& sh "$checker" <"$body"|'
 beside .agents/skills/dogfood/SKILL.md "before the lifted call and \`;\`" 's|sh "$checker" <"$2"|sh "$checker" <"$body"; sh "$checker" <"$2"|'
-rewritten scripts/stamp.sh "behind a pipe from the old input" 's|{ sh "$vocab" <"$_stamp_tmp/lines"|{ : <"$_stamp_tmp/lines" \| sh "$vocab" <"$_stamp_tmp/body"|'
+rewritten .agents/skills/dogfood/SKILL.md "behind a pipe from the old input" 's|sh "$checker" <"$2"|: <"$2" \| sh "$checker" <"$body"|'
 # A comment between a pipe's head and the call ends the join: the audit
 # reads no further back than the line before, and names the call.
 bait_reset
@@ -578,7 +573,7 @@ exemption_bait() {
 	*) fail "without the $3 exemption the audit still passes $2 — the exemption admits nothing, or is not cut out by its tag" ;;
 	esac
 }
-exemption_bait fields scripts/stamp.sh "\`fields\`"
+exemption_bait fields .agents/skills/dogfood/SKILL.md "\`fields\`"
 exemption_bait positional .agents/skills/dogfood/SKILL.md "one-positional-token"
 exemption_bait quiz-tokens .agents/skills/to-tickets/SKILL.md "quiz's own tokens"
 exemption_bait prose .agents/skills/to-tickets/SKILL.md "prose mention"
