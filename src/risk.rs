@@ -52,6 +52,11 @@ impl Drop for Scratch {
 
 /// `agentic-sdlc risk …`, its exit status.
 pub fn run(args: &[OsString]) -> u8 {
+    // The siblings run beside the forward, never from the current directory:
+    // a pull request's own scripts/ would choose what its judge reads.
+    if let Err(code) = crate::requirement::forward_dir("risk") {
+        return code;
+    }
     let args: Vec<Vec<u8>> = args.iter().map(|a| a.clone().into_vec()).collect();
     if args.len() < 2 {
         return die(USAGE);

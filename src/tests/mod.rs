@@ -1133,3 +1133,43 @@ fn a_guard_run_directly_never_runs_a_planted_reader() {
     assert!(!ran.exists(), "a planted script ran: {}", std::fs::read_to_string(&ran).unwrap_or_default());
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// Run directly with no forward naming the kit, the risk rule and the ruling
+/// recorder refuse with exit 2 and never run a sibling tool planted under the
+/// current directory: the PR they judge would otherwise choose what its judge
+/// reads (T-120, review finding M-6).
+#[test]
+fn a_judge_run_directly_never_runs_a_planted_sibling() {
+    if let Some(which) = std::env::var_os("JUDGE_PLANTED_CHILD") {
+        let a: Vec<std::ffi::OsString> = match which.to_str() {
+            Some("risk") => ["HEAD", "HEAD", "--pr", "1"].iter().map(std::ffi::OsString::from).collect(),
+            _ => ["1", "--unruled", "--head", "HEAD"].iter().map(std::ffi::OsString::from).collect(),
+        };
+        let code = match which.to_str() {
+            Some("risk") => crate::risk::run(&a),
+            _ => crate::ruling::run(&a),
+        };
+        std::process::exit(i32::from(code));
+    }
+    let dir = std::env::temp_dir().join(format!("judge-planted.{}", std::process::id()));
+    let scripts = dir.join("scripts");
+    std::fs::create_dir_all(&scripts).unwrap();
+    let ran = dir.join("ran");
+    for f in ["policy.sh", "trace.sh", "stamp.sh", "lens-slice.sh", "vocab.sh", "ruling.sh"] {
+        std::fs::write(scripts.join(f), format!("echo {f} >>'{}'\n", ran.display())).unwrap();
+    }
+    for which in ["risk", "ruling"] {
+        let o = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["tests::a_judge_run_directly_never_runs_a_planted_sibling", "--exact", "--nocapture"])
+            .current_dir(&dir)
+            .env("JUDGE_PLANTED_CHILD", which)
+            .env_remove("AGENTIC_SDLC_SCRIPT")
+            .output()
+            .unwrap();
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert_eq!(o.status.code(), Some(2), "{which} stderr: {err}");
+        assert!(err.contains("AGENTIC_SDLC_SCRIPT names no kit"), "{which} stderr: {err}");
+    }
+    assert!(!ran.exists(), "a planted script ran: {}", std::fs::read_to_string(&ran).unwrap_or_default());
+    std::fs::remove_dir_all(&dir).unwrap();
+}

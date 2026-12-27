@@ -43,6 +43,11 @@ enum Mode {
 
 /// `agentic-sdlc ruling …`, its exit status.
 pub fn run(args: &[OsString]) -> u8 {
+    // The siblings run beside the forward, never from the current directory:
+    // a pull request's own scripts/ would choose what its judge reads.
+    if let Err(code) = crate::requirement::forward_dir("ruling") {
+        return code;
+    }
     let args: Vec<Vec<u8>> = args.iter().map(|a| a.clone().into_vec()).collect();
     match record(&args) {
         Ok(()) => 0,
