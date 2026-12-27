@@ -29,6 +29,6 @@ Since T-115 the program reads its arguments lossily: a non-UTF-8 argument no lon
 Tier: implementer
 Confidence: medium
 Class: toil
-Label: ready-for-agent
-Risk: low
+Label: none
+Risk: high unclear
 Risk-confidence: medium
