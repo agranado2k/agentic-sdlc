@@ -3,13 +3,17 @@ id: T-119
 type: ticket
 title: "Port trace.sh to the program: every reader and the run registry"
 parent: PRD-18
-stage: ready
+stage: review
 created: 2026-12-05
 updated: 2026-12-30
 deps: [T-112, T-115]
 priority: 3
+links:
+  pr: "#1156"
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+  - {stage: build, at: 2026-12-27T16:34Z}
+  - {stage: review, at: 2026-12-27T17:29Z}
 tests:
   commit: "3be80b7b7943c58a4054d24db456c7e021d32e51"
   by: "agranado"

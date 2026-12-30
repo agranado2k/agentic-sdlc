@@ -48,14 +48,16 @@ kit-ci.yml:prescreen-return kit-ci.yml:typed-return kit-ci.yml:vocab-policy
 kit-ci.yml:adopt-demo kit-ci.yml:check-table kit-ci.yml:coverage
 kit-ci.yml:docs-gate-base kit-ci.yml:factory-config
 kit-ci.yml:failure-signature kit-ci.yml:fixture-builders kit-ci.yml:forge-broker
-kit-ci.yml:gate-advisory kit-ci.yml:gate-mode kit-ci.yml:land kit-ci.yml:policy kit-ci.yml:portability kit-ci.yml:replay-cli
-kit-ci.yml:replay-judge kit-ci.yml:replay-run kit-ci.yml:requirement-grammar kit-ci.yml:retro
+kit-ci.yml:gate-advisory kit-ci.yml:gate-mode kit-ci.yml:land kit-ci.yml:policy kit-ci.yml:portability
+kit-ci.yml:replay kit-ci.yml:replay-cli kit-ci.yml:replay-cost
+kit-ci.yml:replay-judge kit-ci.yml:replay-report kit-ci.yml:replay-run kit-ci.yml:replay-verdict-edges
+kit-ci.yml:requirement-grammar kit-ci.yml:retro
 kit-ci.yml:review-output kit-ci.yml:risk kit-ci.yml:ruling kit-ci.yml:self-host
 kit-ci.yml:setup-demo kit-ci.yml:skill-cascade kit-ci.yml:skill-phase kit-ci.yml:skills
 kit-ci.yml:stamp
 kit-ci.yml:spec-skills
 kit-ci.yml:suite-budget kit-ci.yml:trace-hooks kit-ci.yml:trace-prices
-kit-ci.yml:trace-skills kit-ci.yml:vocab kit-guards.yml:guards"
+kit-ci.yml:trace-program kit-ci.yml:trace-skills kit-ci.yml:vocab kit-guards.yml:guards"
 
 # step_findings <workflow>... — one line per pasted copy of the step, and per
 # base-judged job that calls a local action; exit 1 when any, 0 when none.

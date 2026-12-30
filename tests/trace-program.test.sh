@@ -248,6 +248,8 @@ check_answer() {
 
 # --- R21 -------------------------------------------------------------------------
 banner "R21 trace-sh-emit-forwards-every-argument-form-to-the-program-and-only-emit"
+# (Its "and only emit" half is retired by the operator's ruling on T-119; the
+# banner keeps T-112's name, which its Accept-test: line holds.)
 for form in $FORMS; do
 	new_trace "fwd-$form"
 	eval "set -- $(case_argv "$form")"
@@ -299,19 +301,19 @@ esac
 t_exec hermetic "$WITHPROG_PATH" sh "$TRACE" end "$RUN"
 expect_status 0 "R21: end closes the run"
 
-# Every other subcommand stays in sh: none of them calls the program.
-: >"$SHIMLOG"
+# Every other subcommand is the program's too: the operator's ruling on T-119
+# retired this banner's "only emit" half, so each one now forwards, once, with
+# its arguments unchanged.
 for sub in dir 'show ticket:T-112' summary verify; do
+	: >"$SHIMLOG"
 	# shellcheck disable=SC2086 # the subcommand and its argument, split on purpose
 	t_exec hermetic "$WITHPROG_PATH" sh "$TRACE" $sub
 	expect_status 0 "R21: trace.sh $sub exits 0"
+	# shellcheck disable=SC2086
+	grep -qxF -- "$(logged_call trace $sub)" "$SHIMLOG" 2>/dev/null && [ "$(grep -c '^call \[trace\]' "$SHIMLOG")" = 1 ] &&
+		pass "R21: trace.sh $sub called agentic-sdlc trace $sub once, as every subcommand does since T-119" ||
+		fail "R21: trace.sh $sub did not call agentic-sdlc trace $sub once — the program saw: $(tr '\n' '|' <"$SHIMLOG")"
 done
-# The vocabulary checker they ask for the severity words is itself a forward
-# to the program since T-117: its `vocab` calls are the checker's, not the
-# trace's, and are not counted here.
-grep -v '^call \[vocab\]' "$SHIMLOG" >"$SHIMLOG.trace" || :
-[ ! -s "$SHIMLOG.trace" ] && pass "R21: dir, show, summary and verify never call the program's trace" ||
-	fail "R21: a subcommand other than emit called the program: $(tr '\n' '|' <"$SHIMLOG.trace")"
 
 banner "R21 the-program-trace-emit-writes-the-sh-writers-event-and-status"
 # The program on its own, asked as trace.sh asks it. The spawn form is left to

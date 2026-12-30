@@ -423,6 +423,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # The trace is a forward to the agentic-sdlc program (PRD-18, T-119),
+      # so the program goes on PATH, built from this tree.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       # NO NETWORK: the suite builds its fixture repositories of merge commits
       # and runs scripts/replay.kit.sh cases against them.
       - name: Replay suite
@@ -468,6 +472,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # The trace is a forward to the agentic-sdlc program (PRD-18, T-119),
+      # so the program goes on PATH, built from this tree.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       # NO NETWORK, NO MODEL: a stub judge through the tier policy's harness
       # template, answering from a fixed table; hand-written run directories.
       - name: Replay report suite
@@ -478,6 +486,10 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      # The trace is a forward to the agentic-sdlc program (PRD-18, T-119),
+      # so the program goes on PATH, built from this tree.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       # NO NETWORK, NO MODEL: a stub judge through the tier policy's harness
       # template, answering from a fixed table; hand-written runs, stub usage.
       - name: Replay cost suite
@@ -488,6 +500,10 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      # The trace is a forward to the agentic-sdlc program (PRD-18, T-119),
+      # so the program goes on PATH, built from this tree.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       # NO NETWORK, NO MODEL: the replay-cost fixture, a stub judge.
       - name: Replay verdict edges suite
         run: sh tests/replay-verdict-edges.test.sh
@@ -956,6 +972,10 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      # The trace is a forward to the agentic-sdlc program (PRD-18, T-119),
+      # so the program goes on PATH, built from this tree.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       # cargo and node are on the runner. The suite builds the program from this
       # tree, FAILS, never skips, when it cannot, and runs the trace's existing
       # suites against the forwarding trace.sh; the release feed is off.
@@ -1010,6 +1030,26 @@ jobs:
       # FAILS, never skips, when it cannot; the release feed is off.
       - name: Wave 1's first port suite
         run: sh tests/port-first-tools.test.sh
+
+  port-trace:
+    name: Every trace subcommand runs in the program, byte for byte
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      # Full history and tags: the suite compares against the sh trace at a
+      # commit before the port and reads a trace the previous release wrote,
+      # built from its tag; it fails naming why on a shallow clone.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      # cargo is on the runner. The suite builds the program from this tree and
+      # FAILS, never skips, when it cannot; the release feed is off.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Wave 2's trace port suite
+        run: sh tests/port-trace.test.sh
 
   port-vocab:
     name: The vocabulary checker runs in the program, byte for byte

@@ -52,7 +52,6 @@ impl Values {
         self.0
     }
 
-    #[cfg(test)]
     pub fn pairs(&self) -> &[(String, Vec<u8>)] {
         &self.0
     }
