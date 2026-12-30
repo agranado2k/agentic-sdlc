@@ -5,15 +5,15 @@ title: "Port trace.sh to the program: every reader and the run registry"
 parent: PRD-18
 stage: ready
 created: 2026-12-05
-updated: 2026-12-27
+updated: 2026-12-30
 deps: [T-112, T-115]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
 tests:
-  commit: "920cb4fc308abcec1126ec0a8e76c9775ed242f8"
+  commit: "3be80b7b7943c58a4054d24db456c7e021d32e51"
   by: "agranado"
-  at: 2026-12-27T14:47Z
+  at: 2026-12-30T19:13Z
 ---
 
 # T-119 · Port trace.sh to the program: every reader and the run registry
