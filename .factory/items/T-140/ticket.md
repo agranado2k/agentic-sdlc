@@ -32,6 +32,12 @@ Covers: R18, R19, R20
 Test-tier: R18 suite
 Test-tier: R19 suite
 Test-tier: R20 suite
+Accept-test: R18 tests/gate-report.test.sh::R18 only-the-cases-since-the-gates-mode-last-changed-at-the-base-are-listed-with-subject-reason-date-and-ruling
+Accept-test: R19 tests/gate-report.test.sh::R19 a-repeat-ruling-records-nothing-and-the-latest-ruling-is-the-one-the-report-shows
+Accept-test: R19 tests/gate-report.test.sh::R19 a-ruling-of-an-event-that-is-not-a-gate-observe-is-refused-exit-2-recording-nothing
+Accept-test: R20 tests/gate-report.test.sh::R20 every-listed-case-ruled-right-ends-ready-enforce-and-changes-no-policy
+Accept-test: R20 tests/gate-report.test.sh::R20 one-case-ruled-wrong-ends-not-ready-1-wrong
+Accept-test: R20 tests/gate-report.test.sh::R20 two-unruled-cases-end-not-ready-2-unruled
 Tier: implementer
 Confidence: high
 Label: ready-for-agent
