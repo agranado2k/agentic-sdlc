@@ -93,7 +93,7 @@ cd "$ROOT" || exit 2
 t_init
 SCRATCH=$(cd "$SCRATCH" && pwd -P)
 
-REF_COMMIT=78833f3d3b028ee8c69f8a22e7441cfbedefb211
+REF_COMMIT=0f5e259dba48284c640bcc2e7759bd80c6efb91e
 PREV_TAG=v1.0.0
 BASE_PATH=$PATH
 TAB=$(printf '\t')
