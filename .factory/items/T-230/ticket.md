@@ -4,9 +4,9 @@ type: ticket
 title: The program refuses a non-UTF-8 argument with exit 2 instead of reading it lossily
 parent: agentic-sdlc
 class: toil
-stage: review
+stage: done
 created: 2026-12-26
-updated: 2026-12-27
+updated: 2026-12-30
 deps: []
 priority: 3
 stages:
@@ -14,10 +14,21 @@ stages:
   - {stage: ready, at: 2026-12-27T14:47Z}
   - {stage: build, at: 2026-12-27T16:28Z}
   - {stage: review, at: 2026-12-27T16:39Z}
+  - {stage: qa, at: 2026-12-30T15:45Z}
+  - {stage: done, at: 2026-12-30T15:45Z}
 approved_by: "agranado"
 approved_at: 2026-12-27T14:47Z
 links:
   pr: "#1155"
+review:
+  outcome: approved
+  commit: "1be92701183b159e30338ae1320ad3ee65266bae"
+  by: "claude-agent (delegated by operator, 2026-12-30)"
+  at: 2026-12-30T15:45Z
+qa:
+  outcome: pass
+  by: "claude-agent (delegated by operator, 2026-12-30)"
+  at: 2026-12-30T15:45Z
 ---
 
 # T-230 · The program refuses a non-UTF-8 argument with exit 2 instead of reading it lossily

@@ -3,21 +3,32 @@ id: T-105
 type: ticket
 title: The replay reports tokens and cost per review, and a verdict against the last run
 parent: PRD-16
-stage: review
+stage: done
 created: 2026-12-04
-updated: 2026-12-27
+updated: 2026-12-30
 deps: [T-104, T-101]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-04T21:38Z}
   - {stage: build, at: 2026-12-27T15:37Z}
   - {stage: review, at: 2026-12-27T16:10Z}
+  - {stage: qa, at: 2026-12-30T15:45Z}
+  - {stage: done, at: 2026-12-30T15:45Z}
 links:
   pr: "#1152"
 tests:
   commit: "c7e752ff19f22c65803d77cef9946a3d386377b0"
   by: "agranado"
   at: 2026-12-27T14:47Z
+review:
+  outcome: approved
+  commit: "c1931d57a216301a5898778f9afe3dee4987893d"
+  by: "claude-agent (delegated by operator, 2026-12-30)"
+  at: 2026-12-30T15:45Z
+qa:
+  outcome: pass
+  by: "claude-agent (delegated by operator, 2026-12-30)"
+  at: 2026-12-30T15:45Z
 ---
 
 # T-105 · The replay reports tokens and cost per review, and a verdict against the last run

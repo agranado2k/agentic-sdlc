@@ -3,17 +3,32 @@ id: T-120
 type: ticket
 title: Port risk.sh and ruling.sh to the program
 parent: PRD-18
-stage: ready
+stage: done
 created: 2026-12-05
-updated: 2026-12-27
+updated: 2026-12-30
 deps: [T-115]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+  - {stage: build, at: 2026-12-30T15:45Z}
+  - {stage: review, at: 2026-12-30T15:45Z}
+  - {stage: qa, at: 2026-12-30T15:45Z}
+  - {stage: done, at: 2026-12-30T15:45Z}
 tests:
   commit: "0c5ef64c66c2dcd7998b3e51a52d3770104354d3"
   by: "agranado"
   at: 2026-12-27T14:47Z
+links:
+  pr: "#1154"
+review:
+  outcome: approved
+  commit: "37e0cdafe80e763d5fa9221535a23575354d00ad"
+  by: "claude-agent (delegated by operator, 2026-12-30)"
+  at: 2026-12-30T15:45Z
+qa:
+  outcome: pass
+  by: "claude-agent (delegated by operator, 2026-12-30)"
+  at: 2026-12-30T15:45Z
 ---
 
 # T-120 · Port risk.sh and ruling.sh to the program
