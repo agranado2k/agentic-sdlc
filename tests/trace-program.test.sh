@@ -310,9 +310,9 @@ for sub in dir 'show ticket:T-112' summary verify; do
 	t_exec hermetic "$WITHPROG_PATH" sh "$TRACE" $sub
 	expect_status 0 "R21: trace.sh $sub exits 0"
 	# shellcheck disable=SC2086
-	grep -qxF -- "$(logged_call trace $sub)" "$SHIMLOG" 2>/dev/null &&
-		pass "R21: trace.sh $sub called the program, as every subcommand does since T-119" ||
-		fail "R21: trace.sh $sub did not call agentic-sdlc trace $sub — the program saw: $(tr '\n' '|' <"$SHIMLOG")"
+	grep -qxF -- "$(logged_call trace $sub)" "$SHIMLOG" 2>/dev/null && [ "$(grep -c '^call \[trace\]' "$SHIMLOG")" = 1 ] &&
+		pass "R21: trace.sh $sub called agentic-sdlc trace $sub once, as every subcommand does since T-119" ||
+		fail "R21: trace.sh $sub did not call agentic-sdlc trace $sub once — the program saw: $(tr '\n' '|' <"$SHIMLOG")"
 done
 
 banner "R21 the-program-trace-emit-writes-the-sh-writers-event-and-status"
