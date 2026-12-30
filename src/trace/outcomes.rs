@@ -206,7 +206,7 @@ pub fn outcomes(sh: &mut Sh, args: &[String]) -> u8 {
         let mut c = String::new();
         let mut done = false;
         for l in log.split('\n') {
-            if let Some(h) = l.strip_prefix('\u{1}').filter(|h| !h.is_empty() && h.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))) {
+            if let Some(h) = l.strip_prefix('\u{1}').filter(|h| !h.is_empty() && h.bytes().all(super::record::is_hex)) {
                 c = h.to_string();
                 done = false;
                 continue;
@@ -271,7 +271,7 @@ pub fn outcomes(sh: &mut Sh, args: &[String]) -> u8 {
             for l in msg.split('\n') {
                 let cleaned: String = l.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { ' ' }).collect();
                 for w in cleaned.split_whitespace() {
-                    if w.len() == 40 && w.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) {
+                    if w.len() == 40 && w.bytes().all(super::record::is_hex) {
                         named.push(w.to_string());
                     }
                 }
@@ -363,7 +363,7 @@ fn blame_header(l: &str) -> bool {
     let f: Vec<&str> = l.split(' ').collect();
     (f.len() == 3 || f.len() == 4)
         && f[0].len() == 40
-        && f[0].bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        && f[0].bytes().all(super::record::is_hex)
         && f[1..].iter().all(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
 }
 

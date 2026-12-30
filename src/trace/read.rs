@@ -31,10 +31,7 @@ const DATA: &[u8] = b",\"data\":{";
 
 /// `tr_env`: the line up to its open data map, or all of it.
 pub fn envelope(line: &[u8]) -> &[u8] {
-    match find(line, DATA) {
-        Some(d) => &line[..d],
-        None => line,
-    }
+    crate::sibling::envelope(line).0
 }
 
 /// `tr_data`: the data map, its brace to the character before the line's

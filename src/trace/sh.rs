@@ -190,7 +190,7 @@ pub fn matches(value: &str, ere: &str) -> bool {
 }
 
 pub fn is_file(p: &str) -> bool {
-    fs::metadata(p).is_ok_and(|m| m.is_file())
+    crate::requirement::is_file(p.as_bytes())
 }
 
 pub fn is_dir(p: &str) -> bool {
@@ -1485,24 +1485,13 @@ pub fn records(text: &str) -> Vec<&str> {
     t.split('\n').collect()
 }
 
-pub fn byte_records(bytes: &[u8]) -> Vec<&[u8]> {
-    if bytes.is_empty() {
-        return Vec::new();
-    }
-    let t = bytes.strip_suffix(b"\n").unwrap_or(bytes);
-    t.split(|&b| b == b'\n').collect()
-}
+pub use crate::requirement::lines as byte_records;
 
 pub fn contains(hay: &[u8], needle: &[u8]) -> bool {
     find(hay, needle).is_some()
 }
 
-pub fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
-    if needle.is_empty() {
-        return Some(0);
-    }
-    hay.windows(needle.len()).position(|w| w == needle)
-}
+pub use crate::sibling::find;
 
 /// `grep -qxF -- <run> <stack>`.
 fn holds(stack: &str, run: &str) -> bool {

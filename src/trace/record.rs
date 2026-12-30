@@ -61,12 +61,17 @@ pub fn dstr(d: &[u8], key: &str) -> String {
 }
 
 /// The hex value of `"<key>":"[0-9a-f]+"` in a data map.
+/// A lowercase hex digit — never `is_ascii_hexdigit`, which takes uppercase too.
+pub fn is_hex(b: u8) -> bool {
+    b.is_ascii_digit() || (b'a'..=b'f').contains(&b)
+}
+
 pub fn hex_value(d: &[u8], key: &str) -> String {
     let needle = format!("\"{key}\":\"");
     let mut from = 0;
     while let Some(i) = find(&d[from..], needle.as_bytes()) {
         let start = from + i + needle.len();
-        let n = d[start..].iter().take_while(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(c)).count();
+        let n = d[start..].iter().take_while(|&&c| is_hex(c)).count();
         if n > 0 && d.get(start + n) == Some(&b'"') {
             return String::from_utf8_lossy(&d[start..start + n]).into_owned();
         }
