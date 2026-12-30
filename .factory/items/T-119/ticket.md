@@ -3,7 +3,7 @@ id: T-119
 type: ticket
 title: "Port trace.sh to the program: every reader and the run registry"
 parent: PRD-18
-stage: review
+stage: done
 created: 2026-12-05
 updated: 2026-12-30
 deps: [T-112, T-115]
@@ -14,10 +14,21 @@ stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
   - {stage: build, at: 2026-12-27T16:34Z}
   - {stage: review, at: 2026-12-27T17:29Z}
+  - {stage: qa, at: 2026-12-30T20:31Z}
+  - {stage: done, at: 2026-12-30T20:31Z}
 tests:
   commit: "3be80b7b7943c58a4054d24db456c7e021d32e51"
   by: "agranado"
   at: 2026-12-30T19:13Z
+review:
+  outcome: approved
+  commit: "9e90e84a833eedfb80b172b941194e0918545f4a"
+  by: "claude-agent (delegated by operator, 2026-12-30): review-pr and verifier on #1156"
+  at: 2026-12-30T20:31Z
+qa:
+  outcome: pass
+  by: "claude-agent (delegated by operator, 2026-12-30): #1156 landed, QA suites green on main"
+  at: 2026-12-30T20:31Z
 ---
 
 # T-119 · Port trace.sh to the program: every reader and the run registry
