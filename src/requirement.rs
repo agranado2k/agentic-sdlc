@@ -122,6 +122,13 @@ pub fn chomp(mut v: Vec<u8>) -> Vec<u8> {
     v
 }
 
+/// An environment variable's bytes, `None` when it is unset or empty: the
+/// sh tools' `[ -n "${NAME:-}" ]`.
+pub fn env_nonempty(name: &str) -> Option<Vec<u8>> {
+    use std::os::unix::ffi::OsStringExt;
+    std::env::var_os(name).map(std::ffi::OsString::into_vec).filter(|v| !v.is_empty())
+}
+
 /// `[ \t]`: a blank, as awk's and sed's bracket reads it.
 pub fn is_blank(c: u8) -> bool {
     c == b' ' || c == b'\t'
@@ -146,8 +153,12 @@ fn fence_run(line: &[u8]) -> &[u8] {
     &s[..n]
 }
 
-fn trim_start(s: &[u8], blank: impl Fn(u8) -> bool) -> &[u8] {
+pub fn trim_start(s: &[u8], blank: impl Fn(u8) -> bool) -> &[u8] {
     &s[s.iter().position(|&c| !blank(c)).unwrap_or(s.len())..]
+}
+
+pub fn trim_end(s: &[u8], blank: impl Fn(u8) -> bool) -> &[u8] {
+    &s[..s.iter().rposition(|&c| !blank(c)).map_or(0, |i| i + 1)]
 }
 
 /// `^[ \t]*(```|~~~)`.
@@ -321,4 +332,86 @@ pub fn emit(out: &[u8], ok: u8) -> u8 {
         return 1;
     }
     ok
+}
+
+/// `[ -f p ]`: a regular file, symlinks followed.
+pub fn is_file(p: &[u8]) -> bool {
+    std::fs::metadata(path(p)).is_ok_and(|m| m.is_file())
+}
+
+/// `pwd -P` of a directory, when it can be entered.
+pub fn physical(p: &[u8]) -> Option<Vec<u8>> {
+    use std::os::unix::ffi::OsStringExt;
+    std::fs::canonicalize(path(p)).ok().map(|p| p.into_os_string().into_vec())
+}
+
+/// `git rev-parse --show-toplevel`, from `dir` with the git environment
+/// scrubbed, or from the cwd with it kept.
+pub fn toplevel(dir: Option<&[u8]>) -> Option<Vec<u8>> {
+    let mut cmd = Command::new("git");
+    if let Some(d) = dir {
+        cmd.arg("-C").arg(OsStr::from_bytes(d)).env_remove("GIT_DIR").env_remove("GIT_WORK_TREE");
+    }
+    let out = cmd.args(["rev-parse", "--show-toplevel"]).stdin(Stdio::null()).stderr(Stdio::null()).output().ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    Some(chomp(out.stdout))
+}
+
+/// The directory of the forward that ran this tool, or the refusal: run with
+/// no forward (`AGENTIC_SDLC_SCRIPT` unset or empty) there is no kit to name,
+/// and a `scripts/` under the current directory is never run in its place.
+pub fn forward_dir(stem: &str) -> Result<Vec<u8>, u8> {
+    match std::env::var_os("AGENTIC_SDLC_SCRIPT").filter(|s| !s.is_empty()) {
+        Some(p) => Ok(dirname(p.as_bytes())),
+        None => {
+            let line = format!(
+                "x {stem}: run it through scripts/{stem}.sh - AGENTIC_SDLC_SCRIPT names no kit, and the current directory's scripts are never run\n"
+            );
+            let _ = std::io::stderr().write_all(line.as_bytes());
+            Err(2)
+        }
+    }
+}
+
+/// `printf '%s' "$input" | <program> <args…>`: its exit status (None when it
+/// could not run) and its stdout, its stderr the caller's. The input is
+/// written from a thread, so a long list cannot fill both pipes at once.
+pub fn filter(program: &str, args: &[&[u8]], input: &[u8], env: &[(&str, &str)]) -> (Option<i32>, Vec<u8>) {
+    let mut cmd = Command::new(program);
+    cmd.args(args.iter().map(|a| OsStr::from_bytes(a))).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit());
+    for (k, v) in env {
+        cmd.env(k, v);
+    }
+    let Ok(mut child) = cmd.spawn() else { return (None, Vec::new()) };
+    let mut stdin = child.stdin.take();
+    let feed = input.to_vec();
+    let writer = std::thread::spawn(move || {
+        if let Some(s) = stdin.as_mut() {
+            let _ = s.write_all(&feed);
+        }
+        drop(stdin);
+    });
+    let out = child.wait_with_output();
+    let _ = writer.join();
+    match out {
+        Ok(o) => (o.status.code(), o.stdout),
+        Err(_) => (None, Vec::new()),
+    }
+}
+
+/// `printf '%s\n' "$text" | grep <flag> "$re"`, its output as `$(…)` keeps it.
+pub fn grep(flag: &str, re: &[u8], text: &[u8]) -> Vec<u8> {
+    chomp(filter("grep", &[flag.as_bytes(), re], &cat(&[text, b"\n"]), &[]).1)
+}
+
+/// `printf '%s\n' "$text" | grep -Eq "$re"`.
+pub fn grep_q(re: &[u8], text: &[u8]) -> bool {
+    filter("grep", &[b"-Eq", re], &cat(&[text, b"\n"]), &[]).0 == Some(0)
+}
+
+/// `printf '%s\n' "$text" | sort -u`, in the caller's locale as sh ran it.
+pub fn sort_u(text: &[u8]) -> Vec<u8> {
+    chomp(filter("sort", &[b"-u"], &cat(&[text, b"\n"]), &[]).1)
 }

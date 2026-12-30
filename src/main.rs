@@ -9,7 +9,8 @@
 //! writes the event `scripts/trace.sh emit` forwards to it (PRD-17 R21).
 //! Every command but a usage error, `trace emit`, `policy-values`, `gate
 //! check`, `gate pass`, `suite` and the ported tools (`failure-signature`,
-//! `coverage`, `check-table`, `stamp`, `policy`, `vocab`) may print one release line on stderr (`nudge`),
+//! `coverage`, `check-table`, `stamp`, `policy`, `vocab`, the guards, `risk`,
+//! `ruling`) may print one release line on stderr (`nudge`),
 //! never touching its stdout or exit status; an emit runs from hooks many
 //! times a minute, so it asks no feed, and nor does `gate check`, the mode
 //! switch a kit gate hands a would-block case to (PRD-19, the kit's
@@ -21,12 +22,15 @@
 //! `yes`, then hands over to the new program's `update --migrate`, which
 //! commits each release's migration on a review branch.
 
+mod acceptance;
 mod archive;
+mod behavior_delta;
 mod check_table;
 mod coverage;
 mod ere;
 mod failure_signature;
 mod gate;
+mod guards;
 mod history;
 mod json;
 mod migrate;
@@ -34,7 +38,10 @@ mod nudge;
 mod policy;
 mod policy_reader;
 mod requirement;
+mod risk;
+mod ruling;
 mod sha256;
+mod sibling;
 mod stamp;
 mod suite;
 mod trace;
@@ -45,6 +52,7 @@ mod vocab;
 mod tests;
 
 use archive::Entry;
+use std::ffi::OsString;
 use std::fs;
 use std::os::unix::fs::{symlink, PermissionsExt};
 use std::path::{Path, PathBuf};
@@ -67,12 +75,65 @@ const USAGE: &str = "usage: agentic-sdlc version
        agentic-sdlc vocab [check] [--writer <w>] [<line> …] | fields
        agentic-sdlc stamp <issue-number> | T-<n>
        agentic-sdlc policy read <path> --base <ref> | touched <base> <head> | thresholds --base <ref> | value <name> [--base <ref>]
+       agentic-sdlc acceptance-guard check <base> <head> | tests <ticket> --base <ref> | held --base <ref>
+       agentic-sdlc tdd-pairing-guard <base-ref> <head-ref> [--label <text>] [--hint <text>]
+       agentic-sdlc tdd-pairing-guard-ci
+       agentic-sdlc behavior-delta [<base-ref>]
+       agentic-sdlc risk <base> <head> --pr <N> [--ticket <N>|T-<n>] [--ticket-file <path>]
+       agentic-sdlc ruling <PR> <A2-n> keep|change [--head <commit>] | <PR> --unruled [--head <commit>] | <PR> --defaults --base <ref> [--head <commit>]
        agentic-sdlc update [--migrate]
        agentic-sdlc bootstrap [bootstrap.sh's options] [\"My Project\" [\"One line.\"]]";
 
 fn main() -> ExitCode {
-    let raw: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
-    let args: Vec<String> = raw.iter().map(|a| a.to_string_lossy().into_owned()).collect();
+    let raw: Vec<OsString> = std::env::args_os().skip(1).collect();
+    if let Some(code) = raw.first().and_then(|a| a.to_str()).and_then(|name| run_bytes(name, &raw[1..])) {
+        return ExitCode::from(code);
+    }
+    match text_args(&raw) {
+        Ok(args) => run_text(&args),
+        Err(position) => {
+            eprintln!("agentic-sdlc: argument {position} is not valid UTF-8");
+            ExitCode::from(2)
+        }
+    }
+}
+
+/// The wave-1 ports (T-115 to T-118): each sh file forwards here, byte for
+/// byte its own lines, so none asks the feed. They read their arguments as
+/// bytes, so they are the one place a non-UTF-8 argument is not refused
+/// (T-230); `None` for every other command.
+fn run_bytes(name: &str, args: &[OsString]) -> Option<u8> {
+    Some(match name {
+        "failure-signature" => failure_signature::run(args),
+        "coverage" => coverage::run(args),
+        "check-table" => check_table::run(args),
+        "vocab" => vocab::run(args),
+        "stamp" => stamp::run(args),
+        "policy" => policy_reader::run(args),
+        // The guards (T-118), closing wave 1.
+        "acceptance-guard" => acceptance::run(args),
+        "tdd-pairing-guard" => guards::pairing_run(args),
+        "tdd-pairing-guard-ci" => guards::ci_run(args),
+        "behavior-delta" => behavior_delta::run(args),
+        // The risk rule and the ruling recorder (T-120), opening wave 3.
+        "risk" => risk::run(args),
+        "ruling" => ruling::run(args),
+        _ => return None,
+    })
+}
+
+/// Every argument as text, or the 1-based position of the first that is not
+/// valid UTF-8: a command that reads text refuses it rather than run on a
+/// lossily replaced path (T-230).
+fn text_args(raw: &[OsString]) -> Result<Vec<String>, usize> {
+    raw.iter()
+        .enumerate()
+        .map(|(i, a)| a.to_str().map(str::to_owned).ok_or(i + 1))
+        .collect()
+}
+
+/// The commands that read their arguments as text, every one already checked.
+fn run_text(args: &[String]) -> ExitCode {
     match args.first().map(String::as_str) {
         Some("version") if args.len() == 1 => {
             nudge::warn_newer_project(VERSION);
@@ -95,15 +156,6 @@ fn main() -> ExitCode {
         Some("gate") if args.get(1).map(String::as_str) == Some("pass") => ExitCode::from(gate::pass(&args[2..])),
         // The suite's stdout is its record of each script, so it asks no feed.
         Some("suite") => ExitCode::from(suite::run(&args[1..])),
-        // The wave-1 ports (T-115): each sh file forwards here, byte for
-        // byte its own lines, so none asks the feed.
-        Some("failure-signature") => ExitCode::from(failure_signature::run(&raw[1..])),
-        Some("coverage") => ExitCode::from(coverage::run(&raw[1..])),
-        Some("check-table") => ExitCode::from(check_table::run(&raw[1..])),
-        Some("vocab") => ExitCode::from(vocab::run(&raw[1..])),
-        // The wave-1 ports (T-116): the stamp reader and the policy reader.
-        Some("stamp") => ExitCode::from(stamp::run(&raw[1..])),
-        Some("policy") => ExitCode::from(policy_reader::run(&raw[1..])),
         // No newer-project warning here: `update` is its remedy.
         Some("update") if args.len() == 1 => update::run(),
         Some("update") if args.len() == 2 && args[1] == "--migrate" => migrate::run(VERSION, HISTORY),

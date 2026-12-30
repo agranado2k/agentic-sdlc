@@ -178,7 +178,7 @@ expect_exit 1 "a payload of the wrong shape is not exempt" -- run_ci "$repo" \
 # A minimal PATH built by hand, rather than a stripped one: "no node" has to be
 # a fact about this fixture, not a bet on where the machine keeps its binaries.
 mkdir -p "$SCRATCH/minbin"
-for tool in sh git dirname sed grep; do
+for tool in sh git dirname sed grep agentic-sdlc; do
 	p=$(command -v "$tool") && ln -sf "$p" "$SCRATCH/minbin/$tool"
 done
 if PATH="$SCRATCH/minbin" command -v node >/dev/null 2>&1; then

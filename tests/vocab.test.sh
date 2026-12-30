@@ -287,9 +287,10 @@ banner "Every call site hands the checker lifted lines, never a body (#337)"
 # /retro's file_candidates and /to-tickets' candidate_lines lift a retro
 # candidate block's bare `Edits:`, `Runs:` and `Targets:` lines and hand the
 # checker at most three of them, one per field (#924).
-# risk.sh checks one risk value per call, its own token of the risk grammar's
-# shape — the planner's lifted by stamp.sh and held to that shape — never a
-# body (PRD-09 runtime/R62).
+# risk.sh checked one risk value per call, its own token of the risk
+# grammar's shape, never a body (PRD-09 runtime/R62) — moved into the program
+# with its port (T-120): its file is a forward, no call site of its own is
+# left to scan.
 # This heredoc, and calls_awk's below, sits in a function and not inside the
 # `$(`: bash 3.2, macOS's /bin/sh, ends a `$(` at the first `)` it cannot pair,
 # heredoc text included (tests/shell-parse.test.sh).
@@ -300,7 +301,6 @@ lifted_sites() {
 .agents/skills/dogfood/SKILL.md@@prescreen_ok@@sh "$checker" <"$2"@@[ "$(grep -c '' "$2" 2>/dev/null)" = 2 ] || return 1
 .agents/skills/retro/SKILL.md@@file_candidates@@printf '%s\n' "$lines" | sh scripts/vocab.sh@@[ "$(printf '%s\n' "$lines" | grep -c '')" -le 3 ]
 .agents/skills/to-tickets/RETRO-CANDIDATES.md@@candidate_lines@@grep -E '^(Edits|Runs|Targets): ' "$1" | sh scripts/vocab.sh@@[ "$(grep -cE '^(Edits|Runs|Targets): ' "$1")" -le 3 ] || return 2
-scripts/risk.sh@@risk_checked@@sh "$_here/vocab.sh" check --writer risk-rule "Risk: $1"@@case $1 in low | "high "*) ;; *) return 1 ;; esac
 EOLIFT
 }
 LIFTED=$(lifted_sites)
@@ -431,6 +431,9 @@ bad=$(unlifted "$KIT")
 BAIT="$SCRATCH/lift-bait"
 bait_reset() {
 	rm -rf "$BAIT"
+	# scripts/ even when no lifted site is a script (risk.sh is a forward since
+	# T-120): the last-file bait plants a script of its own there.
+	mkdir -p "$BAIT/scripts"
 	for f in $(printf '%s\n' "$LIFTED" | sed 's/@@.*//' | sort -u); do
 		mkdir -p "$BAIT/$(dirname "$f")" && cp "$KIT/$f" "$BAIT/$f"
 	done

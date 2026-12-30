@@ -24,7 +24,7 @@ const USAGE: &str = "usage: agentic-sdlc policy-values <file|->";
 pub struct Values(Vec<(String, Vec<u8>)>);
 
 impl Values {
-    fn get(&self, name: &str) -> Option<&[u8]> {
+    pub fn get(&self, name: &str) -> Option<&[u8]> {
         self.0.iter().find(|(n, _)| n == name).map(|(_, v)| v.as_slice())
     }
 

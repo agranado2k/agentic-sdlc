@@ -4,16 +4,31 @@ type: ticket
 title: The suite runner's linked-worktree case checks the real index
 parent: agentic-sdlc
 class: toil
-stage: ready
+stage: done
 created: 2026-12-21
-updated: 2026-12-21
+updated: 2026-12-30
 deps: []
+links:
+  pr: "#1159"
 priority: 3
 stages:
   - {stage: proposed, at: 2026-12-21T00:11Z}
   - {stage: ready, at: 2026-12-21T00:54Z}
+  - {stage: build, at: 2026-12-30T16:08Z}
+  - {stage: review, at: 2026-12-30T16:14Z}
+  - {stage: qa, at: 2026-12-30T16:53Z}
+  - {stage: done, at: 2026-12-30T16:53Z}
 approved_by: "agranado"
 approved_at: 2026-12-21T00:54Z
+review:
+  outcome: approved
+  commit: "504bab95c6416ee024fedfcd0fedf6976ddf6d13"
+  by: "claude-agent (delegated by operator, 2026-12-30)"
+  at: 2026-12-30T16:53Z
+qa:
+  outcome: pass
+  by: "claude-agent (delegated by operator, 2026-12-30)"
+  at: 2026-12-30T16:53Z
 ---
 
 # T-217 · The suite runner's linked-worktree case checks the real index

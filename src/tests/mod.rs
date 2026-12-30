@@ -807,6 +807,25 @@ fn a_missing_release_names_why_it_is_missing() {
     );
 }
 
+// T-230: arguments that are all UTF-8 are read as text, unchanged.
+#[test]
+fn text_args_returns_every_argument_when_all_are_utf8() {
+    let ok: Vec<OsString> = vec!["gate".into(), "check".into()];
+    assert_eq!(text_args(&ok), Ok(vec!["gate".to_string(), "check".to_string()]));
+    assert_eq!(text_args(&[]), Ok(vec![]));
+}
+
+// T-230: the first argument that is not UTF-8 is named by its 1-based
+// position, never replaced lossily.
+#[test]
+fn text_args_names_the_first_non_utf8_position() {
+    use std::os::unix::ffi::OsStringExt;
+    let bad = |b: &[u8]| OsString::from_vec(b.to_vec());
+    let args = vec!["trace".into(), bad(b"x\xffy"), bad(b"\xfe")];
+    assert_eq!(text_args(&args), Err(2));
+    assert_eq!(text_args(&[bad(b"\xff")]), Err(1));
+}
+
 // port/R3 (T-116): the policy reader's judging set, by place and suffix.
 #[test]
 fn the_judging_set_is_matched_by_whole_path() {
@@ -968,5 +987,189 @@ fn a_signal_removes_the_policy_readers_copy_and_exits_130() {
         assert_eq!(code, Some(130), "signal {sig}, stderr: {err}");
         assert!(!tmp.exists(), "signal {sig}: the copy was left behind");
     }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// The acceptance guard reads a ticket's front matter as the sh tool's awk
+/// did: the approval record nested under `tests:`, quoted and bare scalars
+/// with a trailing comment, a record written twice as bad, and the stamp
+/// lines of the body only (T-118).
+#[test]
+fn a_ticket_is_read_as_the_acceptance_guards_awk_read_it() {
+    use crate::acceptance::parse;
+    let t = parse(b"---\r\nid: T-1\r\nstage: build # now\r\ncreated: \"2026-11-02\"\r\ntests:\r\n  commit: \"abc123\"\r\n  by: 'op'\r\n  at: 2026-11-03\r\n---\r\n\r\nCovers: a/R1\r\nTest tier: a/R1 suite\r\naccept_test: a/R1 t.sh::x\r\nNot: me\r\n");
+    assert_eq!(t.stage, b"build");
+    assert_eq!(t.created, b"2026-11-02");
+    assert_eq!(t.rec, "yes");
+    assert_eq!((t.commit.as_slice(), t.by.as_slice(), t.at.as_slice()), (&b"abc123"[..], &b"op"[..], &b"2026-11-03"[..]));
+    assert_eq!(t.lines, vec![b"Covers: a/R1".to_vec(), b"Test tier: a/R1 suite".to_vec(), b"accept_test: a/R1 t.sh::x".to_vec()]);
+}
+
+/// A flow-style `tests:` record, or one written twice, reads `bad`; an empty
+/// one reads `none`, as the awk reader judged them (T-118).
+#[test]
+fn a_tests_record_the_awk_reader_refused_reads_bad() {
+    use crate::acceptance::parse;
+    assert_eq!(parse(b"---\ntests: {commit: x}\n---\n").rec, "bad");
+    assert_eq!(parse(b"---\ntests:\n  commit: a\ntests:\n  by: b\n---\n").rec, "bad");
+    assert_eq!(parse(b"---\ntests:\n---\n").rec, "none");
+}
+
+/// With no front matter, the ticket's first line is its body's (T-118).
+#[test]
+fn a_ticket_with_no_front_matter_is_all_body() {
+    assert_eq!(crate::acceptance::parse(b"Covers: a/R1\n").lines, vec![b"Covers: a/R1".to_vec()]);
+}
+
+/// A ticket id is held to the charset that keeps its path inside
+/// `.factory/items/` (T-118).
+#[test]
+fn a_ticket_id_is_held_to_the_path_safe_charset() {
+    use crate::acceptance::ticket_id_ok;
+    assert!(ticket_id_ok(b"T-1.a_b"));
+    assert!(!ticket_id_ok(b".."));
+    assert!(!ticket_id_ok(b"a/b"));
+}
+
+/// A stamp line's value is trimmed of `[[:space:]]`, a trailing CR included,
+/// as the sh did (T-118).
+#[test]
+fn a_stamp_values_blanks_and_cr_are_trimmed() {
+    assert_eq!(crate::acceptance::value_of(b"Accept-test:  a/R1 x \r"), b"a/R1 x");
+}
+
+/// The acceptance guard folds a stamp line's key over `[ \t_]` only, as its
+/// awk did — a form feed or a trailing CR leaves the key unmatched — where
+/// the stamp reader's `key_of` folds all of `[[:space:]]`. The difference is
+/// the sh tool's, kept on purpose (PR #1157, H-2).
+#[test]
+fn the_acceptance_guard_folds_a_key_over_blanks_only_as_its_awk_did() {
+    use crate::acceptance::folded_key;
+    use crate::stamp::key_of;
+    assert_eq!(folded_key(b"Accept\ttest: a/R1 x"), b"accept-test");
+    assert_eq!(folded_key(b"Accept\x0ctest: a/R1 y"), b"accept\x0ctest");
+    assert_eq!(folded_key(b"Accept_test\r: a/R1 z"), b"accept-test\r");
+    assert_eq!(key_of(b"Accept\x0ctest: a/R1 y"), b"accept-test");
+    assert_eq!(key_of(b"Accept_test\r: a/R1 z"), b"accept-test");
+}
+
+/// The four guards read their arguments as bytes, as the other wave-1
+/// forwards do: a non-UTF-8 argument reaches the tool, unrefused (T-230,
+/// T-118). Run directly, each then refuses for want of a forward, exit 2.
+#[test]
+fn the_guards_take_a_non_utf8_argument_as_bytes() {
+    use std::os::unix::ffi::OsStringExt;
+    let bad = std::ffi::OsString::from_vec(vec![b'x', 0xff]);
+    if let Some(name) = std::env::var_os("GUARD_BYTES_CHILD") {
+        let code = crate::run_bytes(name.to_str().unwrap(), &[bad]).map_or(99, i32::from);
+        std::process::exit(code);
+    }
+    // Run in a child with no forward named, so the check holds whatever the
+    // caller's environment carries.
+    let child = |name: &str| {
+        std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["tests::the_guards_take_a_non_utf8_argument_as_bytes", "--exact", "--nocapture"])
+            .env("GUARD_BYTES_CHILD", name)
+            .env_remove("AGENTIC_SDLC_SCRIPT")
+            .output()
+            .unwrap()
+    };
+    for name in ["acceptance-guard", "tdd-pairing-guard", "tdd-pairing-guard-ci", "behavior-delta"] {
+        let o = child(name);
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert_eq!(o.status.code(), Some(2), "{name} stderr: {err}");
+        assert!(!err.contains("not valid UTF-8"), "{name} stderr: {err}");
+    }
+    assert_eq!(child("version").status.code(), Some(99), "version is no byte-for-byte command");
+}
+
+/// behavior-delta reads a subject's Conventional Commit type as its sed did.
+#[test]
+fn a_commit_type_is_read_as_the_sed_expression_read_it() {
+    use crate::behavior_delta::commit_type;
+    assert_eq!(commit_type(b"refactor(api): tidy"), b"refactor");
+    assert_eq!(commit_type(b"refactor!: drop"), b"refactor");
+    assert_eq!(commit_type(b"style(tests)!:\tx"), b"style");
+    assert_eq!(commit_type(b"Refactor everything"), b"");
+    assert_eq!(commit_type(b"refactor:nospace"), b"");
+    assert_eq!(commit_type(b"refactor(open: x"), b"");
+}
+
+/// Run directly with no forward naming the kit, each guard refuses with exit
+/// 2 and never runs a policy reader planted under the current directory (the
+/// session ruling carried from T-116's M-6).
+#[test]
+fn a_guard_run_directly_never_runs_a_planted_reader() {
+    if let Some(which) = std::env::var_os("GUARD_PLANTED_CHILD") {
+        let a: Vec<std::ffi::OsString> = ["check", "HEAD", "HEAD"].iter().map(std::ffi::OsString::from).collect();
+        let code = match which.to_str() {
+            Some("acceptance") => crate::acceptance::run(&a),
+            Some("pairing") => crate::guards::pairing_run(&a[1..]),
+            Some("ci") => crate::guards::ci_run(&[]),
+            _ => crate::behavior_delta::run(&[]),
+        };
+        std::process::exit(i32::from(code));
+    }
+    let dir = std::env::temp_dir().join(format!("guard-planted.{}", std::process::id()));
+    let scripts = dir.join("scripts");
+    std::fs::create_dir_all(&scripts).unwrap();
+    let ran = dir.join("ran");
+    for f in ["policy.sh", "vocab.sh", "requirement.lib.sh"] {
+        std::fs::write(scripts.join(f), format!("echo {f} >>'{}'\n", ran.display())).unwrap();
+    }
+    for which in ["acceptance", "pairing", "ci", "delta"] {
+        let o = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["tests::a_guard_run_directly_never_runs_a_planted_reader", "--exact", "--nocapture"])
+            .current_dir(&dir)
+            .env("GUARD_PLANTED_CHILD", which)
+            .env("POLICY_BASE", "HEAD")
+            .env_remove("AGENTIC_SDLC_SCRIPT")
+            .output()
+            .unwrap();
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert_eq!(o.status.code(), Some(2), "{which} stderr: {err}");
+        assert!(err.contains("AGENTIC_SDLC_SCRIPT names no kit"), "{which} stderr: {err}");
+    }
+    assert!(!ran.exists(), "a planted script ran: {}", std::fs::read_to_string(&ran).unwrap_or_default());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// Run directly with no forward naming the kit, the risk rule and the ruling
+/// recorder refuse with exit 2 and never run a sibling tool planted under the
+/// current directory: the PR they judge would otherwise choose what its judge
+/// reads (T-120, review finding M-6).
+#[test]
+fn a_judge_run_directly_never_runs_a_planted_sibling() {
+    if let Some(which) = std::env::var_os("JUDGE_PLANTED_CHILD") {
+        let a: Vec<std::ffi::OsString> = match which.to_str() {
+            Some("risk") => ["HEAD", "HEAD", "--pr", "1"].iter().map(std::ffi::OsString::from).collect(),
+            _ => ["1", "--unruled", "--head", "HEAD"].iter().map(std::ffi::OsString::from).collect(),
+        };
+        let code = match which.to_str() {
+            Some("risk") => crate::risk::run(&a),
+            _ => crate::ruling::run(&a),
+        };
+        std::process::exit(i32::from(code));
+    }
+    let dir = std::env::temp_dir().join(format!("judge-planted.{}", std::process::id()));
+    let scripts = dir.join("scripts");
+    std::fs::create_dir_all(&scripts).unwrap();
+    let ran = dir.join("ran");
+    for f in ["policy.sh", "trace.sh", "stamp.sh", "lens-slice.sh", "vocab.sh", "ruling.sh"] {
+        std::fs::write(scripts.join(f), format!("echo {f} >>'{}'\n", ran.display())).unwrap();
+    }
+    for which in ["risk", "ruling"] {
+        let o = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["tests::a_judge_run_directly_never_runs_a_planted_sibling", "--exact", "--nocapture"])
+            .current_dir(&dir)
+            .env("JUDGE_PLANTED_CHILD", which)
+            .env_remove("AGENTIC_SDLC_SCRIPT")
+            .output()
+            .unwrap();
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert_eq!(o.status.code(), Some(2), "{which} stderr: {err}");
+        assert!(err.contains("AGENTIC_SDLC_SCRIPT names no kit"), "{which} stderr: {err}");
+    }
+    assert!(!ran.exists(), "a planted script ran: {}", std::fs::read_to_string(&ran).unwrap_or_default());
     std::fs::remove_dir_all(&dir).unwrap();
 }

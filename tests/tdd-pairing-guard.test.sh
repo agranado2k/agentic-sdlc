@@ -692,10 +692,12 @@ head=$(t_commit "$repo" "feat: unpaired source")
 expect_exit 3 "an in-repository override the reader cannot place fails closed, never reads as given" -- at_base "$repo" main ci/guards.config.sh "$BASE" "$head"
 expect_said "fail-closed missing scripts/risk.config.sh"
 
-# The base's policy is evaluated in a child: what it does beyond setting the
-# three patterns never reaches the guard.
+# The base's policy is read, never run (docs/specs/port.md, ruling 8): a line
+# that is not an assignment cannot end the guard early with a pass — the
+# parser refuses the file, naming its line, and the guard exits 78.
 base_repo "$CONFIG_STD
 exit 0"
-expect_exit 1 "a base policy that ends in 'exit 0' cannot end the guard early" -- at_base "$repo" main scripts/guards.config.sh "$BASE" "$head"
+expect_exit 78 "a base policy that ends in 'exit 0' cannot end the guard early" -- at_base "$repo" main scripts/guards.config.sh "$BASE" "$head"
+expect_said "guards.config.sh:4: not a comment, a blank or an assignment"
 
 t_done "tdd-pairing-guard.sh"

@@ -3,21 +3,32 @@ id: T-117
 type: ticket
 title: Port vocab.sh to the program
 parent: PRD-18
-stage: review
+stage: done
 created: 2026-12-05
-updated: 2026-12-27
+updated: 2026-12-30
 deps: [T-115]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
   - {stage: build, at: 2026-12-27T15:44Z}
   - {stage: review, at: 2026-12-27T16:03Z}
+  - {stage: qa, at: 2026-12-30T15:45Z}
+  - {stage: done, at: 2026-12-30T15:45Z}
 tests:
   commit: "85261aa0f0931f799e3baa2c5442ee6765dcdb01"
   by: "agranado"
   at: 2026-12-27T14:47Z
 links:
   pr: "#1150"
+review:
+  outcome: approved
+  commit: "aa19b0c0610a28d2c61fa5ce8475f7718389a275"
+  by: "claude-agent (delegated by operator, 2026-12-30)"
+  at: 2026-12-30T15:45Z
+qa:
+  outcome: pass
+  by: "claude-agent (delegated by operator, 2026-12-30)"
+  at: 2026-12-30T15:45Z
 ---
 
 # T-117 · Port vocab.sh to the program

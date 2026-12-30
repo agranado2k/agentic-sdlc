@@ -3,17 +3,32 @@ id: T-118
 type: ticket
 title: Port acceptance-guard.sh, tdd-pairing-guard.sh, tdd-pairing-guard-ci.sh and behavior-delta.sh to the program
 parent: PRD-18
-stage: ready
+stage: done
 created: 2026-12-05
-updated: 2026-12-27
+updated: 2026-12-30
 deps: [T-115, T-117]
 priority: 3
+links:
+  pr: "#1157"
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+  - {stage: build, at: 2026-12-30T15:45Z}
+  - {stage: review, at: 2026-12-30T15:45Z}
+  - {stage: qa, at: 2026-12-30T15:45Z}
+  - {stage: done, at: 2026-12-30T15:45Z}
 tests:
   commit: "31b07e142040c1c571ef97f216b78ac4de2e52fc"
   by: "agranado"
   at: 2026-12-27T14:47Z
+review:
+  outcome: approved
+  commit: "9d200f54fc21dc49957343e458c5c6b14973dafd"
+  by: "claude-agent (delegated by operator, 2026-12-30)"
+  at: 2026-12-30T15:45Z
+qa:
+  outcome: pass
+  by: "claude-agent (delegated by operator, 2026-12-30)"
+  at: 2026-12-30T15:45Z
 ---
 
 # T-118 · Port acceptance-guard.sh, tdd-pairing-guard.sh, tdd-pairing-guard-ci.sh and behavior-delta.sh to the program

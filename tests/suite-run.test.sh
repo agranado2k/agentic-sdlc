@@ -29,10 +29,10 @@
 # fixture scripts that log their own runs to a scratch file; its exit status,
 # its stdout, the trace directory and the fixture's index afterwards. Nothing
 # reads the program's internals. The tree a dirty working tree should name is
-# found independently: a copy of the fixture, everything added and its tree
-# written there. The trace is configured by a scratch policy named in
-# TRACE_CONFIG, and the program writes through the fixture's own
-# scripts/trace.sh, as it does in a consumer.
+# found independently: everything added to a scratch copy of the fixture's
+# index and its tree written from that copy. The trace is configured by a
+# scratch policy named in TRACE_CONFIG, and the program writes through the
+# fixture's own scripts/trace.sh, as it does in a consumer.
 #
 # The program is built here, from this tree, by tests/lib.sh's
 # t_build_program: no cargo, or a failed build, FAILS every case naming why —
@@ -142,12 +142,14 @@ run_suite_in() {
 run_suite() { run_suite_in "$FIX" "$@"; }
 
 # oracle_tree — the tree of the fixture's working tree content, found apart
-# from the runner: a copy of the repository with everything added.
+# from the runner: everything added to a scratch copy of the fixture's index,
+# named by GIT_INDEX_FILE, so the fixture's own index is never written — a
+# linked worktree's `.git` file points every copy of it at the real index.
 oracle_tree() {
-	rm -rf "$SCRATCH/oracle"
-	cp -R "$FIX" "$SCRATCH/oracle"
-	git -C "$SCRATCH/oracle" add -A
-	git -C "$SCRATCH/oracle" write-tree
+	rm -f "$SCRATCH/oracle-index"
+	cp "$(git -C "$FIX" rev-parse --absolute-git-dir)/index" "$SCRATCH/oracle-index"
+	GIT_INDEX_FILE="$SCRATCH/oracle-index" git -C "$FIX" add -A
+	GIT_INDEX_FILE="$SCRATCH/oracle-index" git -C "$FIX" write-tree
 }
 
 index_sum() { cksum <"$(git -C "$FIX" rev-parse --absolute-git-dir)/index"; }
@@ -332,11 +334,17 @@ t_write "$FIX" src/app.txt "changed in the linked worktree
 "
 t_write "$FIX" src/other.txt "untracked in the linked worktree
 "
-want_tree=$(oracle_tree)
 before=$(index_sum)
+want_tree=$(oracle_tree)
+[ "$(index_sum)" = "$before" ] && pass "R22: the oracle left the linked worktree's index unchanged" ||
+	fail "R22: the oracle rewrote the linked worktree's index"
+[ "$want_tree" != "$HEAD_TREE" ] && pass "R22: the linked worktree's content differs from its index's tree" ||
+	fail "R22: the linked worktree is not dirty"
 run_suite
 expect_status 0 "R22: exit 0"
 expect_run pass "$want_tree" "R22: the linked worktree's content is named, tree:$want_tree"
+_t_has "$(run_line)" "tree:$HEAD_TREE" && fail "R22: the linked worktree's index tree is named, not its content" ||
+	pass "R22: the linked worktree's index tree is not the one named"
 [ "$(index_sum)" = "$before" ] && pass "R22: the linked worktree's index is unchanged" ||
 	fail "R22: the run rewrote the linked worktree's index"
 

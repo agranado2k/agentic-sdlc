@@ -4,9 +4,9 @@ type: ticket
 title: The test-hygiene lens slice selects the program unit tests
 parent: agentic-sdlc
 class: toil
-stage: review
+stage: done
 created: 2026-12-26
-updated: 2026-12-27
+updated: 2026-12-30
 deps: []
 priority: 3
 stages:
@@ -14,10 +14,21 @@ stages:
   - {stage: ready, at: 2026-12-27T14:47Z}
   - {stage: build, at: 2026-12-27T15:48Z}
   - {stage: review, at: 2026-12-27T15:51Z}
+  - {stage: qa, at: 2026-12-30T15:45Z}
+  - {stage: done, at: 2026-12-30T15:45Z}
 links:
   pr: "#1148"
 approved_by: "agranado"
 approved_at: 2026-12-27T14:47Z
+review:
+  outcome: approved
+  commit: "0f5e259dba48284c640bcc2e7759bd80c6efb91e"
+  by: "claude-agent (delegated by operator, 2026-12-30)"
+  at: 2026-12-30T15:45Z
+qa:
+  outcome: pass
+  by: "claude-agent (delegated by operator, 2026-12-30)"
+  at: 2026-12-30T15:45Z
 ---
 
 # T-231 · The test-hygiene lens slice selects the program unit tests
