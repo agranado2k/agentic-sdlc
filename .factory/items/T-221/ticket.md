@@ -4,9 +4,9 @@ type: ticket
 title: The review skill's fenced lens-return emit records in the kit repo
 parent: agentic-sdlc
 class: toil
-stage: review
+stage: done
 created: 2026-12-21
-updated: 2026-12-26
+updated: 2026-12-30
 deps: []
 priority: 3
 stages:
@@ -14,10 +14,21 @@ stages:
   - {stage: ready, at: 2026-12-26T17:31Z}
   - {stage: build, at: 2026-12-26T18:05Z}
   - {stage: review, at: 2026-12-26T18:31Z}
+  - {stage: qa, at: 2026-12-30T15:45Z}
+  - {stage: done, at: 2026-12-30T15:45Z}
 approved_by: "agranado"
 approved_at: 2026-12-26T17:31Z
 links:
   pr: "#1128"
+review:
+  outcome: approved
+  commit: "af07d747920667832c3f3cf4d91c9086183cb32c"
+  by: "claude-agent (delegated by operator, 2026-12-30)"
+  at: 2026-12-30T15:45Z
+qa:
+  outcome: pass
+  by: "claude-agent (delegated by operator, 2026-12-30)"
+  at: 2026-12-30T15:45Z
 ---
 
 # T-221 · The review skill's fenced lens-return emit records in the kit repo

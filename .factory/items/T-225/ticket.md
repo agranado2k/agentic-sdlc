@@ -4,9 +4,9 @@ type: ticket
 title: The update notes printer strips every Unicode format character
 parent: agentic-sdlc
 class: toil
-stage: review
+stage: done
 created: 2026-12-26
-updated: 2026-12-27
+updated: 2026-12-30
 deps: [T-198]
 priority: 3
 stages:
@@ -14,10 +14,21 @@ stages:
   - {stage: ready, at: 2026-12-27T14:47Z}
   - {stage: build, at: 2026-12-27T16:06Z}
   - {stage: review, at: 2026-12-27T16:09Z}
+  - {stage: qa, at: 2026-12-30T15:45Z}
+  - {stage: done, at: 2026-12-30T15:45Z}
 approved_by: "agranado"
 approved_at: 2026-12-27T14:47Z
 links:
   pr: "#1151"
+review:
+  outcome: approved
+  commit: "9d6e56184f496317639f4bb80180756434e480ad"
+  by: "claude-agent (delegated by operator, 2026-12-30)"
+  at: 2026-12-30T15:45Z
+qa:
+  outcome: pass
+  by: "claude-agent (delegated by operator, 2026-12-30)"
+  at: 2026-12-30T15:45Z
 ---
 
 # T-225 · The update notes printer strips every Unicode format character
