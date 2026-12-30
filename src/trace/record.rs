@@ -60,12 +60,12 @@ pub fn dstr(d: &[u8], key: &str) -> String {
     String::from_utf8_lossy(&v).into_owned()
 }
 
-/// The hex value of `"<key>":"[0-9a-f]+"` in a data map.
 /// A lowercase hex digit — never `is_ascii_hexdigit`, which takes uppercase too.
 pub fn is_hex(b: u8) -> bool {
     b.is_ascii_digit() || (b'a'..=b'f').contains(&b)
 }
 
+/// The hex value of `"<key>":"[0-9a-f]+"` in a data map.
 pub fn hex_value(d: &[u8], key: &str) -> String {
     let needle = format!("\"{key}\":\"");
     let mut from = 0;
