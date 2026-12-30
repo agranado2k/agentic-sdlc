@@ -41,6 +41,16 @@ Test-tier: R12 suite
 Test-tier: R14 suite
 Test-tier: R15 suite
 Test-tier: R24 suite
+Accept-test: R10 tests/commit-gate.test.sh::R10 the-vocabulary-checker-refuses-verified-by-tested-naming-the-field-and-accepts-each-of-the-six-words
+Accept-test: R11 tests/commit-gate.test.sh::R11 in-observe-a-commit-with-no-stamp-exits-0-with-one-gate-observe-and-one-commit-stamp-missing
+Accept-test: R11 tests/commit-gate.test.sh::R11 in-observe-a-known-stamp-records-one-commit-stamp-of-its-words-and-no-gate-observe
+Accept-test: R11 tests/commit-gate.test.sh::R11 in-observe-an-unknown-word-exits-0-with-one-gate-observe-unknown-and-one-commit-stamp-unknown
+Accept-test: R11 tests/commit-gate.test.sh::R11 in-off-or-with-no-gate-line-a-commit-with-no-stamp-exits-0-and-records-neither-event
+Accept-test: R12 tests/commit-gate.test.sh::R12 in-enforce-a-missing-stamp-is-refused-with-one-gate-block-missing
+Accept-test: R12 tests/commit-gate.test.sh::R12 in-enforce-an-unknown-word-is-refused-with-one-gate-block-unknown
+Accept-test: R14 tests/commit-gate.test.sh::R14 none-passes-in-every-mode-with-no-gate-observe-or-gate-block
+Accept-test: R15 tests/commit-gate.test.sh::R15 the-shipped-gates-policy-sets-the-commit-gate-to-observe-and-an-unstamped-commit-lands-recording-commit-stamp-missing
+Accept-test: R24 tests/commit-gate.test.sh::R24 every-case-gives-the-same-verdict-with-an-agent-harness-marker-set
 Tier: implementer
 Confidence: high
 Label: none
