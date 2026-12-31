@@ -23,7 +23,7 @@ tests:
 review:
   outcome: approved
   commit: "fbb8624bd150b895c5306a6ab957bc6b953fee40"
-  by: "claude-agent (delegated by operator, 2026-12-30): review-pr and verifier on #1166"
+  by: "claude-agent (delegated by operator, 2026-12-30): review-pr passed on #1166; its verifier blocked on R1 over the three setup lines added to tests/forge-broker.test.sh, and the agent session accepted that edit and landed over the block"
   at: 2026-12-31T23:28Z
 qa:
   outcome: pass

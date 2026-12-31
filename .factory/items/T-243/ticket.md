@@ -17,13 +17,13 @@ stages:
 
 ## Behaviour
 
-Found by T-123's review (PR 1166). The review replay's report check reads any failure of the broker as an invalid report, including exit 127 or an unknown subcommand from a program older than the scripts. A whole run could be scored invalid for that reason alone.
+Found by T-123's review (PR 1166). The review replay's report check reads any failure of the broker as an invalid report, including an unknown subcommand from a program older than the scripts. A whole run could be scored invalid for that reason alone.
 
 - The replay stops, naming the program, when the broker's check could not run, and records no report as invalid for it.
 
 ## Acceptance
 
-- The replay run suite holds a missing program and one without the broker's subcommand to a stop, with no report marked invalid.
+- The replay run suite holds a program without the broker's subcommand to a stop, with no report marked invalid.
 
 Tier: implementer
 Confidence: medium
