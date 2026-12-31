@@ -103,7 +103,8 @@ fn migrate(mine: &str, carried: &[u8]) -> Result<ExitCode, String> {
         let mut add = vec!["add", "--"];
         add.extend(changed.iter().map(|f| f.path.as_str()));
         git(&root, &add)?;
-        git(&root, &["commit", "-q", "-m", &format!("chore(kit): migrate the shared layer to v{shown}")])?;
+        let subject = format!("chore(kit): migrate the shared layer to v{shown}");
+        git(&root, &["commit", "-q", "-m", &subject, "-m", "Verified-by: none"])?;
         println!("committed v{shown}'s migration");
         before = release;
     }
