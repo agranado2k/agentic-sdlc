@@ -168,6 +168,13 @@ commit "$WITH" 'feat: x\n\nVerified-by: tested\n'
 expect_status 1 "gates/R10: a policy with no verified-by field holds the words to the shipped list"
 commit "$WITH" 'feat: x\n\nVerified-by: none\n'
 expect_status 0 "gates/R14: and none passes there"
+fixture enforce "VOCAB_FIELDS='verified-by'
+VOCAB_VERIFIED_BY='suite review'
+"
+commit "$WITH" 'feat: x\n\nVerified-by: none\n'
+expect_status 0 "gates/R14: none passes under a list that leaves it out"
+commit "$WITH" 'feat: x\n\nVerified-by: manual\n'
+expect_status 1 "gates/R10: and another word that list leaves out is refused"
 
 banner "gates/R11 the commit.stamp names the tree the commit carries"
 fixture observe
@@ -204,6 +211,12 @@ expect_err_has "empty commit message" "with the diff shown below it: git aborts 
 [ -z "$(events)" ] && pass "gates/R11: neither recorded a commit.stamp or a gate.block" || fail "gates/R11: recorded: $(events)"
 t_exec hermetic "$WITH" git -C "$REPO" commit -q -m '# a comment is text with no editor'
 expect_status 1 "gates/R12: a comment-shaped -m message is a message, and is judged"
+printf '#!/bin/sh\n{ printf "feat: x\\n\\nVerified-by: review\\n"; cat "$1"; } >"$1.new" && mv "$1.new" "$1"\n' >"$SCRATCH/editor"
+chmod +x "$SCRATCH/editor"
+rm -rf "$TDIR"
+t_exec hermetic "$WITH" env GIT_EDITOR="$SCRATCH/editor" git -C "$REPO" commit -q -v
+expect_status 0 "gates/R10: a stamp typed above git's comments and the -v diff is read"
+expect_event commit.stamp '"words":"review"' "gates/R11: and is the one recorded"
 
 banner "gates/R7 gates/R8 two blocks in a row escape, and a pass between them restarts the count"
 fixture enforce

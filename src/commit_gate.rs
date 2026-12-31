@@ -105,13 +105,14 @@ fn branch(name: Option<String>) -> String {
 }
 
 /// Why the stamp would be blocked: no word at all, or the checker's refusal
-/// of the first word outside the list.
+/// of the first word outside the list. `none` passes whatever the list holds
+/// (gates/R14).
 fn refusal(top: Option<&Path>, call: &gate::Call, words: &[String]) -> Option<String> {
     if words.is_empty() {
         return Some("x commit-msg: the commit message carries no `Verified-by:` stamp".into());
     }
     let policy = top.and_then(|t| gate::policy_copy(t, &gate::base_of(t, call).ok()?, VOCABULARY).ok());
-    words.iter().find_map(|w| vocab::refusal_under(policy.as_deref(), FIELD, w))
+    words.iter().filter(|w| *w != "none").find_map(|w| vocab::refusal_under(policy.as_deref(), FIELD, w))
 }
 
 /// One `commit.stamp`, its words left out when the trace's shape for them

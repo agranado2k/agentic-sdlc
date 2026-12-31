@@ -47,6 +47,7 @@ R24. The commit gate SHALL judge every commit, whether or not an agent-harness m
 3. Each word is held to the vocabulary checker's field `verified-by`, in the
    vocabulary policy as the base has it. A policy the base cannot give, or
    one that declares no such field, holds the words to the shipped list.
+   `none` passes whatever the list holds.
 4. It records one `commit.stamp` on `tree:<id>`, the tree being committed:
    `stamped` or `unknown` with the words, or `missing`. A commit `enforce`
    refuses is judged too, so its `commit.stamp` stands beside its

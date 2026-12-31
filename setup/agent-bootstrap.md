@@ -244,11 +244,13 @@ diary, their decision records, their README) is never overwritten, full stop.
 Commit the batch before opening any door — and look at `git status` first:
 `git add -A` stages *everything*, including stray untracked files the repo
 was already carrying; if there are any, stage the copied paths instead so
-the adoption branch stays only the adoption:
+the adoption branch stays only the adoption. The `Verified-by:` trailer is
+for an exit-0 run, which has wired the commit gate already: E3 says why it is
+owed on this branch:
 
 ```sh
 git add -A
-git commit -m "chore: adopt agentic-sdlc — the non-colliding set"
+git commit -m "chore: adopt agentic-sdlc — the non-colliding set" -m "Verified-by: none"
 ```
 
 ### E2. One door at a time
