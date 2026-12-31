@@ -5,11 +5,15 @@ title: gate report lists a gate's would-have-blocked cases and says when it is r
 parent: PRD-19
 stage: ready
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-31
 deps: [T-133, T-105]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+tests:
+  commit: "21a0332da591ead6e9120aab13e39cec4a9e21df"
+  by: "agranado"
+  at: 2026-12-31T20:30Z
 ---
 
 # T-140 · gate report lists a gate's would-have-blocked cases and says when it is ready for enforce
@@ -32,6 +36,12 @@ Covers: R18, R19, R20
 Test-tier: R18 suite
 Test-tier: R19 suite
 Test-tier: R20 suite
+Accept-test: R18 tests/gate-report.test.sh::R18 only-the-cases-since-the-gates-mode-last-changed-at-the-base-are-listed-with-subject-reason-date-and-ruling
+Accept-test: R19 tests/gate-report.test.sh::R19 a-repeat-ruling-records-nothing-and-the-latest-ruling-is-the-one-the-report-shows
+Accept-test: R19 tests/gate-report.test.sh::R19 a-ruling-of-an-event-that-is-not-a-gate-observe-is-refused-exit-2-recording-nothing
+Accept-test: R20 tests/gate-report.test.sh::R20 every-listed-case-ruled-right-ends-ready-enforce-and-changes-no-policy
+Accept-test: R20 tests/gate-report.test.sh::R20 one-case-ruled-wrong-ends-not-ready-1-wrong
+Accept-test: R20 tests/gate-report.test.sh::R20 two-unruled-cases-end-not-ready-2-unruled
 Tier: implementer
 Confidence: high
 Label: ready-for-agent

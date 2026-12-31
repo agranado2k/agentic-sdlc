@@ -5,11 +5,15 @@ title: Port skill-dispatch.kit.sh to the program
 parent: PRD-18
 stage: ready
 created: 2026-12-05
-updated: 2026-12-11
+updated: 2026-12-31
 deps: [T-115, T-105]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+tests:
+  commit: "e6df730c37471e808cb04d0554d3a910e37c6e26"
+  by: "agranado"
+  at: 2026-12-31T20:30Z
 ---
 
 # T-124 · Port skill-dispatch.kit.sh to the program
@@ -37,6 +41,12 @@ Test-tier: R1 suite
 Test-tier: R2 suite
 Test-tier: R3 suite
 Test-tier: R10 manual
+Accept-test: R1 tests/port-skill-dispatch.test.sh::R1 each-suite-that-drives-the-dispatcher-passes-against-the-forward
+Accept-test: R2 tests/port-skill-dispatch.test.sh::R2 the-tools-file-is-the-forward-and-its-sh-body-is-gone
+Accept-test: R2 tests/port-skill-dispatch.test.sh::R2 the-program-asks-the-tier-resolver-through-its-command-line-never-sources-it
+Accept-test: R2 tests/port-skill-dispatch.test.sh::R2 the-inventory-lists-the-tool-rust-and-holds-the-tree
+Accept-test: R3 tests/port-skill-dispatch.test.sh::R3 the-programs-skill-dispatch-kit-prints-the-sh-tools-lines-statuses-and-staged-files
+Accept-test: R3 tests/port-skill-dispatch.test.sh::R3 the-forward-gives-what-the-program-gives
 Tier: implementer
 Confidence: low
 Label: none

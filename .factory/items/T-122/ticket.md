@@ -5,11 +5,15 @@ title: Port lens-slice.sh and guards.lib.sh to the program
 parent: PRD-18
 stage: ready
 created: 2026-12-05
-updated: 2026-12-11
+updated: 2026-12-31
 deps: [T-117, T-118]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+tests:
+  commit: "577b0db9eb8dea5f82b58be7d6eadb531da49275"
+  by: "agranado"
+  at: 2026-12-31T20:30Z
 ---
 
 # T-122 · Port lens-slice.sh and guards.lib.sh to the program
@@ -34,6 +38,15 @@ Covers: R1, R2, R3
 Test-tier: R1 suite
 Test-tier: R2 suite
 Test-tier: R3 suite
+Accept-test: R1 tests/port-lens-slice.test.sh::R1 the-slicers-own-suite-passes-against-the-forward
+Accept-test: R1 tests/port-lens-slice.test.sh::R1 each-suite-that-sources-the-guards-library-passes-against-the-forward
+Accept-test: R1 tests/port-lens-slice.test.sh::R1 each-remaining-callers-suite-passes-against-the-forward
+Accept-test: R2 tests/port-lens-slice.test.sh::R2 each-tools-file-is-the-forward-and-its-sh-body-is-gone
+Accept-test: R2 tests/port-lens-slice.test.sh::R2 the-inventory-lists-each-tool-rust-and-holds-the-tree
+Accept-test: R2 tests/port-lens-slice.test.sh::R2 the-fragment-names-each-moved-file-and-self-host-reports-it-unreleased
+Accept-test: R3 tests/port-lens-slice.test.sh::R3 the-programs-lens-slice-prints-the-sh-slicers-lines-and-writes-its-slices
+Accept-test: R3 tests/port-lens-slice.test.sh::R3 the-programs-lens-slice-areas-prints-the-sh-slicers-lines
+Accept-test: R3 tests/port-lens-slice.test.sh::R3 the-forward-gives-what-the-program-gives
 Tier: implementer
 Confidence: high
 Label: none

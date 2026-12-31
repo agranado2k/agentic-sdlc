@@ -5,11 +5,15 @@ title: Port worktree-cleanup.sh, task.sh, catalogue.sh, mutation-delta.sh and mu
 parent: PRD-18
 stage: ready
 created: 2026-12-05
-updated: 2026-12-14
+updated: 2026-12-31
 deps: [T-115]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+tests:
+  commit: "268eb098222561940f79f44f8ac2a12bc85df49d"
+  by: "agranado"
+  at: 2026-12-31T20:30Z
 ---
 
 # T-129 · Port worktree-cleanup.sh, task.sh, catalogue.sh, mutation-delta.sh and mutation-delta-ci.sh to the program
@@ -35,6 +39,19 @@ Covers: R1, R2, R3
 Test-tier: R1 suite
 Test-tier: R2 suite
 Test-tier: R3 suite
+Accept-test: R1 tests/port-cleanup-task.test.sh::R1 each-tools-own-suite-passes-against-the-forward
+Accept-test: R1 tests/port-cleanup-task.test.sh::R1 the-adapters-demo-passes-against-the-forward
+Accept-test: R1 tests/port-cleanup-task.test.sh::R1 the-kits-cleanup-wrapper-is-unchanged-and-works-through-the-forward
+Accept-test: R1 tests/port-cleanup-task.test.sh::R1 each-remaining-callers-suite-passes-against-the-forward
+Accept-test: R2 tests/port-cleanup-task.test.sh::R2 each-tools-file-is-the-forward-and-its-sh-body-is-gone
+Accept-test: R2 tests/port-cleanup-task.test.sh::R2 the-inventory-lists-each-tool-rust-and-holds-the-tree
+Accept-test: R2 tests/port-cleanup-task.test.sh::R2 the-fragment-names-each-moved-tool-and-self-host-is-green
+Accept-test: R3 tests/port-cleanup-task.test.sh::R3 the-programs-worktree-cleanup-does-what-the-sh-tool-did
+Accept-test: R3 tests/port-cleanup-task.test.sh::R3 the-programs-catalogue-does-what-the-sh-tool-did
+Accept-test: R3 tests/port-cleanup-task.test.sh::R3 the-programs-task-does-what-the-sh-tool-did
+Accept-test: R3 tests/port-cleanup-task.test.sh::R3 the-programs-mutation-delta-does-what-the-sh-tool-did
+Accept-test: R3 tests/port-cleanup-task.test.sh::R3 the-programs-mutation-delta-ci-does-what-the-sh-tool-did
+Accept-test: R3 tests/port-cleanup-task.test.sh::R3 each-tools-forward-gives-what-the-program-gives
 Tier: implementer
 Confidence: medium
 Label: none
