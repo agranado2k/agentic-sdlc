@@ -110,7 +110,8 @@
 #      double-count — unless, under a run, the trace holds no line naming the
 #      review found, so the first attempt died before it traced. A retry that
 #      found a body of ANOTHER report by its run's key records one `note` and
-#      none of this report's raises or verdicts.
+#      none of this report's raises or Axis-1 verdict; its Axis-2 verdict only
+#      when the comment on the PR is this report's.
 #
 # A VERIFIER'S REPORT (--verifier; ADR-0044, PRD-13 runtime/R209-R211, R227).
 # The verifier is an advisory reviewer from another provider (or, on the

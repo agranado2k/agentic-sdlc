@@ -43,7 +43,10 @@ before the key.
   is asked whether it already names the review found, so its URL is recorded
   once.
 - **A rewritten report.** When the key finds a body of another report, the
-  broker records one `note` and none of this report's raises or verdicts: the
-  review on the pull request is not the one they describe.
+  broker records one `note` and none of this report's raises or its Axis-1
+  verdict: the review on the pull request is not the one they describe. This
+  report's own comment, posted beside that review, has its Axis-2 verdict.
+- **Whose bodies are read.** Under a run, only those of an owner, a member or a
+  collaborator of the repository: a posted key makes the run id public.
 - **`unknown-outcome`.** A refused listing stops both posts, exit 69; one
   `note` with that outcome and `data.key` is what the caller counts as a retry.

@@ -2296,6 +2296,38 @@ expect_err_has 'another report' "…saying so"
 [ "$(k_count 74 review.verdict)" = 0 ] && [ "$(k_count 74 finding.raise)" = 0 ] && [ "$(k_count 74 note)" = 1 ] &&
 	pass "…and records one note, never this report's raises or verdicts" ||
 	fail "pr:#74 holds $(k_count 74 review.verdict) verdicts, $(k_count 74 finding.raise) raises, $(k_count 74 note) notes"
+
+# Another report's review alone: this report's comment is posted, so its
+# Axis-2 verdict is true of the pull request and is recorded, once.
+k_forge 77 "$(k_mark "$K_OTHER" review-post "$HEAD_SHA")" "$(k_mark "$K_OTHER" comment-post "$K_OLD")"
+broker 77 "$GOOD"
+assert_mutating 1 "a retry that finds only another report's review posts the comment"
+[ "$(k_show 77 review.verdict | grep -cF '"axis":"2"')" = 1 ] && [ "$(k_count 77 review.verdict)" = 1 ] && [ "$(k_count 77 finding.raise)" = 0 ] &&
+	pass "…and records that comment's Axis-2 verdict, and no Axis-1 one" ||
+	fail "pr:#77 does not hold one Axis-2 verdict alone: $(k_show 77 review.verdict)"
+k_show 77 note | grep -qF 'issuecomment-1"' && pass "…its URL on the note" || fail "pr:#77's note lacks the comment's URL"
+k_forge 77 "$(k_mark "$K_OTHER" review-post "$HEAD_SHA")" "$(k_mark "$K_HASH" comment-post "$HEAD_SHA")"
+sed 's/issuecomment-82/issuecomment-1/' "$STUB_COMMENTS" >"$SCRATCH/k-comments2.tsv"
+STUB_COMMENTS="$SCRATCH/k-comments2.tsv"
+broker 77 "$GOOD"
+[ "$(k_count 77 review.verdict)" = 1 ] && pass "…and the next retry records no second one" ||
+	fail "a second retry left $(k_count 77 review.verdict) verdicts on pr:#77"
+
+# The run id is public once a body is posted, so a stranger can write the
+# next key first: under a run the listing asks for the bodies of those who
+# may write to the repository, and no other.
+K_JQ=$(sed -n 's/^ARGV: api .*reviews --paginate --jq //p' "$STUB_LOG" | head -n 1)
+case $K_JQ in
+*author_association*) pass "under a run, the lookup reads who wrote each body" ;;
+*) fail "under a run, the lookup trusts any author's marker: $K_JQ" ;;
+esac
+if command -v jq >/dev/null 2>&1; then
+	K_READ=$(printf '%s' '[{"html_url":"u1","body":"b","author_association":"NONE"},{"html_url":"u2","body":"b","author_association":"CONTRIBUTOR"},{"html_url":"u3","body":"b","author_association":"OWNER"}]' | jq -r "$K_JQ")
+	[ "$K_READ" = "$(printf 'u3\tb')" ] && pass "…and a stranger's planted body is not listed" ||
+		fail "the lookup lists '$K_READ', expected the owner's body alone"
+else
+	note "no jq here: the listing's own filter is read by name only"
+fi
 unset STUB_REVIEWS STUB_COMMENTS
 
 # The refused lookup names the key it could not read.

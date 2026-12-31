@@ -367,7 +367,11 @@ open on the caller's stack:
   are this report's: the raises and verdicts are recorded, the attempt that
   posted them having died before its trace.
 - **A body of another report, found by the key, records one note** and none of
-  this report's raises or verdicts: they would vouch for a review that is not
-  the one on the pull request.
+  this report's raises or its Axis-1 verdict: they would vouch for a review
+  that is not the one on the pull request. A behavior comment of this report,
+  posted beside that review, still has its Axis-2 verdict.
+- **Only a body by an owner, a member or a collaborator is read** under a run:
+  a posted key makes the run id public, so a stranger could write the next key
+  first and silence the post.
 - **A lookup the forge refuses** is still exit 69 with nothing posted; it now
   says `unknown-outcome`, and one `note` of that outcome names the key.

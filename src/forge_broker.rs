@@ -699,7 +699,7 @@ impl Landing<'_> {
         let old_comment = self.existing(&at.comment, "comments", COMMENT_STEP)?;
         let found = [&old_review, &old_comment];
         let earlier = if found.iter().any(|f| f.as_ref().is_some_and(|f| f.whose == Whose::ThisRun)) {
-            Earlier::AnotherReport
+            Earlier::AnotherReport { comment_ours: old_comment.as_ref().is_none_or(|f| f.whose == Whose::ThisReport) }
         } else if found.iter().all(|f| f.is_some()) {
             Earlier::BothPosted
         } else {
@@ -722,8 +722,15 @@ impl Landing<'_> {
     /// A listing that failed is not an empty listing: it stops the run before
     /// either write, and under a run its outcome is unknown (reliability/R4).
     fn existing(&self, endpoint: &[u8], what: &str, step: &str) -> Step<Option<Found>> {
+        // A posted key names the run in public, so under a run a stranger could
+        // write the next one first: only a body by someone who may write to the
+        // repository is read.
+        let read: &[u8] = match self.marker.run {
+            Some(_) => br#".[] | select(.author_association | IN("OWNER","MEMBER","COLLABORATOR")) | "\(.html_url)\t\(.body)""#,
+            None => br#".[] | "\(.html_url)\t\(.body)""#,
+        };
         let listing = forge(
-            &[b"api", endpoint, b"--paginate", b"--jq", br#".[] | "\(.html_url)\t\(.body)""#],
+            &[b"api", endpoint, b"--paginate", b"--jq", read],
             None,
             &[
                 format!("the forge did not list the {what} of PR #").as_bytes(),
@@ -772,13 +779,13 @@ impl Landing<'_> {
         vec![cat(&[b"kind=", kind.as_bytes()]), cat(&[b"subject=pr:#", &self.opts.pr])]
     }
 
-    /// Whether the trace already names this review as landed on the pull
-    /// request. A trace that could not be read counts as naming it: a second
-    /// set of raises would double what the first one said.
-    fn traced(&self, review_url: &[u8]) -> bool {
+    /// Whether the trace already names this body, under `key`, as landed on the
+    /// pull request. A trace that could not be read counts as naming it: a
+    /// second set of raises would double what the first one said.
+    fn traced(&self, key: &str, url: &[u8]) -> bool {
         let subject = cat(&[b"pr:#", &self.opts.pr]);
         let r = sibling::sh("trace.sh", &[b"show", &subject], &[("TRACE_CONFIG", req::os(&self.trace_config))], None);
-        !r.ok() || lines(&r.out).iter().any(|l| sibling::field(sibling::envelope(l).1, "review") == Some(review_url))
+        !r.ok() || lines(&r.out).iter().any(|l| sibling::field(sibling::envelope(l).1, key) == Some(url))
     }
 
     /// What landed: one raise per finding placed, then the verdicts — a
@@ -786,33 +793,40 @@ impl Landing<'_> {
     /// instead: one that found both bodies already traced, whose first run
     /// said it all; and one that found a body of another report, whose
     /// findings and verdict this report's are not — recorded, they would vouch
-    /// for a review nobody can read on the pull request. Under a run, a body's
-    /// URL is recorded once (reliability/R2).
+    /// for a review nobody can read on the pull request. The comment is judged
+    /// apart: this report's own, posted beside another's review, still has its
+    /// Axis-2 verdict. Under a run, a body's URL is recorded once
+    /// (reliability/R2).
     fn record(&self, placed: &Placed, earlier: Earlier, review_url: &[u8], comment_url: &[u8]) {
         let landed = [kv("data.review", review_url), kv("data.comment", comment_url)];
         // Only a run's retry asks the trace; without one a retry is known by
         // its report alone, and its note names the URLs.
         let keyed = self.marker.run.is_some() && !matches!(earlier, Earlier::Nothing);
-        let told = keyed && self.traced(review_url);
+        let told = keyed && self.traced("review", review_url);
+        let comment_told = keyed && self.traced("comment", comment_url);
         let why = match earlier {
             Earlier::Nothing => None,
             // Found by the run's key, and the trace empty of it: the attempt
             // that posted both died before it traced them.
             Earlier::BothPosted if keyed && !told => None,
             Earlier::BothPosted => Some("the review already landed with this report's marker; its raises and verdicts are the first run's"),
-            Earlier::AnotherReport => {
-                note(&["this run already posted another report at this commit; this one's findings and verdicts are not recorded — review again under a new run to land it".as_bytes()]);
-                Some("this run's key was found on a body of another report, so this report's findings and verdicts are not recorded")
+            Earlier::AnotherReport { .. } => {
+                note(&["this run already posted another report at this commit; what of this one is not on the pull request is not recorded — review again under a new run to land it".as_bytes()]);
+                Some("this run's key was found on a body of another report, so what of this report is not on the pull request is not recorded")
             }
         };
         if let Some(why) = why {
             let mut e = self.event("note");
             e.extend([kv("outcome", "retry"), kv("data.via", "broker")]);
-            if !told {
-                e.extend(landed);
-            }
+            let [review, comment] = landed;
+            e.extend((!told).then_some(review));
+            e.extend((!comment_told).then_some(comment));
             e.push(kv("reason", why));
-            return self.emit(false, e);
+            self.emit(false, e);
+            if matches!(earlier, Earlier::AnotherReport { comment_ours: true }) && !comment_told && self.opts.verifier.is_none() {
+                self.confirm_list();
+            }
+            return;
         }
         for (f, posted) in &placed.raised {
             self.raise(f, *posted);
@@ -908,8 +922,9 @@ enum Earlier {
     Nothing,
     /// This report's two bodies.
     BothPosted,
-    /// A body of another report, found by this run's key.
-    AnotherReport,
+    /// A body of another report, found by this run's key; the comment may
+    /// still be this one's, posted now or by an attempt before.
+    AnotherReport { comment_ours: bool },
 }
 
 /// One POST, unless an earlier attempt's body is `already` there: its URL.
