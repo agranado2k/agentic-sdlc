@@ -416,6 +416,9 @@ ls-tree)
 		exit 0
 		;;
 	esac
+	# The program's sources at the base (runtime/R84): STUB_BASE_SOURCES, a
+	# file holding what `ls-tree -r -z` prints for them.
+	case " $* " in *' refs/remotes/origin/main -- src '*) cat "${STUB_BASE_SOURCES:-/nonexistent}" 2>/dev/null || exit 128; exit 0 ;; esac
 	[ -d "${STUB_WORKFLOWS:-/nonexistent}" ] || exit 128; ls "$STUB_WORKFLOWS" ;;
 tag) exit "${STUB_TAG_RC:-0}" ;;
 push) exit "${STUB_PUSH_RC:-0}" ;;
@@ -2529,17 +2532,43 @@ lane_held 9131 drift "runtime/R84: a risk rule that differs from the base branch
 land STUB_DRIFT=gone 9132 --lane
 lane_held 9132 drift "runtime/R84: a base branch whose copy cannot be read"
 # The judge is the program (T-120, T-121): in a kit that holds its sources, one
-# not built from the base's is drift — here a base that gives no sources. The
+# not built from the base's is drift — first a base that gives no sources. The
 # comparison itself is src/land/lane.rs's unit test.
 : >"$LANEKIT/Cargo.toml"
-iterated 9196
-vverdict 9196 pass
-land 9196 --lane
-lane_held 9196 drift "runtime/R84: a program not built from the base branch's sources"
+iterated 9636 9637 9638 9639
+for _lv in 9636 9637 9638 9639; do vverdict "$_lv" pass; done
+land 9636 --lane
+lane_held 9636 drift "runtime/R84: a program not built from the base branch's sources"
 expect_err_has 'was not built from' "runtime/R84: the drift hold names the program"
 grep -q '^ARGV: risk' "$STUB_LOG" && fail "runtime/R84: a program the base did not build still ran the risk rule" ||
 	pass "runtime/R84: a program the base did not build runs no risk rule"
+# A base that holds the very sources this suite's program was built from: the
+# run gets past drift, so the hold above is no check that always holds.
+"$REAL_GIT" -C "$KIT" ls-files -- src build.rs Cargo.toml Cargo.lock | while IFS= read -r _sf; do
+	printf '100644 blob %s\t%s\0' "$("$REAL_GIT" -C "$KIT" hash-object -- "$_sf")" "$_sf"
+done >"$SCRATCH/base-sources"
+land STUB_BASE_SOURCES="$SCRATCH/base-sources" STUB_EFFECTIVE=high 9637 --lane
+lane_held 9637 risk "runtime/R84: a program built from the base's sources, first on PATH, is past drift"
+# The same program run by its path while PATH finds another first, which is the
+# one the risk rule would run on.
+mkdir -p "$SCRATCH/other-program"
+printf '#!/bin/sh\nexec "%s" "$@"\n' "$(command -v agentic-sdlc)" >"$SCRATCH/other-program/agentic-sdlc"
+chmod +x "$SCRATCH/other-program/agentic-sdlc"
+_op_path=$PATH
+PATH="$SCRATCH/other-program:$PATH"
+land STUB_BASE_SOURCES="$SCRATCH/base-sources" STUB_EFFECTIVE=high 9638 --lane
+PATH=$_op_path
+lane_held 9638 drift "runtime/R84: a program that is not the first on PATH"
 rm -f "$LANEKIT/Cargo.toml"
+# The base holds the sources and the running checkout lost its Cargo.toml.
+_lk_head=$("$REAL_GIT" -C "$LANEKIT" rev-parse HEAD)
+: >"$LANEKIT/Cargo.toml"
+"$REAL_GIT" -C "$LANEKIT" add Cargo.toml && "$REAL_GIT" -C "$LANEKIT" commit -q -m 'chore: sources' &&
+	"$REAL_GIT" -C "$LANEKIT" update-ref refs/remotes/origin/main HEAD &&
+	"$REAL_GIT" -C "$LANEKIT" reset -q "$_lk_head" && rm -f "$LANEKIT/Cargo.toml" || fail "could not give the lane kit's base a Cargo.toml"
+land 9639 --lane
+lane_held 9639 drift "runtime/R84: a base that holds the sources and a checkout with no Cargo.toml"
+"$REAL_GIT" -C "$LANEKIT" update-ref -d refs/remotes/origin/main
 
 # path: the manifest at either end, a judging policy file, a hold pattern.
 land STUB_PR_FILES=UPDATING.md STUB_PR_VER_HEAD=0.2.0 9133 --lane

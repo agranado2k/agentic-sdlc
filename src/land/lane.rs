@@ -185,7 +185,11 @@ impl Land {
             }
         }
         let built = || holds_sources(&self.root, &self.base_ref(), SOURCES) && the_program_on_path();
-        if self.root.join("Cargo.toml").exists() && !built() {
+        // Either side holding the sources is enough: a checkout that lost its
+        // Cargo.toml skips nothing.
+        let sourced = self.root.join("Cargo.toml").exists()
+            || !self.git(&["rev-list", "-1", &self.base_ref(), "--", "Cargo.toml"]).text().is_empty();
+        if sourced && !built() {
             note("the agentic-sdlc program on PATH was not built from origin's base — build it there and put it on PATH; nothing merged");
             return Err(self.hold("drift", None));
         }

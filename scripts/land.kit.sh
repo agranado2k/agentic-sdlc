@@ -228,8 +228,8 @@
 # scripts/check-table.sh` for `path` and `check-table`, `sh
 # scripts/lens-slice.sh --areas` for an escape, and `sh scripts/risk.sh` for
 # `switch` and `risk` — the program again, off the same PATH, which `drift`
-# holds to the base's sources first, wherever this kit holds Cargo.toml.
-# --- 1d. -----------------------------------------------------------------------
+# holds to the base's sources first, wherever this kit or
+# its base holds Cargo.toml.
 #
 # --- 3L. a red base branch after a lane landing: one notice (runtime/R100) -----
 # The lane merged and a base-branch workflow failed — a job that ran and
