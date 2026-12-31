@@ -10,9 +10,10 @@
 //! gate's mode; any other commit is a pass. Exit 0 through, 1 refused, 2 a
 //! caller error; the hook refuses the commit on 1 alone.
 //!
-//! A repository's FIRST commit is not judged: no commit exists to read a
-//! policy from, and bootstrapping a project ends in exactly that commit, the
-//! rule the pre-commit hook keeps too.
+//! A commit on an unborn HEAD, a repository's first, is not judged: HEAD names
+//! no commit yet, and bootstrapping a project ends in exactly that one, the
+//! rule the pre-commit hook keeps too. Git runs no `commit-msg` hook for a
+//! cherry-pick, a rebase's picks or a revert that opens no editor.
 
 use std::path::Path;
 
@@ -36,7 +37,7 @@ pub fn run(args: &[String]) -> u8 {
     let mut call = gate::Call {
         gate: GATE.into(),
         subject: String::new(),
-        branch: trace::git(&["symbolic-ref", "--quiet", "--short", "HEAD"]).unwrap_or_else(|| "HEAD".into()),
+        branch: branch(trace::git(&["symbolic-ref", "--quiet", "--short", "HEAD"])),
         cause: String::new(),
         base: None,
     };
@@ -68,6 +69,13 @@ pub fn run(args: &[String]) -> u8 {
         eprintln!("{why}\n  End the message with one `Verified-by:` trailer of what checked this commit; `none` always passes.");
     }
     status
+}
+
+/// The branch as the trace can hold it: each character outside printable
+/// ASCII a `_`, so a block on such a branch is still recorded and counted.
+/// `HEAD` where HEAD is detached.
+fn branch(name: Option<String>) -> String {
+    name.map_or_else(|| "HEAD".into(), |n| n.chars().map(|c| if c.is_ascii_graphic() { c } else { '_' }).collect())
 }
 
 /// Why the stamp would be blocked: no word at all, or the checker's refusal
@@ -124,6 +132,12 @@ mod tests {
         assert_eq!(words("Verified-by: suite, review\nCo-Authored-By: none\n"), ["suite", "review"]);
         assert_eq!(words("verified-by: suite acceptance\nVerified-By: manual"), ["suite", "acceptance", "manual"]);
         assert!(words("Verified-by:\nReviewed-by: suite").is_empty());
+    }
+
+    #[test]
+    fn a_branch_the_trace_cannot_hold_is_spelled_in_ascii() {
+        assert_eq!(branch(Some("feat/café".into())), "feat/caf_");
+        assert_eq!(branch(None), "HEAD");
     }
 
     #[test]

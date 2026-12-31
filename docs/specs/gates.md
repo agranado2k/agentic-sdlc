@@ -54,13 +54,19 @@ R24. The commit gate SHALL judge every commit, whether or not an agent-harness m
 5. A missing stamp or an unknown word goes to the mode switch as `missing` or
    `unknown`; any other commit is a pass, which ends a run of blocks.
 
-**A commit it does not judge.** The repository's first commit: no commit
-exists to read a policy from. And a commit where the program could not run
-the gate: the hook refuses on the program's exit 1 alone, so with no program
-on PATH, or one older than the hook, the commit lands unjudged and
-unrecorded, in every mode, with one stderr line saying so.
+**The commits it does not judge**, each unrecorded:
 
-On a detached HEAD, a rebase's included, the branch is recorded as `HEAD`.
+- One on an unborn HEAD, a repository's first or an orphan branch's: HEAD
+  names no commit yet, and bootstrapping a project ends in exactly that one.
+- One the program could not run the gate for. The hook refuses on the
+  program's exit 1 alone, so with no program on PATH, or one older than the
+  hook, the commit lands in every mode, with one stderr line saying so.
+- One git runs no `commit-msg` hook for: a cherry-pick, a rebase's picks, a
+  revert that opens no editor, and any commit made with `--no-verify`. A
+  merge commit and an amend do run it.
+
+On a detached HEAD the branch is recorded as `HEAD`, and a character of a
+branch name outside printable ASCII as `_`, the trace's shape for a branch.
 
 ## The gate escape
 

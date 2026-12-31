@@ -185,6 +185,9 @@ WT="$SCRATCH/linked"
 git -C "$REPO" worktree add -q "$WT" -b feat/linked
 hermetic "$WITH" git -C "$WT" commit -q --allow-empty -m 'feat: linked'
 expect_event gate.observe '"branch":"feat/linked"' "gates/R11: a linked worktree's commit names its own branch"
+git -C "$REPO" checkout -q -b 'feat/café'
+commit "$WITH" 'feat: accented\n'
+expect_event gate.observe '"branch":"feat/caf_"' "gates/R11: a branch name the trace cannot hold is recorded in ASCII, never dropped"
 git -C "$REPO" checkout -q --detach
 commit "$WITH" 'feat: detached\n'
 expect_status 0 "gates/R11: a commit on a detached HEAD lands"
