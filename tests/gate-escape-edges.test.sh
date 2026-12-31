@@ -10,6 +10,8 @@
 #   run of blocks from an earlier `enforce` stands (gates/R8, gates/R4);
 # - with the trace unconfigured there is no run, so an enforced gate blocks
 #   every attempt and never escapes (gates/R7);
+# - with an event file that cannot be read there is no run either: a block
+#   stays a block (gates/R7);
 # - the run of blocks is read from the trace directory the BASE's trace
 #   policy names, through the policy reader, never the branch's (factory
 #   ticket T-228): a branch that points its trace policy at a trace holding
@@ -109,6 +111,20 @@ if [ "$(id -u)" -ne 0 ]; then
 else
 	echo "  skip  running as root — permission bits cannot make the trace unwritable, so the leg cannot be driven"
 fi
+
+banner "gates/R7: a run read from part of a trace is no run, so nothing escapes on it"
+fixture partial "TRACE_DIR='$SCRATCH/trace-partial'"
+gate check
+gate check
+# A directory named as an event file cannot be read, by root either.
+mkdir "$TDIR/events/2026-01-01.jsonl"
+gate check
+expect_status 1 "gates/R7: with an event file it cannot read, the third attempt is blocked"
+[ "$(kinds)" = "gate.block gate.block gate.block " ] && pass "gates/R7: and records a third block, no escape" ||
+	fail "gates/R7: the trace holds: $(kinds)"
+rmdir "$TDIR/events/2026-01-01.jsonl"
+gate check
+expect_status 0 "gates/R7: once the whole trace is readable, the next attempt escapes"
 
 banner "gates/R8: gate pass on a gate the base names off records nothing"
 fixture off "TRACE_DIR='$SCRATCH/trace-off'"
