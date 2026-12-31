@@ -1535,7 +1535,7 @@ if [ -f .gitignore ] && grep -q '^# >>> kit-only' .gitignore; then
 	echo "  removed the kit-only block from .gitignore"
 fi
 # Only if now empty — a project that already has its own workflows keeps them.
-rmdir src/tests src/trace src .claude/agents tests/fixtures/claude-code tests/fixtures/prices tests/fixtures setup tests .github/workflows .github/actions/program-on-path .github/actions .github 2>/dev/null || true
+rmdir src/tests src/trace src/forge_broker src .claude/agents tests/fixtures/claude-code tests/fixtures/prices tests/fixtures setup tests .github/workflows .github/actions/program-on-path .github/actions .github 2>/dev/null || true
 
 # --- the agent roster -------------------------------------------------------
 # Asked LAST, after the tree is final, for two reasons. It is a question about
