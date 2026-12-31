@@ -24,7 +24,7 @@ Part of PRD-18 (Port the remaining kit tools to the Rust program, wave by wave):
 
 - `agentic-sdlc agent-dispatch` dispatches an agent as the agent dispatcher did, with the same arguments, staged files, exits and trace events, and the budget library's checks run in the program.
 - The budget library, whose one sh caller is the agent dispatcher, is removed.
-- The review replay runs on the fixed test set before and after this port, and the verdict is recorded in the PR.
+- R10's review replay before and after this port is waived (operator, 2026-12-31): one run is 334 model sessions, no baseline run exists, and the replay has no checked judge to score recall. The port is held by its suites' comparison with the sh tool instead.
 - Each tool's sh file becomes the forward with the same command line, its sh body is removed, and the inventory lists it `rust`.
 - This moves the shared layer and lands unreleased (ADR-0053): its fragment, `.unreleased/T-125.md`, names each listed path it moves; wave A's release ticket, T-186, bumps `VERSION`, writes the `UPDATING.md` entry, carries the migration in the program, re-captures the pinned transcripts and is tagged.
 
@@ -32,15 +32,13 @@ Part of PRD-18 (Port the remaining kit tools to the Rust program, wave by wave):
 
 - Every existing suite that drives these tools passes with no file under the suite directory changed in the porting diff, which the PR's check table states.
 - The agent dispatcher's and the budget library's suites pass unchanged.
-- The review replay's verdict against the run before the port is not `worse`, recorded in the PR.
 - The inventory suite passes with these tools listed `rust`, and the self-host suite is green, reporting each shared-layer file it moves `unreleased:` under its fragment.
 
 Blocked by: T-115, T-105
-Covers: R1, R2, R3, R10
+Covers: R1, R2, R3
 Test-tier: R1 suite
 Test-tier: R2 suite
 Test-tier: R3 suite
-Test-tier: R10 manual
 Accept-test: R1 tests/port-agent-dispatch.test.sh::R1 the-dispatchers-and-the-budget-librarys-own-suites-pass-against-the-forward
 Accept-test: R1 tests/port-agent-dispatch.test.sh::R1 each-suite-that-drives-the-dispatcher-passes-against-the-forward
 Accept-test: R2 tests/port-agent-dispatch.test.sh::R2 the-dispatchers-file-is-the-forward-and-its-sh-body-is-gone
