@@ -3,13 +3,14 @@ id: T-122
 type: ticket
 title: Port lens-slice.sh and guards.lib.sh to the program
 parent: PRD-18
-stage: ready
+stage: build
 created: 2026-12-05
 updated: 2026-12-31
 deps: [T-117, T-118]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+  - {stage: build, at: 2026-12-31T23:11Z}
 tests:
   commit: "577b0db9eb8dea5f82b58be7d6eadb531da49275"
   by: "agranado"
