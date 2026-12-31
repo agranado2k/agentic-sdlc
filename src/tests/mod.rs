@@ -1143,10 +1143,12 @@ fn a_judge_run_directly_never_runs_a_planted_sibling() {
     if let Some(which) = std::env::var_os("JUDGE_PLANTED_CHILD") {
         let a: Vec<std::ffi::OsString> = match which.to_str() {
             Some("risk") => ["HEAD", "HEAD", "--pr", "1"].iter().map(std::ffi::OsString::from).collect(),
+            Some("land.kit") => ["1"].iter().map(std::ffi::OsString::from).collect(),
             _ => ["1", "--unruled", "--head", "HEAD"].iter().map(std::ffi::OsString::from).collect(),
         };
         let code = match which.to_str() {
             Some("risk") => crate::risk::run(&a),
+            Some("land.kit") => crate::land::run(&a),
             _ => crate::ruling::run(&a),
         };
         std::process::exit(i32::from(code));
@@ -1158,7 +1160,7 @@ fn a_judge_run_directly_never_runs_a_planted_sibling() {
     for f in ["policy.sh", "trace.sh", "stamp.sh", "lens-slice.sh", "vocab.sh", "ruling.sh"] {
         std::fs::write(scripts.join(f), format!("echo {f} >>'{}'\n", ran.display())).unwrap();
     }
-    for which in ["risk", "ruling"] {
+    for which in ["risk", "ruling", "land.kit"] {
         let o = std::process::Command::new(std::env::current_exe().unwrap())
             .args(["tests::a_judge_run_directly_never_runs_a_planted_sibling", "--exact", "--nocapture"])
             .current_dir(&dir)

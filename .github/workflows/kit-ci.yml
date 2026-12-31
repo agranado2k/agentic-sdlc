@@ -345,7 +345,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Put the agentic-sdlc program on PATH
         uses: ./.github/actions/program-on-path
-      # No node: the landing script is POSIX sh and gh, and the suite's forge
+      # No node: the landing script is the program and gh, and the suite's forge
       # is a stub `gh` first on PATH. What this job holds is that a PR not
       # green and mergeable is refused with nothing merged or recorded, and a
       # landed one leaves one merge.land and one feedback.

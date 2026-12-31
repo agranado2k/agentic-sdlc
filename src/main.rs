@@ -10,7 +10,7 @@
 //! Every command but a usage error, `trace emit`, `policy-values`, `gate
 //! check`, `gate pass`, `suite` and the ported tools (`failure-signature`,
 //! `coverage`, `check-table`, `stamp`, `policy`, `vocab`, the guards, `risk`,
-//! `ruling`) may print one release line on stderr (`nudge`),
+//! `ruling`, `land-kit`) may print one release line on stderr (`nudge`),
 //! never touching its stdout or exit status; an emit runs from hooks many
 //! times a minute, so it asks no feed, and nor does `gate check`, the mode
 //! switch a kit gate hands a would-block case to (PRD-19, the kit's
@@ -33,6 +33,7 @@ mod gate;
 mod guards;
 mod history;
 mod json;
+mod land;
 mod migrate;
 mod nudge;
 mod policy;
@@ -81,6 +82,7 @@ const USAGE: &str = "usage: agentic-sdlc version
        agentic-sdlc behavior-delta [<base-ref>]
        agentic-sdlc risk <base> <head> --pr <N> [--ticket <N>|T-<n>] [--ticket-file <path>]
        agentic-sdlc ruling <PR> <A2-n> keep|change [--head <commit>] | <PR> --unruled [--head <commit>] | <PR> --defaults --base <ref> [--head <commit>]
+       agentic-sdlc land-kit <PR#> [the landing script's options] | --escapes
        agentic-sdlc update [--migrate]
        agentic-sdlc bootstrap [bootstrap.sh's options] [\"My Project\" [\"One line.\"]]";
 
@@ -118,6 +120,9 @@ fn run_bytes(name: &str, args: &[OsString]) -> Option<u8> {
         // The risk rule and the ruling recorder (T-120), opening wave 3.
         "risk" => risk::run(args),
         "ruling" => ruling::run(args),
+        // The landing script (T-121), closing wave 3: `land-kit` is its
+        // forward's name, `land` the ticket's.
+        "land-kit" | "land" => land::run(args),
         _ => return None,
     })
 }

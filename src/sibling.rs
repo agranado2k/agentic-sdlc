@@ -70,7 +70,9 @@ pub fn paths_listing(paths: &[Vec<u8>]) -> Vec<u8> {
     v
 }
 
-fn base(program: &str) -> Command {
+/// A command as a ported tool runs it: in the C locale, the forward's own
+/// `AGENTIC_SDLC_SCRIPT` taken out.
+pub fn command(program: &str) -> Command {
     let mut c = Command::new(program);
     c.env("LC_ALL", "C").env_remove("AGENTIC_SDLC_SCRIPT");
     c
@@ -78,7 +80,7 @@ fn base(program: &str) -> Command {
 
 /// A git command, its stderr dropped.
 pub fn git(args: &[&[u8]]) -> Ran {
-    let mut c = base("git");
+    let mut c = command("git");
     c.args(args.iter().map(|a| OsStr::from_bytes(a)));
     run(c, None)
 }
@@ -86,7 +88,7 @@ pub fn git(args: &[&[u8]]) -> Ran {
 /// The committer date of a commit, in UTC ISO seconds; empty when git gives
 /// none.
 pub fn committed_at(commit: &[u8]) -> Vec<u8> {
-    let mut c = base("git");
+    let mut c = command("git");
     c.env("TZ", "UTC").args(["show", "-s", "--date=format-local:%Y-%m-%dT%H:%M:%SZ", "--format=%cd"]);
     c.arg(OsStr::from_bytes(commit));
     run(c, None).text()
@@ -95,7 +97,7 @@ pub fn committed_at(commit: &[u8]) -> Vec<u8> {
 /// `sh <tool beside the forward> <args…>`, its stderr dropped, `input` on its
 /// stdin when given, `env` set for it.
 pub fn sh(name: &str, args: &[&[u8]], env: &[(&str, &OsStr)], input: Option<&[u8]>) -> Ran {
-    let mut c = base("sh");
+    let mut c = command("sh");
     c.arg(tool(name)).args(args.iter().map(|a| OsStr::from_bytes(a)));
     for (k, v) in env {
         c.env(k, v);
@@ -110,7 +112,9 @@ pub fn changed_paths(from: &[u8], to: &[u8]) -> Vec<Vec<u8>> {
     r.out.split(|&c| c == 0 || c == b'\n').filter(|l| !l.is_empty()).map(<[u8]>::to_vec).collect()
 }
 
-fn run(mut c: Command, input: Option<&[u8]>) -> Ran {
+/// Run a command to its end, its stderr dropped, `input` on its stdin when
+/// given.
+pub fn run(mut c: Command, input: Option<&[u8]>) -> Ran {
     c.stdout(Stdio::piped()).stderr(Stdio::null());
     c.stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() });
     let Ok(mut child) = c.spawn() else { return Ran { code: None, out: Vec::new() } };
@@ -120,6 +124,43 @@ fn run(mut c: Command, input: Option<&[u8]>) -> Ran {
     match child.wait_with_output() {
         Ok(o) => Ran { code: o.status.code(), out: o.stdout },
         Err(_) => Ran { code: None, out: Vec::new() },
+    }
+}
+
+/// The forge's answer for a PR's head commit, a `name=value` line per field:
+/// `oid` and `committedDate`; empty when it gave none.
+pub fn forge_head(pr: &str) -> Vec<u8> {
+    const JQ: &str = ".headRefOid as $h\n\t\t| {oid: $h, committedDate: ((.commits // []) | map(select(.oid == $h)) | last | .committedDate // \"\")}\n\t\t| to_entries[] | \"\\(.key)=\\(.value | tostring | gsub(\"[\\r\\n]\"; \" \"))\"";
+    let mut c = command("gh");
+    c.args(["pr", "view", pr, "--json", "headRefOid,commits", "--jq", JQ]);
+    let r = run(c, None);
+    if r.ok() { r.out } else { Vec::new() }
+}
+
+/// The value of the first `<name>=<value>` line of an answer; empty when it
+/// holds none.
+pub fn named(answer: &[u8], name: &str) -> Vec<u8> {
+    let key = format!("{name}=");
+    lines(answer).into_iter().find_map(|l| l.strip_prefix(key.as_bytes())).unwrap_or_default().to_vec()
+}
+
+/// A directory of the caller's alone, `<dir>/<prefix>.<random>`, removed when
+/// dropped.
+pub struct Scratch(pub PathBuf);
+
+impl Scratch {
+    pub fn new(dir: &std::path::Path, prefix: &str) -> Option<Scratch> {
+        use std::os::unix::fs::DirBuilderExt;
+        (0..100).find_map(|_| {
+            let p = dir.join(format!("{prefix}.{:08x}", crate::trace::random()));
+            std::fs::DirBuilder::new().mode(0o700).create(&p).ok().map(|()| Scratch(p))
+        })
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
     }
 }
 

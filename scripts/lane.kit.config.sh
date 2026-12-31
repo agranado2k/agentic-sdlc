@@ -28,8 +28,8 @@
 #                Cargo.lock, build.rs): the risk rule and the ruling recorder
 #                run in it since their port (T-120), so scripts/risk.sh alone
 #                no longer holds the judge. Fails closed: every program change
-#                waits for the operator; running the lane on a program built
-#                from the base is T-121's.
+#                waits for the operator, and a program not built from the
+#                base's sources holds the lane with `drift` (T-121).
 #                A `*` crosses a `/`; scripts/lane.config.sh says the shape.
 # LANE_LAND_COMMAND  the landing script; /pr-iterate's lane step runs it with --lane,
 #                the pull request and its ticket (PRD-10, process/R80). A

@@ -164,21 +164,8 @@ fn self_name() -> String {
 /// names, or the forge's head of the PR.
 fn head_of(pr: &str, head_arg: &[u8]) -> Result<(Vec<u8>, Vec<u8>), Stop> {
     let (head, head_at) = if head_arg.is_empty() {
-        let jq = ".headRefOid as $h\n\t\t| {oid: $h, committedDate: ((.commits // []) | map(select(.oid == $h)) | last | .committedDate // \"\")}\n\t\t| to_entries[] | \"\\(.key)=\\(.value | tostring | gsub(\"[\\r\\n]\"; \" \"))\"";
-        let mut c = std::process::Command::new("gh");
-        c.args(["pr", "view", pr, "--json", "headRefOid,commits", "--jq", jq])
-            .env("LC_ALL", "C")
-            .env_remove("AGENTIC_SDLC_SCRIPT")
-            .stdin(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null());
-        let f = match c.output() {
-            Ok(o) if o.status.success() => o.stdout,
-            _ => Vec::new(),
-        };
-        let pick = |key: &[u8]| -> Vec<u8> {
-            lines(&f).into_iter().find_map(|l| l.strip_prefix(key)).map(<[u8]>::to_vec).unwrap_or_default()
-        };
-        (pick(b"oid="), pick(b"committedDate="))
+        let f = sibling::forge_head(pr);
+        (sibling::named(&f, "oid"), sibling::named(&f, "committedDate"))
     } else {
         let Some(head) = commit(head_arg) else { return Err(die("--head names no commit here")) };
         let at = committed_at(&head);

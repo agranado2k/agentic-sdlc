@@ -13,6 +13,9 @@
 //! tags builds a program that can migrate only from its own release; with
 //! `AGENTIC_SDLC_HISTORY=required` in its environment, as the release
 //! workflow sets, such a build fails instead.
+//!
+//! The source list is the program's own sources and build, by blob: what the
+//! low-risk lane holds the program it runs on to.
 
 #[path = "src/archive.rs"]
 #[allow(dead_code)]
@@ -76,6 +79,8 @@ fn main() {
     let out = env::var("OUT_DIR").expect("cargo sets OUT_DIR");
     fs::write(Path::new(&out).join("kit.bin"), archive::encode(&entries)).expect("build.rs: cannot write the kit archive");
 
+    fs::write(Path::new(&out).join("sources.txt"), sources(root, &entries)).expect("build.rs: cannot write the source list");
+
     // A tag made or moved rebuilds the history.
     for refs in ["refs/tags", "packed-refs"] {
         let path = git(root, &["rev-parse", "--git-path", refs]);
@@ -85,6 +90,21 @@ fn main() {
     let history = shared_layer_history(root, &version_file);
     fs::write(Path::new(&out).join("history.bin"), history::encode(&history))
         .expect("build.rs: cannot write the shared-layer history");
+}
+
+/// The program's own sources and build, `<blob>\t<path>` a line, sorted, as
+/// `git ls-tree` names them: the low-risk lane compares them with the base
+/// branch's (`src/land/lane.rs`, T-121).
+fn sources(root: &Path, entries: &[Entry]) -> String {
+    let paths: Vec<&str> = entries
+        .iter()
+        .map(Entry::path)
+        .filter(|p| p.starts_with("src/") || ["build.rs", "Cargo.toml", "Cargo.lock"].contains(p))
+        .collect();
+    let blobs = git(root, &[&["hash-object", "--"], paths.as_slice()].concat());
+    let mut list: Vec<String> = blobs.lines().zip(paths).map(|(blob, path)| format!("{blob}\t{path}\n")).collect();
+    list.sort();
+    list.concat()
 }
 
 /// Every tagged release from FIRST_PROGRAM_RELEASE up to, not including, this

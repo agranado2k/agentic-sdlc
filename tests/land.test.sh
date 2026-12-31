@@ -1616,49 +1616,39 @@ banner "15. Every kind the script reads from the trace is named by ADR-0019 (#72
 # the record is where each read it makes is decided. A `show --kind` read the
 # record does not name is an undecided read, so this section reads every kind
 # the script asks `show` for and fails on one the record's Decision outcome
-# and amendments do not name in backticks. A read through a wrapper — a
-# function passing its "$1" as the kind — is followed to the wrapper's calls;
-# a kind the reader cannot spell out is named as unreadable, never skipped.
+# and amendments do not name in backticks. The script's body is the program's
+# (T-121): src/land.rs and src/land/ spell each kind once, in the `Read` table
+# its one `show` takes, and a trace call the reader cannot spell out is named
+# as unreadable, never skipped.
 ADR19=$(ls "$KIT"/docs/adr/0019-*.md 2>/dev/null | head -1)
-# land_read_kinds <script> — one line per read: its kind; `?<line>` for a
-# read whose kind is neither a literal nor a wrapper's "$1", or a wrapper
-# called with a kind it cannot spell; `outcomes` for the lane's run of the
-# outcome recorder, a read the record must name like a kind (ADR-0047 clause
-# 7, ADR-0049); `!<subcommand> <line>` for a trace read through any other
-# subcommand but `show` and `dir`. A backslash-continued line is
-# read with the next, and a function's name is dropped at its closing brace,
-# so a top-level "$1" read follows no wrapper.
+# land_code <file>… — the landing script's Rust, its unit tests and comments
+# taken out.
+land_code() {
+	awk 'FNR == 1 { t = 0 } /^#\[cfg\(test\)\]/ { t = 1 } !t && !/^[ \t]*\/\//' "$@"
+}
+LAND_RS="$SCRATCH/land.rs"
+land_code "$KIT/src/land.rs" "$KIT"/src/land/*.rs >"$LAND_RS"
+# land_read_kinds <code> — one line per read: each kind the `Read` table
+# spells; `outcomes` for the lane's run of the outcome recorder, a read the
+# record must name like a kind (ADR-0047 clause 7, ADR-0049);
+# `!<subcommand> <line>` for a trace read through any other subcommand but
+# `show` and `dir`; `?<line>` for a trace call that is neither spelled out
+# nor the one `show` (`events`) or the one writer (`emit`).
 land_read_kinds() {
 	awk '
-		pend != "" { $0 = pend $0; pend = "" }
-		/\\$/ { sub(/\\$/, ""); pend = $0 " "; next }
-		/^[ \t]*#/ { next }
-		{ n++; L[n] = $0; at[n] = NR }
-		/^[A-Za-z_][A-Za-z0-9_]*\(\) *\{/ { fn = $0; sub(/\(\).*/, "", fn) }
-		/^}/ { fn = "" }
-		/trace_read[ \t]+[a-z]/ {
-			c = $0; sub(/.*trace_read[ \t]+/, "", c); sub(/[^a-z].*/, "", c)
-			if (c == "outcomes") print c
-			else if (c != "show" && c != "dir") print "!" c " " NR
+		/(^|[ \t])fn [a-z_]+/ { fn = $0; sub(/.*fn /, "", fn); sub(/[^a-z_].*/, "", fn) }
+		/Read::[A-Za-z]+ => "[a-z._]+"/ { k = $0; sub(/.*=> "/, "", k); sub(/".*/, "", k); print k }
+		/\.trace\(/ {
+			c = $0; sub(/.*\.trace\(/, "", c)
+			if (sub(/^&\["/, "", c)) {
+				sub(/".*/, "", c)
+				if (c == "outcomes") print c
+				else if (c != "dir") print "!" c " " NR
+			} else if (fn != "events" && fn != "emit") print "?" NR
 		}
-		/show[^|]*--kind/ {
-			k = $0; sub(/.*--kind[ =]*/, "", k); sub(/[ \t|;)].*/, "", k)
-			if (k == "\"$1\"" || k == "$1") { if (fn != "") W[fn] = 1; else print "?" NR }
-			else if (k ~ /^[a-z][a-z._]*$/) print k
-			else print "?" NR
-		}
-		END {
-			for (f in W) for (i = 1; i <= n; i++) {
-				s = L[i]
-				if (s ~ ("^" f "\\(\\)")) continue
-				while (match(s, "(^|[^A-Za-z0-9_])" f "[ \t]+")) {
-					s = substr(s, RSTART + RLENGTH); k = s; sub(/[ \t|;)&].*/, "", k)
-					if (k ~ /^[a-z][a-z._]*$/) print k; else print "?" at[i]
-				}
-			}
-		}' "$1" | sort -u
+		/"trace\.sh"/ && fn != "trace" { print "?" NR }' "$1" | sort -u
 }
-# land_reads_unnamed <script> <record> — every read <record> does not name,
+# land_reads_unnamed <code> <record> — every read <record> does not name,
 # one per line; nothing when each is named. A script with no read found is
 # named too: a check that read nothing has checked nothing.
 land_reads_unnamed() {
@@ -1673,7 +1663,7 @@ land_reads_unnamed() {
 		esac
 	done
 }
-_lr_read=$(land_read_kinds "$LAND" | LC_ALL=C sort | tr '\n' ' ')
+_lr_read=$(land_read_kinds "$LAND_RS" | LC_ALL=C sort | tr '\n' ' ')
 [ "$_lr_read" = "lane.escape merge.land merge.outcome outcomes pr.iterate pr.open review.verdict ticket.start verify.verdict " ] &&
 	pass "the script's reads are the eight kinds and the outcome recorder: $_lr_read" ||
 	fail "the script's reads read as '$_lr_read', not lane.escape, merge.land, merge.outcome, outcomes, pr.iterate, pr.open, review.verdict, ticket.start and verify.verdict"
@@ -1684,52 +1674,39 @@ _lr_read=$(land_read_kinds "$LAND" | LC_ALL=C sort | tr '\n' ' ')
 # that binds is ADR-0019 plus every such one.
 ADR19_ALL="$SCRATCH/adr19-all.md"
 { cat "$ADR19"; grep -l '^- \*\*Supersedes / amends\*\*:.*ADR-0019 clause 1, whose landing script gains' "$KIT"/docs/adr/[0-9]*.md 2>/dev/null | grep -vF "$ADR19" | xargs cat 2>/dev/null; } >"$ADR19_ALL"
-_lr_miss=$(land_reads_unnamed "$LAND" "$ADR19_ALL")
+_lr_miss=$(land_reads_unnamed "$LAND_RS" "$ADR19_ALL")
 [ -z "$_lr_miss" ] && pass "ADR-0019 and the records amending it name every kind the landing script reads" ||
 	fail "ADR-0019 and the records amending it do not name the landing script's read of: $(echo $_lr_miss)"
 ADR19=$ADR19_ALL
 LR_BAIT="$SCRATCH/land.reads-bait"
 mkdir -p "$LR_BAIT"
-{ cat "$LAND"; printf '%s\n' 'trace_read show "pr:#$PR" --kind feedback >/dev/null'; } >"$LR_BAIT/literal.sh"
-[ "$(land_reads_unnamed "$LR_BAIT/literal.sh" "$ADR19")" = feedback ] &&
-	pass "bait: a new show --kind read the record does not name turns the check red, naming it" ||
-	fail "bait: an unnamed literal read was not named: $(land_reads_unnamed "$LR_BAIT/literal.sh" "$ADR19")"
-{ cat "$LAND"; printf '%s\n' 'seen() {' '	trace_read show "pr:#$PR" --kind "$1"' '}' 'seen spawn.end'; } >"$LR_BAIT/wrapper.sh"
-[ "$(land_reads_unnamed "$LR_BAIT/wrapper.sh" "$ADR19")" = spawn.end ] &&
-	pass "bait: a read through a new wrapper is followed to its call, and named" ||
-	fail "bait: a wrapped unnamed read was not named: $(land_reads_unnamed "$LR_BAIT/wrapper.sh" "$ADR19")"
-{ cat "$LAND"; printf '%s\n' 'trace_read show "pr:#$PR" --kind "$K"'; } >"$LR_BAIT/variable.sh"
-case $(land_reads_unnamed "$LR_BAIT/variable.sh" "$ADR19") in
-*unreadable*) pass "bait: a kind the check cannot spell out is named unreadable, never skipped" ;;
-*) fail "bait: a read of a variable kind passed unread" ;;
-esac
 # lr_bait <name> <expected substring> <what it proves> <line>… — the check on
 # a copy of the script with <line>s appended names <expected substring>.
 lr_bait() {
 	_lb_n=$1 _lb_x=$2 _lb_w=$3
 	shift 3
-	{ cat "$LAND"; printf '%s\n' "$@"; } >"$LR_BAIT/$_lb_n.sh"
+	{ cat "$LAND_RS"; printf '%s\n' "$@"; } >"$LR_BAIT/$_lb_n.sh"
 	case $(land_reads_unnamed "$LR_BAIT/$_lb_n.sh" "$ADR19") in
 	*"$_lb_x"*) pass "bait: $_lb_w" ;;
 	*) fail "bait: not caught — $_lb_w: $(land_reads_unnamed "$LR_BAIT/$_lb_n.sh" "$ADR19")" ;;
 	esac
 }
-lr_bait continued feedback "a read split by a backslash across lines is read whole, and named" \
-	'trace_read show "pr:#$PR" \' '	--kind feedback >/dev/null'
-lr_bait toplevel 'unreadable kind' 'a top-level "$1" read after a function follows no wrapper, and is named unreadable' \
-	'trace_read show "pr:#$PR" --kind "$1"'
-lr_bait wrapper-var 'unreadable kind' 'a wrapper called with a kind it cannot spell is named unreadable' \
-	'seen() {' '	trace_read show "pr:#$PR" --kind "$1"' '}' 'seen "$K"'
+lr_bait table feedback "a new kind in the table the record does not name turns the check red, naming it" \
+	'            Read::Feedback => "feedback",'
+lr_bait computed 'unreadable kind' 'a trace call it cannot spell out, beyond the one show and the one writer, is named unreadable' \
+	'    fn peek(&self) {' '        ran(self.trace(&args, true), None)' '    }'
+lr_bait direct 'unreadable kind' "the trace run past the script's one runner is named unreadable" \
+	'    fn peek(&self) {' '        self.tool("trace.sh", &["show", "--kind", "feedback"])' '    }'
 lr_bait summary 'a summary read' 'a trace read through a subcommand beyond show is named' \
-	'trace_read summary --by kind >/dev/null'
+	'    fn peek(&self) {' '        ran(self.trace(&["summary", "--by", "kind"], true), None)' '    }'
 grep -vF 'pr.open' "${ADR19:-/dev/null}" >"$LR_BAIT/record.md"
-[ "$(land_reads_unnamed "$LAND" "$LR_BAIT/record.md")" = pr.open ] &&
+[ "$(land_reads_unnamed "$LAND_RS" "$LR_BAIT/record.md")" = pr.open ] &&
 	pass "bait: with pr.open cut from the record, the check names it" ||
-	fail "bait: a record that does not name pr.open passed: $(land_reads_unnamed "$LAND" "$LR_BAIT/record.md")"
+	fail "bait: a record that does not name pr.open passed: $(land_reads_unnamed "$LAND_RS" "$LR_BAIT/record.md")"
 grep -vF '`outcomes`' "${ADR19:-/dev/null}" >"$LR_BAIT/record-oc.md"
-[ "$(land_reads_unnamed "$LAND" "$LR_BAIT/record-oc.md")" = outcomes ] &&
+[ "$(land_reads_unnamed "$LAND_RS" "$LR_BAIT/record-oc.md")" = outcomes ] &&
 	pass "bait: with the outcome recorder cut from the records, the check names it" ||
-	fail "bait: records that do not name the outcomes read passed: $(land_reads_unnamed "$LAND" "$LR_BAIT/record-oc.md")"
+	fail "bait: records that do not name the outcomes read passed: $(land_reads_unnamed "$LAND_RS" "$LR_BAIT/record-oc.md")"
 printf '%s\n' 'echo no reads here' >"$LR_BAIT/none.sh"
 case $(land_reads_unnamed "$LR_BAIT/none.sh" "$ADR19") in
 *'no show --kind read'*) pass "bait: a script with no read found fails, having read nothing" ;;
@@ -1894,31 +1871,33 @@ banner "17. The landing script is the kit's one merge.land emitter and one forge
 # had made the script the train's per-PR step. A rule the prose states and no
 # check holds routes around as easily as that, so this section scans the
 # kit's tracked files for a merge.land emitter (a `kind=merge.land` emit, or
-# the event spelled as JSON, its quotes escaped or not) and a forge merge call (`gh pr merge`, the REST
+# the event spelled as JSON, its quotes escaped or not, or the program's
+# emitter handed it) and a forge merge call (`gh pr merge`, the REST
 # merge endpoint, the GraphQL mutation), and fails on any outside the landing
 # script and /merge-train's no-script path — one emit line and one merge line,
 # for a consumer with no landing script. The suites (which stub and forbid
 # these calls) and the history records (which narrate them) are not scanned:
 # neither runs, and neither instructs an agent.
-LAND_EMIT_RE='kind=merge\.land|\\?"kind\\?" *: *\\?"merge\.land|gh pr merge|pulls/[^ /]*/merge([^-a-z_]|$)|mergePullRequest'
+LAND_EMIT_RE='kind=merge\.land|\\?"kind\\?" *: *\\?"merge\.land|gh pr merge|pulls/[^ /]*/merge([^-a-z_]|$)|mergePullRequest|emit\("merge\.land"|"pr", *"merge"'
 # landing_emitters <root> — every hit in <root>'s tracked files, `<path>:<line>:<text>`.
 landing_emitters() {
 	git -C "$1" grep -nE "$LAND_EMIT_RE" -- . ':!tests' ':!docs/adr' ':!docs/diary.md'
 }
-# landing_strays <root> — the hits nothing allows: the landing script's are
-# allowed whole; the train skill's first emit line and first merge line are
+# landing_strays <root> — the hits nothing allows: the landing script's, its
+# forward and the program's src/land.rs and src/land/, are allowed whole; the train skill's first emit line and first merge line are
 # its no-script path, and a second of either is a stray.
 landing_strays() {
 	landing_emitters "$1" | awk -F: '
 		$1 == "scripts/land.kit.sh" { next }
+		$1 == "src/land.rs" || $1 ~ /^src\/land\// { next }
 		$1 == ".agents/skills/merge-train/SKILL.md" && /kind=merge\.land/ && !e++ { next }
 		$1 == ".agents/skills/merge-train/SKILL.md" && /gh pr merge/ && !m++ { next }
 		{ print }'
 }
 
 hits=$(landing_emitters "$KIT")
-printf '%s\n' "$hits" | grep -q '^scripts/land\.kit\.sh:[0-9]*:.*kind=merge\.land' &&
-	printf '%s\n' "$hits" | grep -q '^scripts/land\.kit\.sh:[0-9]*:.*gh pr merge' &&
+printf '%s\n' "$hits" | grep -q '^src/land\.rs:[0-9]*:.*emit("merge\.land"' &&
+	printf '%s\n' "$hits" | grep -q '^src/land\.rs:[0-9]*:.*"pr", "merge"' &&
 	pass "the scan finds the landing script's own emitter and merge — it is not blind" ||
 	fail "the scan does not find the landing script's emitter and merge: $hits"
 strays=$(landing_strays "$KIT")
@@ -2268,14 +2247,14 @@ land 981
 landed_with 981 "process/R65: a PR the risk rule called low" '"outcome":"landed"'
 [ "$_rk_high" = "$(merges)" ] && pass "process/R65: both made the same merge call" || fail "process/R65: the high PR made $_rk_high merge calls, the low one $(merges)"
 # Its lane mode is the one exception PRD-10 writes into process/R65 (section
-# 24): the rule is named in the lane's block and the lane's helpers before
-# step 1, and nowhere else, comments aside.
-sed -e '/^# --- 0L\./,/^# --- 1\. /d' -e '/^# --- 1L\./,/^# --- 1d\./d' -e '/^[[:space:]]*#/d' "$LAND" | grep -qE 'risk\.sh|risk\.judge' &&
+# 24): the rule is named in the program's lane module, src/land/lane.rs, and
+# in no other of the landing script's, comments aside.
+land_code "$KIT/src/land.rs" "$KIT/src/land/after.rs" "$KIT/src/land/forge.rs" "$KIT/src/land/gate.rs" | grep -qE 'risk\.sh|risk\.judge' &&
 	fail "process/R65: the landing script reads the risk rule outside its lane mode" ||
 	pass "process/R65: outside its lane mode, the landing script names neither the rule nor its event"
-grep -q '^# --- 1L\.' "$LAND" && sed -n '/^# --- 1L\./,/^# --- 1d\./p' "$LAND" | grep -q 'scripts/risk\.sh' &&
-	pass "process/R65: the lane's block is where the rule is run — the cut above is not blind" ||
-	fail "process/R65: no lane block running scripts/risk.sh between 1L and 1d — the cut above reads nothing"
+[ "$(ls "$KIT"/src/land | tr '\n' ' ')" = 'after.rs forge.rs gate.rs lane.rs ' ] && land_code "$KIT/src/land/lane.rs" | grep -q '"risk\.sh"' &&
+	pass "process/R65: the lane's module is where the rule is run — the cut above is not blind" ||
+	fail "process/R65: src/land/lane.rs does not run risk.sh, or src/land/ holds a file the check above does not read"
 
 banner "22. merge.land records what the verifier said at the head, and nothing waits on it (runtime/R214, R215, PRD-13 slice 4)"
 # ---------------------------------------------------------------------------
@@ -2549,6 +2528,18 @@ land STUB_DRIFT=risk.sh 9131 --lane
 lane_held 9131 drift "runtime/R84: a risk rule that differs from the base branch's"
 land STUB_DRIFT=gone 9132 --lane
 lane_held 9132 drift "runtime/R84: a base branch whose copy cannot be read"
+# The judge is the program (T-120, T-121): in a kit that holds its sources, one
+# not built from the base's is drift — here a base that gives no sources. The
+# comparison itself is src/land/lane.rs's unit test.
+: >"$LANEKIT/Cargo.toml"
+iterated 9196
+vverdict 9196 pass
+land 9196 --lane
+lane_held 9196 drift "runtime/R84: a program not built from the base branch's sources"
+expect_err_has 'was not built from' "runtime/R84: the drift hold names the program"
+grep -q '^ARGV: risk' "$STUB_LOG" && fail "runtime/R84: a program the base did not build still ran the risk rule" ||
+	pass "runtime/R84: a program the base did not build runs no risk rule"
+rm -f "$LANEKIT/Cargo.toml"
 
 # path: the manifest at either end, a judging policy file, a hold pattern.
 land STUB_PR_FILES=UPDATING.md STUB_PR_VER_HEAD=0.2.0 9133 --lane
@@ -2761,7 +2752,7 @@ done
 grep -q '^KIT_ONLY=.* scripts/lane\.kit\.config\.sh[ "]' "$KIT/bootstrap.sh" &&
 	pass "runtime/R83: bootstrap strips the kit's lane twin, so a consumer gets only the empty lane policy" ||
 	fail "runtime/R83: scripts/lane.kit.config.sh is not on bootstrap's KIT_ONLY list"
-grep -q 'policy\.sh read scripts/lane\.kit\.config\.sh --base' "$KIT/scripts/land.kit.sh" &&
+land_code "$KIT/src/land/lane.rs" | grep -qF '"policy.sh", &["read", "scripts/lane.kit.config.sh", "--base"' &&
 	pass "runtime/R83: the landing script reads the kit's twin, at a base, through the policy reader" ||
 	fail "runtime/R83: the landing script does not read scripts/lane.kit.config.sh through the policy reader at a base"
 

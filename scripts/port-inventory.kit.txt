@@ -60,7 +60,7 @@ scripts/trace.sh 2 rust
 # Wave 3 — the chain's judges and landing
 scripts/risk.sh 3 rust
 scripts/ruling.sh 3 rust
-scripts/land.kit.sh 3 sh
+scripts/land.kit.sh 3 rust
 
 # Wave 4 — the resolver, the dispatchers, the broker, and their libraries
 scripts/agent-dispatch.sh 4 sh

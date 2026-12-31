@@ -80,13 +80,13 @@ fn target(a: &[u8]) -> Option<Target> {
     }
 }
 
-/// `command -v <name>` for an executable on PATH.
-fn on_path(name: &str) -> bool {
-    let Some(p) = std::env::var_os("PATH") else { return false };
-    p.as_bytes().split(|&c| c == b':').any(|d| {
+/// `command -v <name>` for an executable on PATH: its file.
+pub fn on_path(name: &str) -> Option<Vec<u8>> {
+    let p = std::env::var_os("PATH")?;
+    p.as_bytes().split(|&c| c == b':').find_map(|d| {
         let dir: &[u8] = if d.is_empty() { b"." } else { d };
         let f = cat(&[dir, b"/", name.as_bytes()]);
-        std::fs::metadata(path(&f)).is_ok_and(|m| m.is_file()) && req::can(&f, 1)
+        (std::fs::metadata(path(&f)).is_ok_and(|m| m.is_file()) && req::can(&f, 1)).then_some(f)
     })
 }
 
@@ -318,7 +318,7 @@ pub fn run(args: &[OsString]) -> u8 {
             say(&cat(&[t, b": this checkout is no factory project \xe2\x80\x94 no .factory/project.yaml at its git top level, ", &root, b"; nothing read"]));
             return 2;
         }
-        if !on_path("factory") {
+        if on_path("factory").is_none() {
             say(&cat(&[t, ": no `factory` binary on PATH, so no factory stamp read — read the ticket's forge issue instead: sh scripts/stamp.sh <issue-number>".as_bytes()]));
             return 3;
         }
