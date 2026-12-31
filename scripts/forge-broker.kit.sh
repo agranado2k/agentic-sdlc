@@ -81,7 +81,7 @@
 #      is not posted again; its URL is printed instead. A retried session
 #      lands the review once, even when its report was rewritten in between —
 #      and a lookup the forge REFUSES is exit 69, never a silent "not there":
-#      under a run it says `unknown-outcome` and records one `note` of that
+#      under a run any unanswered read before the posts says `unknown-outcome` and records one `note` of that
 #      outcome, naming the key (docs/specs/reliability.md, R1 to R4). The
 #      broker never retries a post itself; only its caller does.
 #   6. Perform the two operations: one review with `event` COMMENT and the

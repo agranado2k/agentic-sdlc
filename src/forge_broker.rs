@@ -312,12 +312,16 @@ fn broker(root: &[u8], args: &[Vec<u8>]) -> Step<()> {
         print(&cat(&[b"valid: the report at ", &report.reviewed, b" meets the worker contract", staged.as_bytes(), b"; nothing posted\n"]));
         return Ok(());
     };
-    let drift = drift_of(&opts, &report.reviewed)?;
-    let hunks = hunks(&reviewed_diff(&opts.pr, &report.reviewed, drift.is_some())?);
     // The kit's own trace policy, unless the caller names one.
     let trace_config = req::env_nonempty("TRACE_CONFIG").unwrap_or_else(|| cat(&[root, b"/scripts/trace.kit.config.sh"]));
     let marker = Marker::of(&text, &report.reviewed, idempotency::run(&[("TRACE_CONFIG", req::os(&trace_config))]), opts.verifier.as_ref())?;
-    let landing = Landing { trace_config, opts: &opts, report: &report, judged: &judged, drift, marker, endpoints };
+    let mut landing = Landing { trace_config, opts: &opts, report: &report, judged: &judged, drift: None, marker, endpoints };
+    let read = drift_of(&opts, &report.reviewed).and_then(|drift| {
+        let diff = reviewed_diff(&opts.pr, &report.reviewed, drift.is_some())?;
+        Ok((drift, hunks(&diff)))
+    });
+    let (drift, hunks) = read.map_err(|stop| landing.unanswered(stop, REVIEW_STEP))?;
+    landing.drift = drift;
     landing.land(&landing.place(&hunks))
 }
 
@@ -737,16 +741,8 @@ impl Landing<'_> {
                 &self.opts.pr,
                 ", so an absent marker cannot be told from an unread one — nothing posted; re-run when the forge answers".as_bytes(),
             ],
-        );
-        if let (Err(_), Some(run)) = (&listing, &self.marker.run) {
-            let key = idempotency::key(run, step);
-            note(&[UNKNOWN_OUTCOME.as_bytes(), b": whether ", &key, b" was already taken is not known"]);
-            let mut e = self.event("note");
-            e.extend([kv("outcome", UNKNOWN_OUTCOME), kv("data.via", "broker"), kv("data.key", &key)]);
-            e.push(b"reason=the forge did not answer the lookup of this key, so nothing was posted".to_vec());
-            self.emit(false, e);
-        }
-        let listing = listing?;
+        )
+        .map_err(|stop| self.unanswered(stop, step))?;
         let mut left: Vec<Found> = lines(&listing)
             .into_iter()
             .filter_map(|l| {
@@ -756,6 +752,22 @@ impl Landing<'_> {
             .collect();
         let at = left.iter().position(|f| f.whose == Whose::ThisReport).unwrap_or(0);
         Ok((!left.is_empty()).then(|| left.swap_remove(at)))
+    }
+
+    /// A read before either post that stopped the run. When the forge did not
+    /// answer it, nobody knows whether the step was already taken: under a run
+    /// that is the outcome its caller counts as a retry (reliability/R4). A
+    /// dry run would have posted nothing, so it records nothing.
+    fn unanswered(&self, stop: Stop, step: &str) -> Stop {
+        if let (EX_UNAVAILABLE, false, Some(run)) = (stop.0, self.opts.dry_run, &self.marker.run) {
+            let key = idempotency::key(run, step);
+            note(&[UNKNOWN_OUTCOME.as_bytes(), b": whether ", &key, b" was already taken is not known"]);
+            let mut e = self.event("note");
+            e.extend([kv("outcome", UNKNOWN_OUTCOME), kv("data.via", "broker"), kv("data.key", &key)]);
+            e.push(b"reason=the forge did not answer before this step, so nothing was posted".to_vec());
+            self.emit(false, e);
+        }
+        stop
     }
 
     /// The trace: never load-bearing, the review landed whatever it says

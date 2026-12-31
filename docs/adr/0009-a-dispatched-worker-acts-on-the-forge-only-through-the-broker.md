@@ -345,33 +345,3 @@ path, so it follows the same band rule:
   LOW's location never reaches the forge, so it is never checked against
   the diff: one off the diff is counted and raised like any other, never
   withheld and never on the `dropped …` line.
-
-### Amendment, 2026-12-31 — a body carries its run's idempotency key (T-142)
-
-Amends clauses 8 and 10 as PRD-21 decided (`docs/specs/reliability.md`, R1 to
-R4); it changes no exit status and no option, so the record is amended in
-place. The content hash finds a retry only when the retried report is the same
-bytes, and a report written again after a post the forge stored and then
-failed landed a second review. So, under a run — `TRACE_RUN`, else the one
-open on the caller's stack:
-
-- **The marker carries the step's key** beside the hash, and the commit
-  reviewed: `key=<run>:review-post commit=<sha>`, or `comment-post`. A body
-  whose marker holds the run's key at the same commit, or this report's hash,
-  is reused and nothing is posted. The commit is read with the key because a
-  run may review the pull request again once its head moves, which is a new
-  review and not a retry. With no run open the marker is clause 8's, unchanged.
-- **The forge decides; the trace is read, narrowing clause 10's "written, not
-  read"** — only to learn whether a review found at the forge was already
-  recorded. It was: the note names no URL again. It was not, and both bodies
-  are this report's: the raises and verdicts are recorded, the attempt that
-  posted them having died before its trace.
-- **A body of another report, found by the key, records one note** and none of
-  this report's raises or its Axis-1 verdict: they would vouch for a review
-  that is not the one on the pull request. A behavior comment of this report,
-  posted beside that review, still has its Axis-2 verdict.
-- **Only a body by an owner, a member or a collaborator is read** under a run:
-  a posted key makes the run id public, so a stranger could write the next key
-  first and silence the post.
-- **A lookup the forge refuses** is still exit 69 with nothing posted; it now
-  says `unknown-outcome`, and one `note` of that outcome names the key.

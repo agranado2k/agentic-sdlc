@@ -26,7 +26,7 @@ R21. WHEN this PRD changes an sh tool, that tool SHALL first be ported to the Ru
 
 The broker posts under two steps, `review-post` and `comment-post`. The key
 sits in the hidden marker that opens each body, beside the report's content
-hash and the commit reviewed (ADR-0009, as amended for T-142):
+hash and the commit reviewed (ADR-0063):
 
 `<!-- forge-broker: <hash> key=<run>:review-post commit=<sha> -->`
 
@@ -48,5 +48,5 @@ before the key.
   report's own comment, posted beside that review, has its Axis-2 verdict.
 - **Whose bodies are read.** Under a run, only those of an owner, a member or a
   collaborator of the repository: a posted key makes the run id public.
-- **`unknown-outcome`.** A refused listing stops both posts, exit 69; one
-  `note` with that outcome and `data.key` is what the caller counts as a retry.
+- **`unknown-outcome`.** A forge that does not answer before the posts, at the
+  head, the diff or a listing, stops both, exit 69; one `note` with that outcome and `data.key` is what the caller counts as a retry.

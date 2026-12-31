@@ -2340,6 +2340,29 @@ k_show 75 note | grep -F '"outcome":"unknown-outcome"' | grep -qF "\"key\":\"$K_
 	pass "reliability/R4: …and its one note names the key" ||
 	fail "pr:#75's note does not name the key: $(k_show 75 note)"
 
+# An outage stops the run at its first read, before any listing: the same
+# outcome, and none for a dry run, which would have posted nothing.
+STUB_FAIL='pr view' STUB_PR=78
+export STUB_FAIL STUB_PR
+broker 78 "$GOOD" --dry-run
+[ "$(k_count 78 note)" = 0 ] && pass "a dry run the forge did not answer records nothing" || fail "a dry run recorded a note"
+broker 78 "$GOOD"
+unset STUB_FAIL
+expect_status 69 "reliability/R4: a forge that does not name the head is exit 69"
+k_show 78 note | grep -F '"outcome":"unknown-outcome"' | grep -qF "\"key\":\"$K_RUN:review-post\"" &&
+	pass "reliability/R4: …and unknown-outcome, naming the review's key" ||
+	fail "pr:#78 holds no unknown-outcome note: $(k_show 78 note)"
+
+# A verifier's rewritten retry records its note, and never the kit's verdict.
+k_forge 79 "$(k_mark "$K_OTHER" review-post "$HEAD_SHA" | sed 's/forge-broker:/forge-broker-verifier:/')" "$(k_mark "$K_OTHER" comment-post "$K_OLD")"
+broker 79 "$GOOD" --verifier --rung cross-provider --provider openai --staged "$V_EMPTY"
+expect_status 0 "a verifier's retry that finds another report's review exits 0"
+assert_mutating 1 "…and posts its comment"
+[ "$(k_count 79 review.verdict)" = 0 ] && [ "$(k_count 79 verify.verdict)" = 0 ] && [ "$(k_count 79 note)" = 1 ] &&
+	pass "…recording one note and no verdict of either kind" ||
+	fail "pr:#79 holds $(k_count 79 review.verdict) review and $(k_count 79 verify.verdict) verify verdicts"
+unset STUB_REVIEWS STUB_COMMENTS
+
 # A TRACE_RUN that is no run id never reaches a body on the forge.
 TRACE_RUN='x --> <b>'
 broker 76 "$GOOD" --dry-run
