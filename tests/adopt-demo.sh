@@ -402,6 +402,9 @@ esac
 cmp -s "$KITCOPY/.githooks/pre-commit" "$TARGET/.githooks/pre-commit" &&
 	pass "and it is the kit's, byte-verbatim" ||
 	fail ".githooks/pre-commit is not the kit's copy after the clean run"
+[ -x "$TARGET/.githooks/commit-msg" ] && cmp -s "$KITCOPY/.githooks/commit-msg" "$TARGET/.githooks/commit-msg" &&
+	pass "the commit gate's hook arrived executable, the kit's own copy" ||
+	fail "the kit's .githooks/commit-msg did not arrive executable and unchanged"
 
 # A target that already owns a pre-commit hook gets the same chain verdict as
 # one that owns a pre-push hook: theirs untouched, the wiring held back.

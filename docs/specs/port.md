@@ -74,6 +74,12 @@ The operator ruled on T-114's decision brief (operator, 2026-12-15):
     no program prints the install line and exits 127. The "only emit calls the
     program" half of T-112's suite is retired with it.
 
+One forward is written, not ported: `.githooks/commit-msg`, the commit gate
+(PRD-19, T-134), is `rust` from its first landing. Its one line differs from
+ruling 5's where a hook must: it refuses a commit on the program's exit 1
+alone, and with no program on PATH, or one that cannot run the gate, it says
+so and exits 0. The inventory holds that line byte for byte.
+
 ## Requirements
 
 R1. WHEN a tool is ported, its existing suites SHALL pass with no file under `tests/` changed in the porting diff. [UC1 4]

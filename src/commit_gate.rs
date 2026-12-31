@@ -1,0 +1,182 @@
+//! `agentic-sdlc commit-msg <message-file>` — the commit gate (PRD-19 R10 to
+//! R12, R14, R15, R24; the kit's ADR-0058), run by the `commit-msg` hook on
+//! every commit, an agent-harness marker set or not.
+//!
+//! It reads the message's `Verified-by:` trailer, whose words are the
+//! vocabulary checker's field `verified-by`, held to the vocabulary policy at
+//! the base. Not `off`, it records one `commit.stamp` naming the tree being
+//! committed: `stamped` or `unknown` with the words, or `missing`. A missing
+//! stamp, or a word outside the list, is a would-block case handed to the
+//! gate's mode; any other commit is a pass. Exit 0 through, 1 refused, 2 a
+//! caller error; the hook refuses the commit on 1 alone.
+//!
+//! A commit on an unborn HEAD, a repository's first, is not judged: HEAD names
+//! no commit yet, and bootstrapping a project ends in exactly that one, the
+//! rule the pre-commit hook keeps too. Git runs no `commit-msg` hook for a
+//! cherry-pick, a rebase's picks or a revert that opens no editor.
+
+use std::path::Path;
+
+use crate::{ere, gate, requirement, trace, vocab};
+
+const USAGE: &str = "usage: agentic-sdlc commit-msg <message-file>";
+const GATE: &str = "commit-stamp";
+const FIELD: &str = "verified-by";
+const VOCABULARY: &str = "scripts/vocab.config.sh";
+/// The line git writes above the diff of `git commit -v`, its comment
+/// character left out.
+const SCISSORS: &[u8] = b" ------------------------ >8 ------------------------";
+
+/// `commit-msg <argument…>` — the exit status.
+pub fn run(args: &[String]) -> u8 {
+    let [message] = args else {
+        eprintln!("{USAGE}");
+        return 2;
+    };
+    if trace::git(&["rev-parse", "--verify", "--quiet", "HEAD"]).is_none() || is_empty(message) {
+        return 0;
+    }
+    let top = trace::toplevel();
+    let mut call = gate::Call {
+        gate: GATE.into(),
+        subject: String::new(),
+        branch: branch(trace::git(&["symbolic-ref", "--quiet", "--short", "HEAD"])),
+        cause: String::new(),
+        base: None,
+    };
+    let mode = gate::mode(top.as_deref(), &call);
+    if mode == gate::Mode::Off {
+        return 0;
+    }
+    let (Some(tree), Some(trailers)) = (trace::git(&["write-tree"]), trailers(message)) else {
+        eprintln!("commit-msg: git could not give the commit's tree or its trailers, so nothing was recorded");
+        return u8::from(mode == gate::Mode::Enforce);
+    };
+    call.subject = format!("tree:{tree}");
+
+    let words = words(&trailers);
+    let refusal = refusal(top.as_deref(), &call, &words);
+    let (outcome, cause) = match (&refusal, words.is_empty()) {
+        (None, _) => ("stamped", None),
+        (Some(_), true) => ("missing", Some("missing")),
+        (Some(_), false) => ("unknown", Some("unknown")),
+    };
+    record(top.as_deref(), &call.subject, outcome, &words);
+    let (Some(why), Some(cause)) = (refusal, cause) else {
+        gate::passed(top.as_deref(), &call);
+        return 0;
+    };
+    call.cause = cause.into();
+    let status = gate::would_block(top.as_deref(), &call, mode);
+    if status != 0 {
+        eprintln!("{why}\n  End the message with one `Verified-by:` trailer of what checked this commit; `none` always passes.");
+    }
+    status
+}
+
+/// Whether git is about to abort the commit for an empty message: it asks
+/// this hook first. Comments are text unless an editor was opened, and git
+/// hands a hook `GIT_EDITOR=:` when none was.
+fn is_empty(message: &str) -> bool {
+    let Ok(text) = std::fs::read(message) else { return false };
+    let edited = std::env::var_os("GIT_EDITOR").is_none_or(|e| e != ":");
+    let args: &[&[u8]] = if edited { &[b"stripspace", b"--strip-comments"] } else { &[b"stripspace"] };
+    let kept = if edited { above_scissors(&text) } else { &text };
+    let (status, left) = requirement::filter("git", args, kept, &[]);
+    status == Some(0) && left.is_empty()
+}
+
+fn above_scissors(text: &[u8]) -> &[u8] {
+    let mut at = 0;
+    for line in text.split_inclusive(|&c| c == b'\n') {
+        if line.trim_ascii_end().ends_with(SCISSORS) {
+            return &text[..at];
+        }
+        at += line.len();
+    }
+    text
+}
+
+/// The branch as the trace can hold it: each character outside printable
+/// ASCII a `_`, so a block on such a branch is still recorded and counted.
+/// `HEAD` where HEAD is detached.
+fn branch(name: Option<String>) -> String {
+    name.map_or_else(|| "HEAD".into(), |n| n.chars().map(|c| if c.is_ascii_graphic() { c } else { '_' }).collect())
+}
+
+/// Why the stamp would be blocked: no word at all, or the checker's refusal
+/// of the first word outside the list. `none` passes whatever the list holds
+/// (gates/R14).
+fn refusal(top: Option<&Path>, call: &gate::Call, words: &[String]) -> Option<String> {
+    if words.is_empty() {
+        return Some("x commit-msg: the commit message carries no `Verified-by:` stamp".into());
+    }
+    let policy = top.and_then(|t| gate::policy_copy(t, &gate::base_of(t, call).ok()?, VOCABULARY).ok());
+    words.iter().filter(|w| *w != "none").find_map(|w| vocab::refusal_under(policy.as_deref(), FIELD, w))
+}
+
+/// One `commit.stamp`, its words left out when the trace's shape for them
+/// would refuse the event: the outcome is still recorded.
+fn record(top: Option<&Path>, subject: &str, outcome: &str, words: &[String]) {
+    let mut fields = vec!["kind=commit.stamp".into(), format!("subject={subject}"), format!("outcome={outcome}")];
+    let words = words.join(",");
+    if ere::matches(&words, gate::shape_of("commit.stamp", "words")) {
+        fields.push(format!("data.words={words}"));
+    }
+    gate::emit(top, &fields);
+}
+
+/// The message's trailers as git reads them, one `Key: value` a line, the
+/// comments and the diff `git commit -v` adds left out. None when git cannot.
+fn trailers(message: &str) -> Option<String> {
+    let out = std::process::Command::new("git")
+        .args(["-c", "trailer.separators=:", "interpret-trailers", "--parse", "--no-divider", message])
+        .stdin(std::process::Stdio::null())
+        .output()
+        .ok()?;
+    out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+/// Every word of the `Verified-by:` trailer, split at commas and blanks; a
+/// repeated trailer adds its words.
+fn words(trailers: &str) -> Vec<String> {
+    trailers
+        .lines()
+        .filter_map(|l| l.split_once(':'))
+        .filter(|(key, _)| key.trim().eq_ignore_ascii_case(FIELD))
+        .flat_map(|(_, value)| value.split(|c: char| c == ',' || c.is_whitespace()))
+        .filter(|w| !w.is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_words_are_split_at_commas_and_blanks_whatever_the_keys_case() {
+        assert_eq!(words("Verified-by: suite, review\nCo-Authored-By: none\n"), ["suite", "review"]);
+        assert_eq!(words("verified-by: suite acceptance\nVerified-By: manual"), ["suite", "acceptance", "manual"]);
+        assert!(words("Verified-by:\nReviewed-by: suite").is_empty());
+    }
+
+    #[test]
+    fn the_diff_below_the_scissors_line_is_no_message() {
+        let text = b"\n# note\n# ------------------------ >8 ------------------------\n# below\ndiff --git a b\n";
+        assert_eq!(above_scissors(text), b"\n# note\n");
+        assert_eq!(above_scissors(b"feat: x\n"), b"feat: x\n");
+    }
+
+    #[test]
+    fn a_branch_the_trace_cannot_hold_is_spelled_in_ascii() {
+        assert_eq!(branch(Some("feat/café".into())), "feat/caf_");
+        assert_eq!(branch(None), "HEAD");
+    }
+
+    #[test]
+    fn a_word_is_held_to_the_shipped_list_when_no_policy_declares_the_field() {
+        assert_eq!(vocab::refusal_under(None, FIELD, "none"), None);
+        assert!(vocab::refusal_under(None, FIELD, "tested").is_some_and(|w| w.contains("verified-by")));
+    }
+}

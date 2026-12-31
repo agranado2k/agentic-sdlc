@@ -21,3 +21,8 @@
 # Ships FILLED with the kit's defaults, and has no kit twin: the same file
 # here and in a consumer. Yours to edit. Each gate that joins the modes adds
 # its line here, at observe first.
+
+# commit-stamp — the commit gate (.githooks/commit-msg): it records each
+# commit's `Verified-by:` stamp as one `commit.stamp`, and would block a
+# commit whose stamp is missing or holds a word outside the list.
+GATE_COMMIT_STAMP=observe
