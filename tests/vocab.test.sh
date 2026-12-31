@@ -1377,6 +1377,12 @@ vocab 'Finding-verdict: agreed'
 expect_status 2 "runtime/R220: finding-verdict is closed — agreed is refused"
 
 # ---------------------------------------------------------------------------
+banner "verified-by — a commit's verification stamp, one word a line (gates/R10)"
+# ---------------------------------------------------------------------------
+vocab fields
+expect_out_has "verified-by: suite acceptance review verifier manual none" "gates/R10: the field listing prints verified-by with its six words, in order"
+
+# ---------------------------------------------------------------------------
 banner "Edits: and Runs: — a retro candidate's edit and its evidence (process/R143, #924)"
 # ---------------------------------------------------------------------------
 # A NAMED field: one of its tokens, then one name token. A RUN-ID field: one

@@ -40,6 +40,11 @@
 # held byte for byte below (PI_TRACE_HOOK); any other text, or a function,
 # is an sh body.
 #
+# THE COMMIT GATE'S FORWARD (T-134): `.githooks/commit-msg` runs in git's
+# hands, where any status but 0 stops a commit, so its one line refuses on the
+# program's exit 1 alone and lets a commit through, said on stderr, when the
+# program is absent or could not run the gate. Held byte for byte (PI_COMMIT).
+#
 # A LIBRARY'S FORWARD (Q2, Q3): a `*.lib.sh` is sourced, so it stays a
 # sourceable file. Each code line is either one function forward —
 #   <fn>() { command -v agentic-sdlc >/dev/null 2>&1 || { echo "x <stem>: …
@@ -115,6 +120,9 @@ git -C "$root" ls-files --cached --others --exclude-standard |
 # The trace's carve-out, the text its forward line opens with.
 PI_TRACE_HOOK='case ${1-} in begin|emit) if [ -z "${TRACE_DIR-}" ] && { [ -n "${TRACE_DIR+x}" ] || ! grep -Eq "^[[:space:]]*TRACE_DIR=['"'"'\"]?[^'"'"'\" ]" "${TRACE_CONFIG:-${0%/*}/trace.config.sh}" 2>/dev/null; } && ! command -v agentic-sdlc >/dev/null 2>&1; then [ "${TRACE_QUIET-}" = 1 ] || echo "!  trace: unconfigured — set TRACE_DIR in scripts/trace.config.sh to record decisions; nothing was written." >&2; exit 0; fi ;; esac; '
 
+# The commit gate's forward line.
+PI_COMMIT='command -v agentic-sdlc >/dev/null 2>&1 || { echo "!  commit-msg: the agentic-sdlc program is not installed, so this commit was not judged — install it with the kit'"'"'s install.sh (UPDATING.md)" >&2; exit 0; }; said=$(TRACE_QUIET=1 TRACE_CONFIG=${TRACE_CONFIG:-$(ls scripts/trace.kit.config.sh 2>/dev/null)} agentic-sdlc commit-msg "$@" 2>&1); rc=$?; case $rc in 0 | 1) ;; *) said="!  commit-msg: the agentic-sdlc program on PATH could not run the commit gate (exit $rc), so this commit was not judged — update it: agentic-sdlc update"; rc=0 ;; esac; [ -z "$said" ] || printf '"'"'%s\n'"'"' "$said" >&2; exit $rc'
+
 # is_forward <path> — 0 when the file at <path> is the forward its name asks.
 is_forward() {
 	_stem=$(basename "$1")
@@ -128,7 +136,9 @@ is_forward() {
 	scripts/trace.sh) _lib=2 _pre=$PI_TRACE_HOOK ;;
 	*) _lib=0 ;;
 	esac
-	PI_TOOL="$_pre$_guard exit 127; }; AGENTIC_SDLC_SCRIPT=\$0 exec agentic-sdlc $_sub \"\$@\"" \
+	_tool="$_pre$_guard exit 127; }; AGENTIC_SDLC_SCRIPT=\$0 exec agentic-sdlc $_sub \"\$@\""
+	[ "$1" = .githooks/commit-msg ] && _tool=$PI_COMMIT
+	PI_TOOL="$_tool" \
 		PI_FN_HEAD="$_guard return 127; }; agentic-sdlc $_sub " \
 		PI_WORD="^('[^']*'|\"[^\"]*\"|[^ \t;&|<>'\"()\\\\]+)*\$" \
 		awk -v lib="$_lib" '

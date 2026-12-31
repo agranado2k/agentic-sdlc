@@ -41,6 +41,9 @@
 # (PRD-17), and its readers and run registry followed. Its forward keeps the
 # trace's data tables above the forward line, and opens that line with the
 # unconfigured hook call's no-op (operator, 2026-12-27).
+#
+# The commit gate's hook, .githooks/commit-msg, is `rust` from its first
+# landing (T-134): never an sh body, its forward refuses on exit 1 alone.
 
 # Wave 1 — guards and gates
 scripts/tdd-pairing-guard.sh 1 rust
@@ -75,6 +78,7 @@ scripts/agents.lib.sh 4 sh
 .githooks/pre-commit 5 sh
 .githooks/pre-push 5 sh
 .githooks/post-merge 5 sh
+.githooks/commit-msg 5 rust
 adapters/claude-code/hooks/hook.lib.sh 5 sh
 adapters/claude-code/hooks/root-guard.sh 5 sh
 adapters/claude-code/hooks/session-end.sh 5 sh

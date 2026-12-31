@@ -312,10 +312,14 @@ kit's commit hook, which refuses an agent's commit from the main working copy
 marker is in this shell and the hook would refuse you. This one is the
 operator's own adoption commit — your human's — made through the agent they
 just ran, by this document, so it takes that hook's loud bypass, which the
-manual keeps for the operator's own commits:
+manual keeps for the operator's own commits. The run wired the commit gate
+too, which reads its mode as your human's default branch has it: that branch
+holds no gates policy until the adoption merges, and a policy it cannot read
+is `enforce`. So this commit, and any later one on this branch, ends with
+a `Verified-by:` trailer saying what checked it, `none` when nothing did:
 
 ```sh
-git add -A && COMMIT_WITHOUT_WORKTREE=1 git commit -m "chore: adopt agentic-sdlc — the finishing run"
+git add -A && COMMIT_WITHOUT_WORKTREE=1 git commit -m "chore: adopt agentic-sdlc — the finishing run" -m "Verified-by: none"
 ```
 
 ### E4. Prove it, then hand the keyboard back

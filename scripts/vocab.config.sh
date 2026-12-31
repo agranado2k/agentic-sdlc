@@ -82,7 +82,7 @@
 # per-field exceptions as `<field>=<count>`. Published here, not hard-coded,
 # so a planner outside the kit reads them from the same file.
 
-VOCAB_FIELDS='tier label domain severity status action outcome confidence command-shaped author-kind targets class risk risk-confidence test-tier accept-test result scope surface finding-verdict edits runs'
+VOCAB_FIELDS='tier label domain severity status action outcome confidence command-shaped author-kind targets class risk risk-confidence test-tier accept-test result scope surface finding-verdict verified-by edits runs'
 VOCAB_OPEN='domain class'
 VOCAB_QUERY='targets'
 VOCAB_QUALIFIED='risk'
@@ -202,6 +202,14 @@ VOCAB_SURFACE='output-format flag exit-code agent-rule other'
 # finding-verdict — the verifier's word on a finding the kit's own review
 # raised: real at the head it judged, or not.
 VOCAB_FINDING_VERDICT='confirmed disputed'
+
+# verified-by — a commit's verification stamp, one word of its `Verified-by:`
+# trailer: what checked the commit before it was made — the suite, the
+# ticket's acceptance tests, a review, the verifier, a person by hand, or
+# nothing. The commit gate (.githooks/commit-msg) holds each word to this list
+# as the base has it; a policy that declares no such field is held to the
+# shipped words.
+VOCAB_VERIFIED_BY='suite acceptance review verifier manual none'
 
 # edits — NAMED: what a /retro candidate edits, `Edits: <kind> <name>` — a
 # review lens, a skill, a check (a gate, a guard, a suite) or a policy file —
