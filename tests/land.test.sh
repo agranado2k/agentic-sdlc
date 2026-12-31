@@ -1930,6 +1930,8 @@ bait() {
 	[ -s "$BAIT/$1" ] || rm -f "$BAIT/$1"
 	git -C "$BAIT" add -A
 }
+bait src/other.rs 'self.emit("merge.land", &ev, false);' "a second Rust emitter of merge.land"
+bait src/other.rs 'gh_ask(&["pr", "merge", n]);' "a second Rust forge merge"
 bait scripts/train-helper.sh 'gh pr merge "$n" --merge --admin' "a session's helper calling gh pr merge"
 bait scripts/train-helper.sh "sh scripts/trace.sh emit kind=merge.land subject=pr:#\$n data.via=train-helper" "a helper emitting merge.land"
 bait scripts/train-helper.sh 'gh api -X PUT "repos/o/r/pulls/$n/merge"' "a helper calling the REST merge endpoint"

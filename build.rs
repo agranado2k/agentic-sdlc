@@ -99,7 +99,7 @@ fn sources(root: &Path, entries: &[Entry]) -> String {
     let paths: Vec<&str> = entries
         .iter()
         .map(Entry::path)
-        .filter(|p| p.starts_with("src/") || ["build.rs", "Cargo.toml", "Cargo.lock"].contains(p))
+        .filter(|p| p.starts_with("src/") || p.starts_with(".cargo/") || ["build.rs", "Cargo.toml", "Cargo.lock", "rust-toolchain", "rust-toolchain.toml"].contains(p))
         .collect();
     let blobs = git(root, &[&["hash-object", "--"], paths.as_slice()].concat());
     let mut list: Vec<String> = blobs.lines().zip(paths).map(|(blob, path)| format!("{blob}\t{path}\n")).collect();

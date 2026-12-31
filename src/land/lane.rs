@@ -491,7 +491,7 @@ impl Land {
 /// Whether a ref holds exactly `sources` as the program's sources and build.
 fn holds_sources(root: &Path, at: &str, sources: &str) -> bool {
     let mut c = command("git");
-    c.arg("-C").arg(root).args(["ls-tree", "-r", "-z", at, "--", "src", "build.rs", "Cargo.toml", "Cargo.lock"]);
+    c.arg("-C").arg(root).args(["ls-tree", "-r", "-z", at, "--", "src", ".cargo", "build.rs", "Cargo.toml", "Cargo.lock", "rust-toolchain", "rust-toolchain.toml"]);
     let r = ran(c, None);
     let mut held: Vec<String> = s(&r.out)
         .split('\0')
@@ -577,6 +577,16 @@ mod tests {
         assert!(!holds_sources(&tmp.0, "main", &listing(&all[..4])));
         assert!(!holds_sources(&tmp.0, "main", ""));
         assert!(!holds_sources(&tmp.0, "refs/remotes/origin/main", &built));
+        for (at, f) in [("config", ".cargo/config.toml"), ("chain", "rust-toolchain.toml")] {
+            git(&["checkout", "-q", "-b", at, "main"]);
+            std::fs::create_dir_all(tmp.0.join(".cargo")).unwrap();
+            std::fs::write(tmp.0.join(f), f).unwrap();
+            git(&["add", f]);
+            git(&["commit", "-q", "-m", f]);
+            assert!(!holds_sources(&tmp.0, at, &built), "{f}");
+            assert!(holds_sources(&tmp.0, at, &listing(&[&all[..], &[f]].concat())), "{f}");
+        }
+        git(&["checkout", "-q", "main"]);
         std::fs::write(tmp.0.join("src/land/lane.rs"), "changed").unwrap();
         assert!(!holds_sources(&tmp.0, "main", &listing(&all)));
         assert!(SOURCES.lines().any(|l| l.ends_with("\tsrc/land/lane.rs")) && !SOURCES.contains("README.md"));
