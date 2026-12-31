@@ -8,7 +8,7 @@
 //! `trace emit` is the decision trace's writer, the first ported tool: it
 //! writes the event `scripts/trace.sh emit` forwards to it (PRD-17 R21).
 //! Every command but a usage error, `trace emit`, `policy-values`, `gate
-//! check`, `gate pass`, `commit-msg`, `suite` and the ported tools (`failure-signature`,
+//! check`, `gate pass`, `gate report`, `gate rule`, `commit-msg`, `suite` and the ported tools (`failure-signature`,
 //! `coverage`, `check-table`, `stamp`, `policy`, `vocab`, the guards, `risk`,
 //! `ruling`, `forge-broker-kit`) may print one release line on stderr (`nudge`),
 //! never touching its stdout or exit status; an emit runs from hooks many
@@ -33,6 +33,7 @@ mod ere;
 mod failure_signature;
 mod forge_broker;
 mod gate;
+mod gate_report;
 mod guards;
 mod history;
 mod json;
@@ -71,6 +72,7 @@ const USAGE: &str = "usage: agentic-sdlc version
        agentic-sdlc policy-values <file|->
        agentic-sdlc gate check <gate> --subject <type:ref> --branch <name> --reason <cause> [--base <ref>]
        agentic-sdlc gate pass <gate> --subject <type:ref> --branch <name> [--base <ref>]
+       agentic-sdlc gate report <gate> | rule <event> right|wrong
        agentic-sdlc commit-msg <message-file>
        agentic-sdlc suite
        agentic-sdlc failure-signature sign <name> [<log>|-] | streak <state-file>
@@ -161,6 +163,9 @@ fn run_text(args: &[String]) -> ExitCode {
         // A gate runs from hooks on every change, so it asks no feed either.
         Some("gate") if args.get(1).map(String::as_str) == Some("check") => ExitCode::from(gate::check(&args[2..])),
         Some("gate") if args.get(1).map(String::as_str) == Some("pass") => ExitCode::from(gate::pass(&args[2..])),
+        // The report's last line is its verdict, so neither asks the feed.
+        Some("gate") if args.get(1).map(String::as_str) == Some("report") => ExitCode::from(gate_report::report(&args[2..])),
+        Some("gate") if args.get(1).map(String::as_str) == Some("rule") => ExitCode::from(gate_report::rule(&args[2..])),
         // The commit-msg hook's call: it runs on every commit, so no feed.
         Some("commit-msg") => ExitCode::from(commit_gate::run(&args[1..])),
         // The suite's stdout is its record of each script, so it asks no feed.

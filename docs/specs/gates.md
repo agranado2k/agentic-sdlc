@@ -29,6 +29,9 @@ R11. WHEN a commit is made, the commit gate SHALL record one `commit.stamp` even
 R12. WHILE the commit gate is `enforce`, it SHALL refuse a commit whose stamp is missing or holds a word outside the list. [UC2 2]
 R14. The commit gate SHALL accept the stamp `none` in every mode. [UC2 2b]
 R15. The commit gate SHALL start in `observe` in the shipped gates policy. [UC1 1]
+R18. `gate report <gate>` SHALL list each `gate.observe` of that gate since its mode last changed, with its subject, reason, date and ruling. [UC4 1]
+R19. `gate rule <event> right|wrong` SHALL record one ruling per event and outcome, and record nothing on a repeat. [UC4 2]
+R20. `gate report` SHALL end with `ready: enforce` only when every listed case is ruled `right`, and with `not-ready: <n> wrong` or `not-ready: <n> unruled` otherwise. [UC4 3, 3a, 3b]
 R21. WHEN `agentic-sdlc suite` runs, it SHALL run every script in `tests/` and record one `suite.run` event naming the tree it ran on and the outcome `pass` or `fail`. [UC2 2a]
 R22. IF the working tree differs from the index when `agentic-sdlc suite` runs, THEN the `suite.run` event SHALL name the working tree's content, so that a claim is backed only for the tree the suite saw. [UC2 2a]
 R24. The commit gate SHALL judge every commit, whether or not an agent-harness marker is set. [UC1 2]
@@ -96,6 +99,33 @@ its trace policy at a trace holding forged blocks therefore counts none of
 them, and a trace policy the reader cannot give at the base fails closed to no
 run: a block stays a block. Only a `TRACE_CONFIG` outside the checkout, which
 the caller's environment names and no branch commits, is read as it stands.
+
+## The gate report
+
+`agentic-sdlc gate report <gate>` prints one line per case, oldest first —
+`<event> <subject> <reason> <date> right|wrong|unruled` — then the verdict
+line, and exits 0. It changes no policy: promotion is a reviewed change to
+the gates policy.
+
+- **When the mode changed** is the committer date of the newest commit, on
+  the base's first parents, that changed the gate's own mode: a change made
+  on a branch dates from its merge. A gate whose mode never changed counts
+  from the commit that brought the policy to the base. Another gate's line is
+  no change, and nor is a commit whose policy the reader cannot read.
+- **A shallow clone that does not reach that commit** lists every case the
+  trace holds, and one stderr line says so.
+- **No case is `not-ready: 0 unruled`**: an empty list is no evidence.
+- **No reading is no verdict**: exit 1 with one stderr line when the base,
+  the gates policy there or the trace cannot be read, the trace is
+  unconfigured, or it holds a gate event that is not JSON. Exit 2 is a caller
+  error.
+- The trace is the one the base's trace policy names, as the gate escape's is.
+
+`agentic-sdlc gate rule <event> right|wrong` records one `gate.ruling` on
+`gate:<gate>`. **A ruling equal to the event's latest records nothing**; any
+other is recorded and becomes the latest, so right, wrong, right records
+three. Exit 0 is ruled, 1 a ruling the report could not read back, 2 a caller
+error or an event the trace does not hold as a `gate.observe`.
 
 ## The suite runner's rulings
 

@@ -45,7 +45,7 @@ const USAGE: &str =
 const PASS_USAGE: &str = "usage: agentic-sdlc gate pass <gate> --subject <type:ref> --branch <name> [--base <ref>]";
 /// The blocks in a row a gate refuses before its next attempt escapes.
 const ESCAPE_AFTER: usize = 2;
-const POLICY: &str = "scripts/gates.config.sh";
+pub(crate) const POLICY: &str = "scripts/gates.config.sh";
 /// The trace policy the trace script finds in a checkout when `TRACE_CONFIG`
 /// names none.
 const TRACE_POLICY: &str = "scripts/trace.config.sh";
@@ -165,20 +165,29 @@ pub(crate) fn mode(top: Option<&Path>, call: &Call) -> Mode {
 /// unreadable, or the policy cannot be read at the base.
 fn run_of_blocks(top: Option<&Path>, call: &Call) -> Vec<String> {
     let Some(dir) = top.and_then(|t| trace_dir(t, call)) else { return Vec::new() };
-    let Ok(entries) = std::fs::read_dir(dir.join("events")) else { return Vec::new() };
-    let mut files: Vec<_> =
-        entries.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "jsonl")).collect();
-    files.sort();
-    let text: String = files.iter().filter_map(|f| std::fs::read_to_string(f).ok()).collect();
-    run_in(&text, &call.gate, &call.branch)
+    trace_lines(&dir).map_or_else(|_| Vec::new(), |lines| run_in(&lines, &call.gate, &call.branch))
 }
 
-/// The run of blocks in a trace's event lines, in the order written. A line
-/// that names no gate kind is skipped unparsed: the trace grows with every
-/// tool call, and a gate runs on each.
+/// A trace's event lines, in the order written; an error when any of its
+/// event files cannot be read, so no caller judges on part of a trace.
+pub(crate) fn trace_lines(dir: &Path) -> std::io::Result<String> {
+    let entries = std::fs::read_dir(dir.join("events"))?.collect::<std::io::Result<Vec<_>>>()?;
+    let mut files: Vec<_> = entries.iter().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "jsonl")).collect();
+    files.sort();
+    files.iter().map(|f| Ok(String::from_utf8_lossy(&std::fs::read(f)?).into_owned())).collect()
+}
+
+/// The gate events among a trace's lines, `None` for one that is not JSON. A
+/// line that names no gate kind is skipped unparsed: the trace grows with
+/// every tool call, and a gate runs on each.
+pub(crate) fn gate_events(lines: &str) -> impl Iterator<Item = Option<json::Value>> + '_ {
+    lines.lines().filter(|l| l.contains(r#""kind":"gate."#)).map(json::parse)
+}
+
+/// The run of blocks in a trace's event lines, in the order written.
 pub(crate) fn run_in(lines: &str, gate: &str, branch: &str) -> Vec<String> {
     let mut run = Vec::new();
-    for event in lines.lines().filter(|l| l.contains(r#""kind":"gate."#)).filter_map(json::parse) {
+    for event in gate_events(lines).flatten() {
         let data = event.get("data");
         let of = |k: &str| data.and_then(|d| d.get(k)).and_then(json::Value::as_str);
         if of("gate") != Some(gate) || of("branch") != Some(branch) {
@@ -199,7 +208,7 @@ pub(crate) fn run_in(lines: &str, gate: &str, branch: &str) -> Vec<String> {
 /// relative directory resolves against the root checkout, the parent of
 /// git's common directory. None when the trace is off, or when the policy
 /// cannot be read — the gate fails closed to no run.
-fn trace_dir(top: &Path, call: &Call) -> Option<PathBuf> {
+pub(crate) fn trace_dir(top: &Path, call: &Call) -> Option<PathBuf> {
     let dir = match env::var_os("TRACE_DIR") {
         Some(d) => d.to_string_lossy().into_owned(),
         None => {
@@ -337,7 +346,7 @@ pub(crate) fn shape_of(kind: &str, key: &str) -> &'static str {
     trace::table("TRACE_SHAPES").split(' ').find_map(|row| row.strip_prefix(prefix.as_str())).unwrap_or("")
 }
 
-fn shape_ok(key: &str, value: &str) -> bool {
+pub(crate) fn shape_ok(key: &str, value: &str) -> bool {
     let ere = shape(key);
     !ere.is_empty() && ere::matches(value, ere)
 }
@@ -365,8 +374,13 @@ pub fn mode_of(word: Option<&str>) -> Result<Mode, String> {
 
 fn read_mode(top: Option<&Path>, call: &Call) -> Result<Mode, String> {
     let top = top.ok_or("not inside a git repository")?;
-    let copy = policy_copy(top, &base_of(top, call)?, POLICY)?;
-    mode_of(value(&copy, &variable(&call.gate), "the gates policy")?.as_deref())
+    mode_at(top, &base_of(top, call)?, &call.gate)
+}
+
+/// The gate's mode in the gates policy as one ref has it, or why it has none.
+pub(crate) fn mode_at(top: &Path, at: &str, gate: &str) -> Result<Mode, String> {
+    let copy = policy_copy(top, at, POLICY)?;
+    mode_of(value(&copy, &variable(gate), "the gates policy")?.as_deref())
 }
 
 /// The base the call judges at: its `--base`, else the default base.
