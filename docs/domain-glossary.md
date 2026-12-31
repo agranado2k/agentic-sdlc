@@ -890,6 +890,15 @@ Grouped by the seam each term belongs to. Entry shape:
   - _Avoid_: "proxy" (a proxy forwards what it is given; the broker refuses
     most of it), "relay" (the operator pasting a review by hand — the thing
     the broker replaces), "poster".
+- **Idempotency key** — what an outward action (a review or comment posted, a
+  push, a PR opened, a merge) carries so a retry can tell it was already
+  taken: the run id and the step, `<run>:<step>`, as `<run>:review-post`. The
+  tool looks the key up at the forge before it acts and reuses what it finds;
+  a lookup the forge does not answer is the outcome `unknown-outcome`, and
+  nothing is done. The broker writes it in the hidden marker of each body. One
+  spelling, `src/idempotency.rs`. Ref: PRD-21, `docs/specs/reliability.md`.
+  - _Avoid_: "marker" for the key — the marker is the HTML comment that holds
+    it, beside the report's content hash.
 - **Verifier** — a reviewer-tier spawn in the `cross-provider` domain that
   reviews one PR head beside the kit's own `/review-pr`, with the review
   worker's contract. Its model is resolved by a walk: a model of another

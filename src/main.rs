@@ -36,6 +36,7 @@ mod gate;
 mod gate_report;
 mod guards;
 mod history;
+mod idempotency;
 mod json;
 mod migrate;
 mod nudge;
