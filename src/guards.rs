@@ -142,7 +142,7 @@ pub enum Load {
 }
 
 /// A policy file read through the policy-file parser.
-fn read_policy(file: &[u8]) -> Load {
+pub fn read_policy(file: &[u8]) -> Load {
     let text = match std::fs::read(req::path(file)) {
         Ok(t) => t,
         Err(e) => {
