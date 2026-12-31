@@ -4,13 +4,16 @@ type: ticket
 title: The trace forward edges T-119 review escalated
 parent: agentic-sdlc
 class: toil
-stage: proposed
+stage: ready
 created: 2026-12-30
-updated: 2026-12-30
+updated: 2026-12-31
 deps: []
 priority: 3
 stages:
   - {stage: proposed, at: 2026-12-30T20:31Z}
+  - {stage: ready, at: 2026-12-31T20:57Z}
+approved_by: "agranado"
+approved_at: 2026-12-31T20:57Z
 ---
 
 # T-238 · The trace forward edges T-119 review escalated
