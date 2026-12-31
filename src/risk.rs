@@ -298,7 +298,7 @@ pub fn run(args: &[OsString]) -> u8 {
 }
 
 /// awk's reading of a field as a number: its leading digits.
-fn num(v: &[u8]) -> f64 {
+pub fn num(v: &[u8]) -> f64 {
     let d: String = v.iter().take_while(|c| c.is_ascii_digit()).map(|&c| c as char).collect();
     d.parse().unwrap_or(0.0)
 }

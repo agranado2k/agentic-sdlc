@@ -81,7 +81,7 @@ fn target(a: &[u8]) -> Option<Target> {
 }
 
 /// `command -v <name>` for an executable on PATH.
-fn on_path(name: &str) -> bool {
+pub fn on_path(name: &str) -> bool {
     let Some(p) = std::env::var_os("PATH") else { return false };
     p.as_bytes().split(|&c| c == b':').any(|d| {
         let dir: &[u8] = if d.is_empty() { b"." } else { d };
