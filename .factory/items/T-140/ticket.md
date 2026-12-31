@@ -3,13 +3,14 @@ id: T-140
 type: ticket
 title: gate report lists a gate's would-have-blocked cases and says when it is ready for enforce
 parent: PRD-19
-stage: ready
+stage: build
 created: 2026-12-05
 updated: 2026-12-31
 deps: [T-133, T-105]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+  - {stage: build, at: 2026-12-31T23:44Z}
 tests:
   commit: "21a0332da591ead6e9120aab13e39cec4a9e21df"
   by: "agranado"
