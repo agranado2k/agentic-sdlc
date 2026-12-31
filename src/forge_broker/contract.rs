@@ -357,6 +357,12 @@ fn trimmed(x: &[u8]) -> &[u8] {
     trim_end(trim_start(x, is_blank), |c| is_blank(c) || c == b'\r')
 }
 
+/// `[a-z][a-z0-9-]*`: the only shape a verdict word may take into the trace,
+/// whatever the vocabulary holds.
+fn is_word(w: &[u8]) -> bool {
+    w.first().is_some_and(u8::is_ascii_lowercase) && w.iter().all(|&c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
+}
+
 /// `<path>:<line>` in the plain set, the line from 1.
 fn evidence(ev: &[u8]) -> Option<(&[u8], &[u8])> {
     let k = ev.iter().rposition(|&c| c == b':')?;
@@ -397,7 +403,7 @@ pub fn judge(text: &[u8], pins: &[Vec<u8>], findings: &[Vec<u8>], words: &[Vec<u
                 bad.push(cat(&["a finding verdict line not in the shape finding: <id> — <word> — <path>:<line> — <span>: ".as_bytes(), head80(line)]));
             } else if !findings.iter().any(|f| f == id) {
                 bad.push(cat(&[b"a finding verdict for ", id, b", which is no kit finding staged for this run"]));
-            } else if !words.iter().any(|w| w == word) {
+            } else if !is_word(word) || !words.iter().any(|w| w == word) {
                 bad.push(cat(&[
                     b"the finding verdict for ",
                     id,
@@ -507,6 +513,9 @@ mod tests {
         for want in ["no third word", "two pin lines for a/R2", "no readable <path>:<line>", "no pin line for a/R1", "no finding verdict for H-1"] {
             assert!(bad.contains(want), "lacks {want}: {bad}");
         }
+        let odd = ids(&["Con_firmed"]);
+        let (_, bad) = judge(b"finding: H-1 \xe2\x80\x94 Con_firmed \xe2\x80\x94 a.sh:3 \xe2\x80\x94 y", &[], &finds, &odd);
+        assert!(bad[0].starts_with(b"the finding verdict for H-1 says"), "a word off the shape is refused even when the vocabulary holds it");
         assert_eq!(staged_ids(b"a/R1\tx\n\na/R1\ty\nb\n"), ids(&["a/R1", "b"]));
     }
 }
