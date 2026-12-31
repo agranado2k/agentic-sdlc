@@ -3,13 +3,14 @@ id: T-134
 type: ticket
 title: The commit gate records each commit's Verified-by stamp, observing a missing or unknown one
 parent: PRD-19
-stage: ready
+stage: build
 created: 2026-12-05
 updated: 2026-12-31
 deps: [T-133, T-117]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+  - {stage: build, at: 2026-12-31T21:49Z}
 tests:
   commit: "388f87f669126b412948f88122f4f842e4acafaa"
   by: "agranado"
