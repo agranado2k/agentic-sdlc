@@ -125,7 +125,9 @@ the gates policy.
 `gate:<gate>`. **A ruling equal to the event's latest records nothing**; any
 other is recorded and becomes the latest, so right, wrong, right records
 three. Exit 0 is ruled, 1 a ruling the report could not read back, 2 a caller
-error or an event the trace does not hold as a `gate.observe`.
+error or an event the trace does not hold as a `gate.observe`. A gate ruling
+is the operator's act: an agent never runs `gate rule` unless the operator
+tells it to.
 
 ## The suite runner's rulings
 
