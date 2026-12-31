@@ -716,12 +716,12 @@ done
 left=$(awk '!/^#/ && NF == 3 && $2 == "1" && $3 != "rust" { print $1 }' "$INV")
 [ -z "$left" ] && pass "every wave 1 tool is listed rust: wave 1 is closed" ||
 	fail "wave 1 is not closed — still sh: $(printf '%s\n' "$left" | tr '\n' ' ')"
-grep -qx 'scripts/guards\.lib\.sh 4 sh' "$INV" &&
-	pass "the guards library stays sh, wave 4, for the lens slicer" ||
-	fail "the guards library is not listed '4 sh': $(grep '^scripts/guards\.lib\.sh ' "$INV")"
+grep -qx 'scripts/guards\.lib\.sh 4 rust' "$INV" &&
+	pass "the guards library is wave 4's, ported with the lens slicer (T-122)" ||
+	fail "the guards library is not listed '4 rust': $(grep '^scripts/guards\.lib\.sh ' "$INV")"
 grep -q 'guards\.lib\.sh' "$ROOT/scripts/lens-slice.sh" &&
-	pass "the lens slicer still sources the guards library" ||
-	fail "scripts/lens-slice.sh no longer names the guards library — its port is wave 4's, not this one's"
+	pass "the lens slicer still names the guards library" ||
+	fail "scripts/lens-slice.sh no longer names the guards library, which its base read wants beside it"
 if out=$(sh "$ROOT/scripts/port-inventory.kit.sh" "$ROOT" 2>&1); then
 	pass "the inventory holds the tree"
 else
