@@ -84,6 +84,24 @@ for line in \
 	expect_resolved '' "allowed: $line"
 done
 
+banner "port/R8 the commit gate's hook is held to its own forward"
+# commit_msg <last line> — the hook's fixture, its one code line the argument.
+commit_msg() {
+	FX=$(mktemp -d "$SCRATCH/fx.XXXXXX") || exit 2
+	git -C "$FX" init -q -b main
+	mkdir -p "$FX/scripts" "$FX/.githooks"
+	printf '.githooks/commit-msg 5 rust\n' >"$FX/$INV"
+	printf '#!/bin/sh\n%s\n' "$1" >"$FX/.githooks/commit-msg"
+	t_exec sh "$CHECK" "$FX"
+}
+HOOK_LINE=$(tail -1 "$ROOT/.githooks/commit-msg")
+commit_msg "$HOOK_LINE"
+expect_resolved '' "the kit's own forward is accepted"
+commit_msg "$HOOK_LINE; true"
+expect_out_is "sh-body: .githooks/commit-msg" "any other text is an sh body"
+commit_msg "command -v agentic-sdlc >/dev/null 2>&1 || { echo \"x commit-msg: the agentic-sdlc program is not installed — install it with the kit's install.sh (UPDATING.md)\" >&2; exit 127; }; AGENTIC_SDLC_SCRIPT=\$0 exec agentic-sdlc commit-msg \"\$@\""
+expect_out_is "sh-body: .githooks/commit-msg" "a tool's forward, which stops a commit when the program is absent, is not the hook's"
+
 banner "a bad inventory line is named once, as bad-row only"
 FX=$(mktemp -d "$SCRATCH/fx.XXXXXX")
 git -C "$FX" init -q -b main

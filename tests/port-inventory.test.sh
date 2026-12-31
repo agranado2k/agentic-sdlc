@@ -152,7 +152,7 @@ for want in \
 	scripts/agents.lib.sh:4 scripts/agent-dispatch.sh:4 scripts/skill-dispatch.kit.sh:4 \
 	scripts/forge-broker.kit.sh:4 scripts/budget.lib.sh:4 scripts/lens-slice.sh:4 \
 	scripts/guards.lib.sh:4 \
-	.githooks/pre-commit:5 .githooks/pre-push:5 .githooks/post-merge:5 \
+	.githooks/pre-commit:5 .githooks/pre-push:5 .githooks/post-merge:5 .githooks/commit-msg:5 \
 	adapters/claude-code/hooks/hook.lib.sh:5 adapters/claude-code/hooks/root-guard.sh:5 \
 	adapters/node-ts/mutation/mutation-delta.sh:5 adapters/node-ts/mutation/mutation-delta-ci.sh:5 \
 	scripts/worktree-cleanup.sh:5 scripts/task.sh:5 scripts/catalogue.sh:5 scripts/check.sh:5 \

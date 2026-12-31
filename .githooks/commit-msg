@@ -1,0 +1,28 @@
+#!/bin/sh
+# .githooks/commit-msg — the commit gate: each commit's `Verified-by:` stamp,
+# recorded and judged (PRD-19, the kit's ADR-0058).
+#
+# Wired by the same `git config core.hooksPath .githooks` that wires pre-push.
+# Git runs it on a commit, a merge and an amend, a human's as much as an
+# agent's — not on a cherry-pick, a rebase's picks or `--no-verify`, and the
+# gate lets a repository's first commit through unjudged. A commit says what
+# checked it in one trailer, its words from a closed list:
+#
+#     Verified-by: suite, review
+#
+# `suite`, `acceptance`, `review`, `verifier`, `manual`, or `none` — always
+# accepted, because it is honest (the field `verified-by` in
+# scripts/vocab.config.sh). The gate records one `commit.stamp` naming the
+# commit's tree, and hands a missing stamp or an unknown word to its mode, the
+# line GATE_COMMIT_STAMP in scripts/gates.config.sh AS THE BASE BRANCH HAS IT:
+# `observe` lets the commit through and records it, `enforce` refuses it, and
+# `off` records nothing.
+#
+# THE FORWARD: the gate is the agentic-sdlc program's `commit-msg`, and this
+# file is the one line that runs it. ONLY ITS EXIT 1, A REFUSAL, STOPS A
+# COMMIT. With no program on PATH, or one older than this hook, the commit
+# goes through unjudged and unrecorded, whatever the mode, and one stderr line
+# says so: a machine without the program is not locked out of its repository.
+# The kit's own clones record under the kit's trace policy, the kit-only file
+# bootstrap deletes, as pre-push reads it; an exported TRACE_CONFIG wins.
+command -v agentic-sdlc >/dev/null 2>&1 || { echo "!  commit-msg: the agentic-sdlc program is not installed, so this commit was not judged — install it with the kit's install.sh (UPDATING.md)" >&2; exit 0; }; said=$(TRACE_QUIET=1 TRACE_CONFIG=${TRACE_CONFIG:-$(ls scripts/trace.kit.config.sh 2>/dev/null)} agentic-sdlc commit-msg "$@" 2>&1); rc=$?; case $rc in 0 | 1) ;; *) said="!  commit-msg: the agentic-sdlc program on PATH could not run the commit gate (exit $rc), so this commit was not judged — update it: agentic-sdlc update"; rc=0 ;; esac; [ -z "$said" ] || printf '%s\n' "$said" >&2; exit $rc

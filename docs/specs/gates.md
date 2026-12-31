@@ -24,8 +24,52 @@ R5. WHILE a gate is `observe`, it SHALL let every change through, and SHALL reco
 R6. WHILE a gate is `enforce`, it SHALL refuse each change it judges blocked and record one `gate.block` event naming the gate, the branch and the reason. [UC2 2, 3; UC3 1a]
 R7. WHEN an `enforce` gate has blocked twice in a row on the same branch, the gate SHALL let the third attempt through and record one `gate.escape` event naming the gate, the branch and both blocks. [UC2 4]
 R8. IF a change passes a gate between two blocks, THEN the count of blocks toward the escape SHALL restart at zero. [UC2 3a]
+R10. Each commit message SHALL be able to carry one `Verified-by:` trailer whose words come from the closed list `suite`, `acceptance`, `review`, `verifier`, `manual`, `none`. [UC1 2]
+R11. WHEN a commit is made, the commit gate SHALL record one `commit.stamp` event naming the commit's tree and the stamp's words, or `missing`. [UC1 4]
+R12. WHILE the commit gate is `enforce`, it SHALL refuse a commit whose stamp is missing or holds a word outside the list. [UC2 2]
+R14. The commit gate SHALL accept the stamp `none` in every mode. [UC2 2b]
+R15. The commit gate SHALL start in `observe` in the shipped gates policy. [UC1 1]
 R21. WHEN `agentic-sdlc suite` runs, it SHALL run every script in `tests/` and record one `suite.run` event naming the tree it ran on and the outcome `pass` or `fail`. [UC2 2a]
 R22. IF the working tree differs from the index when `agentic-sdlc suite` runs, THEN the `suite.run` event SHALL name the working tree's content, so that a claim is backed only for the tree the suite saw. [UC2 2a]
+R24. The commit gate SHALL judge every commit, whether or not an agent-harness marker is set. [UC1 2]
+
+## The commit gate
+
+`.githooks/commit-msg` forwards each commit's message to
+`agentic-sdlc commit-msg <message-file>`, the gate `commit-stamp`
+(`GATE_COMMIT_STAMP`). Its steps, in order:
+
+1. The gate reads its mode at the base. In `off` it stops there, recording
+   nothing.
+2. It reads the message's trailers as git reads them. The words of
+   `Verified-by:` are split at commas and blanks; a repeated trailer adds its
+   words.
+3. Each word is held to the vocabulary checker's field `verified-by`, in the
+   vocabulary policy as the base has it. A policy the base cannot give, or
+   one that declares no such field, holds the words to the shipped list.
+   `none` passes whatever the list holds.
+4. It records one `commit.stamp` on `tree:<id>`, the tree being committed:
+   `stamped` or `unknown` with the words, or `missing`. A commit `enforce`
+   refuses is judged too, so its `commit.stamp` stands beside its
+   `gate.block`.
+5. A missing stamp or an unknown word goes to the mode switch as `missing` or
+   `unknown`; any other commit is a pass, which ends a run of blocks.
+
+**The commits it does not judge**, each unrecorded:
+
+- One on an unborn HEAD, a repository's first or an orphan branch's: HEAD
+  names no commit yet, and bootstrapping a project ends in exactly that one.
+- One the program could not run the gate for. The hook refuses on the
+  program's exit 1 alone, so with no program on PATH, or one older than the
+  hook, the commit lands in every mode, with one stderr line saying so.
+- One with an empty message, which git aborts after asking the hook. With
+  `--allow-empty-message` git makes it, unjudged.
+- One git runs no `commit-msg` hook for: a cherry-pick, a rebase's picks, a
+  revert that opens no editor, and any commit made with `--no-verify`. A
+  merge commit and an amend do run it.
+
+On a detached HEAD the branch is recorded as `HEAD`, and a character of a
+branch name outside printable ASCII as `_`, the trace's shape for a branch.
 
 ## The gate escape
 
