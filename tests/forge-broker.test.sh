@@ -2219,4 +2219,104 @@ STUB_HEAD=$HEAD_SHA
 STUB_PR=12
 export STUB_HEAD STUB_PR
 
+# ---------------------------------------------------------------------------
+banner "K1. Under a run, the marker's key decides a retry — its edges (reliability/R1 to R4)"
+# ---------------------------------------------------------------------------
+# tests/broker-idempotency.test.sh, approved for T-142, drives the key against
+# a forge that keeps state. These are the cases around it: the run read off
+# the caller's stack, the same run at a moved head, a verifier beside a kit
+# review, and what the trace may say of a body the key found. Everything
+# above ran with no run open, so it holds the unkeyed marker as it was.
+K_RUN=20261201T000000Z-4242-0a1b2c3d
+K_OLD=$OTHER_SHA
+# k_show <pr> <kind> — the PR's events of one kind.
+k_show() { env TRACE_CONFIG="$KIT/scripts/trace.kit.config.sh" sh "$KIT/scripts/trace.sh" show "pr:#$1" --kind "$2"; }
+k_count() { k_show "$1" "$2" | grep -c .; }
+# k_mark <hash> <step> <commit> — a marker under K_RUN.
+k_mark() { printf '<!-- forge-broker: %s key=%s:%s commit=%s -->' "$1" "$K_RUN" "$2" "$3"; }
+# k_forge <pr> <review marker> <comment marker> — plant the two bodies.
+k_forge() {
+	printf 'https://forge.invalid/pull/%s#pullrequestreview-81\t%s\n' "$1" "$2" >"$SCRATCH/k-reviews.tsv"
+	printf 'https://forge.invalid/pull/%s#issuecomment-82\t%s\n' "$1" "$3" >"$SCRATCH/k-comments.tsv"
+	STUB_REVIEWS="$SCRATCH/k-reviews.tsv" STUB_COMMENTS="$SCRATCH/k-comments.tsv" STUB_PR=$1
+	export STUB_REVIEWS STUB_COMMENTS STUB_PR
+}
+K_HASH=$(git hash-object "$GOOD")
+K_OTHER=0000000000000000000000000000000000000000
+
+# The run is the one open on the caller's stack when TRACE_RUN is not set.
+K_STACK=$(env TRACE_CONFIG="$KIT/scripts/trace.kit.config.sh" sh "$KIT/scripts/trace.sh" begin implement subject=pr:#70)
+STUB_PR=70
+export STUB_PR
+broker 70 "$GOOD"
+expect_status 0 "a post under an open run exits 0"
+[ -n "$K_STACK" ] && payload pulls/70/reviews | grep -qF "<!-- forge-broker: $K_HASH key=$K_STACK:review-post commit=$HEAD_SHA -->" &&
+	pass "reliability/R1: with no TRACE_RUN, the key is the run open on the stack" ||
+	fail "the review's marker does not carry the open run '$K_STACK': $(payload pulls/70/reviews | cut -c1-300)"
+env TRACE_CONFIG="$KIT/scripts/trace.kit.config.sh" sh "$KIT/scripts/trace.sh" end "$K_STACK" outcome=ok
+
+TRACE_RUN=$K_RUN
+export TRACE_RUN
+# The same run at an earlier commit: a new review, not a retry.
+k_forge 71 "$(k_mark "$K_OTHER" review-post "$K_OLD")" "$(k_mark "$K_OTHER" comment-post "$K_OLD")"
+broker 71 "$GOOD"
+expect_status 0 "a second review by the same run, at a later commit, exits 0"
+assert_mutating 2 "reliability/R3: …and posts, for the key at another commit is not this action's"
+
+# A verifier's bodies under the same run never stop the kit's review.
+k_forge 72 "$(k_mark "$K_OTHER" review-post "$HEAD_SHA" | sed 's/forge-broker:/forge-broker-verifier:/')" \
+	"$(k_mark "$K_OTHER" comment-post "$HEAD_SHA" | sed 's/forge-broker:/forge-broker-verifier:/')"
+broker 72 "$GOOD"
+assert_mutating 2 "a verifier's key under the same run never stops the kit's review (runtime/R210)"
+
+# Both bodies this report's, the trace empty: the first attempt died before
+# it traced them, so this one records what it would have. Once.
+k_forge 73 "$(k_mark "$K_HASH" review-post "$HEAD_SHA")" "$(k_mark "$K_HASH" comment-post "$HEAD_SHA")"
+broker 73 "$GOOD"
+expect_status 0 "a retry that finds both of its report's bodies exits 0"
+assert_mutating 0 "reliability/R2: …and posts nothing"
+[ "$(k_count 73 review.verdict)" = 2 ] && [ "$(k_count 73 finding.raise)" = 2 ] &&
+	pass "reliability/R2: …and records the raises and verdicts the dead attempt never traced" ||
+	fail "expected 2 verdicts and 2 raises on pr:#73, saw $(k_count 73 review.verdict) and $(k_count 73 finding.raise)"
+broker 73 "$GOOD"
+[ "$(k_count 73 review.verdict)" = 2 ] && [ "$(k_count 73 note)" = 1 ] &&
+	pass "…once: the next retry adds one note and no verdict" ||
+	fail "a second retry left $(k_count 73 review.verdict) verdicts and $(k_count 73 note) notes on pr:#73"
+{ k_show 73 review.verdict; k_show 73 note; } | grep -cF 'pullrequestreview-81' | grep -qx 1 &&
+	pass "reliability/R2: …and the review's URL is in the trace once" ||
+	fail "the review's URL is not in pr:#73's trace exactly once"
+
+# A body of another report, found by the key: this report's verdict would
+# vouch for a review that is not the one on the pull request.
+k_forge 74 "$(k_mark "$K_OTHER" review-post "$HEAD_SHA")" "$(k_mark "$K_OTHER" comment-post "$HEAD_SHA")"
+broker 74 "$GOOD"
+expect_status 0 "a retry that finds another report's bodies by its key exits 0"
+assert_mutating 0 "reliability/R2: …and posts nothing"
+expect_err_has 'another report' "…saying so"
+[ "$(k_count 74 review.verdict)" = 0 ] && [ "$(k_count 74 finding.raise)" = 0 ] && [ "$(k_count 74 note)" = 1 ] &&
+	pass "…and records one note, never this report's raises or verdicts" ||
+	fail "pr:#74 holds $(k_count 74 review.verdict) verdicts, $(k_count 74 finding.raise) raises, $(k_count 74 note) notes"
+unset STUB_REVIEWS STUB_COMMENTS
+
+# The refused lookup names the key it could not read.
+STUB_FAIL='issues/75/comments' STUB_PR=75
+export STUB_FAIL STUB_PR
+broker 75 "$GOOD"
+unset STUB_FAIL
+expect_status 69 "reliability/R4: a refused lookup under a run is still exit 69"
+k_show 75 note | grep -F '"outcome":"unknown-outcome"' | grep -qF "\"key\":\"$K_RUN:comment-post\"" &&
+	pass "reliability/R4: …and its one note names the key" ||
+	fail "pr:#75's note does not name the key: $(k_show 75 note)"
+
+# A TRACE_RUN that is no run id never reaches a body on the forge.
+TRACE_RUN='x --> <b>'
+broker 76 "$GOOD" --dry-run
+printf '%s\n' "$T_OUT" | grep -qF "<!-- forge-broker: $K_HASH -->" && ! printf '%s\n' "$T_OUT" | grep -qF 'key=' &&
+	pass "a TRACE_RUN that is no run id makes no key" || fail "a malformed TRACE_RUN reached the marker"
+unset TRACE_RUN
+# reliability/R21: everything above this section is the suite the sh broker
+# passed, unchanged by the key.
+STUB_PR=12
+export STUB_PR
+
 t_done "tests/forge-broker.test.sh"

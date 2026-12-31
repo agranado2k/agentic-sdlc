@@ -73,11 +73,17 @@
 #      forge refuses a review that cites a line outside the diff, and one
 #      fabricated location must not sink the rest. Its severity section then
 #      says how many it withheld — never "none found.".
-#   5. Look for the marker an earlier run of this same report left on the PR
-#      (an HTML comment carrying the report's content hash). A review or
-#      comment already carrying it is not posted again; its URL is printed
-#      instead. A retried session lands the review once — and a lookup the
-#      forge REFUSES is exit 69, never a silent "not there".
+#   5. Look for the marker an earlier attempt left on the PR: an HTML comment
+#      carrying the report's content hash and, under a run (TRACE_RUN, else the
+#      caller's open one), the step's IDEMPOTENCY KEY, `key=<run>:review-post`
+#      or `key=<run>:comment-post`, beside the commit reviewed. A review or
+#      comment carrying this report's hash, or this run's key at this commit,
+#      is not posted again; its URL is printed instead. A retried session
+#      lands the review once, even when its report was rewritten in between —
+#      and a lookup the forge REFUSES is exit 69, never a silent "not there":
+#      under a run it says `unknown-outcome` and records one `note` of that
+#      outcome, naming the key (docs/specs/reliability.md, R1 to R4). The
+#      broker never retries a post itself; only its caller does.
 #   6. Perform the two operations: one review with `event` COMMENT and the
 #      CRITICAL, HIGH and MEDIUM findings as inline comments — a LOW is
 #      counted in the review body and never posted, /review-pr §5's band
@@ -101,7 +107,10 @@
 #      line of it pasted into a reason. Never load-bearing (ADR-0008 clause
 #      4). A retry that found both bodies already landed records one `note`
 #      instead: the first run traced them, and a second set would
-#      double-count.
+#      double-count — unless, under a run, the trace holds no line naming the
+#      review found, so the first attempt died before it traced. A retry that
+#      found a body of ANOTHER report by its run's key records one `note` and
+#      none of this report's raises or verdicts.
 #
 # A VERIFIER'S REPORT (--verifier; ADR-0044, PRD-13 runtime/R209-R211, R227).
 # The verifier is an advisory reviewer from another provider (or, on the

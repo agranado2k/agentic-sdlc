@@ -19,6 +19,7 @@ mod diff;
 mod tally;
 
 use crate::guards::{self, print, Load};
+use crate::idempotency::{self, UNKNOWN_OUTCOME};
 use crate::policy_reader::logical_abs;
 use crate::requirement::{self as req, cat, chomp, lines};
 use crate::sibling::{self, digits, find, s, Ran};
@@ -313,8 +314,10 @@ fn broker(root: &[u8], args: &[Vec<u8>]) -> Step<()> {
     };
     let drift = drift_of(&opts, &report.reviewed)?;
     let hunks = hunks(&reviewed_diff(&opts.pr, &report.reviewed, drift.is_some())?);
-    let marker = Marker::of(&text, opts.verifier.as_ref())?;
-    let landing = Landing { root, opts: &opts, report: &report, judged: &judged, drift, marker, endpoints };
+    // The kit's own trace policy, unless the caller names one.
+    let trace_config = req::env_nonempty("TRACE_CONFIG").unwrap_or_else(|| cat(&[root, b"/scripts/trace.kit.config.sh"]));
+    let marker = Marker::of(&text, &report.reviewed, idempotency::run(&[("TRACE_CONFIG", req::os(&trace_config))]), opts.verifier.as_ref())?;
+    let landing = Landing { trace_config, opts: &opts, report: &report, judged: &judged, drift, marker, endpoints };
     landing.land(&landing.place(&hunks))
 }
 
@@ -459,28 +462,74 @@ fn json_str(text: &[u8]) -> Vec<u8> {
     out
 }
 
-/// What opens every body a report leaves, its content hash inside, and who
-/// the body says wrote it. A verifier's is its own (runtime/R209, R210), so a
-/// lookup never reads one as the other.
+/// The two outward steps, as their idempotency keys name them.
+const REVIEW_STEP: &str = "review-post";
+const COMMENT_STEP: &str = "comment-post";
+
+/// What opens every body a report leaves, and who the body says wrote it: the
+/// report's content hash and, under a run, the step's idempotency key
+/// (reliability/R1) beside the commit reviewed. A verifier's kind is its own
+/// (runtime/R209, R210), so a lookup never reads one as the other.
 struct Marker {
-    text: Vec<u8>,
+    kind: &'static str,
+    hash: String,
+    run: Option<Vec<u8>>,
+    reviewed: Vec<u8>,
     who: Vec<u8>,
 }
 
+/// Whose body a marker opens: this very report's, or — the run's key on it,
+/// its hash another's — an earlier report's of this run at this commit.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Whose {
+    ThisReport,
+    ThisRun,
+}
+
 impl Marker {
-    fn of(report: &[u8], verifier: Option<&Verifier>) -> Step<Marker> {
+    fn of(report: &[u8], reviewed: &[u8], run: Option<Vec<u8>>, verifier: Option<&Verifier>) -> Step<Marker> {
         let hash = hash_bytes(report);
         if hash.is_empty() {
             return Err(die(1, &["git hash-object failed — git is required".as_bytes()]));
         }
-        Ok(match verifier {
-            Some(v) => Marker {
-                text: format!("<!-- forge-broker-verifier: {hash} -->").into_bytes(),
-                who: cat(&[b"a verifier, an advisory reviewer from the run's ", &v.rung, b" rung (provider `", &v.provider, b"`), that ran offline and read-only"]),
-            },
-            None => Marker { text: format!("<!-- forge-broker: {hash} -->").into_bytes(), who: b"a dispatched reviewer that ran offline and read-only".to_vec() },
-        })
+        let (kind, who) = match verifier {
+            Some(v) => (
+                "forge-broker-verifier",
+                cat(&[b"a verifier, an advisory reviewer from the run's ", &v.rung, b" rung (provider `", &v.provider, b"`), that ran offline and read-only"]),
+            ),
+            None => ("forge-broker", b"a dispatched reviewer that ran offline and read-only".to_vec()),
+        };
+        Ok(Marker { kind, hash, run, reviewed: reviewed.to_vec(), who })
     }
+
+    /// The key of a step and the commit it is taken at. A run may review a
+    /// pull request again once its head moves: that is another action, not a
+    /// retry of the first, so the lookup reads the two together.
+    fn key(&self, step: &str) -> Option<Vec<u8>> {
+        self.run.as_ref().map(|run| cat(&[b"key=", &idempotency::key(run, step), b" commit=", &self.reviewed]))
+    }
+
+    fn text(&self, step: &str) -> Vec<u8> {
+        let key = self.key(step).map(|k| cat(&[b" ", &k])).unwrap_or_default();
+        cat(&[b"<!-- ", self.kind.as_bytes(), b": ", self.hash.as_bytes(), &key, b" -->"])
+    }
+
+    /// Whose body this is, read off the marker that opens it.
+    fn reads(&self, body: &[u8], step: &str) -> Option<Whose> {
+        let inside = body.strip_prefix(cat(&[b"<!-- ", self.kind.as_bytes(), b": "]).as_slice())?;
+        let inside = &inside[..find(inside, b" -->")?];
+        let (hash, key) = inside.split_at(inside.iter().position(|&c| c == b' ').unwrap_or(inside.len()));
+        if hash == self.hash.as_bytes() {
+            return Some(Whose::ThisReport);
+        }
+        (self.key(step)? == key.strip_prefix(b" ")?).then_some(Whose::ThisRun)
+    }
+}
+
+/// A body an earlier attempt left on the pull request.
+struct Found {
+    url: Vec<u8>,
+    whose: Whose,
 }
 
 /// Where each finding went: posted inline, counted (a LOW), or withheld, its
@@ -497,7 +546,8 @@ struct Placed<'a> {
 
 /// One landing: a valid report, its answers, and the forge's word on it.
 struct Landing<'a> {
-    root: &'a [u8],
+    /// The trace policy every read and write of the trace takes.
+    trace_config: Vec<u8>,
     opts: &'a Options,
     report: &'a Report,
     judged: &'a Judgments,
@@ -567,7 +617,7 @@ impl Landing<'_> {
         let r = self.report;
         // The drift line shares the marker's line: the marker opens the body,
         // where a retry finds it, and a reader meets the drift first.
-        let mut body = self.marker.text.clone();
+        let mut body = self.marker.text(REVIEW_STEP);
         if let Some(head) = &self.drift {
             body.extend(cat(&[b" Reviewed at ", &r.reviewed, b"; the head has since moved to ", head, b", so comments on lines changed since show as outdated."]));
         }
@@ -598,7 +648,7 @@ impl Landing<'_> {
     /// The behavior comment's JSON payload, one line: the confirm-list, then
     /// what a verifier judged.
     fn comment(&self) -> Vec<u8> {
-        let mut body = cat(&[&self.marker.text, "\n## Axis 2 — Behavior (for a human)\n\n".as_bytes()]);
+        let mut body = cat(&[&self.marker.text(COMMENT_STEP), "\n## Axis 2 — Behavior (for a human)\n\n".as_bytes()]);
         for l in &self.report.behavior {
             body.extend(cat(&[l, b"\n"]));
         }
@@ -633,8 +683,9 @@ impl Landing<'_> {
         out
     }
 
-    /// The two operations, once each: a body an earlier run of this report
-    /// left is named, never posted again. Then the trace.
+    /// The two operations, once each: a body an earlier run of this report, or
+    /// an earlier attempt of this run, left is named, never posted again
+    /// (reliability/R2, R3). Then the trace.
     fn land(&self, placed: &Placed) -> Step<()> {
         let (review, comment) = (self.review(placed), self.comment());
         let at = &self.endpoints;
@@ -644,9 +695,16 @@ impl Landing<'_> {
             return Ok(());
         }
         let pr = &self.opts.pr;
-        let old_review = self.existing(&at.review, "reviews")?;
-        let old_comment = self.existing(&at.comment, "comments")?;
-        let retry = !old_review.is_empty() && !old_comment.is_empty();
+        let old_review = self.existing(&at.review, "reviews", REVIEW_STEP)?;
+        let old_comment = self.existing(&at.comment, "comments", COMMENT_STEP)?;
+        let found = [&old_review, &old_comment];
+        let earlier = if found.iter().any(|f| f.as_ref().is_some_and(|f| f.whose == Whose::ThisRun)) {
+            Earlier::AnotherReport
+        } else if found.iter().all(|f| f.is_some()) {
+            Earlier::BothPosted
+        } else {
+            Earlier::Nothing
+        };
         let review_url = post(&at.review, old_review, &review, "the review", &[b"the forge refused the review on PR #", pr, b"; the behavior comment was not attempted"])?;
         let comment_url = post(
             &at.comment,
@@ -656,14 +714,14 @@ impl Landing<'_> {
             &[b"the forge refused the behavior comment on PR #", pr, b"; the review is at ", &review_url],
         )?;
         print(&cat(&[&review_url, b"\n", &comment_url, b"\n", &self.aside(placed)]));
-        self.record(placed, retry, &review_url, &comment_url);
+        self.record(placed, earlier, &review_url, &comment_url);
         Ok(())
     }
 
-    /// The URL of the body an earlier run of this report left there, empty
-    /// when there is none. A listing that failed is not an empty listing: it
-    /// stops the run before either write.
-    fn existing(&self, endpoint: &[u8], what: &str) -> Step<Vec<u8>> {
+    /// The body an earlier run of this report, or this run's key, left there.
+    /// A listing that failed is not an empty listing: it stops the run before
+    /// either write, and under a run its outcome is unknown (reliability/R4).
+    fn existing(&self, endpoint: &[u8], what: &str, step: &str) -> Step<Option<Found>> {
         let listing = forge(
             &[b"api", endpoint, b"--paginate", b"--jq", br#".[] | "\(.html_url)\t\(.body)""#],
             None,
@@ -672,10 +730,25 @@ impl Landing<'_> {
                 &self.opts.pr,
                 ", so an absent marker cannot be told from an unread one — nothing posted; re-run when the forge answers".as_bytes(),
             ],
-        )?;
-        let marked = cat(&[b"\t", &self.marker.text]);
-        let found = lines(&listing).into_iter().find(|l| find(l, &marked).is_some()).unwrap_or_default();
-        Ok(found.split(|&c| c == b'\t').next().unwrap_or_default().to_vec())
+        );
+        if let (Err(_), Some(run)) = (&listing, &self.marker.run) {
+            let key = idempotency::key(run, step);
+            note(&[UNKNOWN_OUTCOME.as_bytes(), b": whether ", &key, b" was already taken is not known"]);
+            let mut e = self.event("note");
+            e.extend([kv("outcome", UNKNOWN_OUTCOME), kv("data.via", "broker"), kv("data.key", &key)]);
+            e.push(b"reason=the forge did not answer the lookup of this key, so nothing was posted".to_vec());
+            self.emit(false, e);
+        }
+        let listing = listing?;
+        let mut left: Vec<Found> = lines(&listing)
+            .into_iter()
+            .filter_map(|l| {
+                let tab = l.iter().position(|&c| c == b'\t')?;
+                Some(Found { url: l[..tab].to_vec(), whose: self.marker.reads(&l[tab + 1..], step)? })
+            })
+            .collect();
+        let at = left.iter().position(|f| f.whose == Whose::ThisReport).unwrap_or(0);
+        Ok((!left.is_empty()).then(|| left.swap_remove(at)))
     }
 
     /// The trace: never load-bearing, the review landed whatever it says
@@ -686,9 +759,7 @@ impl Landing<'_> {
                 fields.push(cat(&[key.as_bytes(), v]));
             }
         }
-        // The kit's own trace policy, unless the caller names one.
-        let config = req::env_nonempty("TRACE_CONFIG").unwrap_or_else(|| cat(&[self.root, b"/scripts/trace.kit.config.sh"]));
-        let mut env = vec![("TRACE_CONFIG", req::os(&config))];
+        let mut env = vec![("TRACE_CONFIG", req::os(&self.trace_config))];
         if quiet {
             env.push(("TRACE_QUIET", "1".as_ref()));
         }
@@ -701,16 +772,46 @@ impl Landing<'_> {
         vec![cat(&[b"kind=", kind.as_bytes()]), cat(&[b"subject=pr:#", &self.opts.pr])]
     }
 
+    /// Whether the trace already names this review as landed on the pull
+    /// request. A trace that could not be read counts as naming it: a second
+    /// set of raises would double what the first one said.
+    fn traced(&self, review_url: &[u8]) -> bool {
+        let subject = cat(&[b"pr:#", &self.opts.pr]);
+        let r = sibling::sh("trace.sh", &[b"show", &subject], &[("TRACE_CONFIG", req::os(&self.trace_config))], None);
+        !r.ok() || lines(&r.out).iter().any(|l| sibling::field(sibling::envelope(l).1, "review") == Some(review_url))
+    }
+
     /// What landed: one raise per finding placed, then the verdicts — a
-    /// verifier's its own kind and nothing else. A retry that found both
-    /// bodies records one note: the first run traced them.
-    fn record(&self, placed: &Placed, retry: bool, review_url: &[u8], comment_url: &[u8]) {
+    /// verifier's its own kind and nothing else. Two retries record one note
+    /// instead: one that found both bodies already traced, whose first run
+    /// said it all; and one that found a body of another report, whose
+    /// findings and verdict this report's are not — recorded, they would vouch
+    /// for a review nobody can read on the pull request. Under a run, a body's
+    /// URL is recorded once (reliability/R2).
+    fn record(&self, placed: &Placed, earlier: Earlier, review_url: &[u8], comment_url: &[u8]) {
         let landed = [kv("data.review", review_url), kv("data.comment", comment_url)];
-        if retry {
+        // Only a run's retry asks the trace; without one a retry is known by
+        // its report alone, and its note names the URLs.
+        let keyed = self.marker.run.is_some() && !matches!(earlier, Earlier::Nothing);
+        let told = keyed && self.traced(review_url);
+        let why = match earlier {
+            Earlier::Nothing => None,
+            // Found by the run's key, and the trace empty of it: the attempt
+            // that posted both died before it traced them.
+            Earlier::BothPosted if keyed && !told => None,
+            Earlier::BothPosted => Some("the review already landed with this report's marker; its raises and verdicts are the first run's"),
+            Earlier::AnotherReport => {
+                note(&["this run already posted another report at this commit; this one's findings and verdicts are not recorded — review again under a new run to land it".as_bytes()]);
+                Some("this run's key was found on a body of another report, so this report's findings and verdicts are not recorded")
+            }
+        };
+        if let Some(why) = why {
             let mut e = self.event("note");
             e.extend([kv("outcome", "retry"), kv("data.via", "broker")]);
-            e.extend(landed);
-            e.push(b"reason=the review already landed with this report's marker; its raises and verdicts are the first run's".to_vec());
+            if !told {
+                e.extend(landed);
+            }
+            e.push(kv("reason", why));
             return self.emit(false, e);
         }
         for (f, posted) in &placed.raised {
@@ -800,11 +901,27 @@ fn kv(key: &str, value: impl AsRef<[u8]>) -> Vec<u8> {
     cat(&[key.as_bytes(), b"=", value.as_ref()])
 }
 
-/// One POST, unless an earlier run's body is `already` there: its URL.
-fn post(endpoint: &[u8], already: Vec<u8>, payload: &[u8], what: &str, failed: &[&[u8]]) -> Step<Vec<u8>> {
-    if !already.is_empty() {
-        note(&[what.as_bytes(), b" for this report already landed: ", &already]);
-        return Ok(already);
+/// What earlier attempts had left on the pull request before this one posted.
+#[derive(Clone, Copy)]
+enum Earlier {
+    /// Neither body, or one of this report's.
+    Nothing,
+    /// This report's two bodies.
+    BothPosted,
+    /// A body of another report, found by this run's key.
+    AnotherReport,
+}
+
+/// One POST, unless an earlier attempt's body is `already` there: its URL.
+/// Never retried here: the caller is the one layer that retries.
+fn post(endpoint: &[u8], already: Option<Found>, payload: &[u8], what: &str, failed: &[&[u8]]) -> Step<Vec<u8>> {
+    if let Some(Found { url, whose }) = already {
+        let of = match whose {
+            Whose::ThisReport => "for this report",
+            Whose::ThisRun => "of another report under this run's key",
+        };
+        note(&[what.as_bytes(), b" ", of.as_bytes(), b" already landed: ", &url]);
+        return Ok(url);
     }
     forge(&[b"api", b"--method", b"POST", endpoint, b"--input", b"-", b"--jq", b".html_url"], Some(payload), failed).map(chomp)
 }
@@ -822,5 +939,30 @@ mod tests {
     #[test]
     fn an_endpoint_takes_the_operators_number_everywhere() {
         assert_eq!(with_pr(b"pulls/{pr}/x/{pr}", b"12"), b"pulls/12/x/12");
+    }
+
+    // reliability/R1, R2: the marker carries the step's key, and reads back
+    // whose body it opens; another run, step or commit is nobody's.
+    #[test]
+    fn a_marker_reads_its_own_report_and_its_own_runs_key() {
+        let of = |hash: &str, run: Option<&[u8]>, reviewed: &[u8]| Marker {
+            kind: "forge-broker",
+            hash: hash.into(),
+            run: run.map(<[u8]>::to_vec),
+            reviewed: reviewed.to_vec(),
+            who: Vec::new(),
+        };
+        let mine = of("aa", Some(b"r1"), b"c1");
+        let body = |m: &Marker, step| cat(&[&m.text(step), b" Reviewed at"]);
+        assert_eq!(mine.text(REVIEW_STEP), b"<!-- forge-broker: aa key=r1:review-post commit=c1 -->");
+        assert_eq!(of("aa", None, b"c1").text(REVIEW_STEP), b"<!-- forge-broker: aa -->");
+        assert_eq!(mine.reads(&body(&of("aa", None, b"c1"), REVIEW_STEP), REVIEW_STEP), Some(Whose::ThisReport));
+        assert_eq!(mine.reads(&body(&of("bb", Some(b"r1"), b"c1"), REVIEW_STEP), REVIEW_STEP), Some(Whose::ThisRun));
+        for other in [of("bb", Some(b"r2"), b"c1"), of("bb", Some(b"r1"), b"c2"), of("bb", None, b"c1")] {
+            assert_eq!(mine.reads(&body(&other, REVIEW_STEP), REVIEW_STEP), None);
+        }
+        assert_eq!(mine.reads(&body(&of("bb", Some(b"r1"), b"c1"), COMMENT_STEP), REVIEW_STEP), None);
+        assert_eq!(of("aa", None, b"c1").reads(&body(&of("bb", None, b"c1"), REVIEW_STEP), REVIEW_STEP), None);
+        assert_eq!(mine.reads(b"<!-- forge-broker-verifier: aa -->", REVIEW_STEP), None);
     }
 }
