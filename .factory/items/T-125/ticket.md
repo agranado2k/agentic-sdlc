@@ -5,11 +5,15 @@ title: Port agent-dispatch.sh and budget.lib.sh to the program
 parent: PRD-18
 stage: ready
 created: 2026-12-05
-updated: 2026-12-14
+updated: 2026-12-31
 deps: [T-115, T-105]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+tests:
+  commit: "76605e1e5d3652f6d392f625513be98094688d6a"
+  by: "agranado"
+  at: 2026-12-31T20:30Z
 ---
 
 # T-125 · Port agent-dispatch.sh and budget.lib.sh to the program
@@ -37,6 +41,13 @@ Test-tier: R1 suite
 Test-tier: R2 suite
 Test-tier: R3 suite
 Test-tier: R10 manual
+Accept-test: R1 tests/port-agent-dispatch.test.sh::R1 the-dispatchers-and-the-budget-librarys-own-suites-pass-against-the-forward
+Accept-test: R1 tests/port-agent-dispatch.test.sh::R1 each-suite-that-drives-the-dispatcher-passes-against-the-forward
+Accept-test: R2 tests/port-agent-dispatch.test.sh::R2 the-dispatchers-file-is-the-forward-and-its-sh-body-is-gone
+Accept-test: R2 tests/port-agent-dispatch.test.sh::R2 the-inventory-lists-the-dispatcher-rust-and-the-budget-library-sh-and-holds-the-tree
+Accept-test: R3 tests/port-agent-dispatch.test.sh::R3 the-programs-agent-dispatch-prints-the-sh-dispatchers-lines-staged-files-and-trace
+Accept-test: R3 tests/port-agent-dispatch.test.sh::R3 the-budget-runs-in-the-program-with-no-budget-library-beside-it
+Accept-test: R3 tests/port-agent-dispatch.test.sh::R3 the-dispatchers-forward-gives-what-the-program-gives
 Tier: implementer
 Confidence: low
 Label: none

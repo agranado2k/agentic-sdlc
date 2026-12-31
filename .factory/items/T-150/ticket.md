@@ -5,11 +5,15 @@ title: Trace readers judge schema 1 and schema 2, under a recorded schema-2 deci
 parent: PRD-22
 stage: ready
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-31
 deps: [T-112, T-119]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+tests:
+  commit: "f8203f8c4541b9d97bb32ebc3680f4047920c162"
+  by: "agranado"
+  at: 2026-12-31T20:30Z
 ---
 
 # T-150 · Trace readers judge schema 1 and schema 2, under a recorded schema-2 decision
@@ -32,6 +36,11 @@ Part of PRD-22 (Trace identity and anonymisation): Give every trace event the ki
 Blocked by: T-112, T-119
 Covers: R2
 Test-tier: R2 suite
+Accept-test: R2 tests/trace-schema.test.sh::R2 verify-judges-a-trace-holding-schema-1-and-schema-2-events
+Accept-test: R2 tests/trace-schema.test.sh::R2 show-summary-and-export-read-every-event-of-both-schemas
+Accept-test: R2 tests/trace-schema.test.sh::R2 the-record-readers-and-the-outcome-recorder-count-schema-2-events-as-schema-1-events
+Accept-test: R2 tests/trace-schema.test.sh::R2 a-schema-past-2-still-exits-3-where-it-does-today-and-schema-2-does-not
+Accept-test: R2 tests/trace-schema.test.sh::R2 the-schema-2-decision-is-indexed-and-the-trace-identity-spec-holds-r1-to-r18
 Tier: planner
 Confidence: high
 Label: none

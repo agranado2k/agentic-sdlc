@@ -5,11 +5,15 @@ title: The low-risk lane holds a pull request whose branch carries a gate escape
 parent: PRD-19
 stage: ready
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-31
 deps: [T-137, T-121]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+tests:
+  commit: "ce3491f156700582c98c98484d6ecaa586feccb8"
+  by: "agranado"
+  at: 2026-12-31T20:30Z
 ---
 
 # T-138 · The low-risk lane holds a pull request whose branch carries a gate escape
@@ -29,6 +33,9 @@ Part of PRD-19 (Gate modes and the verification stamp): Give every kit gate a mo
 Blocked by: T-137, T-121
 Covers: R9
 Test-tier: R9 suite
+Accept-test: R9 tests/lane-gate-escape.test.sh::R9 a-pr-whose-branch-a-gate-escape-names-is-held-gate-escape-and-one-whose-branch-none-names-is-judged-as-before
+Accept-test: R9 tests/lane-gate-escape.test.sh::R9 gate-escape-is-read-after-escape-and-before-path
+Accept-test: R9 tests/lane-gate-escape.test.sh::R9 the-uc2-demo-an-enforced-gate-escapes-on-a-branch-and-the-lane-holds-its-pr-gate-escape
 Tier: implementer
 Confidence: high
 Label: none

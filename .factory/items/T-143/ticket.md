@@ -5,11 +5,15 @@ title: The landing script checks a merge's idempotency key before it retries
 parent: PRD-21
 stage: ready
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-31
 deps: [T-141, T-142, T-121]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+tests:
+  commit: "fcea72b0903bdf3d137735ee72b98c2ee8802b4c"
+  by: "agranado"
+  at: 2026-12-31T20:30Z
 ---
 
 # T-143 · The landing script checks a merge's idempotency key before it retries
@@ -38,6 +42,13 @@ Test-tier: R3 suite
 Test-tier: R4 suite
 Test-tier: R5 suite
 Test-tier: R21 suite
+Accept-test: R2 tests/land-idempotency.test.sh::R2 a-retried-landing-after-a-merge-the-forge-took-merges-once-and-records-one-landing
+Accept-test: R2 tests/land-idempotency.test.sh::R2 a-retried-lane-run-after-a-notice-the-forge-filed-files-no-second-notice
+Accept-test: R1 tests/land-idempotency.test.sh::R1 each-outward-action-carries-its-idempotency-key-the-run-id-and-the-step
+Accept-test: R3 tests/land-idempotency.test.sh::R3 a-key-the-forge-does-not-hold-is-acted-on-once
+Accept-test: R4 tests/land-idempotency.test.sh::R4 an-unreachable-lookup-acts-on-nothing-and-fails-unknown-outcome
+Accept-test: R5 tests/land-idempotency.test.sh::R5 a-release-run-failed-before-its-tag-is-re-run-once-by-the-script-under-a-keyed-merge-made-once
+Accept-test: R21 tests/land-idempotency.test.sh::R21 the-landing-script-is-the-forward-listed-rust-and-its-own-suite-passes-against-it
 Tier: implementer
 Confidence: medium
 Label: none
