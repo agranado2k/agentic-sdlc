@@ -3,13 +3,14 @@ id: T-123
 type: ticket
 title: Port forge-broker.kit.sh to the program
 parent: PRD-18
-stage: ready
+stage: build
 created: 2026-12-05
 updated: 2026-12-31
 deps: [T-115, T-105]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+  - {stage: build, at: 2026-12-31T20:48Z}
 tests:
   commit: "7985a590efba0ecd586919c668eee23ad558b8c3"
   by: "agranado"
