@@ -1135,20 +1135,22 @@ fn a_guard_run_directly_never_runs_a_planted_reader() {
 }
 
 /// Run directly with no forward naming the kit, the risk rule, the ruling
-/// recorder and the forge broker refuse with exit 2 and never run a sibling
+/// recorder, the forge broker and the lens slicer refuse with exit 2 and never run a sibling
 /// tool planted under the current directory: the PR they judge would otherwise
-/// choose what its judge reads (T-120, review finding M-6; T-123).
+/// choose what its judge reads (T-120, review finding M-6; T-123; T-122).
 #[test]
 fn a_judge_run_directly_never_runs_a_planted_sibling() {
     if let Some(which) = std::env::var_os("JUDGE_PLANTED_CHILD") {
         let a: Vec<std::ffi::OsString> = match which.to_str() {
             Some("risk") => ["HEAD", "HEAD", "--pr", "1"].iter().map(std::ffi::OsString::from).collect(),
             Some("forge-broker-kit") => ["1", "report.md", "--validate"].iter().map(std::ffi::OsString::from).collect(),
+            Some("lens-slice") => ["HEAD", "slices"].iter().map(std::ffi::OsString::from).collect(),
             _ => ["1", "--unruled", "--head", "HEAD"].iter().map(std::ffi::OsString::from).collect(),
         };
         let code = match which.to_str() {
             Some("risk") => crate::risk::run(&a),
             Some("forge-broker-kit") => crate::forge_broker::run(&a),
+            Some("lens-slice") => crate::lens_slice::run(&a),
             _ => crate::ruling::run(&a),
         };
         std::process::exit(i32::from(code));
@@ -1160,7 +1162,7 @@ fn a_judge_run_directly_never_runs_a_planted_sibling() {
     for f in ["policy.sh", "trace.sh", "stamp.sh", "lens-slice.sh", "vocab.sh", "ruling.sh"] {
         std::fs::write(scripts.join(f), format!("echo {f} >>'{}'\n", ran.display())).unwrap();
     }
-    for which in ["risk", "ruling", "forge-broker-kit"] {
+    for which in ["risk", "ruling", "forge-broker-kit", "lens-slice"] {
         let o = std::process::Command::new(std::env::current_exe().unwrap())
             .args(["tests::a_judge_run_directly_never_runs_a_planted_sibling", "--exact", "--nocapture"])
             .current_dir(&dir)
@@ -1173,5 +1175,76 @@ fn a_judge_run_directly_never_runs_a_planted_sibling() {
         assert!(err.contains("AGENTIC_SDLC_SCRIPT names no kit"), "{which} stderr: {err}");
     }
     assert!(!ran.exists(), "a planted script ran: {}", std::fs::read_to_string(&ran).unwrap_or_default());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// A lens-slice policy that is not plain assignments is refused with exit 78
+/// and nothing written, given by an override (docs/specs/port.md, ruling 8;
+/// T-122).
+#[test]
+fn a_lens_slice_policy_that_runs_a_command_is_refused_unsliced() {
+    if std::env::var_os("LENS_REFUSED_CHILD").is_some() {
+        std::process::exit(i32::from(crate::lens_slice::run(&["HEAD".into(), "slices".into()])));
+    }
+    let dir = std::env::temp_dir().join(format!("lens-refused.{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let policy = dir.join("policy.sh");
+    std::fs::write(&policy, "LENS_SLICE_RULES='security ^docs/'\ntouch ran\n").unwrap();
+    let o = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["tests::a_lens_slice_policy_that_runs_a_command_is_refused_unsliced", "--exact", "--nocapture"])
+        .current_dir(&dir)
+        .env("LENS_REFUSED_CHILD", "1")
+        .env("AGENTIC_SDLC_SCRIPT", dir.join("lens-slice.sh"))
+        .env("LENS_SLICE_CONFIG", &policy)
+        .env_remove("POLICY_BASE")
+        .output()
+        .unwrap();
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert_eq!(o.status.code(), Some(78), "stderr: {err}");
+    assert!(err.contains("policy.sh:2: not a comment"), "stderr: {err}");
+    assert!(!dir.join("slices").exists() && !dir.join("ran").exists());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// The guards library's forwards print what the sh functions left in the
+/// caller's variables, and answer with their statuses (T-122).
+#[test]
+fn the_guards_library_prints_the_values_its_functions_set() {
+    if let Some(which) = std::env::var_os("GUARDS_LIB_CHILD") {
+        let args: &[&str] = match which.to_str() {
+            Some("load") => &["guards_load_config"],
+            Some("value") => &["policy_value", "guards.sh", "GUARD_TEST_RE"],
+            Some("refused") => &["policy_value", "runs.sh", "GUARD_TEST_RE"],
+            Some("outside") => &["policy_at_base", ".", "/nowhere", "guards.sh", "scripts/guards.config.sh"],
+            Some("closed") => &["policy_at_base", ".", ".", "", "scripts/guards.config.sh"],
+            _ => &["no_such_function"],
+        };
+        let args: Vec<std::ffi::OsString> = args.iter().map(std::ffi::OsString::from).collect();
+        std::process::exit(i32::from(crate::guards::lib_run(&args)));
+    }
+    let dir = std::env::temp_dir().join(format!("guards-lib.{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("guards.sh"), "GUARD_SOURCE_RE='^src/'\nGUARD_TEST_RE='^tests/'\n").unwrap();
+    std::fs::write(dir.join("runs.sh"), "GUARD_TEST_RE=$(cat x)\n").unwrap();
+    for (which, code, said) in [
+        ("load", 0, "GUARD_SOURCE_RE=^src/\0GUARD_TEST_RE=^tests/\0"),
+        ("value", 0, "^tests/"),
+        ("refused", 78, ""),
+        ("outside", 1, ""),
+        ("closed", 3, ""),
+        ("usage", 2, ""),
+    ] {
+        let o = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["tests::the_guards_library_prints_the_values_its_functions_set", "--exact", "--nocapture"])
+            .current_dir(&dir)
+            .env("GUARDS_LIB_CHILD", which)
+            .env("GUARDS_CONFIG", "guards.sh")
+            .env("POLICY_BASE", "HEAD")
+            .output()
+            .unwrap();
+        let out = String::from_utf8_lossy(&o.stdout);
+        assert_eq!(o.status.code(), Some(code), "{which}: {}", String::from_utf8_lossy(&o.stderr));
+        assert!(out.ends_with(said), "{which} stdout: {out:?}");
+    }
     std::fs::remove_dir_all(&dir).unwrap();
 }

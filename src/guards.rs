@@ -19,7 +19,6 @@
 
 use crate::policy;
 use crate::requirement::{self as req, cat, chomp, env_nonempty, grep, grep_q, is_file, os, physical, sort_u, toplevel};
-use std::collections::HashMap;
 use std::ffi::OsString;
 use std::io::Write;
 use std::os::unix::ffi::OsStringExt;
@@ -120,12 +119,12 @@ pub fn policy_at_base(here: &[u8], top: &[u8], over: Option<&[u8]>, base: &[u8],
 
 /// The guards policy as read: each name the file assigns, its value.
 #[derive(Default)]
-pub struct Policy(HashMap<String, Vec<u8>>);
+pub struct Policy(policy::Values);
 
 impl Policy {
     /// `${NAME:-}`: the value, empty when the file assigns none.
     pub fn get(&self, name: &str) -> &[u8] {
-        self.0.get(name).map_or(b"", Vec::as_slice)
+        self.0.get(name).unwrap_or_default()
     }
 }
 
@@ -151,7 +150,7 @@ pub fn read_policy(file: &[u8]) -> Load {
         }
     };
     match policy::parse(&text) {
-        Ok(values) => Load::Loaded(Policy(values.into_pairs().into_iter().collect())),
+        Ok(values) => Load::Loaded(Policy(values)),
         Err(line) => {
             say(&[b"x ", file, format!(":{line}: not a comment, a blank or an assignment \u{2014} a policy file is read, never run").as_bytes()]);
             Load::Exit(78)
@@ -160,6 +159,7 @@ pub fn read_policy(file: &[u8]) -> Load {
 }
 
 /// `guards_load_config <here>`: the resolution order, the working tree's.
+/// With no `here` to anchor it, only `GUARDS_CONFIG` is read.
 fn load_config(here: &[u8]) -> Load {
     if let Some(named) = env_nonempty("GUARDS_CONFIG") {
         if !is_file(&named) {
@@ -167,6 +167,9 @@ fn load_config(here: &[u8]) -> Load {
             return Load::Exit(2);
         }
         return read_policy(&named);
+    }
+    if here.is_empty() {
+        return Load::Unconfigured;
     }
     if let Some(root) = toplevel(None).filter(|r| !r.is_empty()) {
         let file = cat(&[&root, b"/scripts/guards.config.sh"]);
@@ -193,6 +196,13 @@ fn load_config(here: &[u8]) -> Load {
     Load::Unconfigured
 }
 
+/// The repository that owns `here`, as a refusal names it, when it is not
+/// `top`; None when it is.
+pub fn foreign_owner(here: &[u8], top: &[u8]) -> Option<Vec<u8>> {
+    let own = toplevel(Some(here)).and_then(|o| physical(&o)).unwrap_or_default();
+    (top != own).then(|| if own.is_empty() { b"unknown".to_vec() } else { own })
+}
+
 /// `guards_load_policy <here>`: the working tree's policy with `POLICY_BASE`
 /// unset, else the base's, never falling back to the working tree's.
 pub fn load_policy(here: &[u8]) -> Load {
@@ -204,16 +214,14 @@ pub fn load_policy(here: &[u8]) -> Load {
     let over = env_nonempty("GUARDS_CONFIG");
     if over.is_none() {
         let anchor: &[u8] = if here.is_empty() { b"/" } else { here };
-        let own = toplevel(Some(anchor)).and_then(|o| physical(&o)).unwrap_or_default();
-        if top != own {
-            let shown: &[u8] = if own.is_empty() { b"unknown" } else { &own };
+        if let Some(own) = foreign_owner(anchor, &top) {
             say(&[
                 b"guards: refusing to read ",
                 &top,
                 b"'s guards policy at ",
                 &base,
                 " \u{2014} it belongs to the repository this process is standing in, not to the guard's own (".as_bytes(),
-                shown,
+                &own,
                 b"). Set GUARDS_CONFIG to cross repositories on purpose.",
             ]);
             return Load::Closed(Vec::new());
@@ -233,7 +241,7 @@ pub fn load_policy(here: &[u8]) -> Load {
 
 /// A git command's stdout as `$(…)` keeps it, or None when it fails; its
 /// stderr dropped.
-fn git_quiet(args: &[&[u8]]) -> Option<Vec<u8>> {
+pub fn git_quiet(args: &[&[u8]]) -> Option<Vec<u8>> {
     let o = Command::new("git").args(args.iter().map(|a| os(a))).stdin(Stdio::null()).stderr(Stdio::null()).output().ok()?;
     o.status.success().then(|| chomp(o.stdout))
 }
@@ -296,6 +304,48 @@ fn list_only(base: &[u8], head: &[u8], file: &[u8], var: &[u8], entry_re: &[u8])
         }
     }
     ok.then_some(added)
+}
+
+const LIB_USAGE: &[u8] = b"usage: agentic-sdlc guards-lib guards_load_config [<dir>] | guards_load_policy [<dir>] | policy_at_base <dir> <top> <override> <path> | policy_value <copy> <NAME>";
+
+/// `agentic-sdlc guards-lib <function> …`: what `scripts/guards.lib.sh`'s
+/// function forwards run. The status is the sh function's; what that function
+/// left in the caller's variables is on stdout, since a child sets none.
+pub fn lib_run(args: &[OsString]) -> u8 {
+    let args: Vec<Vec<u8>> = args.iter().map(|a| a.clone().into_vec()).collect();
+    let args: Vec<&[u8]> = args.iter().map(Vec::as_slice).collect();
+    let loaded = |load: Load| match load {
+        Load::Loaded(p) => req::emit(&p.0.render(), 0),
+        Load::Unconfigured => 1,
+        Load::Closed(_) => 3,
+        Load::Exit(code) => code,
+    };
+    let here = args.get(1).copied().unwrap_or_default();
+    match args.as_slice() {
+        [b"guards_load_config"] | [b"guards_load_config", _] => loaded(load_config(here)),
+        [b"guards_load_policy"] | [b"guards_load_policy", _] => loaded(load_policy(here)),
+        [b"policy_at_base", here, top, over, path] => {
+            let base = env_nonempty("POLICY_BASE").unwrap_or_default();
+            let (line, code) = match policy_at_base(here, top, Some(*over).filter(|o| !o.is_empty()), &base, path, &say) {
+                AtBase::Copy(copy) => (copy, 0),
+                AtBase::Outside => (Vec::new(), 1),
+                AtBase::Closed(line) => (line, 3),
+            };
+            if line.is_empty() {
+                return code;
+            }
+            req::emit(&cat(&[&line, b"\n"]), code)
+        }
+        [b"policy_value", copy, name] => match read_policy(copy) {
+            Load::Loaded(p) => req::emit(p.get(&String::from_utf8_lossy(name)), 0),
+            Load::Exit(code) => code,
+            Load::Unconfigured | Load::Closed(_) => 2,
+        },
+        _ => {
+            say(&[LIB_USAGE]);
+            2
+        }
+    }
 }
 
 const PAIRING_USAGE: &[u8] = b"usage: tdd-pairing-guard.sh <base-ref> <head-ref> [--label <text>] [--hint <text>]";

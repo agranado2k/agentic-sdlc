@@ -17,7 +17,7 @@ use std::os::unix::ffi::OsStringExt;
 use std::process::{Command, Stdio};
 
 /// A git command, its stderr the caller's: `(status, stdout as $(…) keeps it)`.
-fn git(args: &[&[u8]]) -> (Option<i32>, Vec<u8>) {
+pub fn git(args: &[&[u8]]) -> (Option<i32>, Vec<u8>) {
     match Command::new("git").args(args.iter().map(|a| os(a))).stdin(Stdio::null()).stderr(Stdio::inherit()).output() {
         Ok(o) => (o.status.code(), chomp(o.stdout)),
         Err(_) => (None, Vec::new()),

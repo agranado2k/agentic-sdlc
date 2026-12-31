@@ -10,7 +10,7 @@
 //! Every command but a usage error, `trace emit`, `policy-values`, `gate
 //! check`, `gate pass`, `suite` and the ported tools (`failure-signature`,
 //! `coverage`, `check-table`, `stamp`, `policy`, `vocab`, the guards, `risk`,
-//! `ruling`, `forge-broker-kit`) may print one release line on stderr (`nudge`),
+//! `ruling`, `forge-broker-kit`, `lens-slice`, `guards-lib`) may print one release line on stderr (`nudge`),
 //! never touching its stdout or exit status; an emit runs from hooks many
 //! times a minute, so it asks no feed, and nor does `gate check`, the mode
 //! switch a kit gate hands a would-block case to (PRD-19, the kit's
@@ -34,6 +34,7 @@ mod gate;
 mod guards;
 mod history;
 mod json;
+mod lens_slice;
 mod migrate;
 mod nudge;
 mod policy;
@@ -83,6 +84,8 @@ const USAGE: &str = "usage: agentic-sdlc version
        agentic-sdlc risk <base> <head> --pr <N> [--ticket <N>|T-<n>] [--ticket-file <path>]
        agentic-sdlc ruling <PR> <A2-n> keep|change [--head <commit>] | <PR> --unruled [--head <commit>] | <PR> --defaults --base <ref> [--head <commit>]
        agentic-sdlc forge-broker-kit <PR> <report|-> [--dry-run|--validate] [--commit <sha>] [--model <id>] [--harness <name>] [--verifier --rung <rung> --provider <token> --staged <dir>]
+       agentic-sdlc lens-slice <base-ref> <out-dir> | --areas
+       agentic-sdlc guards-lib <function> [<argument> …]
        agentic-sdlc update [--migrate]
        agentic-sdlc bootstrap [bootstrap.sh's options] [\"My Project\" [\"One line.\"]]";
 
@@ -122,6 +125,10 @@ fn run_bytes(name: &str, args: &[OsString]) -> Option<u8> {
         "ruling" => ruling::run(args),
         // The forge broker (T-123), the first of wave 4: a kit-only tool.
         "forge-broker-kit" => forge_broker::run(args),
+        // The lens slicer and the guards library, whose last sh sourcer it
+        // was (T-122): wave 4.
+        "lens-slice" => lens_slice::run(args),
+        "guards-lib" => guards::lib_run(args),
         _ => return None,
     })
 }

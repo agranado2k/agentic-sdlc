@@ -67,8 +67,8 @@ scripts/agent-dispatch.sh 4 sh
 scripts/budget.lib.sh 4 sh
 scripts/skill-dispatch.kit.sh 4 sh
 scripts/forge-broker.kit.sh 4 rust
-scripts/lens-slice.sh 4 sh
-scripts/guards.lib.sh 4 sh
+scripts/lens-slice.sh 4 rust
+scripts/guards.lib.sh 4 rust
 scripts/agents.lib.sh 4 sh
 
 # Wave 5 — the hooks, the remaining tools, and bootstrap last
