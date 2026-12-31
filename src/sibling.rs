@@ -14,10 +14,11 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
 /// What a command left: its exit status (`None` when it could not run or was
-/// killed) and its stdout.
+/// killed), its stdout and its stderr.
 pub struct Ran {
     pub code: Option<i32>,
     pub out: Vec<u8>,
+    pub err: Vec<u8>,
 }
 
 impl Ran {
@@ -78,11 +79,26 @@ pub fn command(program: &str) -> Command {
     c
 }
 
-/// A git command, its stderr dropped.
+/// A git command, its stderr kept from the caller's.
 pub fn git(args: &[&[u8]]) -> Ran {
     let mut c = command("git");
     c.args(args.iter().map(|a| OsStr::from_bytes(a)));
     run(c, None)
+}
+
+/// A git command in the checkout the caller stands in, the
+/// repository-selection variables a hook inherits scrubbed.
+pub fn git_here(args: &[&[u8]]) -> Ran {
+    let mut c = command("git");
+    c.args(args.iter().map(|a| OsStr::from_bytes(a))).env_remove("GIT_DIR").env_remove("GIT_WORK_TREE");
+    run(c, None)
+}
+
+/// A call of the forge's CLI, `input` on its stdin when given.
+pub fn gh(args: &[&[u8]], input: Option<&[u8]>) -> Ran {
+    let mut c = command("gh");
+    c.args(args.iter().map(|a| OsStr::from_bytes(a)));
+    run(c, input)
 }
 
 /// The committer date of a commit, in UTC ISO seconds; empty when git gives
@@ -94,15 +110,25 @@ pub fn committed_at(commit: &[u8]) -> Vec<u8> {
     run(c, None).text()
 }
 
-/// `sh <tool beside the forward> <args…>`, its stderr dropped, `input` on its
-/// stdin when given, `env` set for it.
-pub fn sh(name: &str, args: &[&[u8]], env: &[(&str, &OsStr)], input: Option<&[u8]>) -> Ran {
+/// `sh <tool beside the forward> <args…>`, `env` set for it.
+fn beside(name: &str, args: &[&[u8]], env: &[(&str, &OsStr)]) -> Command {
     let mut c = command("sh");
     c.arg(tool(name)).args(args.iter().map(|a| OsStr::from_bytes(a)));
     for (k, v) in env {
         c.env(k, v);
     }
-    run(c, input)
+    c
+}
+
+/// A tool beside the forward, its stderr kept from the caller's, `input` on
+/// its stdin when given.
+pub fn sh(name: &str, args: &[&[u8]], env: &[(&str, &OsStr)], input: Option<&[u8]>) -> Ran {
+    run(beside(name, args, env), input)
+}
+
+/// A tool beside the forward, its stdout and stderr the caller's own.
+pub fn sh_through(name: &str, args: &[&[u8]], env: &[(&str, &OsStr)]) {
+    let _ = beside(name, args, env).stdin(Stdio::null()).status();
 }
 
 /// The changed paths from `from` to `to`, one per entry, as the sh tools
@@ -112,18 +138,18 @@ pub fn changed_paths(from: &[u8], to: &[u8]) -> Vec<Vec<u8>> {
     r.out.split(|&c| c == 0 || c == b'\n').filter(|l| !l.is_empty()).map(<[u8]>::to_vec).collect()
 }
 
-/// Run a command to its end, its stderr dropped, `input` on its stdin when
-/// given.
+/// Run a command to its end, `input` on its stdin when given.
 pub fn run(mut c: Command, input: Option<&[u8]>) -> Ran {
-    c.stdout(Stdio::piped()).stderr(Stdio::null());
+    let none = || Ran { code: None, out: Vec::new(), err: Vec::new() };
+    c.stdout(Stdio::piped()).stderr(Stdio::piped());
     c.stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() });
-    let Ok(mut child) = c.spawn() else { return Ran { code: None, out: Vec::new() } };
+    let Ok(mut child) = c.spawn() else { return none() };
     if let (Some(data), Some(mut stdin)) = (input, child.stdin.take()) {
         let _ = stdin.write_all(data);
     }
     match child.wait_with_output() {
-        Ok(o) => Ran { code: o.status.code(), out: o.stdout },
-        Err(_) => Ran { code: None, out: Vec::new() },
+        Ok(o) => Ran { code: o.status.code(), out: o.stdout, err: o.stderr },
+        Err(_) => none(),
     }
 }
 
@@ -131,9 +157,8 @@ pub fn run(mut c: Command, input: Option<&[u8]>) -> Ran {
 /// `oid` and `committedDate`; empty when it gave none.
 pub fn forge_head(pr: &str) -> Vec<u8> {
     const JQ: &str = ".headRefOid as $h\n\t\t| {oid: $h, committedDate: ((.commits // []) | map(select(.oid == $h)) | last | .committedDate // \"\")}\n\t\t| to_entries[] | \"\\(.key)=\\(.value | tostring | gsub(\"[\\r\\n]\"; \" \"))\"";
-    let mut c = command("gh");
-    c.args(["pr", "view", pr, "--json", "headRefOid,commits", "--jq", JQ]);
-    let r = run(c, None);
+    let args = ["pr", "view", pr, "--json", "headRefOid,commits", "--jq", JQ];
+    let r = gh(&args.map(str::as_bytes), None);
     if r.ok() { r.out } else { Vec::new() }
 }
 

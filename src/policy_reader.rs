@@ -157,7 +157,7 @@ fn approval_at(commit: &[u8], p: &[u8]) -> Vec<u8> {
 
 /// `cd <dir> && pwd`: the directory made absolute against the logical
 /// working directory and its `.` and `..` segments folded, as sh's `cd` does.
-fn logical_abs(dir: &[u8]) -> Vec<u8> {
+pub fn logical_abs(dir: &[u8]) -> Vec<u8> {
     let joined = if dir.starts_with(b"/") {
         dir.to_vec()
     } else {

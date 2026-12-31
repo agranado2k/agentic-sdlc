@@ -354,6 +354,9 @@ for d in $(getconf PATH | tr ':' ' '); do
 	done
 done 2>/dev/null
 rm -f "$NOGH/gh"
+# The broker is a forward since its port (T-123): the program it runs is no
+# system tool, so it is linked in too, and gh stays the one thing missing.
+PROGRAM=$(command -v agentic-sdlc) && ln -sf "$PROGRAM" "$NOGH/agentic-sdlc"
 : >"$STUB_LOG"
 t_exec env PATH="$NOGH" sh "$BROKER" 12 "$GOOD"
 expect_status 69 "no gh on PATH is exit 69"

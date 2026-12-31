@@ -10,8 +10,8 @@
 //! Every command but a usage error, `trace emit`, `policy-values`, `gate
 //! check`, `gate pass`, `suite` and the ported tools (`failure-signature`,
 //! `coverage`, `check-table`, `stamp`, `policy`, `vocab`, the guards, `risk`,
-//! `ruling`, `land-kit` save after a landing off the lane) may print one
-//! release line on stderr (`nudge`),
+//! `ruling`, `forge-broker-kit`, and `land-kit` save after a landing off the
+//! lane) may print one release line on stderr (`nudge`),
 //! never touching its stdout or exit status; an emit runs from hooks many
 //! times a minute, so it asks no feed, and nor does `gate check`, the mode
 //! switch a kit gate hands a would-block case to (PRD-19, the kit's
@@ -30,6 +30,7 @@ mod check_table;
 mod coverage;
 mod ere;
 mod failure_signature;
+mod forge_broker;
 mod gate;
 mod guards;
 mod history;
@@ -84,6 +85,7 @@ const USAGE: &str = "usage: agentic-sdlc version
        agentic-sdlc risk <base> <head> --pr <N> [--ticket <N>|T-<n>] [--ticket-file <path>]
        agentic-sdlc ruling <PR> <A2-n> keep|change [--head <commit>] | <PR> --unruled [--head <commit>] | <PR> --defaults --base <ref> [--head <commit>]
        agentic-sdlc land-kit <PR#> [the landing script's options] | --escapes
+       agentic-sdlc forge-broker-kit <PR> <report|-> [--dry-run|--validate] [--commit <sha>] [--model <id>] [--harness <name>] [--verifier --rung <rung> --provider <token> --staged <dir>]
        agentic-sdlc update [--migrate]
        agentic-sdlc bootstrap [bootstrap.sh's options] [\"My Project\" [\"One line.\"]]";
 
@@ -124,6 +126,8 @@ fn run_bytes(name: &str, args: &[OsString]) -> Option<u8> {
         // The landing script (T-121), closing wave 3: `land-kit` is its
         // forward's name, `land` the ticket's.
         "land-kit" | "land" => land::run(args),
+        // The forge broker (T-123), the first of wave 4: a kit-only tool.
+        "forge-broker-kit" => forge_broker::run(args),
         _ => return None,
     })
 }

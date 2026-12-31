@@ -224,8 +224,8 @@ impl Land {
         note(&format!("re-running, once, what failed before {tag} was on origin: {}", w.failed.join(" ")));
         w.workflows = "success";
         for id in w.failed.clone() {
-            let out = command("gh").args(["run", "rerun", &id, "--failed"]).stdin(Stdio::null()).output();
-            let (ok, said) = out.map_or((false, String::new()), |o| (o.status.success(), s(&o.stdout) + &s(&o.stderr)));
+            let r = self.gh(&["run", "rerun", &id, "--failed"]);
+            let (ok, said) = (r.ok(), s(&r.out) + &s(&r.err));
             let said = said.trim_end_matches('\n');
             if !said.is_empty() && !self.hushed() {
                 eprintln!("{said}");

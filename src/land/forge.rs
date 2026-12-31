@@ -3,7 +3,8 @@
 
 use super::{hex, note, number, Land, Step};
 use crate::ere;
-use crate::sibling::{command, forge_head, named, run as ran, s, Ran};
+use crate::sibling::{command, forge_head, gh, named, s, Ran};
+use std::io::Write;
 use std::process::Stdio;
 
 /// The PR's state, one `name=value` line per field, every value folded onto
@@ -129,11 +130,9 @@ fn body(answer: &str) -> &str {
 }
 
 impl Land {
-    /// The forge CLI, its stdout read and its stderr dropped.
+    /// The forge CLI, its stdout and stderr read.
     pub(super) fn gh(&self, args: &[&str]) -> Ran {
-        let mut c = command("gh");
-        c.args(args);
-        ran(c, None)
+        gh(&args.iter().map(|a| a.as_bytes()).collect::<Vec<_>>(), None)
     }
 
     /// The same as text, when it exits 0.
@@ -163,10 +162,12 @@ impl Land {
         const FIELDS: &str =
             "state,isDraft,mergeable,mergeStateStatus,reviewDecision,baseRefName,closingIssuesReferences,headRefName,title,url";
         // The forge's own reason reaches stderr: this is the first call made.
-        let mut c = command("gh");
-        c.args(["pr", "view", &self.args.pr, "--json", FIELDS, "--jq", STATE]).stdin(Stdio::null()).stderr(Stdio::inherit());
-        let out = c.output().ok().filter(|o| o.status.success());
-        self.state = out.ok_or_else(|| self.refuse("the forge did not answer for it"))?.stdout;
+        let r = self.gh(&["pr", "view", &self.args.pr, "--json", FIELDS, "--jq", STATE]);
+        let _ = std::io::stderr().write_all(&r.err);
+        if !r.ok() {
+            return Err(self.refuse("the forge did not answer for it"));
+        }
+        self.state = r.out;
         Ok(())
     }
 
@@ -196,11 +197,8 @@ impl Land {
         let mut n = 0;
         loop {
             n += 1;
-            let out = command("gh").args(["api", path, "-i", "--jq", jq]).stdin(Stdio::null()).output();
-            let (ok, out, err) = match out {
-                Ok(o) => (o.status.success(), s(&o.stdout), s(&o.stderr)),
-                Err(_) => (false, String::new(), String::new()),
-            };
+            let r = self.gh(&["api", path, "-i", "--jq", jq]);
+            let (ok, out, err) = (r.ok(), s(&r.out), s(&r.err));
             if ok {
                 return Some(body(&out).trim_end_matches(['\n', '\r']).to_string());
             }
