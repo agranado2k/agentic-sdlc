@@ -144,6 +144,17 @@ gate report fixture-gate
 expect_cases "gates/R18: a shallow clone that reaches the change lists as the full one does" 06
 [ -z "$T_ERR" ] && pass "gates/R18: and says nothing on stderr" || fail "gates/R18: stderr: $T_ERR"
 
+banner "gates/R18: a policy that arrived in the repository's first commit dates from it"
+fixture first
+git -C "$FIX" checkout -q --orphan first
+mode 2026-05-01T00:00:00Z observe
+git -C "$FIX" branch -q -M first main
+observed 04
+observed 06
+gate report fixture-gate
+expect_cases "gates/R18: only the case since the first commit is listed" 06
+[ -z "$T_ERR" ] && pass "gates/R18: and nothing is said of a history out of reach" || fail "gates/R18: stderr: $T_ERR"
+
 banner "gates/R18: a policy commit the reader cannot read is no mode change"
 fixture unreadable
 mode 2026-02-01T00:00:00Z enforce
@@ -200,6 +211,16 @@ gate report fixture-gate
 expect_status 1 "gates/R20: a torn gate event is no report"
 expect_err_has "not JSON" "gates/R20: and stderr says so"
 [ -z "$T_OUT" ] && pass "gates/R20: with no verdict line" || fail "gates/R20: stdout: $T_OUT"
+rm "$TDIR/events/2026-04-15.jsonl"
+observed 04
+# A directory named as an event file cannot be read, by root either.
+mkdir "$TDIR/events/2026-04-16.jsonl"
+gate rule "$(id_of 04)" right
+expect_status 1 "gates/R19: a trace with an event file it cannot read takes no ruling"
+gate report fixture-gate
+expect_status 1 "gates/R20: and gives no report"
+expect_err_has "cannot read the trace" "gates/R20: and stderr says so"
+[ -z "$T_OUT" ] && pass "gates/R20: with no verdict line on part of a trace" || fail "gates/R20: stdout: $T_OUT"
 printf 'TRACE_DIR=\n' >"$TPOLICY"
 gate report fixture-gate
 expect_status 1 "gates/R20: an unconfigured trace is no report"

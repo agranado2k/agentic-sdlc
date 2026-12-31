@@ -190,9 +190,8 @@ fn data<'a>(event: &'a Value, key: &str) -> &'a str {
 mod tests {
     use super::*;
 
-    fn events(lines: &[(&str, &str, &str, &str)]) -> Vec<Value> {
-        let line = |(id, ts, kind, data): &(&str, &str, &str, &str)| {
-            let outcome = data.rsplit('"').nth(1).unwrap_or("");
+    fn events(lines: &[(&str, &str, &str, &str, &str)]) -> Vec<Value> {
+        let line = |(id, ts, kind, outcome, data): &(&str, &str, &str, &str, &str)| {
             format!(r#"{{"id":"{id}","ts":"{ts}","kind":"{kind}","subject":"tree:0","outcome":"{outcome}","data":{{{data}}}}}"#)
         };
         let text: Vec<String> = lines.iter().map(line).collect();
@@ -203,7 +202,10 @@ mod tests {
 
     #[test]
     fn a_case_at_the_second_of_the_change_is_listed_and_one_before_it_is_not() {
-        let e = events(&[("a", "2026-05-01T00:00:00Z", "gate.observe", G), ("b", "2026-04-30T23:59:59Z", "gate.observe", G)]);
+        let e = events(&[
+            ("a", "2026-05-01T00:00:00Z", "gate.observe", "observed", G),
+            ("b", "2026-04-30T23:59:59Z", "gate.observe", "observed", G),
+        ]);
         assert_eq!(render(&e, "g", Some("2026-05-01T00:00:00Z")), "a tree:0 missing 2026-05-01 unruled\nnot-ready: 1 unruled");
         assert!(render(&e, "g", None).ends_with("not-ready: 2 unruled"));
     }
@@ -215,12 +217,12 @@ mod tests {
 
     #[test]
     fn a_wrong_case_outranks_an_unruled_one_and_the_latest_ruling_stands() {
-        let ruled = |id: &'static str, d: &'static str| (id, "2026-05-02T00:00:00Z", "gate.ruling", d);
+        let ruled = |id, outcome| (id, "2026-05-02T00:00:00Z", "gate.ruling", outcome, r#""event":"a""#);
         let e = events(&[
-            ("a", "2026-05-01T00:00:00Z", "gate.observe", G),
-            ("b", "2026-05-01T00:00:00Z", "gate.observe", G),
-            ruled("r1", r#""event":"a","x":"right""#),
-            ruled("r2", r#""event":"a","x":"wrong""#),
+            ("a", "2026-05-01T00:00:00Z", "gate.observe", "observed", G),
+            ("b", "2026-05-01T00:00:00Z", "gate.observe", "observed", G),
+            ruled("r1", "right"),
+            ruled("r2", "wrong"),
         ]);
         assert_eq!(ruling(&e, "a"), Some("wrong"));
         assert_eq!(ruling(&e, "b"), None);
