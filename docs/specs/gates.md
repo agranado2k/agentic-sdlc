@@ -61,6 +61,8 @@ R24. The commit gate SHALL judge every commit, whether or not an agent-harness m
 - One the program could not run the gate for. The hook refuses on the
   program's exit 1 alone, so with no program on PATH, or one older than the
   hook, the commit lands in every mode, with one stderr line saying so.
+- One with an empty message, which git aborts after asking the hook. With
+  `--allow-empty-message` git makes it, unjudged.
 - One git runs no `commit-msg` hook for: a cherry-pick, a rebase's picks, a
   revert that opens no editor, and any commit made with `--no-verify`. A
   merge commit and an amend do run it.

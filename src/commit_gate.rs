@@ -17,12 +17,15 @@
 
 use std::path::Path;
 
-use crate::{ere, gate, trace, vocab};
+use crate::{ere, gate, requirement, trace, vocab};
 
 const USAGE: &str = "usage: agentic-sdlc commit-msg <message-file>";
 const GATE: &str = "commit-stamp";
 const FIELD: &str = "verified-by";
 const VOCABULARY: &str = "scripts/vocab.config.sh";
+/// The line git writes above the diff of `git commit -v`, its comment
+/// character left out.
+const SCISSORS: &[u8] = b" ------------------------ >8 ------------------------";
 
 /// `commit-msg <argument…>` — the exit status.
 pub fn run(args: &[String]) -> u8 {
@@ -30,7 +33,7 @@ pub fn run(args: &[String]) -> u8 {
         eprintln!("{USAGE}");
         return 2;
     };
-    if trace::git(&["rev-parse", "--verify", "--quiet", "HEAD"]).is_none() {
+    if trace::git(&["rev-parse", "--verify", "--quiet", "HEAD"]).is_none() || is_empty(message) {
         return 0;
     }
     let top = trace::toplevel();
@@ -69,6 +72,29 @@ pub fn run(args: &[String]) -> u8 {
         eprintln!("{why}\n  End the message with one `Verified-by:` trailer of what checked this commit; `none` always passes.");
     }
     status
+}
+
+/// Whether git is about to abort the commit for an empty message: it asks
+/// this hook first. Comments are text unless an editor was opened, and git
+/// hands a hook `GIT_EDITOR=:` when none was.
+fn is_empty(message: &str) -> bool {
+    let Ok(text) = std::fs::read(message) else { return false };
+    let edited = std::env::var_os("GIT_EDITOR").is_none_or(|e| e != ":");
+    let args: &[&[u8]] = if edited { &[b"stripspace", b"--strip-comments"] } else { &[b"stripspace"] };
+    let kept = if edited { above_scissors(&text) } else { &text };
+    let (status, left) = requirement::filter("git", args, kept, &[]);
+    status == Some(0) && left.is_empty()
+}
+
+fn above_scissors(text: &[u8]) -> &[u8] {
+    let mut at = 0;
+    for line in text.split_inclusive(|&c| c == b'\n') {
+        if line.trim_ascii_end().ends_with(SCISSORS) {
+            return &text[..at];
+        }
+        at += line.len();
+    }
+    text
 }
 
 /// The branch as the trace can hold it: each character outside printable
@@ -132,6 +158,13 @@ mod tests {
         assert_eq!(words("Verified-by: suite, review\nCo-Authored-By: none\n"), ["suite", "review"]);
         assert_eq!(words("verified-by: suite acceptance\nVerified-By: manual"), ["suite", "acceptance", "manual"]);
         assert!(words("Verified-by:\nReviewed-by: suite").is_empty());
+    }
+
+    #[test]
+    fn the_diff_below_the_scissors_line_is_no_message() {
+        let text = b"\n# note\n# ------------------------ >8 ------------------------\n# below\ndiff --git a b\n";
+        assert_eq!(above_scissors(text), b"\n# note\n");
+        assert_eq!(above_scissors(b"feat: x\n"), b"feat: x\n");
     }
 
     #[test]

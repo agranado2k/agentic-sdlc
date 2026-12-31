@@ -193,6 +193,18 @@ commit "$WITH" 'feat: detached\n'
 expect_status 0 "gates/R11: a commit on a detached HEAD lands"
 expect_event gate.observe '"branch":"HEAD"' "gates/R11: and names the branch HEAD"
 
+banner "gates/R11 a commit git aborts for an empty message is not recorded"
+fixture enforce
+echo x >"$REPO/f"
+git -C "$REPO" add f
+t_exec hermetic "$WITH" env GIT_EDITOR=true git -C "$REPO" commit -q
+expect_err_has "empty commit message" "an editor left empty: git aborts the commit"
+t_exec hermetic "$WITH" env GIT_EDITOR=true git -C "$REPO" commit -q -v
+expect_err_has "empty commit message" "with the diff shown below it: git aborts too"
+[ -z "$(events)" ] && pass "gates/R11: neither recorded a commit.stamp or a gate.block" || fail "gates/R11: recorded: $(events)"
+t_exec hermetic "$WITH" git -C "$REPO" commit -q -m '# a comment is text with no editor'
+expect_status 1 "gates/R12: a comment-shaped -m message is a message, and is judged"
+
 banner "gates/R7 gates/R8 two blocks in a row escape, and a pass between them restarts the count"
 fixture enforce
 commit "$WITH" 'feat: x\n'
