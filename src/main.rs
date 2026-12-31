@@ -35,6 +35,7 @@ mod forge_broker;
 mod gate;
 mod guards;
 mod history;
+mod idempotency;
 mod json;
 mod migrate;
 mod nudge;
