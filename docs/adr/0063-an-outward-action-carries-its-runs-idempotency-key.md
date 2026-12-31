@@ -48,12 +48,15 @@ Chosen: **option 1.**
 4. **A forge that does not answer before the posts is `unknown-outcome`**: exit
    69 as before, nothing posted, and under a run one `note` of that outcome
    naming the key.
-5. **A body of another report, found by the key**, records one `note` and none
-   of this report's raises or its Axis-1 verdict. This report's own comment,
-   posted beside that review, has its Axis-2 verdict.
+5. **Each axis is recorded only for a body of this report.** When the key
+   finds another report's review, this report's raises and Axis-1 verdict are
+   not recorded; when it finds another's comment, its Axis-2 verdict is not.
+   One `note` says so. A verifier's one verdict judges both bodies, so either
+   leaves it out.
 6. **Under a run, only a body by an owner, a member or a collaborator is
-   read**: a posted key makes the run id public, so a stranger could write the
-   next key first and silence the post.
+   read, and only its first line**: a posted key makes the run id public, so a
+   stranger could write the next key first and silence the post, and so could
+   a worker's report, whose text the broker posts under the operator's name.
 7. **The broker reads the trace, `show` on its own pull request only**, to
    learn whether a body found at the forge is already recorded, so its URL is
    recorded once. It runs on the host as the operator's tool, so ADR-0024

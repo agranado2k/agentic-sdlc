@@ -42,11 +42,13 @@ before the key.
   body the forge does not hold is posted, whatever the trace says. The trace
   is asked whether it already names the review found, so its URL is recorded
   once.
-- **A rewritten report.** When the key finds a body of another report, the
-  broker records one `note` and none of this report's raises or its Axis-1
-  verdict: the review on the pull request is not the one they describe. This
-  report's own comment, posted beside that review, has its Axis-2 verdict.
-- **Whose bodies are read.** Under a run, only those of an owner, a member or a
-  collaborator of the repository: a posted key makes the run id public.
+- **A rewritten report.** Each axis is recorded only for a body of this
+  report. The key finding another report's review leaves out this one's raises
+  and Axis-1 verdict; finding another's comment, its Axis-2 verdict. One `note`
+  says so. A verifier's one verdict judges both, so either leaves it out.
+- **What is read.** Under a run, only the first line of a body by an owner, a
+  member or a collaborator of the repository: a posted key makes the run id
+  public, and a worker's report is posted under the operator's name.
 - **`unknown-outcome`.** A forge that does not answer before the posts, at the
-  head, the diff or a listing, stops both, exit 69; one `note` with that outcome and `data.key` is what the caller counts as a retry.
+  head, the diff or a listing, stops both, exit 69; one `note` with that
+  outcome and `data.key` is what the caller counts as a retry.

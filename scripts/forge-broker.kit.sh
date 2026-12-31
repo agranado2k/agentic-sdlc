@@ -81,9 +81,10 @@
 #      is not posted again; its URL is printed instead. A retried session
 #      lands the review once, even when its report was rewritten in between —
 #      and a lookup the forge REFUSES is exit 69, never a silent "not there":
-#      under a run any unanswered read before the posts says `unknown-outcome` and records one `note` of that
-#      outcome, naming the key (docs/specs/reliability.md, R1 to R4). The
-#      broker never retries a post itself; only its caller does.
+#      under a run any unanswered read before the posts says
+#      `unknown-outcome` and records one `note` of that outcome, naming the
+#      key (docs/specs/reliability.md, R1 to R4). The broker never retries a
+#      post itself; only its caller does.
 #   6. Perform the two operations: one review with `event` COMMENT and the
 #      CRITICAL, HIGH and MEDIUM findings as inline comments — a LOW is
 #      counted in the review body and never posted, /review-pr §5's band
@@ -110,8 +111,8 @@
 #      double-count — unless, under a run, the trace holds no line naming the
 #      review found, so the first attempt died before it traced. A retry that
 #      found a body of ANOTHER report by its run's key records one `note` and
-#      none of this report's raises or Axis-1 verdict; its Axis-2 verdict only
-#      when the comment on the PR is this report's.
+#      only what is true of the PR: this report's raises and Axis-1 verdict
+#      when the review there is its own, its Axis-2 verdict when the comment is.
 #
 # A VERIFIER'S REPORT (--verifier; ADR-0044, PRD-13 runtime/R209-R211, R227).
 # The verifier is an advisory reviewer from another provider (or, on the
