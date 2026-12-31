@@ -3,7 +3,7 @@ id: T-123
 type: ticket
 title: Port forge-broker.kit.sh to the program
 parent: PRD-18
-stage: review
+stage: done
 created: 2026-12-05
 updated: 2026-12-31
 deps: [T-115, T-105]
@@ -14,10 +14,21 @@ stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
   - {stage: build, at: 2026-12-31T20:48Z}
   - {stage: review, at: 2026-12-31T21:20Z}
+  - {stage: qa, at: 2026-12-31T23:28Z}
+  - {stage: done, at: 2026-12-31T23:28Z}
 tests:
   commit: "7985a590efba0ecd586919c668eee23ad558b8c3"
   by: "agranado"
   at: 2026-12-31T20:30Z
+review:
+  outcome: approved
+  commit: "fbb8624bd150b895c5306a6ab957bc6b953fee40"
+  by: "claude-agent (delegated by operator, 2026-12-30): review-pr and verifier on #1166"
+  at: 2026-12-31T23:28Z
+qa:
+  outcome: pass
+  by: "claude-agent (delegated by operator, 2026-12-30): #1166 landed, QA suites green on main"
+  at: 2026-12-31T23:28Z
 ---
 
 # T-123 · Port forge-broker.kit.sh to the program
