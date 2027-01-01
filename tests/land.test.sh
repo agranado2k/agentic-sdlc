@@ -1636,11 +1636,13 @@ land_code "$KIT/src/land.rs" "$KIT"/src/land/*.rs >"$LAND_RS"
 # record must name like a kind (ADR-0047 clause 7, ADR-0049);
 # `!<subcommand> <line>` for a trace read through any other subcommand but
 # `show` and `dir`; `?<line>` for a trace call that is neither spelled out
-# nor the one `show` (`events`) or the one writer (`emit`).
+# nor the one `show` (`events`) or the one writer (`emit`), and for a kind
+# the table does not spell as a literal.
 land_read_kinds() {
 	awk '
 		/(^|[ \t])fn [a-z_]+/ { fn = $0; sub(/.*fn /, "", fn); sub(/[^a-z_].*/, "", fn) }
 		/Read::[A-Za-z]+ => "[a-z._]+"/ { k = $0; sub(/.*=> "/, "", k); sub(/".*/, "", k); print k }
+		/Read::[A-Za-z]+ =>/ && !/=> "[a-z._]+"/ { print "?" NR }
 		/\.trace\(/ {
 			c = $0; sub(/.*\.trace\(/, "", c)
 			if (sub(/^&\["/, "", c)) {
@@ -1696,6 +1698,8 @@ lr_bait() {
 }
 lr_bait table feedback "a new kind in the table the record does not name turns the check red, naming it" \
 	'            Read::Feedback => "feedback",'
+lr_bait named 'unreadable kind' 'a kind in the table that is no literal is named unreadable, never skipped' \
+	'            Read::Feedback => FEEDBACK_KIND,'
 lr_bait computed 'unreadable kind' 'a trace call it cannot spell out, beyond the one show and the one writer, is named unreadable' \
 	'    fn peek(&self) {' '        ran(self.trace(&args, true), None)' '    }'
 lr_bait direct 'unreadable kind' "the trace run past the script's one runner is named unreadable" \
@@ -2546,7 +2550,7 @@ grep -q '^ARGV: risk' "$STUB_LOG" && fail "runtime/R84: a program the base did n
 	pass "runtime/R84: a program the base did not build runs no risk rule"
 # A base that holds the very sources this suite's program was built from: the
 # run gets past drift, so the hold above is no check that always holds.
-"$REAL_GIT" -C "$KIT" ls-files -- src build.rs Cargo.toml Cargo.lock | while IFS= read -r _sf; do
+"$REAL_GIT" -C "$KIT" ls-files -- src .cargo scripts/trace.sh build.rs Cargo.toml Cargo.lock rust-toolchain rust-toolchain.toml | while IFS= read -r _sf; do
 	printf '100644 blob %s\t%s\0' "$("$REAL_GIT" -C "$KIT" hash-object -- "$_sf")" "$_sf"
 done >"$SCRATCH/base-sources"
 land STUB_BASE_SOURCES="$SCRATCH/base-sources" STUB_EFFECTIVE=high 9637 --lane
