@@ -4,7 +4,7 @@
 - **Date**: 2027-01-01
 - **Deciders**: the operator (PRD-22, approved 2026-12-05, D-05's decisions of 2026-12-02 to 2026-12-05, and T-150's acceptance test, approved 2026-12-31, save what it states as an assumption) for what is marked **[operator]**; the implementer session for T-150 for what is marked **[session]**, each the choice easiest to take back and **not yet confirmed by the operator**, who is asked to confirm or change them before T-151 writes the first schema-2 event
 - **Supersedes / amends**: amends ADR-0024 clauses 1, 3 and 4 as a new record (ADR-0024 is at its amendment cap, ADR-0021); ADR-0024's "Private data stays local" stands until PRD-23's record reverses it
-- **Superseded by**: —
+- **Superseded by**: — (amended 2027-01-01 from T-150's gate review: what the approved test states as an assumption, and the line's own `v` deciding in clause 2, are marked **[session]**, no longer **[operator]**; clause 2 says what changes in ADR-0024 clause 4; no clause decides anything new)
 
 ## Context and problem statement
 
@@ -59,13 +59,14 @@ Chosen: **option 1.**
    and the 32 digits with no prefix all follow the approved test, which took
    its spelling as an assumption.
    PRD-22's scenarios print shorter ids with a prefix (`p-7f3a…`).
-2. **A reader judges each line by its own `v`**, 1 or 2, in one directory,
-   whichever of the two `SCHEMA` names, and a `SCHEMA` past 2 is exit 3
-   wherever it was for a schema past 1: of ADR-0024 clause 4 only the versions
-   read change **[operator]**. A line of any other `v` in a directory that is
-   judged is a malformed line, `verify`'s exit 1, as it was before this record
-   **[session]**: a later schema's writer would raise `SCHEMA` first, as
-   clause 3 does, so a lone line of one is damage, not a newer trace.
+2. **A reader judges each line by its own `v`**, 1 or 2, whichever of the two
+   `SCHEMA` names **[session]**. That both schemas are read side by side in one
+   directory, and that a `SCHEMA` past 2 is exit 3 wherever it was for a schema
+   past 1, is **[operator]**: of ADR-0024 clause 4 only the versions read
+   change. A line of any other `v` in a directory that is judged is a malformed
+   line, `verify`'s exit 1, as it was before this record **[session]**: a later
+   schema's writer would raise `SCHEMA` first, as clause 3 does, so a lone line
+   of one is damage, not a newer trace.
 3. **The first schema-2 emit raises `SCHEMA` from 1 to 2**, by rename, before
    it appends its line; no emit lowers it and no event file is touched
    **[session]**. An older program then says it cannot judge the trace.
