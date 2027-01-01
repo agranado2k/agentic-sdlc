@@ -3,13 +3,14 @@ id: T-129
 type: ticket
 title: Port worktree-cleanup.sh, task.sh, catalogue.sh, mutation-delta.sh and mutation-delta-ci.sh to the program
 parent: PRD-18
-stage: ready
+stage: build
 created: 2026-12-05
 updated: 2027-01-01
 deps: [T-115]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+  - {stage: build, at: 2027-01-01T18:04Z}
 tests:
   commit: "79807e725e58d78068bff1e318e31dd546778255"
   by: "agranado"
