@@ -13,8 +13,9 @@
 # `suite`, `acceptance`, `review`, `verifier`, `manual`, or `none` — always
 # accepted, because it is honest (the field `verified-by` in
 # scripts/vocab.config.sh). The gate records one `commit.stamp` naming the
-# commit's tree, and hands a missing stamp or an unknown word to its mode, the
-# line GATE_COMMIT_STAMP in scripts/gates.config.sh AS THE BASE BRANCH HAS IT:
+# commit's tree, and hands a missing stamp, an unknown word, or a `suite` claim
+# with no passing `agentic-sdlc suite` as the latest run on that tree, to its
+# mode, the line GATE_COMMIT_STAMP in scripts/gates.config.sh AS THE BASE BRANCH HAS IT:
 # `observe` lets the commit through and records it, `enforce` refuses it, and
 # `off` records nothing.
 #

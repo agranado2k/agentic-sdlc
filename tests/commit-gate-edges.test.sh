@@ -12,6 +12,8 @@
 #   way the commit picks its paths; the kit's own clones record under the
 #   kit's trace policy;
 # - gates/R12: a refusal says why and names the trailer;
+# - gates/R13: a `suite` claim is unbacked where the trace is unconfigured, and
+#   is read from the trace the base's policy names, never the branch's;
 # - gates/R7, R8: the gate escapes on the third attempt after two blocks, and
 #   a passing commit between blocks restarts the count;
 # - a repository's first commit is not judged.
@@ -146,10 +148,38 @@ expect_event commit.stamp '"words":"suite,tested"' "gates/R11: the commit.stamp 
 commit "$WITH" 'feat: x\n\nVerified-by: <b>\n'
 expect_event commit.stamp '"outcome":"unknown"' "gates/R11: a word the trace cannot hold still records its commit.stamp, unknown"
 
+banner "gates/R13 a suite claim is held to the trace the base names, and an unconfigured one backs none"
+fixture enforce
+CONFIG="$SCRATCH/no-trace.sh"
+printf "TRACE_DIR=''\n" >"$CONFIG"
+commit "$WITH" 'feat: x\n\nVerified-by: suite\n'
+expect_status 1 "gates/R13: with the trace unconfigured, a suite claim is refused"
+expect_err_has "blocked unbacked on feat/x" "gates/R13: its cause is unbacked"
+expect_err_has "trace is unconfigured" "gates/R13: the refusal says the trace is unconfigured"
+expect_err_has "agentic-sdlc suite" "gates/R13: and names the suite runner"
+commit "$WITH" 'feat: x\n\nVerified-by: review\n'
+expect_status 0 "gates/R13: a word that is not checked lands there"
+fixture enforce
+CONFIG=
+t_write "$REPO" scripts/trace.config.sh "TRACE_DIR='$TDIR'
+"
+git -C "$REPO" add -A
+git -C "$REPO" commit -q --no-verify -m 'chore: a trace'
+git -C "$REPO" branch -f main HEAD
+t_write "$REPO" scripts/trace.config.sh "TRACE_DIR='$SCRATCH/forged'
+"
+git -C "$REPO" add -A
+mkdir -p "$SCRATCH/forged/events"
+printf '{"v":1,"kind":"suite.run","subject":"tree:%s","outcome":"pass"}\n' "$(git -C "$REPO" write-tree)" >"$SCRATCH/forged/events/2026-01-01.jsonl"
+commit "$WITH" 'feat: x\n\nVerified-by: suite\n'
+expect_status 1 "gates/R13: a passing run in the trace the branch's own policy names backs nothing"
+expect_err_has "blocked unbacked on feat/x" "gates/R13: its cause is unbacked too"
+CONFIG=$TPOLICY
+
 banner "gates/R10 the words are read from the trailers as git reads them"
 fixture enforce
 commit "$WITH" 'feat: x\n\nVerified-by: suite, review\n'
-expect_status 0 "gates/R10: two words, comma and blank apart, pass"
+expect_status 1 "gates/R10: two words, comma and blank apart, are two words: the suite claim among them is unbacked"
 expect_event commit.stamp '"words":"suite,review"' "gates/R10: and are recorded comma-joined"
 commit "$WITH" 'feat: x\n\nbody\n\n---\nafter a rule\n\nverified-by: manual\nCo-Authored-By: A <a@example.invalid>\n'
 expect_status 0 "gates/R10: a rule in the body, another key case and a second trailer do not hide the stamp"
