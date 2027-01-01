@@ -1,0 +1,34 @@
+---
+id: T-246
+type: ticket
+title: The review steps say a second review of one commit needs a new run
+parent: agentic-sdlc
+class: toil
+stage: proposed
+created: 2027-01-01
+updated: 2027-01-01
+deps: []
+priority: 3
+stages:
+  - {stage: proposed, at: 2027-01-01T00:22Z}
+---
+
+# T-246 · The review steps say a second review of one commit needs a new run
+
+## Behaviour
+
+Found by T-142's review (PR 1169). Within one run, the broker posts one report per pull request and commit. A second, different report is skipped with exit 0, so a session that re-reviews an unchanged commit may believe its report was posted.
+
+- The steps that dispatch a review and call the broker say that a second review of the same commit needs a new run.
+- They say how to tell a skipped report from a posted one.
+
+## Acceptance
+
+- `tests/implement-deliver.test.sh` holds those steps to both statements.
+
+Tier: implementer
+Confidence: medium
+Class: toil
+Label: ready-for-agent
+Risk: low
+Risk-confidence: medium

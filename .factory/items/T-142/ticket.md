@@ -3,19 +3,32 @@ id: T-142
 type: ticket
 title: The broker checks a review post's idempotency key before it retries
 parent: PRD-21
-stage: ready
+stage: done
 created: 2026-12-05
-updated: 2026-12-31
+updated: 2027-01-01
 deps: [T-105, T-123]
 priority: 3
 links:
   pr: "#1169"
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+  - {stage: build, at: 2027-01-01T00:22Z}
+  - {stage: review, at: 2027-01-01T00:22Z}
+  - {stage: qa, at: 2027-01-01T00:22Z}
+  - {stage: done, at: 2027-01-01T00:22Z}
 tests:
   commit: "4f6bdcd84931beea1d62cfcbd48c5a5562da4643"
   by: "agranado"
   at: 2026-12-31T20:30Z
+review:
+  outcome: approved
+  commit: "bb0f76fdb15589dd931097959021f6f353e17e64"
+  by: "claude-agent (delegated by operator, 2026-12-30): review-pr passed and the verifier, on the same provider as the author, did not block at the final head (#1169)"
+  at: 2027-01-01T00:22Z
+qa:
+  outcome: pass
+  by: "claude-agent (delegated by operator, 2026-12-30): #1169 landed, QA suites green on main"
+  at: 2027-01-01T00:22Z
 ---
 
 # T-142 · The broker checks a review post's idempotency key before it retries
