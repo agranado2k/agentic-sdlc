@@ -8,8 +8,9 @@
 # - a library that loads and defines no `hook_root` is `unloaded`;
 # - a call the guard refuses by its own rule ends a run of blocks too;
 # - the gate is judged from the top of the caller's checkout, wherever below it
-#   the caller stands, and from the hook's own checkout when the caller stands
-#   in none;
+#   the caller stands, a linked worktree's included, and from the hook's own
+#   checkout when the caller stands in none or in another repository, whose
+#   scripts never run;
 # - a base with no gates policy is `enforce`, said on stderr, and a policy with
 #   no line for the gate is `off`;
 # - the event's subject is the branch, `HEAD` when detached, and an
@@ -144,6 +145,32 @@ guard_in "$SCRATCH/nowhere" 'not json'
 expect_status 0 "an unparseable call goes through in that checkout's observe"
 expect_err_lacks "runs enforce" "and the gates policy was read"
 expect_count 1 gate.observe "with one gate.observe in its trace"
+
+banner "R16 a caller in another repository is judged from the checkout that holds the hook, and runs none of its scripts"
+fixture observe
+OURS=$FIX
+t_repo
+OTHER=$(cd "$REPO" && pwd -P)
+mkdir -p "$OTHER/scripts"
+for _f in policy.sh trace.sh; do
+	printf '#!/bin/sh\necho ran >>"%s/sentinel"\nexit 3\n' "$SCRATCH" >"$OTHER/scripts/$_f"
+done
+printf 'echo ran >>"%s/sentinel"\nGATE_ROOT_GUARD_OPEN=off\n' "$SCRATCH" >"$OTHER/scripts/gates.config.sh"
+t_commit "$OTHER" "chore: another repository" >/dev/null
+FIX=$OURS
+guard_in "$OTHER" '{"tool_name":"Bash","tool_input":{"command":"ls"}}'
+expect_status 0 "a call the guard reads goes through"
+guard_in "$OTHER" 'not json'
+expect_status 0 "an unparseable call goes through in the hook's observe"
+expect_count 1 gate.observe "with one gate.observe in the hook's own trace"
+[ ! -e "$SCRATCH/sentinel" ] && pass "and nothing of the other repository ran" ||
+	fail "the other repository's scripts ran: $(grep -c . "$SCRATCH/sentinel") time(s)"
+
+banner "R16 a caller in a linked worktree is judged on that worktree's branch"
+fixture observe
+git -C "$FIX" worktree add -q "$SCRATCH/linked" -b feat/wt
+guard_in "$SCRATCH/linked" 'not json'
+expect_event gate.observe '"subject":"branch:feat/wt"' "the subject is the worktree's branch"
 
 banner "R16 a base with no gates policy is enforce, and a policy with no line for the gate is off"
 fixture NONE

@@ -836,8 +836,11 @@ model on stderr; exit 0 lets the call through. Nothing goes to stdout.
   a tool call it cannot parse (`unparsed`), a root it cannot resolve
   (`unresolved`) and a `hook.lib.sh` it cannot load (`unloaded`). The gate's
   mode is its line in `scripts/gates.config.sh`, read at the base branch of the
-  checkout the session stands in, or of the hook's own when it stands in no
-  repository:
+  checkout the session stands in, or of the hook's own when it stands in none
+  or in another repository. Reading it runs that checkout's `scripts/policy.sh`,
+  so a hook whose own checkout holds no gates policy, or that lies in no
+  repository, runs the one of whatever repository the session stands in: add
+  the policy before you wire the hook.
 
   | Mode | The call | The trace |
   | --- | --- | --- |

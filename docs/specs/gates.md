@@ -112,8 +112,12 @@ run of blocks, and is no case of the gate.
 
 **The checkout judged from** is the one the caller stands in, at its top
 (ADR-0058 clause 2), so a linked worktree's calls count on its own branch. A
-caller in no repository is judged from the checkout that holds the hook. The
-subject is `branch:<name>`, the branch spelled as the commit gate spells it: a
+caller in no repository, or in a repository other than the hook's, is judged
+from the checkout that holds the hook: judging runs the checkout's policy
+reader and trace script, and another repository's are never run from a hook.
+Where the hook's checkout holds no gates policy, or the hook lies in no
+repository, there is nothing of its own to judge by, and the caller's checkout
+is used whichever repository it is. The subject is `branch:<name>`, the branch spelled as the commit gate spells it: a
 call the guard could not read names nothing else.
 
 ## The gate escape

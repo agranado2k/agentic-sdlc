@@ -2,6 +2,7 @@
 //! the root guard cannot judge, let through or refused as the gate's mode
 //! says. The mode, the escape and the events are `gate`'s.
 
+use crate::checkout::git_path;
 use crate::gate;
 use crate::requirement::{path, toplevel};
 use crate::trace;
@@ -13,10 +14,14 @@ pub struct Gate {
 
 impl Gate {
     /// The gate judged from the checkout the caller stands in (ADR-0058 clause
-    /// 2), or from the hook's own where the caller stands in none.
+    /// 2), or from the hook's own where the caller stands in none. Judging runs
+    /// that checkout's scripts, so a caller in another repository is judged
+    /// from the hook's too, unless the hook's holds no gates policy to judge by.
     pub fn from(hooks: &[u8]) -> Gate {
-        let top = trace::toplevel().or_else(|| toplevel(Some(hooks)).map(|t| path(&t).to_path_buf()));
-        Gate { top }
+        let own = toplevel(Some(hooks)).map(|t| path(&t).to_path_buf());
+        let adopted = own.as_ref().is_some_and(|t| t.join(gate::POLICY).is_file());
+        let caller = trace::toplevel().filter(|_| !adopted || git_path(b".", b"--git-common-dir") == git_path(hooks, b"--git-common-dir"));
+        Gate { top: caller.or(own) }
     }
 
     /// A call the guard cannot judge, the exit status: 0 through, 2 refused.
