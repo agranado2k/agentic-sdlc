@@ -116,7 +116,8 @@ guarded call, so it never runs the scripts of the linked worktree or the
 repository the caller stands in. The branch is the caller's, so a linked
 worktree's calls count on its own, and the hook's checkout's for a caller
 outside the repository. A session started inside a worktree runs that
-worktree's copy of the hook, and so its scripts. Two callers stand apart:
+worktree's copy of the hook, and so its scripts. Two callers stand apart
+(ADR-0066, proposed):
 
 - One in another repository, where the hook's checkout has no gates policy at
   its base, has nothing to be judged by: its call goes through unrecorded. Any

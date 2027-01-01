@@ -20,7 +20,7 @@ impl Gate {
     /// stands in this repository. A hook that lies in no repository has only
     /// the caller's checkout to judge from. None for a caller in another
     /// repository where the hook's has no gates policy at its base: nothing
-    /// says how to judge.
+    /// says how to judge (ADR-0066).
     pub fn from(hooks: &[u8]) -> Option<Gate> {
         let caller = trace::toplevel();
         let here = Path::new(".");
