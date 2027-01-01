@@ -379,12 +379,17 @@ mod tests {
     }
 
     #[test]
-    fn the_runtime_directories_at_the_root_are_open_and_a_sibling_name_is_outside() {
-        let j = Judge { root: b"/no-such-root".to_vec(), marker: None };
-        for p in ["/no-such-root/.trace/x", "/no-such-root/.retro", "/no-such-rootx/f", "/else", ""] {
-            assert!(!j.guarded(p.as_bytes()), "{p}");
+    fn the_root_is_guarded_but_for_its_runtime_directories_and_a_sibling_name_is_outside() {
+        let dir = crate::stamp::Scratch::make("root-guard-test").unwrap();
+        let root = physical(dir.0.as_os_str().as_encoded_bytes()).unwrap();
+        assert!(git(&[b"init", b"-q", &root]).ok());
+        let j = Judge { root: root.clone(), marker: None };
+        let guarded = |p: &str| j.guarded(&cat(&[&root, p.as_bytes()]));
+        assert!(guarded("") && guarded("/f") && guarded("/.tracery"));
+        for p in ["/.trace/x", "/.trace", "/.retro", "x/f"] {
+            assert!(!guarded(p), "{p}");
         }
-        assert_eq!(j.relative(b"/no-such-root/a/b"), b"a/b");
+        assert_eq!(j.relative(&cat(&[&root, b"/a/b"])), b"a/b");
         assert_eq!(j.relative(b"/else"), b"/else");
     }
 }
