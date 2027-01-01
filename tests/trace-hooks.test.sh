@@ -483,9 +483,10 @@ if [ -f "$SETTINGS" ]; then
 			# Four scripts on PreToolUse: the kill guard (#414), the spawn
 			# guard (#627), the pending marker a denied call leaves behind
 			# (#409), and the root guard
-			# (#392). The root guard is no trace hook: it reads no trace policy,
-			# so it is held to its script alone, and its own suite,
-			# tests/root-guard.test.sh, holds the rest.
+			# (#392). The root guard is no trace hook: its gate takes the trace
+			# policy from the `env` block (ADR-0061, T-139), so it is held to its
+			# script alone, and its own suite, tests/root-guard.test.sh, holds the
+			# rest.
 			PreToolUse)
 				case $_w_cmd in
 				*"/hooks/root-guard.sh"*) continue ;;

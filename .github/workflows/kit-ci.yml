@@ -926,6 +926,10 @@ jobs:
         uses: ./.github/actions/program-on-path
       - name: Root guard suite
         run: sh tests/root-guard.test.sh
+      - name: Root guard open-cases suite
+        run: sh tests/root-guard-open.test.sh
+      - name: Root guard open-cases edges suite
+        run: sh tests/root-guard-open-edges.test.sh
 
   trace-prices:
     name: The price table's staleness advisory and its refresh
