@@ -32,9 +32,9 @@ never edit a shim.
 
 The product is the kit itself, so almost none of it is application code:
 
-- **POSIX sh** — `bootstrap.sh`, and the gates and guards under `scripts/` not yet
-  ported. A consumer's ported tools and git hooks are forwards to the installed
-  `agentic-sdlc` program: sh is no longer the rule, ADR-0050 retired it.
+- **POSIX sh** — `bootstrap.sh`, and the gates, guards and hooks not yet ported. A
+  consumer's ported tools and its `pre-commit`, `pre-push` and `commit-msg`
+  hooks are forwards to the installed `agentic-sdlc` program: sh is no longer the rule, ADR-0050 retired it.
 - **One Rust program** — `agentic-sdlc`, built by cargo from the root
   `Cargo.toml` (`build.rs`, `src/`). It carries the kit's files for VERSION's
   shared-layer version; the kit's code moves into it one tool at a time behind
