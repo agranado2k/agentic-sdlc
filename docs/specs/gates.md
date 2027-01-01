@@ -97,7 +97,8 @@ script takes it; else the policy file `TRACE_CONFIG` names, or
 lies in the checkout, by its spelling or once resolved. A branch that points
 its trace policy at a trace holding forged blocks therefore counts none of
 them, and a trace policy the reader cannot give at the base fails closed to no
-run: a block stays a block. Only a `TRACE_CONFIG` outside the checkout, which
+run: a block stays a block. So does a trace holding an event file that cannot be
+read. Only a `TRACE_CONFIG` outside the checkout, which
 the caller's environment names and no branch commits, is read as it stands.
 
 ## The gate report
