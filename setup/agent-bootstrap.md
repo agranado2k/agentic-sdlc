@@ -132,6 +132,14 @@ git add -A
 git commit -m "chore: bootstrap from agentic-sdlc $KIT_RELEASE"
 ```
 
+The project's `pre-commit`, `pre-push` and `commit-msg` hooks are forwards to
+the `agentic-sdlc` program. With none
+on PATH the commit stops with one line naming the installer, and so does every
+later commit and push. Installing it is your human's act, with the kit's
+`install.sh` from <https://github.com/agranado2k/agentic-sdlc> (bootstrap
+stripped this clone's copy in step 2): say so and stop there, never work around
+the hook.
+
 ## 6. The remote — propose, create at most, push never
 
 If the plan's yes covered it and the forge CLI is available, you may create
@@ -244,11 +252,13 @@ diary, their decision records, their README) is never overwritten, full stop.
 Commit the batch before opening any door — and look at `git status` first:
 `git add -A` stages *everything*, including stray untracked files the repo
 was already carrying; if there are any, stage the copied paths instead so
-the adoption branch stays only the adoption:
+the adoption branch stays only the adoption. The `Verified-by:` trailer is
+for an exit-0 run, which has wired the commit gate already: E3 says why it is
+owed on this branch:
 
 ```sh
 git add -A
-git commit -m "chore: adopt agentic-sdlc — the non-colliding set"
+git commit -m "chore: adopt agentic-sdlc — the non-colliding set" -m "Verified-by: none"
 ```
 
 ### E2. One door at a time
@@ -312,10 +322,16 @@ kit's commit hook, which refuses an agent's commit from the main working copy
 marker is in this shell and the hook would refuse you. This one is the
 operator's own adoption commit — your human's — made through the agent they
 just ran, by this document, so it takes that hook's loud bypass, which the
-manual keeps for the operator's own commits:
+manual keeps for the operator's own commits. The run wired the commit gate
+too, which reads its mode as your human's default branch has it: that branch
+holds no gates policy until the adoption merges, and a policy it cannot read
+is `enforce`. So this commit, and any later one on this branch, ends with
+a `Verified-by:` trailer saying what checked it, `none` when nothing did. The
+hooks run the `agentic-sdlc` program, and with none on PATH refuse this commit:
+stop there, as step 5 says:
 
 ```sh
-git add -A && COMMIT_WITHOUT_WORKTREE=1 git commit -m "chore: adopt agentic-sdlc — the finishing run"
+git add -A && COMMIT_WITHOUT_WORKTREE=1 git commit -m "chore: adopt agentic-sdlc — the finishing run" -m "Verified-by: none"
 ```
 
 ### E4. Prove it, then hand the keyboard back

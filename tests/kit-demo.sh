@@ -153,6 +153,12 @@ done)
 expect_exit 0 "bootstrap.sh runs, with no agentic-sdlc program on PATH" -- \
 	env PATH="${NOPROG_PATH%:}" sh bootstrap.sh --with-dogfood "$PROJECT_NAME" "A throwaway project proving the kit walks."
 printf '%s\n' "$T_OUT" | sed 's/^/      > /'
+# The next steps end in a commit, which the project's own hooks refuse with no
+# program on PATH (T-127), so the step that commits names the installer first.
+case $(printf '%s\n' "$T_OUT" | sed -n '/^  7\. /,/^  8\. /p') in
+*install.sh*) pass "the next steps say the first commit needs the program installed" ;;
+*) fail "the next steps send a project to commit without naming the program its hooks need" ;;
+esac
 
 assert_file "AGENTS.md"
 assert_no_file "constitution/AGENTS.md.template"

@@ -41,6 +41,21 @@
 # (PRD-17), and its readers and run registry followed. Its forward keeps the
 # trace's data tables above the forward line, and opens that line with the
 # unconfigured hook call's no-op (operator, 2026-12-27).
+#
+# The budget library stays `sh` past its dispatcher's port (T-125's reading,
+# not an operator ruling; its approved test requires it): the test
+# harness, tests/lib.sh, still sources it for every suite, so the dispatcher
+# was not its last sh sourcer (Q1). The program carries the dispatcher's own
+# budget and reads no library file.
+#
+# The commit gate's hook, .githooks/commit-msg, is `rust` from its first
+# landing (T-134): never an sh body, its forward refuses on exit 1 alone.
+#
+# The pre-commit hook and the adapter's root guard are `rust` from T-127, their
+# forwards keeping one line above the exec line, the agent-harness marker list
+# other suites read there: `agent_markers='…'`, a literal that runs nothing. A
+# hook may keep that line and no other (T-127's acceptance test, approved
+# by the operator on 2026-12-31, requires it).
 
 # Wave 1 — guards and gates
 scripts/tdd-pairing-guard.sh 1 rust
@@ -63,7 +78,7 @@ scripts/ruling.sh 3 rust
 scripts/land.kit.sh 3 rust
 
 # Wave 4 — the resolver, the dispatchers, the broker, and their libraries
-scripts/agent-dispatch.sh 4 sh
+scripts/agent-dispatch.sh 4 rust
 scripts/budget.lib.sh 4 sh
 scripts/skill-dispatch.kit.sh 4 sh
 scripts/forge-broker.kit.sh 4 rust
@@ -72,11 +87,12 @@ scripts/guards.lib.sh 4 sh
 scripts/agents.lib.sh 4 sh
 
 # Wave 5 — the hooks, the remaining tools, and bootstrap last
-.githooks/pre-commit 5 sh
-.githooks/pre-push 5 sh
+.githooks/pre-commit 5 rust
+.githooks/pre-push 5 rust
 .githooks/post-merge 5 sh
+.githooks/commit-msg 5 rust
 adapters/claude-code/hooks/hook.lib.sh 5 sh
-adapters/claude-code/hooks/root-guard.sh 5 sh
+adapters/claude-code/hooks/root-guard.sh 5 rust
 adapters/claude-code/hooks/session-end.sh 5 sh
 adapters/claude-code/hooks/session-start.sh 5 sh
 adapters/claude-code/hooks/spawn-guard.sh 5 sh

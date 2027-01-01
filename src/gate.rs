@@ -45,7 +45,7 @@ const USAGE: &str =
 const PASS_USAGE: &str = "usage: agentic-sdlc gate pass <gate> --subject <type:ref> --branch <name> [--base <ref>]";
 /// The blocks in a row a gate refuses before its next attempt escapes.
 const ESCAPE_AFTER: usize = 2;
-const POLICY: &str = "scripts/gates.config.sh";
+pub(crate) const POLICY: &str = "scripts/gates.config.sh";
 /// The trace policy the trace script finds in a checkout when `TRACE_CONFIG`
 /// names none.
 const TRACE_POLICY: &str = "scripts/trace.config.sh";
@@ -58,11 +58,11 @@ pub enum Mode {
 }
 
 pub(crate) struct Call {
-    gate: String,
-    subject: String,
-    branch: String,
-    cause: String,
-    base: Option<String>,
+    pub(crate) gate: String,
+    pub(crate) subject: String,
+    pub(crate) branch: String,
+    pub(crate) cause: String,
+    pub(crate) base: Option<String>,
 }
 
 /// `gate check <argument…>` — the exit status: 0 through, 1 blocked, 2 a
@@ -76,20 +76,27 @@ pub fn check(args: &[String]) -> u8 {
         }
     };
     let top = trace::toplevel();
+    let mode = mode(top.as_deref(), &call);
+    would_block(top.as_deref(), &call, mode)
+}
+
+/// A change the gate would block, in the mode already read — the exit
+/// status: 0 through, 1 blocked.
+pub(crate) fn would_block(top: Option<&Path>, call: &Call, mode: Mode) -> u8 {
     let record = |kind: &str, outcome: &str, extra: &[String]| {
-        let mut fields = fields(&call, kind, outcome);
+        let mut fields = fields(call, kind, outcome);
         fields.push(format!("data.cause={}", call.cause));
         fields.extend_from_slice(extra);
-        emit(top.as_deref(), &fields)
+        emit(top, &fields)
     };
-    match mode(top.as_deref(), &call) {
+    match mode {
         Mode::Off => 0,
         Mode::Observe => {
             record("gate.observe", "observed", &[]);
             0
         }
         Mode::Enforce => {
-            let run = run_of_blocks(top.as_deref(), &call);
+            let run = run_of_blocks(top, call);
             // An escape is let through only once its record is written: an
             // unrecorded escape would leave the run standing, and every later
             // attempt would escape unrecorded too.
@@ -120,10 +127,18 @@ pub fn pass(args: &[String]) -> u8 {
         }
     };
     let top = trace::toplevel();
-    if mode(top.as_deref(), &call) != Mode::Off && !run_of_blocks(top.as_deref(), &call).is_empty() {
-        emit(top.as_deref(), &fields(&call, "gate.pass", "passed"));
+    if mode(top.as_deref(), &call) != Mode::Off {
+        passed(top.as_deref(), &call);
     }
     0
+}
+
+/// A change the gate, not `off`, lets through: one `gate.pass` when it ends a
+/// run of blocks.
+pub(crate) fn passed(top: Option<&Path>, call: &Call) {
+    if !run_of_blocks(top, call).is_empty() {
+        emit(top, &fields(call, "gate.pass", "passed"));
+    }
 }
 
 fn fields(call: &Call, kind: &str, outcome: &str) -> Vec<String> {
@@ -137,7 +152,7 @@ fn fields(call: &Call, kind: &str, outcome: &str) -> Vec<String> {
 }
 
 /// The gate's mode at the base; a policy it cannot read is `enforce`, said.
-fn mode(top: Option<&Path>, call: &Call) -> Mode {
+pub(crate) fn mode(top: Option<&Path>, call: &Call) -> Mode {
     read_mode(top, call).unwrap_or_else(|why| {
         eprintln!("gate: {} runs enforce: {why}", call.gate);
         Mode::Enforce
@@ -150,20 +165,29 @@ fn mode(top: Option<&Path>, call: &Call) -> Mode {
 /// unreadable, or the policy cannot be read at the base.
 fn run_of_blocks(top: Option<&Path>, call: &Call) -> Vec<String> {
     let Some(dir) = top.and_then(|t| trace_dir(t, call)) else { return Vec::new() };
-    let Ok(entries) = std::fs::read_dir(dir.join("events")) else { return Vec::new() };
-    let mut files: Vec<_> =
-        entries.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "jsonl")).collect();
-    files.sort();
-    let text: String = files.iter().filter_map(|f| std::fs::read_to_string(f).ok()).collect();
-    run_in(&text, &call.gate, &call.branch)
+    trace_lines(&dir).map_or_else(|_| Vec::new(), |lines| run_in(&lines, &call.gate, &call.branch))
 }
 
-/// The run of blocks in a trace's event lines, in the order written. A line
-/// that names no gate kind is skipped unparsed: the trace grows with every
-/// tool call, and a gate runs on each.
+/// A trace's event lines, in the order written; an error when any of its
+/// event files cannot be read, so no caller judges on part of a trace.
+pub(crate) fn trace_lines(dir: &Path) -> std::io::Result<String> {
+    let entries = std::fs::read_dir(dir.join("events"))?.collect::<std::io::Result<Vec<_>>>()?;
+    let mut files: Vec<_> = entries.iter().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "jsonl")).collect();
+    files.sort();
+    files.iter().map(|f| Ok(String::from_utf8_lossy(&std::fs::read(f)?).into_owned())).collect()
+}
+
+/// The gate events among a trace's lines, `None` for one that is not JSON. A
+/// line that names no gate kind is skipped unparsed: the trace grows with
+/// every tool call, and a gate runs on each.
+pub(crate) fn gate_events(lines: &str) -> impl Iterator<Item = Option<json::Value>> + '_ {
+    lines.lines().filter(|l| l.contains(r#""kind":"gate."#)).map(json::parse)
+}
+
+/// The run of blocks in a trace's event lines, in the order written.
 pub(crate) fn run_in(lines: &str, gate: &str, branch: &str) -> Vec<String> {
     let mut run = Vec::new();
-    for event in lines.lines().filter(|l| l.contains(r#""kind":"gate."#)).filter_map(json::parse) {
+    for event in gate_events(lines).flatten() {
         let data = event.get("data");
         let of = |k: &str| data.and_then(|d| d.get(k)).and_then(json::Value::as_str);
         if of("gate") != Some(gate) || of("branch") != Some(branch) {
@@ -184,7 +208,7 @@ pub(crate) fn run_in(lines: &str, gate: &str, branch: &str) -> Vec<String> {
 /// relative directory resolves against the root checkout, the parent of
 /// git's common directory. None when the trace is off, or when the policy
 /// cannot be read — the gate fails closed to no run.
-fn trace_dir(top: &Path, call: &Call) -> Option<PathBuf> {
+pub(crate) fn trace_dir(top: &Path, call: &Call) -> Option<PathBuf> {
     let dir = match env::var_os("TRACE_DIR") {
         Some(d) => d.to_string_lossy().into_owned(),
         None => {
@@ -220,7 +244,7 @@ pub(crate) enum TracePolicy {
 /// nor an alias of the toplevel turns a branch file into an outside one.
 /// None for an outside path that names no file, as the trace script refuses
 /// one.
-fn trace_policy(top: &Path) -> Option<TracePolicy> {
+pub(crate) fn trace_policy(top: &Path) -> Option<TracePolicy> {
     let Some(named) = env::var_os("TRACE_CONFIG").filter(|v| !v.is_empty()) else {
         return Some(TracePolicy::InTree(TRACE_POLICY.into()));
     };
@@ -310,14 +334,19 @@ fn parse_with(args: &[String], with_reason: bool) -> Result<Call, String> {
     Ok(Call { gate, subject, branch, cause, base })
 }
 
-/// The ERE the trace's `gate.block=<key>:` shape row holds a data key to, as
-/// the program was built — one table, never a copy.
+/// The shape a gate's own data keys are held to, its `gate.block` rows.
 fn shape(key: &str) -> &'static str {
-    let prefix = format!("gate.block={key}:");
+    shape_of("gate.block", key)
+}
+
+/// The ERE the trace's `<kind>=<key>:` shape row holds a data key to, as the
+/// program was built — one table, never a copy; empty when it has none.
+pub(crate) fn shape_of(kind: &str, key: &str) -> &'static str {
+    let prefix = format!("{kind}={key}:");
     trace::table("TRACE_SHAPES").split(' ').find_map(|row| row.strip_prefix(prefix.as_str())).unwrap_or("")
 }
 
-fn shape_ok(key: &str, value: &str) -> bool {
+pub(crate) fn shape_ok(key: &str, value: &str) -> bool {
     let ere = shape(key);
     !ere.is_empty() && ere::matches(value, ere)
 }
@@ -345,12 +374,17 @@ pub fn mode_of(word: Option<&str>) -> Result<Mode, String> {
 
 fn read_mode(top: Option<&Path>, call: &Call) -> Result<Mode, String> {
     let top = top.ok_or("not inside a git repository")?;
-    let copy = policy_copy(top, &base_of(top, call)?, POLICY)?;
-    mode_of(value(&copy, &variable(&call.gate), "the gates policy")?.as_deref())
+    mode_at(top, &base_of(top, call)?, &call.gate)
+}
+
+/// The gate's mode in the gates policy as one ref has it, or why it has none.
+pub(crate) fn mode_at(top: &Path, at: &str, gate: &str) -> Result<Mode, String> {
+    let copy = policy_copy(top, at, POLICY)?;
+    mode_of(value(&copy, &variable(gate), "the gates policy")?.as_deref())
 }
 
 /// The base the call judges at: its `--base`, else the default base.
-fn base_of(top: &Path, call: &Call) -> Result<String, String> {
+pub(crate) fn base_of(top: &Path, call: &Call) -> Result<String, String> {
     match &call.base {
         Some(b) => Ok(b.clone()),
         None => default_base(top).ok_or_else(|| "no base: no --base, no POLICY_BASE, and no origin/HEAD, main or master".into()),
@@ -359,7 +393,7 @@ fn base_of(top: &Path, call: &Call) -> Result<String, String> {
 
 /// The policy reader's copy of one judging file as the base has it, or the
 /// reader's fail-closed line.
-fn policy_copy(top: &Path, base: &str, path: &str) -> Result<PathBuf, String> {
+pub(crate) fn policy_copy(top: &Path, base: &str, path: &str) -> Result<PathBuf, String> {
     let reader = top.join("scripts/policy.sh");
     if !reader.is_file() {
         return Err("no policy reader at scripts/policy.sh".into());

@@ -3,17 +3,32 @@ id: T-134
 type: ticket
 title: The commit gate records each commit's Verified-by stamp, observing a missing or unknown one
 parent: PRD-19
-stage: ready
+stage: done
 created: 2026-12-05
 updated: 2026-12-31
 deps: [T-133, T-117]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+  - {stage: build, at: 2026-12-31T21:49Z}
+  - {stage: review, at: 2026-12-31T22:14Z}
+  - {stage: qa, at: 2026-12-31T23:28Z}
+  - {stage: done, at: 2026-12-31T23:28Z}
+links:
+  pr: "#1168"
 tests:
   commit: "388f87f669126b412948f88122f4f842e4acafaa"
   by: "agranado"
   at: 2026-12-31T20:30Z
+review:
+  outcome: approved
+  commit: "fb31b164938c8a72e51a008fb0a733be9184d53a"
+  by: "claude-agent (delegated by operator, 2026-12-30): review-pr and verifier on #1168"
+  at: 2026-12-31T23:28Z
+qa:
+  outcome: pass
+  by: "claude-agent (delegated by operator, 2026-12-30): #1168 landed, QA suites green on main"
+  at: 2026-12-31T23:28Z
 ---
 
 # T-134 · The commit gate records each commit's Verified-by stamp, observing a missing or unknown one

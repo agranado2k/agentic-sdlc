@@ -6,9 +6,10 @@
 use super::forge::url_number;
 use super::gate::{decisions, Moved, Verified};
 use super::{hex, note, number, Land, Read, Step, Stop};
+use crate::policy;
 use crate::requirement::path;
-use crate::sibling::{areas, command, envelope, field, find, lines, run as ran, s, say_out, Scratch};
-use crate::{policy, stamp};
+use crate::sibling::{areas, command, envelope, field, find, lines, run as ran, s, say_out};
+use crate::stamp::{self, Scratch};
 use std::path::Path;
 use std::process::Command;
 
@@ -297,7 +298,7 @@ impl Land {
         let no_tree = || NoRevert::Failed(format!("no throwaway worktree for the revert of PR #{n} could be made under the git directory"));
         let common = self.git(&["rev-parse", "--path-format=absolute", "--git-common-dir"]);
         let common = common.ok().then(|| common.text()).ok_or_else(no_tree)?;
-        let tree = Scratch::new(path(&common), "lane-escape").ok_or_else(no_tree)?;
+        let tree = Scratch::make_in(path(&common), "lane-escape").ok_or_else(no_tree)?;
         let at = s(tree.0.as_os_str().as_encoded_bytes());
         let there = |args: &[&str]| {
             let mut c = command("git");
@@ -448,7 +449,7 @@ impl Land {
     /// ticket's — an issue's from the tracker, a factory ticket's its file at
     /// the base; no ticket, or an empty body, is none (R87).
     fn table_passes(&self) -> bool {
-        let Some(tmp) = Scratch::new(&std::env::temp_dir(), "land-lane") else { return false };
+        let Some(tmp) = Scratch::make("land-lane") else { return false };
         if self.ticket.is_empty() {
             return false;
         }
@@ -550,7 +551,7 @@ mod tests {
     /// was not (T-121).
     #[test]
     fn a_program_not_built_from_the_base_is_drift() {
-        let tmp = Scratch::new(&std::env::temp_dir(), "land-sources").unwrap();
+        let tmp = Scratch::make("land-sources").unwrap();
         let git = |args: &[&str]| {
             let mut c = command("git");
             c.arg("-C").arg(&tmp.0).args(["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"]);

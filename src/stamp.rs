@@ -60,7 +60,7 @@ fn child(program: impl AsRef<OsStr>) -> Command {
 }
 
 /// A child's exit as sh reports it: its code, or 128 and the signal.
-fn code(s: std::process::ExitStatus) -> i32 {
+pub fn code(s: std::process::ExitStatus) -> i32 {
     use std::os::unix::process::ExitStatusExt;
     s.code().unwrap_or_else(|| 128 + s.signal().unwrap_or(0))
 }
@@ -91,14 +91,19 @@ pub fn on_path(name: &str) -> Option<Vec<u8>> {
 }
 
 /// A scratch directory under `${TMPDIR:-/tmp}`, removed when dropped.
-struct Scratch(std::path::PathBuf);
+pub(crate) struct Scratch(pub(crate) std::path::PathBuf);
 
 impl Scratch {
-    fn make() -> Option<Scratch> {
+    pub(crate) fn make(name: &str) -> Option<Scratch> {
         let base = std::env::var_os("TMPDIR").filter(|t| !t.is_empty()).unwrap_or_else(|| "/tmp".into());
+        Scratch::make_in(std::path::Path::new(&base), name)
+    }
+
+    /// The same under a directory the caller names.
+    pub(crate) fn make_in(base: &std::path::Path, name: &str) -> Option<Scratch> {
         let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.subsec_nanos());
         for n in 0..100u32 {
-            let dir = std::path::Path::new(&base).join(format!("stamp.{}{seed:x}{n}", std::process::id()));
+            let dir = base.join(format!("{name}.{}{seed:x}{n}", std::process::id()));
             use std::os::unix::fs::DirBuilderExt;
             if std::fs::DirBuilder::new().mode(0o700).create(&dir).is_ok() {
                 return Some(Scratch(dir));
@@ -122,7 +127,7 @@ use crate::requirement::{signal, unlink};
 /// Only async-signal-safe calls: unlink, rmdir, signal and raise.
 extern "C" fn on_signal(sig: std::ffi::c_int) {
     // SAFETY: the paths are NUL-terminated and live for the program's life;
-    // each call is async-signal-safe, and SIG_DFL (None) then raise ends the
+    // each call is async-signal-safe, and SIG_DFL then raise ends the
     // process by the signal itself.
     unsafe {
         if let Some([dir, fields, lifted]) = SCRATCH_PATHS.get() {
@@ -130,7 +135,7 @@ extern "C" fn on_signal(sig: std::ffi::c_int) {
             unlink(lifted.as_ptr());
             rmdir(dir.as_ptr());
         }
-        signal(sig, None);
+        signal(sig, req::SIG_DFL);
         raise(sig);
     }
 }
@@ -324,7 +329,7 @@ pub fn run(args: &[OsString]) -> u8 {
         }
     }
 
-    let Some(scratch) = Scratch::make() else {
+    let Some(scratch) = Scratch::make("stamp") else {
         say("no scratch directory — nothing read".as_bytes());
         return if with_label { 3 } else { 4 };
     };

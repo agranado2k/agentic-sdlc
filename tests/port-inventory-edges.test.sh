@@ -84,6 +84,66 @@ for line in \
 	expect_resolved '' "allowed: $line"
 done
 
+banner "port/R8 the commit gate's hook is held to its own forward"
+# commit_msg <last line> — the hook's fixture, its one code line the argument.
+commit_msg() {
+	FX=$(mktemp -d "$SCRATCH/fx.XXXXXX") || exit 2
+	git -C "$FX" init -q -b main
+	mkdir -p "$FX/scripts" "$FX/.githooks"
+	printf '.githooks/commit-msg 5 rust\n' >"$FX/$INV"
+	printf '#!/bin/sh\n%s\n' "$1" >"$FX/.githooks/commit-msg"
+	t_exec sh "$CHECK" "$FX"
+}
+HOOK_LINE=$(tail -1 "$ROOT/.githooks/commit-msg")
+commit_msg "$HOOK_LINE"
+expect_resolved '' "the kit's own forward is accepted"
+commit_msg "$HOOK_LINE; true"
+expect_out_is "sh-body: .githooks/commit-msg" "any other text is an sh body"
+commit_msg "command -v agentic-sdlc >/dev/null 2>&1 || { echo \"x commit-msg: the agentic-sdlc program is not installed — install it with the kit's install.sh (UPDATING.md)\" >&2; exit 127; }; AGENTIC_SDLC_SCRIPT=\$0 exec agentic-sdlc commit-msg \"\$@\""
+expect_out_is "sh-body: .githooks/commit-msg" "a tool's forward, which stops a commit when the program is absent, is not the hook's"
+
+banner "port/R8 a hook may keep the agent-harness marker list above its forward, and no other line"
+MARKER_LINE=$(grep '^agent_markers=' "$ROOT/.githooks/pre-commit")
+[ -n "$MARKER_LINE" ] && pass "the kit's pre-commit hook carries the list" || fail "no agent_markers line in .githooks/pre-commit"
+# The line is a copy: the program reads its own list, so a name added to one
+# alone would leave the hook's file saying what the hook does not do.
+OWN=$(sed -n '/^pub const AGENT_MARKERS/,/;$/s/^ *"\(.*\)";$/\1/p' "$ROOT/src/ruling.rs")
+for f in .githooks/pre-commit adapters/claude-code/hooks/root-guard.sh; do
+	[ -n "$OWN" ] && grep -qxF "agent_markers='$OWN'" "$ROOT/$f" && pass "$f lists the markers the program reads" ||
+		fail "$f lists other markers than AGENT_MARKERS in src/ruling.rs: '$OWN'"
+done
+# hook_fixture <path> <line>… — a fixture whose one tool, a hook at <path>
+# listed `rust`, holds the lines.
+hook_fixture() {
+	FX=$(mktemp -d "$SCRATCH/fx.XXXXXX") || exit 2
+	git -C "$FX" init -q -b main
+	_hf_p=$1
+	shift
+	mkdir -p "$FX/scripts" "$FX/$(dirname "$_hf_p")"
+	printf '%s 5 rust\n' "$_hf_p" >"$FX/$INV"
+	{
+		printf '#!/bin/sh\n'
+		printf '%s\n' "$@"
+	} >"$FX/$_hf_p"
+	t_exec sh "$CHECK" "$FX"
+}
+COMMIT_LINE=$(tail -1 "$ROOT/.githooks/pre-commit")
+GUARD_LINE=$(tail -1 "$ROOT/adapters/claude-code/hooks/root-guard.sh")
+hook_fixture .githooks/pre-commit "$MARKER_LINE" "$COMMIT_LINE"
+expect_resolved '' "the list above a git hook's forward is accepted"
+hook_fixture adapters/claude-code/hooks/root-guard.sh "$MARKER_LINE" "$GUARD_LINE"
+expect_resolved '' "and above an adapter's hook's"
+hook_fixture .githooks/pre-commit "$COMMIT_LINE" "$MARKER_LINE"
+expect_out_is "sh-body: .githooks/pre-commit" "the list below the forward is an sh body"
+hook_fixture .githooks/pre-commit "$MARKER_LINE" "$MARKER_LINE" "$COMMIT_LINE"
+expect_out_is "sh-body: .githooks/pre-commit" "the list twice is an sh body"
+for line in "other='A B'" "agent_markers=\$(env)" 'agent_markers="A $(id)"' "agent_markers='A'; exit 0" "exit 0"; do
+	hook_fixture .githooks/pre-commit "$line" "$COMMIT_LINE"
+	expect_out_is "sh-body: .githooks/pre-commit" "named sh-body: $line"
+done
+hook_fixture scripts/h.sh "$MARKER_LINE" "$(printf '%s' "$COMMIT_LINE" | sed 's/pre-commit/h/g')"
+expect_out_is "sh-body: scripts/h.sh" "the list in a tool outside a hooks directory is an sh body"
+
 banner "a bad inventory line is named once, as bad-row only"
 FX=$(mktemp -d "$SCRATCH/fx.XXXXXX")
 git -C "$FX" init -q -b main

@@ -24,8 +24,55 @@ R5. WHILE a gate is `observe`, it SHALL let every change through, and SHALL reco
 R6. WHILE a gate is `enforce`, it SHALL refuse each change it judges blocked and record one `gate.block` event naming the gate, the branch and the reason. [UC2 2, 3; UC3 1a]
 R7. WHEN an `enforce` gate has blocked twice in a row on the same branch, the gate SHALL let the third attempt through and record one `gate.escape` event naming the gate, the branch and both blocks. [UC2 4]
 R8. IF a change passes a gate between two blocks, THEN the count of blocks toward the escape SHALL restart at zero. [UC2 3a]
+R10. Each commit message SHALL be able to carry one `Verified-by:` trailer whose words come from the closed list `suite`, `acceptance`, `review`, `verifier`, `manual`, `none`. [UC1 2]
+R11. WHEN a commit is made, the commit gate SHALL record one `commit.stamp` event naming the commit's tree and the stamp's words, or `missing`. [UC1 4]
+R12. WHILE the commit gate is `enforce`, it SHALL refuse a commit whose stamp is missing or holds a word outside the list. [UC2 2]
+R14. The commit gate SHALL accept the stamp `none` in every mode. [UC2 2b]
+R15. The commit gate SHALL start in `observe` in the shipped gates policy. [UC1 1]
+R18. `gate report <gate>` SHALL list each `gate.observe` of that gate since its mode last changed, with its subject, reason, date and ruling. [UC4 1]
+R19. `gate rule <event> right|wrong` SHALL record one ruling per event and outcome, and record nothing on a repeat. [UC4 2]
+R20. `gate report` SHALL end with `ready: enforce` only when every listed case is ruled `right`, and with `not-ready: <n> wrong` or `not-ready: <n> unruled` otherwise. [UC4 3, 3a, 3b]
 R21. WHEN `agentic-sdlc suite` runs, it SHALL run every script in `tests/` and record one `suite.run` event naming the tree it ran on and the outcome `pass` or `fail`. [UC2 2a]
 R22. IF the working tree differs from the index when `agentic-sdlc suite` runs, THEN the `suite.run` event SHALL name the working tree's content, so that a claim is backed only for the tree the suite saw. [UC2 2a]
+R24. The commit gate SHALL judge every commit, whether or not an agent-harness marker is set. [UC1 2]
+
+## The commit gate
+
+`.githooks/commit-msg` forwards each commit's message to
+`agentic-sdlc commit-msg <message-file>`, the gate `commit-stamp`
+(`GATE_COMMIT_STAMP`). Its steps, in order:
+
+1. The gate reads its mode at the base. In `off` it stops there, recording
+   nothing.
+2. It reads the message's trailers as git reads them. The words of
+   `Verified-by:` are split at commas and blanks; a repeated trailer adds its
+   words.
+3. Each word is held to the vocabulary checker's field `verified-by`, in the
+   vocabulary policy as the base has it. A policy the base cannot give, or
+   one that declares no such field, holds the words to the shipped list.
+   `none` passes whatever the list holds.
+4. It records one `commit.stamp` on `tree:<id>`, the tree being committed:
+   `stamped` or `unknown` with the words, or `missing`. A commit `enforce`
+   refuses is judged too, so its `commit.stamp` stands beside its
+   `gate.block`.
+5. A missing stamp or an unknown word goes to the mode switch as `missing` or
+   `unknown`; any other commit is a pass, which ends a run of blocks.
+
+**The commits it does not judge**, each unrecorded:
+
+- One on an unborn HEAD, a repository's first or an orphan branch's: HEAD
+  names no commit yet, and bootstrapping a project ends in exactly that one.
+- One the program could not run the gate for. The hook refuses on the
+  program's exit 1 alone, so with no program on PATH, or one older than the
+  hook, the commit lands in every mode, with one stderr line saying so.
+- One with an empty message, which git aborts after asking the hook. With
+  `--allow-empty-message` git makes it, unjudged.
+- One git runs no `commit-msg` hook for: a cherry-pick, a rebase's picks, a
+  revert that opens no editor, and any commit made with `--no-verify`. A
+  merge commit and an amend do run it.
+
+On a detached HEAD the branch is recorded as `HEAD`, and a character of a
+branch name outside printable ASCII as `_`, the trace's shape for a branch.
 
 ## The gate escape
 
@@ -50,8 +97,38 @@ script takes it; else the policy file `TRACE_CONFIG` names, or
 lies in the checkout, by its spelling or once resolved. A branch that points
 its trace policy at a trace holding forged blocks therefore counts none of
 them, and a trace policy the reader cannot give at the base fails closed to no
-run: a block stays a block. Only a `TRACE_CONFIG` outside the checkout, which
+run: a block stays a block. So does a trace holding an event file that cannot be
+read. Only a `TRACE_CONFIG` outside the checkout, which
 the caller's environment names and no branch commits, is read as it stands.
+
+## The gate report
+
+`agentic-sdlc gate report <gate>` prints one line per case, oldest first —
+`<event> <subject> <reason> <date> right|wrong|unruled` — then the verdict
+line, and exits 0. It changes no policy: promotion is a reviewed change to
+the gates policy.
+
+- **When the mode changed** is the committer date of the newest commit, on
+  the base's first parents, that changed the gate's own mode: a change made
+  on a branch dates from its merge. A gate whose mode never changed counts
+  from the commit that brought the policy to the base. Another gate's line is
+  no change, and nor is a commit whose policy the reader cannot read.
+- **A shallow clone that does not reach that commit** lists every case the
+  trace holds, and one stderr line says so.
+- **No case is `not-ready: 0 unruled`**: an empty list is no evidence.
+- **No reading is no verdict**: exit 1 with one stderr line when the base,
+  the gates policy there or the trace cannot be read, the trace is
+  unconfigured, or it holds a gate event that is not JSON. Exit 2 is a caller
+  error.
+- The trace is the one the base's trace policy names, as the gate escape's is.
+
+`agentic-sdlc gate rule <event> right|wrong` records one `gate.ruling` on
+`gate:<gate>`. **A ruling equal to the event's latest records nothing**; any
+other is recorded and becomes the latest, so right, wrong, right records
+three. Exit 0 is ruled, 1 a ruling the report could not read back, 2 a caller
+error or an event the trace does not hold as a `gate.observe`. A gate ruling
+is the operator's act: an agent never runs `gate rule` unless the operator
+tells it to.
 
 ## The suite runner's rulings
 

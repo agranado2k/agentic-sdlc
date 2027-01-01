@@ -101,6 +101,20 @@ pub fn gh(args: &[&[u8]], input: Option<&[u8]>) -> Ran {
     run(c, input)
 }
 
+/// A program with `input` on its stdin, in the caller's checkout.
+pub fn fed(program: &str, args: &[&[u8]], input: &[u8]) -> Ran {
+    let mut c = command(program);
+    c.args(args.iter().map(|a| OsStr::from_bytes(a)));
+    run(c, Some(input))
+}
+
+/// `sh <file> <args…>`, a script named by its path.
+pub fn sh_file(file: &std::path::Path, args: &[&[u8]]) -> Ran {
+    let mut c = command("sh");
+    c.arg(file).args(args.iter().map(|a| OsStr::from_bytes(a)));
+    run(c, None)
+}
+
 /// The committer date of a commit, in UTC ISO seconds; empty when git gives
 /// none.
 pub fn committed_at(commit: &[u8]) -> Vec<u8> {
@@ -124,6 +138,14 @@ fn beside(name: &str, args: &[&[u8]], env: &[(&str, &OsStr)]) -> Command {
 /// its stdin when given.
 pub fn sh(name: &str, args: &[&[u8]], env: &[(&str, &OsStr)], input: Option<&[u8]>) -> Ran {
     run(beside(name, args, env), input)
+}
+
+/// A tool beside the forward, its stdout kept and its stderr the caller's own.
+pub fn sh_out(name: &str, args: &[&[u8]], env: &[(&str, &OsStr)]) -> Ran {
+    match beside(name, args, env).stdin(Stdio::null()).stderr(Stdio::inherit()).output() {
+        Ok(o) => Ran { code: o.status.code(), out: o.stdout, err: Vec::new() },
+        Err(_) => Ran { code: None, out: Vec::new(), err: Vec::new() },
+    }
 }
 
 /// A tool beside the forward, its stdout and stderr the caller's own.
@@ -167,26 +189,6 @@ pub fn forge_head(pr: &str) -> Vec<u8> {
 pub fn named(answer: &[u8], name: &str) -> Vec<u8> {
     let key = format!("{name}=");
     lines(answer).into_iter().find_map(|l| l.strip_prefix(key.as_bytes())).unwrap_or_default().to_vec()
-}
-
-/// A directory of the caller's alone, `<dir>/<prefix>.<random>`, removed when
-/// dropped.
-pub struct Scratch(pub PathBuf);
-
-impl Scratch {
-    pub fn new(dir: &std::path::Path, prefix: &str) -> Option<Scratch> {
-        use std::os::unix::fs::DirBuilderExt;
-        (0..100).find_map(|_| {
-            let p = dir.join(format!("{prefix}.{:08x}", crate::trace::random()));
-            std::fs::DirBuilder::new().mode(0o700).create(&p).ok().map(|()| Scratch(p))
-        })
-    }
-}
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
 }
 
 /// `"<key>":"<value>"`'s value at its first occurrence in `line`, as awk's

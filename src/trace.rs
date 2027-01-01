@@ -372,8 +372,7 @@ fn take(line: &mut Line, key: &str, val: &str, policy: &Policy, strings: &[&str]
             _ => {}
         }
     } else if tokens.contains(&key) {
-        let digits = !val.is_empty() && val.bytes().all(|b| b.is_ascii_digit()) && !(val.len() > 1 && val.starts_with('0'));
-        if !digits {
+        if !plain_digits(val) {
             return die(format!("{key}='{val}' is not a JSON integer — digits only, no leading zero"));
         }
         Line::set(&mut line.tokens, key, val.to_string());
@@ -720,7 +719,7 @@ impl Policy {
         }
         form = format!("{ty}:#<digits> (no leading zero)");
         if let Some(d) = rf.strip_prefix('#') {
-            if !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit()) && !(d.len() > 1 && d.starts_with('0')) {
+            if plain_digits(d) {
                 return Ok(());
             }
         }
@@ -764,6 +763,11 @@ impl Policy {
         }
         undeclared()
     }
+}
+
+/// Digits with no leading zero, `0` itself allowed.
+fn plain_digits(d: &str) -> bool {
+    crate::sibling::digits(d.as_bytes()) && !(d.len() > 1 && d.starts_with('0'))
 }
 
 /// A canonical factory id's number: 2 to 6 digits, a leading zero only in
@@ -828,8 +832,13 @@ fn root_checkout() -> PathBuf {
 /// Stage the payload, then name it by git's hash of the staged bytes — the
 /// stored copy is what is hashed and counted, so the name is the content's.
 fn stage_blob(src: &str, dir: &Path, prefix: &str, staged: &mut Staged) -> Result<(String, u64), Stop> {
-    let (path, mut file) = mktemp(dir, prefix).map_err(|_| Stop::Die("cannot stage the payload".into()))?;
+    let (path, file) = mktemp(dir, prefix).map_err(|_| Stop::Die("cannot stage the payload".into()))?;
     staged.0 = Some(path.clone());
+    fill_blob(src, &path, file)
+}
+
+/// The payload copied into its staged file: git's hash of it, and its bytes.
+fn fill_blob(src: &str, path: &Path, mut file: File) -> Result<(String, u64), Stop> {
     if src == "-" {
         io::copy(&mut io::stdin().lock(), &mut file).map_err(|_| Stop::Die("cannot stage the payload arriving on standard input".into()))?;
     } else {
@@ -844,7 +853,7 @@ fn stage_blob(src: &str, dir: &Path, prefix: &str, staged: &mut Staged) -> Resul
         .args(["hash-object", "--stdin"])
         .env_remove("GIT_DIR")
         .env_remove("GIT_WORK_TREE")
-        .stdin(File::open(&path).map_err(|_| Stop::Die("cannot stage the payload".into()))?)
+        .stdin(File::open(path).map_err(|_| Stop::Die("cannot stage the payload".into()))?)
         .stderr(Stdio::null())
         .output()
         .ok()
@@ -854,7 +863,7 @@ fn stage_blob(src: &str, dir: &Path, prefix: &str, staged: &mut Staged) -> Resul
     let Some(hash) = hash else {
         return die("--blob: git could not hash the staged payload, and git's hash is the blob's name");
     };
-    let bytes = fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+    let bytes = fs::metadata(path).map(|m| m.len()).unwrap_or(0);
     Ok((hash, bytes))
 }
 

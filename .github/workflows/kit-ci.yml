@@ -170,12 +170,16 @@ jobs:
   demo:
     name: Bootstrap demo (end-to-end)
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # The demo commits and pushes through the project's own hooks, forwards to
+      # the agentic-sdlc program (PRD-18, T-127), so the program goes on PATH.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - name: Kit acceptance test
         run: sh tests/kit-demo.sh
 
@@ -321,6 +325,20 @@ jobs:
         uses: ./.github/actions/program-on-path
       - name: Output-contract skill-text suite
         run: sh tests/review-pr-output.test.sh
+
+  broker-idempotency:
+    name: The broker checks a review post's idempotency key before it posts
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
+      # The forge is a stub `gh` that keeps state, first on PATH — no account,
+      # no network. Once the broker is the forward, the suite builds the
+      # program from this tree and runs the broker's own suite against it.
+      - name: Broker idempotency suite
+        run: sh tests/broker-idempotency.test.sh
 
   forge-broker:
     name: The broker lands a dispatched review
@@ -558,6 +576,17 @@ jobs:
       # dash — the rlimit leg reads the process limit back as `ulimit -p`.
       - name: Budget-library suite
         run: sh tests/budget-lib.test.sh
+
+  budget-parity:
+    name: The budget library and the program derive one budget
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
+      - name: Budget-parity suite
+        run: sh tests/budget-parity.test.sh
 
   gate-path-roots:
     name: The gate's two engines agree on their path roots
@@ -873,11 +902,13 @@ jobs:
   root-guard:
     name: The root checkout refuses an agent's edit and an agent's commit
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      # Pure sh and git: the pre-tool hook reads its payload without a JSON
-      # parser, and the pre-commit hook is plain git, so no node here.
+      # Both hooks are forwards to the agentic-sdlc program (PRD-18, T-127), so
+      # the program goes on PATH; no node here.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - name: Root guard suite
         run: sh tests/root-guard.test.sh
 
@@ -901,6 +932,27 @@ jobs:
       # the --source / --cross overrides.
       - name: Trace prices suite
         run: sh tests/trace-prices.test.sh
+
+  trace-cost-missing:
+    name: The cost summary counts missing usage and prints unknown above the trace policy's 5%
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      # Full history: the suite runs the self-host suite, which reads the
+      # release tags, once the fragment is there.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # cargo is on the runner. The suite builds the program from this tree
+      # and FAILS, never skips, when it cannot; the release feed is off. NO
+      # NETWORK: hand-written fixture traces, priced by a fixture policy.
+      - name: Trace cost-missing suite
+        run: sh tests/trace-cost-missing.test.sh
+      - name: Trace cost-missing edges suite
+        run: sh tests/trace-cost-missing-edges.test.sh
 
   ruleset-drift:
     name: The drift check names every field the default branch's rules moved
@@ -982,6 +1034,19 @@ jobs:
       - name: Trace program suite
         run: sh tests/trace-program.test.sh
 
+  trace-schema:
+    name: The trace's readers judge schema 1 and schema 2, and a schema past 2 still exits 3
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      # cargo is on the runner. The suite builds the program from this tree and
+      # FAILS, never skips, when it cannot; fixture traces only, the release feed off.
+      - name: The trace's readers judge schema 1 and schema 2 suite
+        run: sh tests/trace-schema.test.sh
+      - name: The schema-2 readers' edges suite
+        run: sh tests/trace-schema-edges.test.sh
+
   gate-mode:
     name: A gate reads its mode from the gates policy at the base and records its verdict by mode
     runs-on: ubuntu-latest
@@ -1002,6 +1067,14 @@ jobs:
         run: sh tests/gate-escape.test.sh
       - name: Gate escape edges suite
         run: sh tests/gate-escape-edges.test.sh
+      - name: Commit gate suite
+        run: sh tests/commit-gate.test.sh
+      - name: Commit gate edges suite
+        run: sh tests/commit-gate-edges.test.sh
+      - name: Gate report suite
+        run: sh tests/gate-report.test.sh
+      - name: Gate report edges suite
+        run: sh tests/gate-report-edges.test.sh
       - name: Suite runner suite
         run: sh tests/suite-run.test.sh
 
@@ -1050,6 +1123,21 @@ jobs:
           node-version: 22
       - name: Wave 2's trace port suite
         run: sh tests/port-trace.test.sh
+
+  forward-version-gap:
+    name: The trace forward names an older program's version gap
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # Full history: the suite builds the program as it was before the trace's
+      # port from a commit, and fails naming why on a shallow clone.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # cargo is on the runner. Two release builds of one crate, under a
+      # minute together where measured; the release feed is off.
+      - name: Forward version gap suite
+        run: sh tests/forward-version-gap.test.sh
 
   port-vocab:
     name: The vocabulary checker runs in the program, byte for byte
@@ -1145,6 +1233,38 @@ jobs:
       # release feed is off.
       - name: Wave 4's broker port suite
         run: sh tests/port-forge-broker.test.sh
+
+  port-hooks:
+    name: The root guard and the pre-commit and pre-push hooks run in the program, byte for byte
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      # Full history: the suite compares against the sh hooks as a commit
+      # before the port had them, and fails naming why on a shallow clone.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # cargo is on the runner. The suite builds the program from this tree and
+      # FAILS, never skips, when it cannot; every hook runs in a throwaway
+      # fixture repository, never this checkout's, and the release feed is off.
+      - name: Wave 5's hooks port suite
+        run: sh tests/port-hooks.test.sh
+
+  port-agent-dispatch:
+    name: The agent dispatcher runs in the program, byte for byte
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      # Full history: the suite compares against the sh dispatcher as a commit
+      # before the port had it, and fails naming why on a shallow clone.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # cargo is on the runner. The suite builds the program from this tree and
+      # FAILS, never skips, when it cannot; the agent harness and the user
+      # service manager are stand-ins, and the release feed is off.
+      - name: Wave 4's agent dispatcher port suite
+        run: sh tests/port-agent-dispatch.test.sh
 
   policy-forward:
     name: The program reads policy files as sh does, and a forward passes everything through or names the install command

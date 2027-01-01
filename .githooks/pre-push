@@ -2,8 +2,8 @@
 # Pre-push gate — agentic-sdlc.
 #
 # Wired by `git config core.hooksPath .githooks`, which bootstrap.sh runs. That
-# is native git: no hook manager, no package.json, no dependency a project has
-# not chosen yet.
+# is native git: no hook manager, no package.json. It needs the agentic-sdlc
+# program on PATH, and refuses the push without it.
 #
 # Three checks, each with its own logged escape hatch:
 #   0. trace run    — a claim branch needs a trace run for its ticket
@@ -28,112 +28,26 @@
 # CI half of the pairing rule needs the `tdd-exempt` pull-request label, where
 # the override is visible to whoever reviews it rather than living in one
 # person's shell history.
+#
+# THE TRACE-RUN GUARD. A claim branch, `<type>/t-<digits>-<slug>` with the
+# digits as a canonical factory id spells them (two digits, or more with no
+# leading zero, at most six), names the ticket T-<digits>. While the trace is
+# configured — `trace.sh dir` prints a directory — such a push needs a
+# `ticket.start` for that ticket recorded inside a run: the build that pushes
+# it began its run and read the stamp (/implement step 1). A build that skipped
+# it, after a compaction or a resume, is caught here rather than remembered
+# (the kit's ADR-0054). Off, on any other branch, or when the trace cannot
+# answer, the hook goes on as before.
+#
+# WHOSE POLICY. The kit's own clones read the kit-only trace and guards
+# policies, files bootstrap deletes: scripts/trace.kit.config.sh, and
+# scripts/guards.kit.sh for the pairing guard. An exported TRACE_CONFIG or
+# GUARDS_CONFIG has said which policy it means, and wins.
+#
+# THE FORWARD (PRD-18, T-127): the hook is the agentic-sdlc program's
+# `pre-push`, and the last line of this file runs it. WITH NO PROGRAM ON PATH
+# THE PUSH IS REFUSED: one line names the installer, exit 127, and no bypass
+# above reaches it. A program older than this hook refuses it too, with its
+# usage, exit 2.
 
-root=$(git rev-parse --show-toplevel) || exit 1
-
-# The ref lines git hands the hook, read once: two checks below walk them.
-refs=$(cat)
-zero=0000000000000000000000000000000000000000
-
-# --- 0. trace run for a claim branch ----------------------------------------
-# A claim branch, `<type>/t-<digits>-<slug>` with the digits as a canonical
-# factory id spells them (two digits, or more with no leading zero, at most
-# six), names the ticket T-<digits>. While the trace is configured — `trace.sh
-# dir` prints a directory — such a push needs a `ticket.start` for that ticket
-# recorded inside a run: the build that pushes it began its run and read the
-# stamp (/implement step 1). A build that skipped it, after a compaction or a
-# resume, is caught here rather than remembered (the kit's ADR-0054). Off, on
-# any other branch, or when the trace cannot answer, the hook goes on as before.
-# The kit reads its own trace policy, the kit-only file bootstrap deletes, as
-# the pairing guard below reads its own; an exported TRACE_CONFIG wins.
-if [ "${PUSH_WITHOUT_TRACE:-}" = "1" ]; then
-	echo "WARNING  PUSH_WITHOUT_TRACE=1 — trace-run guard BYPASSED for this push." >&2
-elif [ -f "$root/scripts/trace.sh" ]; then
-	trace_cmd="sh scripts/trace.sh"
-	trace_cfg=${TRACE_CONFIG:-}
-	if [ -z "$trace_cfg" ] && [ -f "$root/scripts/trace.kit.config.sh" ]; then
-		trace_cfg="$root/scripts/trace.kit.config.sh"
-		trace_cmd="sh scripts/trace.kit.sh"
-	fi
-	trace_read() { (cd "$root" && TRACE_CONFIG=$trace_cfg TRACE_QUIET=1 sh scripts/trace.sh "$@" 2>/dev/null); }
-	if [ -n "$(trace_read dir)" ]; then
-		printf '%s\n' "$refs" | while read -r local_ref local_sha _remote_ref _remote_sha; do
-			[ -z "$local_sha" ] && continue
-			[ "$local_sha" = "$zero" ] && continue
-			digits=$(printf '%s\n' "${local_ref#refs/heads/}" |
-				sed -n 's#^[a-z][a-z]*/t-\([0-9][0-9]*\)-..*$#\1#p')
-			case $digits in
-			[0-9][0-9]) ;;
-			'' | ? | 0* | ???????*) continue ;;
-			esac
-			ticket="T-$digits"
-			starts=$(trace_read show "ticket:$ticket" --kind ticket.start) || continue
-			printf '%s\n' "$starts" | grep -q ',"run":"' && continue
-			echo "x pre-push: no trace run for $ticket — begin one and record its ticket.start (/implement step 1): $trace_cmd begin implement subject=ticket:$ticket" >&2
-			exit 1
-		done || exit 1
-	fi
-fi
-
-# --- 1. docs gate -----------------------------------------------------------
-if [ "${PUSH_WITHOUT_DOCS:-}" = "1" ]; then
-	echo "WARNING  PUSH_WITHOUT_DOCS=1 — docs gate BYPASSED for this push." >&2
-else
-	sh "$root/scripts/check.sh" || {
-		echo "" >&2
-		echo "x pre-push: docs gate failed (see above)." >&2
-		echo "  Fix it, or bypass once with: PUSH_WITHOUT_DOCS=1 git push" >&2
-		exit 1
-	}
-fi
-
-# --- 2. TDD pairing guard ---------------------------------------------------
-# The RULE is scripts/tdd-pairing-guard.sh; WHAT COUNTS as source and test is
-# scripts/guards.config.sh. This hook contributes only the ref range, which is
-# the one thing a pre-push hook knows and a CI job does not.
-if [ "${PUSH_WITHOUT_TESTS:-}" = "1" ]; then
-	echo "WARNING  PUSH_WITHOUT_TESTS=1 — TDD pairing guard BYPASSED for this push." >&2
-	exit 0
-fi
-
-guard="$root/scripts/tdd-pairing-guard.sh"
-[ -f "$guard" ] || exit 0
-# The kit's own policy, when this is the kit. The shipped scripts/guards.config.sh
-# stays empty by principle; the kit keeps its pattern in a kit-only file that
-# bootstrap deletes at stamp time, reached through scripts/guards.kit.sh — the
-# same arrangement the kit's ADR-0003 gives the tier mapping. Downstream neither file
-# exists and the guard runs as before. An operator who exported their own
-# GUARDS_CONFIG has said which policy they mean, and that wins.
-if [ -z "${GUARDS_CONFIG:-}" ] && [ -f "$root/scripts/guards.kit.sh" ]; then
-	guard="$root/scripts/guards.kit.sh"
-fi
-
-hint="Write the failing test first, or bypass once with: PUSH_WITHOUT_TESTS=1 git push"
-
-fail=0
-while read -r _local_ref local_sha _remote_ref remote_sha; do
-	[ -z "$local_sha" ] && continue
-	[ "$local_sha" = "$zero" ] && continue # deleting a remote ref — nothing outgoing
-	if [ "$remote_sha" = "$zero" ]; then
-		# New remote branch: diff against where it forked from the default branch.
-		base=$(git merge-base "$local_sha" origin/HEAD 2>/dev/null) ||
-			base=$(git merge-base "$local_sha" origin/main 2>/dev/null) || base=""
-	else
-		base=$remote_sha
-	fi
-	[ -z "$base" ] && continue # cannot resolve a base — do not block on a guess
-
-	sh "$guard" "$base" "$local_sha" --label pre-push --hint "$hint"
-	status=$?
-	# One push, one "guard is unconfigured" warning, however many refs it carries.
-	TDD_PAIRING_GUARD_QUIET=1
-	export TDD_PAIRING_GUARD_QUIET
-	# Only an actual pairing violation (1) blocks. Exit 2 means the range could
-	# not be diffed at all — same stance as the unresolvable base above: do not
-	# block on a guess.
-	[ "$status" = "1" ] && fail=1
-done <<REFS
-$refs
-REFS
-
-exit $fail
+command -v agentic-sdlc >/dev/null 2>&1 || { echo "x pre-push: the agentic-sdlc program is not installed — install it with the kit's install.sh (UPDATING.md)" >&2; exit 127; }; AGENTIC_SDLC_SCRIPT=$0 exec agentic-sdlc pre-push "$@"

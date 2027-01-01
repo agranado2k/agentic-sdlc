@@ -12,8 +12,13 @@
 //! `TRACE_PRICE_<MODEL>='<in>,<out>,<cache_write>,<cache_read>'`, USD per
 //! million tokens, read from the policy when the read is made.
 
+use super::record::dstr;
 use super::sh::{byte_records, contains, die, find, first_line, out, outln, quiet, today, Sh};
+use crate::gate::{self, TracePolicy};
+use crate::{policy, policy_reader};
+use std::collections::HashMap;
 use std::fs;
+use std::path::Path;
 use std::process::{Command, Stdio};
 
 /// The JSON check `verify` runs when node is on PATH, as `trace.sh` ran it.
@@ -26,6 +31,28 @@ const NODE_CHECK: &str = r#"
 				process.exit(bad);"#;
 
 const DATA: &[u8] = b",\"data\":{";
+
+/// The schemas the readers judge (the kit's ADR-0064): a line says its own in
+/// `v`, and the directory's SCHEMA names the newest it holds. The writer's is
+/// the `TRACE_SCHEMA` table.
+const SCHEMAS: [&str; 2] = ["1", "2"];
+
+/// Why this trace is not these readers' to judge: its SCHEMA names a version
+/// they do not read. None when it names one they do, or nothing.
+pub(super) fn foreign_schema(sh: &Sh) -> Option<String> {
+    let file = format!("{}/SCHEMA", sh.root);
+    let schema = first_line(&file);
+    (!schema.is_empty() && !SCHEMAS.contains(&schema.as_str())).then(|| {
+        format!("{file} says schema {schema} and this script reads {} — a trace it does not know is not its to judge", SCHEMAS.join(" and "))
+    })
+}
+
+/// Whether a line opens as the writer opens one, under a schema read here.
+fn opens(line: &[u8]) -> bool {
+    line.strip_prefix(b"{\"v\":").is_some_and(|l| {
+        SCHEMAS.iter().any(|s| l.strip_prefix(s.as_bytes()).is_some_and(|l| l.starts_with(b",\"ts\":\"")))
+    })
+}
 
 // ---- the event reader --------------------------------------------------------
 
@@ -64,7 +91,7 @@ pub fn match_quoted<'a>(s: &'a [u8], prefix: &[u8]) -> Option<&'a [u8]> {
 
 /// awk's `match(s, /<prefix>[a-z.]+"/)` and its kin: the first occurrence of
 /// the prefix followed by one or more bytes of the class, then a quote.
-fn match_class<'a>(s: &'a [u8], prefix: &[u8], class: impl Fn(u8) -> bool) -> Option<&'a [u8]> {
+pub(super) fn match_class<'a>(s: &'a [u8], prefix: &[u8], class: impl Fn(u8) -> bool) -> Option<&'a [u8]> {
     let mut from = 0;
     while let Some(i) = find(&s[from..], prefix) {
         let start = from + i + prefix.len();
@@ -203,6 +230,10 @@ fn tokens(env: &[u8]) -> (f64, f64, f64, f64) {
     (num(&tr_num(env, "tok_in")), num(&tr_num(env, "tok_out")), num(&tr_num(env, "tok_cache_w")), num(&tr_num(env, "tok_cache_r")))
 }
 
+fn model_of(env: &[u8]) -> String {
+    lossy(&tr_unesc(&tr_str(env, "model")))
+}
+
 pub(super) fn lossy(b: &[u8]) -> String {
     String::from_utf8_lossy(b).into_owned()
 }
@@ -212,13 +243,23 @@ fn lines_of(file: &str) -> Vec<Vec<u8>> {
     byte_records(&bytes).into_iter().map(<[u8]>::to_vec).collect()
 }
 
-fn check_date(d: &str) {
-    let b = d.as_bytes();
-    let ok = b.len() == 10
-        && b.iter().enumerate().all(|(i, c)| if i == 4 || i == 7 { *c == b'-' } else { c.is_ascii_digit() });
-    if !ok {
+/// `DDDD-DD-DD`, whole.
+fn is_date(d: &str) -> bool {
+    d.len() == 10 && d.bytes().enumerate().all(|(i, c)| if i == 4 || i == 7 { c == b'-' } else { c.is_ascii_digit() })
+}
+
+/// The value of the flag at `i`, or the usage line.
+fn value_at(args: &[String], i: usize) -> &str {
+    args.get(i + 1).unwrap_or_else(|| super::sh::usage())
+}
+
+/// The value of the `--since` at `i`, refused when it is no date.
+fn since_at(args: &[String], i: usize) -> String {
+    let d = value_at(args, i);
+    if !is_date(d) {
         die(format!("'{d}' is not a YYYY-MM-DD date"));
     }
+    d.to_string()
 }
 
 // ---- show --------------------------------------------------------------------
@@ -246,17 +287,15 @@ pub fn show(sh: &mut Sh, args: &[String]) -> u8 {
     while i < args.len() {
         match args[i].as_str() {
             "--since" => {
-                let Some(v) = args.get(i + 1) else { super::sh::usage() };
-                check_date(v);
-                since = v.clone();
+                since = since_at(&args, i);
                 i += 2;
             }
             "--kind" => {
-                let Some(v) = args.get(i + 1) else { super::sh::usage() };
+                let v = value_at(&args, i);
                 if !super::is_kind(v, &sh.tables.kinds) {
                     die(format!("unknown kind '{v}'"));
                 }
-                kind = v.clone();
+                kind = v.to_string();
                 i += 2;
             }
             _ => super::sh::usage(),
@@ -354,15 +393,14 @@ impl Scan {
         }
         let r = v.get(t.len() + 1..).unwrap_or("");
         if let Some(d) = r.strip_prefix('#') {
-            if d == "0" || (!d.is_empty() && d.as_bytes()[0] != b'0' && d.bytes().all(|b| b.is_ascii_digit())) {
+            if super::plain_digits(d) {
                 return true;
             }
         }
         for w in self.factory.split_ascii_whitespace() {
             let Some(p) = w.strip_prefix(&format!("{t}=")) else { continue };
             let Some(d) = r.strip_prefix(&format!("{p}-")) else { continue };
-            let digits = !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit());
-            if (d.len() == 2 && digits) || (digits && d.len() >= 2 && d.len() <= 6 && !d.starts_with('0')) {
+            if super::factory_digits(d) {
                 return true;
             }
         }
@@ -394,8 +432,7 @@ impl Scan {
         }
         let v = self.outcome_words(k);
         if v == "*" {
-            let b = o.as_bytes();
-            return !b.is_empty() && b[0].is_ascii_lowercase() && b.iter().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'-');
+            return super::is_agent_type(o);
         }
         if v.is_empty() {
             return false;
@@ -602,7 +639,7 @@ fn scan_for(sh: &Sh, say_models: bool) -> Scan {
 
 /// The structural fault of a line, or None.
 fn fault(line: &[u8], kinds: &str) -> Option<String> {
-    if !line.starts_with(b"{\"v\":1,\"ts\":\"") {
+    if !opens(line) {
         return Some("does not open with the schema version and a timestamp".into());
     }
     if line.last() != Some(&b'}') {
@@ -640,13 +677,8 @@ fn ts_ok(line: &[u8]) -> bool {
 /// `trace_verify`: the lines it prints on stdout, and its status. `list`
 /// prints each advisory; otherwise they are counted elsewhere.
 pub fn verify(sh: &mut Sh, since: &str, list: bool) -> (Vec<u8>, u8) {
-    let schema_file = format!("{}/SCHEMA", sh.root);
-    let schema = first_line(&schema_file);
-    if !schema.is_empty() && schema != sh.tables.schema {
-        eprintln!(
-            "x  trace: {schema_file} says schema {schema} and this script reads {} — a trace it does not know is not its to judge; update the shared layer before reading this one.",
-            sh.tables.schema
-        );
+    if let Some(why) = foreign_schema(sh) {
+        eprintln!("x  trace: {why}; update the shared layer before reading this one.");
         return (Vec::new(), 3);
     }
     let node = Command::new("sh").args(["-c", "command -v node"]).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
@@ -711,15 +743,27 @@ fn since_only(args: &[String]) -> String {
     while i < args.len() {
         match args[i].as_str() {
             "--since" => {
-                let Some(v) = args.get(i + 1) else { super::sh::usage() };
-                check_date(v);
-                since = v.clone();
+                since = since_at(args, i);
                 i += 2;
             }
             _ => super::sh::usage(),
         }
     }
     since
+}
+
+/// The verdict `summary` and `export` read behind: `verify`'s bad lines, said
+/// on stderr, and its status, the spelling note between the two.
+fn judge(sh: &mut Sh, since: &str) -> (String, u8) {
+    let (bad, vst) = verify(sh, since, false);
+    if vst != 3 {
+        spelling_note(sh, since);
+    }
+    let bad = lossy(&bad).trim_end_matches('\n').to_string();
+    if vst != 0 && !bad.is_empty() {
+        eprintln!("{bad}");
+    }
+    (bad, vst)
 }
 
 /// `trace_spelling_note`: one stderr line per kind of history a younger
@@ -729,7 +773,7 @@ fn spelling_note(sh: &mut Sh, since: &str) {
     let (mut n, mut o, mut r, mut m, mut l, mut k) = (0, 0, 0, 0, 0, 0);
     for f in sh.files(since) {
         for line in lines_of(&f) {
-            if !line.starts_with(b"{\"v\":1,\"ts\":\"") {
+            if !opens(&line) {
                 continue;
             }
             for finding in scan.line(&line) {
@@ -775,8 +819,15 @@ struct Prices {
 }
 
 impl Prices {
-    fn get(&self, model: &str) -> Option<&str> {
-        self.table.iter().find(|(m, _)| m == model).map(|(_, p)| p.as_str())
+    /// What an event's tokens cost in USD: 0 with no tokens, None when its
+    /// model has no price.
+    fn cost(&self, env: &[u8]) -> Option<f64> {
+        let (a, b, c, d) = tokens(env);
+        if a + b + c + d == 0.0 {
+            return Some(0.0);
+        }
+        let model = model_of(env);
+        self.table.iter().find(|(m, _)| *m == model).map(|(_, p)| tr_cost(p, a, b, c, d))
     }
 }
 
@@ -817,7 +868,7 @@ fn load_prices(sh: &Sh, since: &str) -> Prices {
             let env = envelope(&line);
             let (a, b, c, d) = tokens(env);
             if a + b + c + d > 0.0 {
-                let m = lossy(&tr_unesc(&tr_str(env, "model")));
+                let m = model_of(env);
                 if !m.is_empty() && !m.contains('\n') {
                     models.push(m);
                 }
@@ -875,9 +926,7 @@ fn note_stale_prices(sh: &Sh) {
     let date = text.split('\n').find_map(|l| {
         let i = l.rfind("Last checked:")?;
         let v = l[i + "Last checked:".len()..].trim_start_matches(' ');
-        let b = v.as_bytes();
-        let ok = b.len() >= 10 && b[..10].iter().enumerate().all(|(i, c)| if i == 4 || i == 7 { *c == b'-' } else { c.is_ascii_digit() });
-        ok.then(|| v[..10].to_string())
+        v.get(..10).filter(|d| is_date(d)).map(str::to_string)
     });
     let Some(date) = date else { return };
     let mon = &date[5..7];
@@ -913,6 +962,47 @@ fn row(key: &str, n: &str, a: &str, b: &str, c: &str, dd: &str, cost: &str) -> S
     format!("{key} {n:>8} {a:>13} {b:>13} {c:>13} {dd:>13} {cost:>13}\n")
 }
 
+/// The share of a window's spawns and sessions, in percent, that may carry no
+/// usage before its cost is unknown, when the trace policy names none.
+const USAGE_MISSING_PCT_DEFAULT: u64 = 5;
+
+/// The trace policy's TRACE_USAGE_MISSING_PCT: at `POLICY_BASE` through the
+/// policy reader when that is set, else as this process read the policy. Only
+/// the policy sets it, never the environment.
+fn usage_missing_pct(sh: &Sh) -> Result<u64, String> {
+    let base = std::env::var("POLICY_BASE").unwrap_or_default();
+    let mut at_base = None;
+    if !base.is_empty() {
+        let top = sh.git(&["rev-parse", "--show-toplevel"]).ok_or("not inside a git repository")?;
+        let top = Path::new(&top);
+        if let TracePolicy::InTree(rel) = gate::trace_policy(top).ok_or("TRACE_CONFIG names no file")? {
+            let text = fs::read(gate::policy_copy(top, &base, &rel)?).map_err(|e| format!("{rel}: {e}"))?;
+            at_base = Some(policy::parse(&text).map_err(|line| format!("{rel}:{line} at {base} is not an assignment"))?);
+        }
+    }
+    if at_base.is_none() && sh.config_path.is_empty() {
+        return Err("there is no trace policy file".into());
+    }
+    match at_base.as_ref().unwrap_or(&sh.values).get("TRACE_USAGE_MISSING_PCT") {
+        None => Ok(USAGE_MISSING_PCT_DEFAULT),
+        Some(v) if policy_reader::percent(v) => Ok(num(&lossy(v)) as u64),
+        Some(v) => Err(format!("TRACE_USAGE_MISSING_PCT='{}' is not a whole percentage from 0 to 100", lossy(v))),
+    }
+}
+
+/// Whether `missing` of `units` is too many to total the cost. A threshold
+/// that cannot be read allows none.
+fn cost_unknown(sh: &Sh, missing: usize, units: usize) -> bool {
+    if missing == 0 {
+        return false;
+    }
+    let pct = usage_missing_pct(sh).unwrap_or_else(|why| {
+        eprintln!("x trace: the missing-usage threshold cannot be read ({why}) — with usage missing, the cost reads unknown.");
+        0
+    });
+    missing as u64 * 100 > pct * units as u64
+}
+
 /// `trace_summary`.
 pub fn summary(sh: &mut Sh, args: &[String]) -> u8 {
     let mut since = String::new();
@@ -921,17 +1011,15 @@ pub fn summary(sh: &mut Sh, args: &[String]) -> u8 {
     while i < args.len() {
         match args[i].as_str() {
             "--since" => {
-                let Some(v) = args.get(i + 1) else { super::sh::usage() };
-                check_date(v);
-                since = v.clone();
+                since = since_at(args, i);
                 i += 2;
             }
             "--by" => {
-                let Some(v) = args.get(i + 1) else { super::sh::usage() };
-                if !matches!(v.as_str(), "kind" | "skill" | "model" | "session" | "tier" | "domain") {
+                let v = value_at(args, i);
+                if !matches!(v, "kind" | "skill" | "model" | "session" | "tier" | "domain") {
                     die(format!("--by '{v}' is not an axis — the axes are kind, skill, model, session, tier, domain"));
                 }
-                by = v.clone();
+                by = v.to_string();
                 i += 2;
             }
             _ => super::sh::usage(),
@@ -940,19 +1028,11 @@ pub fn summary(sh: &mut Sh, args: &[String]) -> u8 {
     if !sh.dir_or_note() {
         return 0;
     }
-    let (bad, vst) = verify(sh, &since, false);
-    if vst != 3 {
-        spelling_note(sh, &since);
-    }
+    let (bad, vst) = judge(sh, &since);
     let mut head = String::new();
     if vst == 3 {
         head = format!("verify: UNSUPPORTED SCHEMA {}\n", first_line(&format!("{}/SCHEMA", sh.root)));
     } else if vst != 0 {
-        let bad = lossy(&bad);
-        let bad = bad.trim_end_matches('\n');
-        if !bad.is_empty() {
-            eprintln!("{bad}");
-        }
         let mut pairs: Vec<String> = bad
             .split('\n')
             .map(|l| {
@@ -985,6 +1065,11 @@ pub fn summary(sh: &mut Sh, args: &[String]) -> u8 {
         miss: bool,
     }
     let mut groups: Vec<(Vec<u8>, G)> = Vec::new();
+    // Each spawn (an `agent.stop` subject) and session (a `session.usage`
+    // subject), and whether any of its events says its usage was read: a
+    // token count, or the `last_msg` a hook carries forward when nothing is
+    // new since a counted message. An event with no subject is its own unit.
+    let mut units: HashMap<Vec<u8>, bool> = HashMap::new();
     for f in &files {
         for line in lines_of(f) {
             let env = envelope(&line);
@@ -999,16 +1084,18 @@ pub fn summary(sh: &mut Sh, args: &[String]) -> u8 {
             let g = &mut groups[idx].1;
             g.n += 1.0;
             let (a, b, c, dd) = tokens(env);
+            if matches!(tr_str(env, "kind").as_slice(), b"agent.stop" | b"session.usage") {
+                let unit = Some(tr_str(env, "subject")).filter(|u| !u.is_empty()).unwrap_or_else(|| tr_str(env, "id"));
+                *units.entry(unit).or_default() |=
+                    sh.tables.tokens.split(' ').any(|t| !tr_num(env, t).is_empty()) || !dstr(data(&line), "last_msg").is_empty();
+            }
             g.s[0] += a;
             g.s[1] += b;
             g.s[2] += c;
             g.s[3] += dd;
-            if a + b + c + dd > 0.0 {
-                let m = lossy(&tr_unesc(&tr_str(env, "model")));
-                match prices.get(&m).filter(|_| !m.is_empty()) {
-                    Some(p) => g.cost += tr_cost(p, a, b, c, dd),
-                    None => g.miss = true,
-                }
+            match prices.cost(env) {
+                Some(usd) => g.cost += usd,
+                None => g.miss = true,
             }
         }
     }
@@ -1029,8 +1116,18 @@ pub fn summary(sh: &mut Sh, args: &[String]) -> u8 {
             None => miss = true,
         }
     }
-    let cost = if miss { "unpriced".to_string() } else { format!("{total:.6}") };
+    let missing = units.values().filter(|has| !**has).count();
+    let cost = if cost_unknown(sh, missing, units.len()) {
+        "unknown".to_string()
+    } else if miss {
+        "unpriced".to_string()
+    } else {
+        format!("{total:.6}")
+    };
     text.push_str(&row("TOTAL", &d(n), &d(s[0]), &d(s[1]), &d(s[2]), &d(s[3]), &cost));
+    if missing > 0 {
+        text.push_str(&format!("cost: {cost} ({missing} missing)\n"));
+    }
     out(text.as_bytes());
     0
 }
@@ -1045,9 +1142,7 @@ pub fn export(sh: &mut Sh, args: &[String]) -> u8 {
     while i < args.len() {
         match args[i].as_str() {
             "--since" => {
-                let Some(v) = args.get(i + 1) else { super::sh::usage() };
-                check_date(v);
-                since = v.clone();
+                since = since_at(args, i);
                 i += 2;
             }
             "--csv" => {
@@ -1060,20 +1155,12 @@ pub fn export(sh: &mut Sh, args: &[String]) -> u8 {
     if !sh.dir_or_note() {
         return 0;
     }
-    let (bad, vst) = verify(sh, &since, false);
-    if vst != 3 {
-        spelling_note(sh, &since);
-    }
+    let (_, vst) = judge(sh, &since);
     if vst == 3 {
         eprintln!("x trace: export refused — the schema of this trace is not this reader's, so nothing here can honestly be exported. Nothing was printed; verify's own line above names both versions.");
         return 3;
     }
     if vst != 0 {
-        let bad = lossy(&bad);
-        let bad = bad.trim_end_matches('\n');
-        if !bad.is_empty() {
-            eprintln!("{bad}");
-        }
         eprintln!("x trace: export refused — verify fails on this selection. Nothing was printed; a correction is a new event, never an edit to a file.");
         return vst;
     }
@@ -1110,16 +1197,7 @@ pub fn export(sh: &mut Sh, args: &[String]) -> u8 {
                 continue;
             }
             let env = envelope(&line);
-            let (a, b, c, dd) = tokens(env);
-            let m = lossy(&tr_unesc(&tr_str(env, "model")));
-            let cost = if a + b + c + dd == 0.0 {
-                format!("{:.6}", 0.0)
-            } else {
-                match prices.get(&m).filter(|_| !m.is_empty()) {
-                    Some(p) => format!("{:.6}", tr_cost(p, a, b, c, dd)),
-                    None => "unpriced".to_string(),
-                }
-            };
+            let cost = prices.cost(env).map_or_else(|| "unpriced".to_string(), |usd| format!("{usd:.6}"));
             let mut fields: Vec<Vec<u8>> = Vec::new();
             for k in &cols {
                 let v: Vec<u8> = match *k {

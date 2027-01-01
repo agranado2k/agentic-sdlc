@@ -36,9 +36,22 @@
 # one-line assignment of a literal, single-quoted or a bare word with no
 # expansion, which runs nothing — and its forward line opens with the one
 # carve-out a hook needs: `begin` or `emit` on a trace nobody configured stays
-# the silent no-op it was, exit 0, with no program on PATH. That prefix is
+# the silent no-op it was, exit 0, with no program on PATH, save the run id
+# `begin --detached <skill>` prints there (T-238, runtime/R9); a configured one
+# hands over a kind table that names the gap, for a program built before the
+# port, which would lose the event in silence (T-239). That prefix is
 # held byte for byte below (PI_TRACE_HOOK); any other text, or a function,
 # is an sh body.
+#
+# THE COMMIT GATE'S FORWARD (T-134): `.githooks/commit-msg` runs in git's
+# hands, where any status but 0 stops a commit, so its one line refuses on the
+# program's exit 1 alone and lets a commit through, said on stderr, when the
+# program is absent or could not run the gate. Held byte for byte (PI_COMMIT).
+#
+# A HOOK'S FORWARD (T-127): a file under `.githooks/` or an adapter's `hooks/`
+# is a tool's forward, and may keep ONE line above it, the agent-harness marker
+# list other suites read from the hook's file: `agent_markers='<names>'`, a
+# literal that runs nothing. Any other assignment is an sh body.
 #
 # A LIBRARY'S FORWARD (Q2, Q3): a `*.lib.sh` is sourced, so it stays a
 # sourceable file. Each code line is either one function forward —
@@ -113,7 +126,10 @@ git -C "$root" ls-files --cached --others --exclude-standard |
 	done >>"$found"
 
 # The trace's carve-out, the text its forward line opens with.
-PI_TRACE_HOOK='case ${1-} in begin|emit) if [ -z "${TRACE_DIR-}" ] && { [ -n "${TRACE_DIR+x}" ] || ! grep -Eq "^[[:space:]]*TRACE_DIR=['"'"'\"]?[^'"'"'\" ]" "${TRACE_CONFIG:-${0%/*}/trace.config.sh}" 2>/dev/null; } && ! command -v agentic-sdlc >/dev/null 2>&1; then [ "${TRACE_QUIET-}" = 1 ] || echo "!  trace: unconfigured — set TRACE_DIR in scripts/trace.config.sh to record decisions; nothing was written." >&2; exit 0; fi ;; esac; '
+PI_TRACE_HOOK='case ${1-} in begin|emit) if [ -z "${TRACE_DIR-}" ] && { [ -n "${TRACE_DIR+x}" ] || ! grep -Eq "^[[:space:]]*TRACE_DIR=['"'"'\"]?[^'"'"'\" ]" "${TRACE_CONFIG:-${0%${0##*/}}trace.config.sh}" 2>/dev/null; }; then command -v agentic-sdlc >/dev/null 2>&1 || { [ "${TRACE_QUIET-}" = 1 ] || echo "!  trace: unconfigured — set TRACE_DIR in scripts/trace.config.sh to record decisions; nothing was written." >&2; case $1:${2-}:${3-} in begin:--detached:|begin:--detached:-*|begin:--detached:*=*) ;; begin:--detached:*) echo "$(date -u "+$TRACE_RUN_STAMP")-$$-$(od -An -N4 -tx1 /dev/urandom | tr -d '"'"' \n'"'"')" ;; esac; exit 0; }; else export TRACE_KINDS="none — the agentic-sdlc program on PATH is older than this trace.sh, so nothing was written; reinstall it with the kit'"'"'s install.sh (UPDATING.md)"; fi ;; esac; '
+
+# The commit gate's forward line.
+PI_COMMIT='command -v agentic-sdlc >/dev/null 2>&1 || { echo "!  commit-msg: the agentic-sdlc program is not installed, so this commit was not judged — install it with the kit'"'"'s install.sh (UPDATING.md)" >&2; exit 0; }; said=$(TRACE_QUIET=1 TRACE_CONFIG=${TRACE_CONFIG:-$(ls scripts/trace.kit.config.sh 2>/dev/null)} agentic-sdlc commit-msg "$@" 2>&1); rc=$?; case $rc in 0 | 1) ;; *) said="!  commit-msg: the agentic-sdlc program on PATH could not run the commit gate (exit $rc), so this commit was not judged — update it: agentic-sdlc update"; rc=0 ;; esac; [ -z "$said" ] || printf '"'"'%s\n'"'"' "$said" >&2; exit $rc'
 
 # is_forward <path> — 0 when the file at <path> is the forward its name asks.
 is_forward() {
@@ -126,9 +142,12 @@ is_forward() {
 	case $1 in
 	*.lib.sh) _lib=1 ;;
 	scripts/trace.sh) _lib=2 _pre=$PI_TRACE_HOOK ;;
+	.githooks/* | adapters/*/hooks/*) _lib=3 ;;
 	*) _lib=0 ;;
 	esac
-	PI_TOOL="$_pre$_guard exit 127; }; AGENTIC_SDLC_SCRIPT=\$0 exec agentic-sdlc $_sub \"\$@\"" \
+	_tool="$_pre$_guard exit 127; }; AGENTIC_SDLC_SCRIPT=\$0 exec agentic-sdlc $_sub \"\$@\""
+	[ "$1" = .githooks/commit-msg ] && _tool=$PI_COMMIT
+	PI_TOOL="$_tool" \
 		PI_FN_HEAD="$_guard return 127; }; agentic-sdlc $_sub " \
 		PI_WORD="^('[^']*'|\"[^\"]*\"|[^ \t;&|<>'\"()\\\\]+)*\$" \
 		awk -v lib="$_lib" '
@@ -138,6 +157,12 @@ is_forward() {
 		# the trace: literal tables, then the forward as its last code line
 		lib == 2 {
 			if (last != "" && last !~ /^[A-Z_][A-Z0-9_]*=(\047[^\047]*\047|[A-Za-z0-9_.:\/-]*)$/) bad = 1
+			last = $0
+			next
+		}
+		# a hook: at most its marker list, then the forward as its last line
+		lib == 3 {
+			if (last != "" && (code != 2 || last !~ /^agent_markers=\047[A-Z_]+( [A-Z_]+)*\047$/)) bad = 1
 			last = $0
 			next
 		}
@@ -174,7 +199,7 @@ is_forward() {
 		}
 		{ bad = 1 }
 		END {
-			if (lib == 2 && last != ENVIRON["PI_TOOL"]) bad = 1
+			if (lib >= 2 && last != ENVIRON["PI_TOOL"]) bad = 1
 			exit (bad || (lib == 0 && code != 1)) ? 1 : 0
 		}
 	' "$root/$1"

@@ -14,7 +14,8 @@
 use crate::policy;
 use crate::ruling;
 use crate::requirement::{is_space, trim_with};
-use crate::sibling::{self, commit, committed_at, digits, envelope, field, git, lines, s, say_out, sh, Scratch};
+use crate::sibling::{self, commit, committed_at, digits, envelope, field, git, lines, s, say_out, sh};
+use crate::stamp::Scratch;
 use std::ffi::{OsStr, OsString};
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::PathBuf;
@@ -44,13 +45,13 @@ extern "C" {
 extern "C" fn on_signal(sig: std::ffi::c_int) {
     // SAFETY: the paths are NUL-terminated and live for the program's life;
     // unlink, rmdir, signal and raise are async-signal-safe, and SIG_DFL
-    // (None) then raise ends the process by the signal itself.
+    // then raise ends the process by the signal itself.
     unsafe {
         if let Some([dir, gh]) = SCRATCH_PATHS.get() {
             crate::requirement::unlink(gh.as_ptr());
             rmdir(dir.as_ptr());
         }
-        crate::requirement::signal(sig, None);
+        crate::requirement::signal(sig, crate::requirement::SIG_DFL);
         raise(sig);
     }
 }
@@ -112,7 +113,7 @@ pub fn run(args: &[OsString]) -> u8 {
     if !mb.ok() {
         return die("the base and the head share no history");
     }
-    let Some(tmp) = Scratch::new(&std::env::temp_dir(), "risk") else { return die("no scratch directory") };
+    let Some(tmp) = Scratch::make("risk") else { return die("no scratch directory") };
     on_signals(&tmp);
     let pr = s(&pr);
 
@@ -416,7 +417,7 @@ mod tests {
     #[test]
     fn the_scratch_directory_is_the_callers_alone() {
         use std::os::unix::fs::PermissionsExt;
-        let tmp = Scratch::new(&std::env::temp_dir(), "risk").unwrap();
+        let tmp = Scratch::make("risk").unwrap();
         let mode = std::fs::metadata(&tmp.0).unwrap().permissions().mode();
         assert_eq!(mode & 0o777, 0o700);
     }

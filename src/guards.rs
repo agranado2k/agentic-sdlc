@@ -127,6 +127,10 @@ impl Policy {
     pub fn get(&self, name: &str) -> &[u8] {
         self.0.get(name).map_or(b"", Vec::as_slice)
     }
+    /// The value of a name the file assigns, an empty one included.
+    pub fn assigned(&self, name: &str) -> Option<&[u8]> {
+        self.0.get(name).map(Vec::as_slice)
+    }
 }
 
 /// What loading the guards policy gives.

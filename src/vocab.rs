@@ -35,7 +35,7 @@ const ANSWER_WORDS: &[u8] = b" safe unsafe risky right wrong correct incorrect g
 /// The shipped vocabularies (`vocab_shipped_defaults`), read only when
 /// discovery finds no policy file. `scripts/vocab.config.sh` restates them.
 const DEFAULTS: &[(&str, &str)] = &[
-    ("VOCAB_FIELDS", "tier label domain severity status action outcome confidence command-shaped author-kind targets class risk risk-confidence test-tier accept-test result scope surface finding-verdict edits runs"),
+    ("VOCAB_FIELDS", "tier label domain severity status action outcome confidence command-shaped author-kind targets class risk risk-confidence test-tier accept-test result scope surface finding-verdict verified-by edits runs"),
     ("VOCAB_OPEN", "domain class"),
     ("VOCAB_QUERY", "targets"),
     ("VOCAB_QUALIFIED", "risk"),
@@ -63,6 +63,7 @@ const DEFAULTS: &[(&str, &str)] = &[
     ("VOCAB_SCOPE", "inside outward"),
     ("VOCAB_SURFACE", "output-format flag exit-code agent-rule other"),
     ("VOCAB_FINDING_VERDICT", "confirmed disputed"),
+    ("VOCAB_VERIFIED_BY", "suite acceptance review verifier manual none"),
     ("VOCAB_EDITS", "lens skill check policy"),
     ("VOCAB_BOUND", "8"),
     ("VOCAB_BOUNDS", "test-tier=32 accept-test=32"),
@@ -298,6 +299,10 @@ struct Checker {
 }
 
 impl Checker {
+    fn new(here: Vec<u8>, policy: HashMap<Vec<u8>, Vec<u8>>) -> Checker {
+        Checker { here, policy, bad: false, writer: "planner", keyed: Vec::new(), seen: HashMap::new(), req_loaded: false }
+    }
+
     /// `vocab_refuse`: one stderr line; the first flips the exit.
     fn refuse(&mut self, why: &[u8]) {
         self.bad = true;
@@ -1062,6 +1067,29 @@ fn to_stderr(bytes: &[u8]) {
     });
 }
 
+/// What `f` returns, and the stderr it wrote, kept from the stream.
+fn captured<T>(f: impl FnOnce() -> T) -> (T, Vec<u8>) {
+    CAPTURE.with(|c| *c.borrow_mut() = Some(Vec::new()));
+    let got = f();
+    (got, CAPTURE.with(|c| c.borrow_mut().take()).unwrap_or_default())
+}
+
+/// `value` held to `field` under one policy file's vocabularies: None when
+/// the checker accepts it, else its refusal. No file, a file that is no legal
+/// policy, or one that declares no such field holds it to the shipped
+/// vocabularies, so a field a project has not taken yet still has its closed
+/// list.
+pub fn refusal_under(file: Option<&std::path::Path>, field: &str, value: &str) -> Option<String> {
+    let (held, _) = captured(|| {
+        let mut c = Checker::new(Vec::new(), read_policy(file?.as_os_str().as_bytes()).ok()?);
+        c.validate_policy();
+        (!c.bad && c.is_field(field.as_bytes())).then_some(c)
+    });
+    let mut c = held.unwrap_or_else(|| Checker::new(Vec::new(), defaults()));
+    let ((), err) = captured(|| c.check_line(format!("{field}: {value}").as_bytes()));
+    c.bad.then(|| String::from_utf8_lossy(&chomp(err)).into_owned())
+}
+
 /// The checker beside the trace, asked in process when its file is the
 /// forward — the trace writer is the program, so a second program would be a
 /// second call — or run by sh when it is an sh body. None when it accepts
@@ -1071,11 +1099,9 @@ pub fn refusal(vocab: &std::path::Path, line: &str) -> Option<String> {
     let (ok, err) = if forward {
         let dir = req::dirname(vocab.as_os_str().as_bytes());
         let here = physical(&dir).unwrap_or(dir);
-        CAPTURE.with(|c| *c.borrow_mut() = Some(Vec::new()));
-        let code = match run_in(&here, &[line.as_bytes().to_vec()]) {
+        let (code, err) = captured(|| match run_in(&here, &[line.as_bytes().to_vec()]) {
             Ok(code) | Err(Exit(code)) => code,
-        };
-        let err = CAPTURE.with(|c| c.borrow_mut().take()).unwrap_or_default();
+        });
         (code == 0, err)
     } else {
         let out = Command::new("sh").arg(vocab).arg(line).stdout(Stdio::null()).stderr(Stdio::piped()).output().ok()?;
@@ -1228,15 +1254,7 @@ fn run_with(args: &[Vec<u8>]) -> Result<u8, Exit> {
 fn run_in(here: &[u8], args: &[Vec<u8>]) -> Result<u8, Exit> {
     let here = here.to_vec();
     let policy = load(&here)?;
-    let mut c = Checker {
-        here,
-        policy,
-        bad: false,
-        writer: "planner",
-        keyed: Vec::new(),
-        seen: HashMap::new(),
-        req_loaded: false,
-    };
+    let mut c = Checker::new(here, policy);
     c.validate_policy();
     if c.bad {
         return Ok(2);

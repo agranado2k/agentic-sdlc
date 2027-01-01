@@ -330,6 +330,9 @@ if [ -n "$first" ] && [ -n "$second" ]; then
 		pass "R18: the first commit's subject names $N1" || fail "R18: the first commit's subject does not name $N1"
 	git -C "$PROJECT" log -1 --format=%s "$second" | grep -qF "$N2" &&
 		pass "R18: the second commit's subject names $N2" || fail "R18: the second commit's subject does not name $N2"
+	[ "$(git -C "$PROJECT" log --format='%(trailers:key=Verified-by,valueonly,separator=)' "$BASE..$second")" = "none
+none" ] && pass "R18: each migration commit is stamped Verified-by: none, so an enforced commit gate takes it" ||
+		fail "R18: a migration commit carries no Verified-by: none stamp"
 	git -C "$PROJECT" diff --quiet "$second" -- README.md &&
 		git -C "$PROJECT" diff --quiet "$BASE" "$second" -- README.md &&
 		pass "R18: the project's own file is untouched by the migrations" ||

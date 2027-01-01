@@ -51,7 +51,9 @@ rm -rf .git && git init -b main
 #    unasked trace is named as off in the next-steps text.
 sh bootstrap.sh "My Project" "One line about what it does."
 
-# 3. Check the gate is green, then make the first commit yours.
+# 3. Check the gate is green, then make the first commit yours. The git hooks
+#    run the agentic-sdlc program: with none on PATH they refuse the commit, so
+#    install it first, with install.sh from the kit's repository.
 sh scripts/check.sh
 git add -A && git commit -m "chore: bootstrap from agentic-sdlc $KIT_TAG"
 
@@ -66,8 +68,8 @@ clone-at-tag ritual above is the supported way in, for humans and agents both.)
 `bootstrap.sh` stamps `constitution/AGENTS.md.template` into a root `AGENTS.md`,
 writes the two one-line shims (`CLAUDE.md`, `GEMINI.md`) that point at it, stamps
 the documentation set out of `templates/docs/`, wires the pre-push gate
-with native `git config core.hooksPath .githooks` (no hook manager, no
-dependency), prints your next steps, and removes itself. It refuses to run a
+with native `git config core.hooksPath .githooks` (no hook manager; the
+hooks run the `agentic-sdlc` program), prints your next steps, and removes itself. It refuses to run a
 second time rather than overwriting a manual you have since edited.
 
 ## What you get
@@ -87,7 +89,7 @@ second time rather than overwriting a manual you have since edited.
 | `scripts/docs-conformance/config.mjs` | Everything the gate enforces, as data. **Yours** — the engine is shared, the rules are not. |
 | `scripts/guards.config.sh` | **Yours.** The one place the guards learn your repo's shape — source globs, test globs, contract artifacts. |
 | `scripts/agents.lib.sh` | The capability-tier resolver: `sh scripts/agents.lib.sh implementer` prints the model that tier maps to. Shared layer; holds the four tier names and no model. |
-| `scripts/budget.lib.sh` | The worker Budget: a task and a memory ceiling on a command's whole process tree, derived from the host and applied down the strongest rung it offers. Four sourced functions: the dispatcher calls `budget_derive`, `budget_run` and `budget_verdict`; the test harness confines every suite through the same three and asks `budget_inherited_bounds` first, so a suite and a worker share one ladder (#748). Shared layer. |
+| `scripts/budget.lib.sh` | The worker Budget: a task and a memory ceiling on a command's whole process tree, derived from the host and applied down the strongest rung it offers. Four sourced functions, which the test harness confines every suite through; the dispatcher runs the same ladder inside the `agentic-sdlc` program (T-125). Shared layer. |
 | `scripts/agents.config.sh` | **Yours.** Tier → model id, for your provider. Ships empty on purpose — the kit names no model, because model ids rot faster than anything else it could carry. |
 | `scripts/tdd-pairing-guard.sh` | The TDD pairing rule: source changes must carry test changes. One implementation, called by the hook and by CI. |
 | `scripts/tdd-pairing-guard-ci.sh` | The CI caller of that rule — merge-base range, `tdd-exempt` label hatch. |
@@ -98,11 +100,12 @@ second time rather than overwriting a manual you have since edited.
 | `scripts/policy.sh` | The policy reader: a judging file as the base branch has it (`read`), the judging files a diff touches (`touched`), and the risk thresholds (`thresholds`), each at a base ref, failing closed (`fail-closed <reason> <path>`, exit 3) and never falling back to the working tree. Shared layer. |
 | `scripts/lane.config.sh` | **Yours.** The lane policy: the operator who stands behind the low-risk lane, a forge login. Ships empty, so the lane is closed; a lane reads it at the base, never from a pull request. |
 | `scripts/risk.config.sh` | **Yours.** The risk policy: the miss-rate ceiling and precision floor a review area must meet, and extra judging paths. Ships filled (5, 80, none); always read at a base. |
-| `scripts/gates.config.sh` | **Yours.** The gates policy: each kit gate's mode, `GATE_<NAME>=off\|observe\|enforce`, read at the base through the policy reader by `agentic-sdlc gate check`. A gate with no line is `off`; an unreadable policy or a bad mode runs it as `enforce`. Ships filled with the kit's defaults (none yet); no kit twin. |
+| `scripts/gates.config.sh` | **Yours.** The gates policy: each kit gate's mode, `GATE_<NAME>=off\|observe\|enforce`, read at the base through the policy reader by `agentic-sdlc gate check`. A gate with no line is `off`; an unreadable policy or a bad mode runs it as `enforce`. Ships filled with the kit's defaults: the commit gate, `commit-stamp`, at `observe`. No kit twin. |
 | `scripts/ruling.sh` | The ruling recorder: records the operator's `keep` or `change` on one outward item of a PR's Axis-2 confirm-list as a `ruling` event at the head the verdict was made at, `by` read from the environment; `--unruled` lists the items not yet ruled `keep` with both commands. Closed tokens only. |
 | `scripts/worktree-cleanup.sh` | Prunes merged worktrees and fast-forwards the root checkout. Driven by the `/worktree-cleanup` skill. **Yours** — not shared layer. |
-| `.githooks/pre-push` | Runs the docs gate and the pairing guard before every push, each with its own loud, logged bypass. |
-| `.githooks/pre-commit` | Refuses an agent's commit from the main working copy or on the default branch (hard rule 1, "Worktree, always"); a human with no agent-harness marker set commits as before. One loud bypass, documented in the hook. |
+| `.githooks/pre-push` | Runs the docs gate and the pairing guard before every push, each with its own loud, logged bypass. A one-line forward to the `agentic-sdlc` program; with none on PATH, or an older one, the push is refused. |
+| `.githooks/pre-commit` | Refuses an agent's commit from the main working copy or on the default branch (hard rule 1, "Worktree, always"); a human with no agent-harness marker set commits as before. One loud bypass, documented in the hook. A forward to the `agentic-sdlc` program; with none on PATH, or an older one, every commit is refused, a human's too. |
+| `.githooks/commit-msg` | The commit gate: records each commit's `Verified-by:` stamp as one `commit.stamp`, and hands a missing or unknown one to its mode in `scripts/gates.config.sh`, `observe` as shipped. A one-line forward to the `agentic-sdlc` program; with none on PATH, or an older one, the commit goes through with one stderr line. |
 | `templates/workflows/` | CI workflow templates, copied into `.github/workflows/` by bootstrap. Two ship live (the docs gate, the TDD pairing gate); two ship as `.example` — commit linting, and the AI review below. |
 | `templates/workflows/ai-review.example.yml` | The cross-provider review workflow: two advisory reviewers from two vendors, one identical prompt, firing on PR open. This is what `/implement` requests when it delivers. **Inert on arrival** — rename it once a provider secret exists. |
 | `templates/docs/` | The documentation skeletons. Stamped into `README.md`, `docs/diary.md`, `docs/domain-glossary.md`, `docs/adr/INDEX.md`, `docs/adr/NNNN-template.md`, `.github/PULL_REQUEST_TEMPLATE.md` and `docs/specs/README.md`, then removed. |
@@ -971,6 +974,12 @@ skeleton (K0).
   verdict a scope's counters can leave, and the enclosing cgroup that already
   bounds its caller.
 
+- `sh tests/budget-parity.test.sh` holds the worker Budget's two homes to one
+  answer: today's `scripts/budget.lib.sh`, which confines the suites, and the
+  `agentic-sdlc` program, which confines a dispatched worker, derive the same
+  numbers, sources and rung on the same fake hosts and policies and read a
+  scope's counters the same way, and a library whose default moved is caught.
+
 - `sh tests/suite-budget.test.sh` proves every suite runs inside the worker
   budget (ADR-0006, #209) that `tests/lib.sh` applies the moment a suite sources
   it, confining the suite through `scripts/budget.lib.sh`'s four functions and
@@ -1087,8 +1096,9 @@ why, and for how `bootstrap.sh` keeps a consumer's first run working anyway: it
 strips the kit's own files before stamping yours, so what you receive is exactly
 what you received before the kit had any.
 
-Wire the hook in your clone, once — hooks path is per-clone config and cannot be
-committed:
+Wire the hooks in your clone, once — hooks path is per-clone config and cannot be
+committed — and put the program on PATH (`cargo install --path .`), which the
+hooks refuse every commit and push without:
 
 ```sh
 git config core.hooksPath .githooks
@@ -1141,6 +1151,7 @@ sh tests/docs-gate-advisory.test.sh                    # the warning channel is 
 sh tests/docs-gate-base.test.sh                        # the docs gate reads its config at POLICY_BASE, failing closed
 sh tests/trace.test.sh                                 # the decision trace: emit, show, verify, and the worktree property
 sh tests/forge-broker.test.sh                          # the broker lands a dispatched review on the PR, through a stub forge CLI
+sh tests/broker-idempotency.test.sh                    # each review and comment the broker posts carries its run's idempotency key; a retry finds the key and posts nothing twice, a refused lookup posts nothing and is unknown-outcome
 sh tests/land.test.sh                                  # one PR landed by hand records merge.land and feedback, through a stub forge CLI
 sh tests/task.test.sh                                  # task scope, baseline identity, proportional endpoint
 sh tests/vocab.test.sh                                 # the vocabulary checker refuses what no vocabulary declares
@@ -1155,6 +1166,8 @@ sh tests/trace-hooks.test.sh                           # the Claude Code adapter
 sh tests/failure-signature.test.sh                     # a loop stops on the third identical failure
 sh tests/root-guard.test.sh                            # the root checkout refuses an agent's edit and an agent's commit
 sh tests/trace-prices.test.sh                          # the price table's staleness advisory and its kit-only refresh
+sh tests/trace-cost-missing.test.sh                    # the trace's cost summary counts the spawns and sessions with no usage, prints the total and the count missing at 5% or fewer, cost: unknown (<n> missing) and no total above, the threshold the trace policy's at the base
+sh tests/trace-cost-missing-edges.test.sh              # the cost summary's edges: none missing, an unpriced total, a threshold or base that cannot be read allowing none missing, TRACE_CONFIG's file at the base
 sh tests/trace-skills.test.sh                          # every chain skill emits at its decision points, and none reads the trace
 sh tests/fixture-builders.test.sh                      # the test harness's fixture builders
 sh tests/harness-helpers.test.sh                       # the test harness's folded assertion helpers
@@ -1173,6 +1186,7 @@ sh tests/gate-path-roots.test.sh                       # the gate's two engines 
 sh tests/mutation-kit.test.sh                          # the kit's own mutation wrapper, through a stub
 sh tests/suite-budget.test.sh                          # every suite runs inside the worker budget
 sh tests/budget-lib.test.sh                            # the worker Budget, through its four functions
+sh tests/budget-parity.test.sh                         # the budget library and the program derive one budget and read one verdict
 sh tests/ci-timeouts.test.sh                           # every kit CI job and package install carries a timeout
 sh tests/ci-program-step.test.sh                       # one shared step puts the program on PATH in every kit CI job that needs it
 sh tests/ruleset-drift.test.sh                         # the default branch's rules drift from their snapshot, named by field, through a stub forge CLI
@@ -1186,19 +1200,28 @@ sh tests/trace-program.test.sh                          # trace.sh emit forwards
 sh tests/gate-mode.test.sh                              # a gate reads its mode from the gates policy at the base: off silent, observe records, enforce blocks, unreadable means enforce
 sh tests/gate-escape.test.sh                            # an enforced gate lets the third attempt after two blocks in a row through with one gate.escape; a pass restarts the count
 sh tests/gate-escape-edges.test.sh                      # an escape whose record cannot be written is blocked; a pass in off records nothing; an unconfigured trace never escapes
+sh tests/commit-gate.test.sh                            # the commit-msg hook records one commit.stamp per commit and hands a missing or unknown Verified-by word to the commit-stamp gate's mode; none passes in every mode
+sh tests/commit-gate-edges.test.sh                      # the commit gate with no program or an older one, the trailers as git reads them, the base's word list, the tree a partial commit carries, the escape, the first commit
+sh tests/gate-report.test.sh                            # gate report lists a gate's gate.observe cases since its mode last changed at the base; gate rule records one gate.ruling per event and outcome; the last line says ready: enforce or not-ready
+sh tests/gate-report-edges.test.sh                      # a mode change dates from its merge into the base; a shallow clone lists every case; no case, a torn event or an unreadable policy never reads ready
+sh tests/trace-schema.test.sh                           # the trace's readers judge schema-1 and schema-2 events side by side; a schema past 2 still exits 3
+sh tests/trace-schema-edges.test.sh                     # a schema-2 line is judged, advised on and counted as a schema-1 one; the ruling recorder, the risk rule, the gate report and escape, the cost summary and end --unregistered read it
 sh tests/gate-env.test.sh                               # the mode switch reads the policy of the checkout it stands in, whatever GIT_DIR a hook hands it; no policy reader is enforce, no trace writer changes no exit
 sh tests/suite-run.test.sh                              # agentic-sdlc suite runs every tests/*.sh from the top and records one suite.run naming the tree it ran on, the working tree's content when it differs from the index
 sh tests/port-inventory.test.sh                         # the port inventory lists every shipped sh tool with its wave and state; a rust tool with an sh body, or an unlisted tool, is named
 sh tests/port-inventory-edges.test.sh                   # the port inventory checker names a library assignment that runs a command, a bad line once, and refuses a caller error
 sh tests/policy-forward.test.sh                         # agentic-sdlc policy-values reads every policy file to sh's values and refuses any other line, exit 78; a forward passes arguments, stdin, streams and status through, or prints the install line, exit 127
 sh tests/port-first-tools.test.sh                       # agentic-sdlc failure-signature, coverage and check-table give the sh tools' stdout, stderr and status byte for byte; each sh file is the forward, listed rust, and its own suite passes against it
+sh tests/port-hooks.test.sh                             # agentic-sdlc root-guard, pre-commit and pre-push give the sh hooks' stdout, stderr, status and side effects byte for byte in throwaway fixture repositories; each hook is the forward, listed rust, git runs it as its hook, and the root guard's and the tripwires' suites pass against it
 sh tests/port-vocab.test.sh                             # agentic-sdlc vocab gives the sh checker's stdout, stderr and status byte for byte, its policy read at the base too; vocab.sh is the forward, listed rust, and its suites and its callers' pass against it
 sh tests/port-guards.test.sh                            # agentic-sdlc acceptance-guard, tdd-pairing-guard, tdd-pairing-guard-ci and behavior-delta give the sh tools' stdout, stderr and status byte for byte; the four files are forwards, listed rust, closing wave 1, and their suites and callers' pass against them
 sh tests/port-stamp-policy.test.sh                      # agentic-sdlc stamp and policy give the sh tools' stdout, stderr, status, stand-in calls and copies byte for byte; each sh file is the forward, listed rust, and its suites and the policy reader's callers' suites pass against it
 sh tests/port-risk-ruling.test.sh                       # agentic-sdlc risk and ruling print and record what the sh risk rule and ruling recorder did, trace included; each sh file is the forward, listed rust, and its suite and the landing script's pass against it
 sh tests/port-trace.test.sh                             # every trace subcommand gives the sh trace's stdout, stderr, status and files byte for byte; trace.sh is its tables and one forward line, listed rust, and the trace suites pass against it
 sh tests/port-land.test.sh                              # agentic-sdlc land-kit gives the landing script's stdout, stderr, status, forge calls and trace events byte for byte against a stub forge, and reads the lane policy through the parser; the sh file is the forward, listed rust, wave 3 closed, and the landing and risk suites pass against it
+sh tests/forward-version-gap.test.sh                    # a configured emit through trace.sh on a program built before the trace's port exits 2 naming the version gap and the reinstall; a current program and an unconfigured trace are untouched
 sh tests/port-forge-broker.test.sh                      # agentic-sdlc forge-broker-kit gives the sh broker's stdout, stderr, status, forge calls and trace byte for byte; its allow-list is read, never run; the file is the forward, listed rust, and the suites that drive it pass against it
+sh tests/port-agent-dispatch.test.sh                    # agentic-sdlc agent-dispatch gives the sh dispatcher's stdout, stderr, status, stand-in calls, trace and leftovers byte for byte, its budget with no budget.lib.sh beside it; the file is the forward, listed rust, the budget library stays sh, and the suites that drive them pass against it
 sh tests/update.test.sh                                 # agentic-sdlc update lists the releases and their migrations, changes nothing before a yes, and replaces itself only on a matching checksum
 sh tests/update-migrate.test.sh                         # once update has replaced the program, it commits each release's migration in order on kit-update/v<new>, and stops at an edited shared-layer file
 sh tests/tag-history.test.sh                           # a program cargo install builds at one tag, asked to migrate from a release it does not carry, names the missing tag and install.sh, and changes nothing
@@ -1216,8 +1239,8 @@ runs its own `bootstrap.sh` there — the same project, file for file, as
 `sh bootstrap.sh` builds, which `tests/program.test.sh` holds. The kit's code
 was POSIX sh and git by rule; ADR-0050 retired that rule, and code now moves
 into the program one tool at a time, each behind its unchanged sh suite. A
-consumer project still runs on `sh` and `git` alone: the program's sources are
-kit-only, and bootstrap strips them. Building it needs a Rust toolchain;
+consumer project runs the program its tools and git hooks forward to, installed
+ready-built: its sources are kit-only, and bootstrap strips them. Building it needs a Rust toolchain;
 `cargo test` runs its unit tests, in their own CI job.
 
 `bootstrap.sh` is edited by several kit tickets at once. Each one's changes live
