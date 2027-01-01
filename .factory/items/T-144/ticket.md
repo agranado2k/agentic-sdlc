@@ -3,17 +3,21 @@ id: T-144
 type: ticket
 title: A push and a pull request opening are checked before they are retried
 parent: PRD-21
-stage: ready
+stage: review
 created: 2026-12-05
 updated: 2027-01-01
 deps: [T-142]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+  - {stage: build, at: 2027-01-01T14:09Z}
+  - {stage: review, at: 2027-01-01T14:17Z}
 tests:
   commit: "a38a553f27cfb4abe5fa74e050b13913bbc574df"
   by: "agranado"
   at: 2027-01-01T13:41Z
+links:
+  pr: "#1185"
 ---
 
 # T-144 · A push and a pull request opening are checked before they are retried

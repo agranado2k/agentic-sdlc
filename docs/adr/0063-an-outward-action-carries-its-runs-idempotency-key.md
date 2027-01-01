@@ -38,6 +38,14 @@ Chosen: **option 1.**
    The run is `TRACE_RUN`, else the one open on the caller's stack; with
    neither there is no key, and the broker's marker and lookup are ADR-0009
    clause 8's, unchanged.
+   *Amended 2027-01-01 (factory T-144): a skill's own two actions take the
+   steps `push` and `pr-open`, looked up by `agentic-sdlc lookup <step>`, which
+   reads and never acts. A pull request's body opens with the key in a marker
+   of its own; a push has no body, so the commit at the remote answers for it.
+   With no run the lookup goes by the commit alone for a push and by the
+   branch alone for an opening, and its line says so. It reads no trace
+   (clause 3), and no stranger's pull request, run or none (clause 6). Held by
+   `tests/lookup-idempotency.test.sh` and `tests/lookup-edges.test.sh`.*
 2. **The broker's steps are `review-post` and `comment-post`**, written in the
    marker beside the hash with the commit reviewed. A body with this run's key
    at the same commit, or this report's hash, is reused and nothing is posted.

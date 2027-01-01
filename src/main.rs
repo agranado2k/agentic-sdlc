@@ -21,7 +21,8 @@
 //! commit gate, nor `policy-values`, which
 //! reads a policy file to its values without running it (PRD-18), nor `suite`, the suite
 //! runner, which runs every `tests/*.sh` and records one `suite.run` naming
-//! the tree it ran on. `update`
+//! the tree it ran on, nor `lookup`, which says whether a push or a pull
+//! request opening was already taken, before it is retried (PRD-21). `update`
 //! lists the releases since the project's and replaces the program on a
 //! `yes`, then hands over to the new program's `update --migrate`, which
 //! commits each release's migration on a review branch.
@@ -46,6 +47,7 @@ mod history;
 mod idempotency;
 mod json;
 mod lens_slice;
+mod lookup;
 mod migrate;
 mod nudge;
 mod policy;
@@ -88,6 +90,7 @@ const USAGE: &str = "usage: agentic-sdlc version
        agentic-sdlc gate report <gate> | rule <event> right|wrong
        agentic-sdlc commit-msg <message-file>
        agentic-sdlc suite
+       agentic-sdlc lookup push|pr-open
        agentic-sdlc failure-signature sign <name> [<log>|-] | streak <state-file>
        agentic-sdlc coverage <prd-body-file> <ticket-file>...
        agentic-sdlc check-table [--paths <file>] <pr-body-file> <ticket-body-file>
@@ -201,6 +204,8 @@ fn run_text(args: &[String]) -> ExitCode {
         Some("commit-msg") => ExitCode::from(commit_gate::run(&args[1..])),
         // The suite's stdout is its record of each script, so it asks no feed.
         Some("suite") => ExitCode::from(suite::run(&args[1..])),
+        // Asked between an attempt and its retry: its answer alone, no feed.
+        Some("lookup") => ExitCode::from(lookup::run(&args[1..])),
         // No newer-project warning here: `update` is its remedy.
         Some("update") if args.len() == 1 => update::run(),
         Some("update") if args.len() == 2 && args[1] == "--migrate" => migrate::run(VERSION, HISTORY),

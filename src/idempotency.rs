@@ -12,6 +12,11 @@ use std::ffi::OsStr;
 /// can tell whether it was already taken (`reliability/R4`).
 pub const UNKNOWN_OUTCOME: &str = "unknown-outcome";
 
+/// The jq filter that keeps only what someone who may write to the repository
+/// posted: a posted key is public, so a stranger could write it too (ADR-0063
+/// clause 6).
+pub const BY_A_WRITER: &[u8] = br#"select(.author_association | IN("OWNER","MEMBER","COLLABORATOR"))"#;
+
 /// The run this action belongs to: `TRACE_RUN`'s when it is set, else the one
 /// open on the caller's stack, read through the trace beside the forward with
 /// `env` set for it. None when there is no run, or the word is no run id: the
@@ -33,6 +38,12 @@ pub fn key(run: &[u8], step: &str) -> Vec<u8> {
     cat(&[run, b":", step.as_bytes()])
 }
 
+/// The hidden marker that opens a pull request's body under a key. A skill
+/// writes it there, so its spelling is /implement's text too.
+pub fn marker(key: &[u8]) -> Vec<u8> {
+    cat(&[b"<!-- idempotency: key=", key, b" -->"])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -41,6 +52,7 @@ mod tests {
     fn a_key_is_the_run_and_the_step_and_only_a_run_id_makes_one() {
         let run = b"20261201T000000Z-4242-0a1b2c3d";
         assert_eq!(key(run, "review-post"), b"20261201T000000Z-4242-0a1b2c3d:review-post");
+        assert_eq!(marker(b"r:pr-open"), b"<!-- idempotency: key=r:pr-open -->");
         assert!(is_run(run));
         for bad in [&b""[..], b"--> x", b"20261201T000000Z-4242-0a1b2c3d -->", b"20261201T000000Z-4242-0a1b2c3d\n", b"\xff"] {
             assert!(!is_run(bad));
