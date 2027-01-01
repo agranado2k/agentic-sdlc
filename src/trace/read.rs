@@ -12,6 +12,7 @@
 //! `TRACE_PRICE_<MODEL>='<in>,<out>,<cache_write>,<cache_read>'`, USD per
 //! million tokens, read from the policy when the read is made.
 
+use super::record::dstr;
 use super::sh::{byte_records, contains, die, find, first_line, out, outln, quiet, today, Sh};
 use crate::gate::{self, TracePolicy};
 use crate::{policy, policy_reader};
@@ -1031,8 +1032,9 @@ pub fn summary(sh: &mut Sh, args: &[String]) -> u8 {
     }
     let mut groups: Vec<(Vec<u8>, G)> = Vec::new();
     // Each spawn (an `agent.stop` subject) and session (a `session.usage`
-    // subject), and whether any of its events carries a token count. An event
-    // with no subject is a unit of its own.
+    // subject), and whether any of its events says its usage was read: a
+    // token count, or the `last_msg` a hook carries forward when nothing is
+    // new since a counted message. An event with no subject is its own unit.
     let mut units: HashMap<Vec<u8>, bool> = HashMap::new();
     for f in &files {
         for line in lines_of(f) {
@@ -1050,7 +1052,8 @@ pub fn summary(sh: &mut Sh, args: &[String]) -> u8 {
             let (a, b, c, dd) = tokens(env);
             if matches!(tr_str(env, "kind").as_slice(), b"agent.stop" | b"session.usage") {
                 let unit = Some(tr_str(env, "subject")).filter(|u| !u.is_empty()).unwrap_or_else(|| tr_str(env, "id"));
-                *units.entry(unit).or_default() |= sh.tables.tokens.split(' ').any(|t| !tr_num(env, t).is_empty());
+                *units.entry(unit).or_default() |=
+                    sh.tables.tokens.split(' ').any(|t| !tr_num(env, t).is_empty()) || !dstr(data(&line), "last_msg").is_empty();
             }
             g.s[0] += a;
             g.s[1] += b;

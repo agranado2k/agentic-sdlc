@@ -61,7 +61,9 @@ before the key.
 
 `agentic-sdlc trace summary` counts a **spawn** per `agent.stop` subject and a
 **session** per `session.usage` subject, each once however many events it has,
-and calls one missing when none of its events carries a token count.
+and calls one missing when none of its events carries a token count, or the
+`data.last_msg` a hook carries forward when nothing is new since a message an
+earlier event counted.
 
 - **The threshold.** `TRACE_USAGE_MISSING_PCT` in the trace policy, read at
   `POLICY_BASE` when that is set; 5 when the policy names none. A value that

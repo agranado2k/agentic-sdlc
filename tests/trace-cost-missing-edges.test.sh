@@ -7,6 +7,8 @@
 # - none missing prints no `cost:` line, whatever the policy says;
 # - a unit with one token-bearing event is not missing, whichever came first,
 #   and an event with no subject is a unit of its own;
+# - an event saying nothing is new since a message an earlier event counted
+#   is a unit whose usage was read, in a window without that earlier event;
 # - a total that is `unpriced` stays so, with the count beside it;
 # - a threshold that is no whole percentage, or a policy that cannot be read
 #   at the base, allows none missing: the cost is unknown, stderr says why,
@@ -59,7 +61,7 @@ policy() {
 }
 SHIPPED="$FX/scripts/trace.config.sh"
 policy "$SHIPPED" "TRACE_USAGE_MISSING_PCT='5'"
-policy "$FX/scripts/twin.config.sh" "TRACE_USAGE_MISSING_PCT='5'"
+policy "$FX/scripts/twin.config.sh" "TRACE_USAGE_MISSING_PCT='20'"
 git -C "$FX" add -A
 git -C "$FX" commit -q -m "chore: the fixture"
 
@@ -121,6 +123,11 @@ ev session.usage session:s1 priced
 ev session.usage session:s1 -
 summary
 reads "a spawn and a session with one token-bearing event each, in either order, are not missing" 3.000000 ""
+trace 2
+printf '{"v":1,"ts":"2026-12-05T10:00:00Z","id":"20261205T100000Z-9-0000abcd","kind":"session.usage","subject":"session:s1","data":{"last_msg":"msg_01","msgs":"0"}}\n' \
+	>>"$TD/events/2026-12-05.jsonl"
+summary
+reads "a session with nothing new since an earlier read is not missing" 2.000000 ""
 trace 38
 ev agent.stop - -
 ev agent.stop - -
@@ -184,8 +191,11 @@ ev agent.stop agent:gone -
 policy "$FX/scripts/twin.config.sh" "TRACE_USAGE_MISSING_PCT='50'"
 summary TRACE_CONFIG=scripts/twin.config.sh
 reads "the twin in the working tree, no base: 50%" 9.000000 "cost: 9.000000 (1 missing)"
+policy "$FX/scripts/twin.config.sh" "TRACE_USAGE_MISSING_PCT='5'"
+summary TRACE_CONFIG=scripts/twin.config.sh
+reads "the twin in the working tree at 5%" unknown "cost: unknown (1 missing)"
 summary TRACE_CONFIG=scripts/twin.config.sh POLICY_BASE=main
-reads "the twin at the base: 5%" unknown "cost: unknown (1 missing)"
+reads "the twin at the base: 20%" 9.000000 "cost: 9.000000 (1 missing)"
 policy "$SCRATCH/outside.sh" "TRACE_USAGE_MISSING_PCT='50'"
 summary TRACE_CONFIG="$SCRATCH/outside.sh" POLICY_BASE=main
 reads "a policy outside the repository is read as given" 9.000000 "cost: 9.000000 (1 missing)"
