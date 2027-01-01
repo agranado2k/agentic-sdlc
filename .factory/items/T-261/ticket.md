@@ -19,14 +19,14 @@ stages:
 
 Left by T-124's review and verifier, which found each and blocked on none. No behaviour changes.
 
-- The checks of a contract's markers are written twice in the program, in the skill dispatcher and in the agent dispatcher. They become one.
+- The checks of a contract's markers are written twice in the program, in the skill dispatcher and in the agent dispatcher. They become one, each dispatcher keeping its own message prefix.
 - The opening words of a ticket's oracle line are declared twice in the cascade. They become one.
 - The dispatcher's forward lists in its header the cascade and verifier flags it lost in the port.
 
 ## Acceptance
 
 - The dispatchers' suites, the cascade's and the port's approved one pass unchanged.
-- Each of the two strings has one declaration in the program's sources.
+- Each of the two refusals, a bad marker name and a marker set twice, and the oracle line's opening words are declared once in the program's sources outside its tests.
 
 Tier: implementer
 Confidence: high

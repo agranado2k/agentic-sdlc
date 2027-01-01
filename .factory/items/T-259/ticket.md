@@ -22,13 +22,13 @@ T-139 gave the root guard a gate, `root-guard-open`, for the calls it cannot jud
 Measured at pr:#1188 on the operator's machine, 40 calls a row, with 37 MB of trace: 14 ms at the median before T-139, 36 ms with the gate `off`, 130 ms in `observe`, and 40 ms in `observe` on an empty trace. So about 90 ms of each call is the read, and it grows with the trace.
 
 - In `observe` and `enforce`, a call the guard can judge costs the same however long the trace is.
-- The gate's verdicts, events, escape count and statuses stay as they are, and the commit gate's with them, which shares the count.
+- The gate's verdicts, events, escape count and statuses stay as they are, and the commit gate's with them, whose blocks the same code counts.
 - A count that cannot be read never turns into an escape.
 
 ## Acceptance
 
 - The approved suites of the root guard's gate and of the gate escape pass unchanged.
-- A suite runs a judged call in `observe` over an empty trace and over one of at least 30 MB, and shows that the second opens no more event files than the first. It counts reads, not milliseconds, so a loaded machine cannot turn it red.
+- A suite runs a judged call in `observe` over an empty trace and over one of at least 30 MB that holds no block of the gate, and shows that the second opens no more event files than the first. It counts reads, not milliseconds, so a loaded machine cannot turn it red.
 - The pull request reports the median time of 20 calls for both.
 
 Tier: implementer
