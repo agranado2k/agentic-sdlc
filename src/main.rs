@@ -103,7 +103,7 @@ const USAGE: &str = "usage: agentic-sdlc version
        agentic-sdlc ruling <PR> <A2-n> keep|change [--head <commit>] | <PR> --unruled [--head <commit>] | <PR> --defaults --base <ref> [--head <commit>]
        agentic-sdlc forge-broker-kit <PR> <report|-> [--dry-run|--validate] [--commit <sha>] [--model <id>] [--harness <name>] [--verifier --rung <rung> --provider <token> --staged <dir>]
        agentic-sdlc agent-dispatch <tier> [domain] (--prompt-file <path> | --prompt <text>) [--set NAME=VALUE …] [--set-file NAME=path …] [--timeout <seconds>] [--budget-tasks <n>] [--budget-memory <MiB>] [--no-budget] [--dry-run]
-       agentic-sdlc skill-dispatch-kit <skill> [--tier <tier> [--domain <token>]] [--ticket <N>|T-<n>] (--prompt <text> | --prompt-file <path>) [--dry-run] | --tier-of <skill> | --phase-tier <phase>
+       agentic-sdlc skill-dispatch-kit <skill> [--tier <tier> [--domain <token>]] [--ticket <N>|T-<n>] [--prompt <text> | --prompt-file <path>] [--set NAME=VALUE …] [--set-file NAME=path …] [--ticket-file <path> [--worktree <dir> --base <ref> [--rung-done|--deliver|--restart]]] [--pr <N> [--pr-body <file>] [--spawn-failed <model>]] [--dry-run] | --tier-of <skill> | --phase-tier <phase>
        agentic-sdlc root-guard
        agentic-sdlc pre-commit
        agentic-sdlc pre-push [<remote> <url>]

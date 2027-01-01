@@ -199,6 +199,20 @@ pub fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
     hay.windows(needle.len()).position(|w| w == needle)
 }
 
+/// A ticket file's stamp, read THROUGH the stamp reader, so its lift, bound
+/// and checker apply. The reader fetches an issue by number: a stand-in `gh`
+/// in the caller's scratch hands it the file as the tracker's answer.
+pub fn stamp_of_file(scratch: &std::path::Path, issue: &[u8], file: &[u8]) -> std::io::Result<Ran> {
+    use std::os::unix::fs::PermissionsExt;
+    let gh = scratch.join("gh");
+    std::fs::write(&gh, "#!/bin/sh\nexec cat \"$STAMP_TICKET_FILE\"\n")?;
+    std::fs::set_permissions(&gh, std::fs::Permissions::from_mode(0o700))?;
+    let mut path = scratch.as_os_str().to_os_string();
+    path.push(":");
+    path.push(std::env::var_os("PATH").unwrap_or_default());
+    Ok(sh("stamp.sh", &[issue], &[("PATH", &path), ("STAMP_TICKET_FILE", OsStr::from_bytes(file))], None))
+}
+
 /// An event line split at its data map: the envelope before `,"data":{`,
 /// and the map from there on (empty when it carries none).
 pub fn envelope(line: &[u8]) -> (&[u8], &[u8]) {

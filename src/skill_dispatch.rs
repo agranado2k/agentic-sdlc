@@ -644,10 +644,8 @@ fn file_stamp(root: &[u8], o: &Options, tiers: &Tiers) -> Step<Option<Sizing>> {
     } else {
         let no_scratch = |_| die("no scratch to read the ticket file's stamp");
         let scratch = Scratch::make("skill-dispatch-stamp").ok_or(()).map_err(no_scratch)?;
-        stand_in_forge(&scratch).map_err(|_| no_scratch(()))?;
-        let found = cat(&[scratch.0.as_os_str().as_encoded_bytes(), b":", &req::env_nonempty("PATH").unwrap_or_default()]);
         let issue = o.ticket.strip_prefix(b"#").unwrap_or(b"0");
-        sibling::sh("stamp.sh", &[issue], &[("PATH", os(&found)), (STAND_IN_FILE, os(&o.ticket_file))], None)
+        sibling::stamp_of_file(&scratch.0, issue, &o.ticket_file).map_err(|_| no_scratch(()))?
     };
     match read.code {
         Some(0) => {}
@@ -661,15 +659,6 @@ fn file_stamp(root: &[u8], o: &Options, tiers: &Tiers) -> Step<Option<Sizing>> {
     let tier = stamped(&read.out, b"tier", |c| c.is_ascii_lowercase());
     let domain = stamped(&read.out, b"domain", |c| c.is_ascii_lowercase() || c == b'-');
     Ok(tiers.has(&tier).then_some(Sizing { tier, domain }))
-}
-
-const STAND_IN_FILE: &str = "SKILL_DISPATCH_TICKET_FILE";
-
-fn stand_in_forge(scratch: &Scratch) -> std::io::Result<()> {
-    use std::os::unix::fs::PermissionsExt;
-    let gh = scratch.0.join("gh");
-    std::fs::write(&gh, format!("#!/bin/sh\nexec cat \"${STAND_IN_FILE}\"\n"))?;
-    std::fs::set_permissions(&gh, std::fs::Permissions::from_mode(0o700))
 }
 
 /// The one-word value of the first checked line of a key, of the bytes a
