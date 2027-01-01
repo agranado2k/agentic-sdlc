@@ -24,5 +24,6 @@
 
 # commit-stamp — the commit gate (.githooks/commit-msg): it records each
 # commit's `Verified-by:` stamp as one `commit.stamp`, and would block a
-# commit whose stamp is missing or holds a word outside the list.
+# commit whose stamp is missing, holds a word outside the list, or claims
+# `suite` with no passing `agentic-sdlc suite` as the latest run on its tree.
 GATE_COMMIT_STAMP=observe

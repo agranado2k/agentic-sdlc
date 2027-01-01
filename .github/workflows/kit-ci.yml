@@ -1086,6 +1086,8 @@ jobs:
         run: sh tests/commit-gate.test.sh
       - name: Commit gate edges suite
         run: sh tests/commit-gate-edges.test.sh
+      - name: Commit gate suite-claim suite
+        run: sh tests/commit-gate-suite-claim.test.sh
       - name: Gate report suite
         run: sh tests/gate-report.test.sh
       - name: Gate report edges suite
