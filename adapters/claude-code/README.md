@@ -838,11 +838,12 @@ model on stderr; exit 0 lets the call through. Nothing goes to stdout.
   (`unresolved`) and a `hook.lib.sh` it cannot load (`unloaded`). The gate's
   mode is its line in `scripts/gates.config.sh`, read at the base branch through
   the `scripts/policy.sh` of the checkout that holds the hook, never through
-  the one of the worktree or the repository the session stands in. Keep the
-  hook inside the repository it guards: one that lies in no repository has only
-  the session's checkout to read the mode from, whichever repository that is,
-  and where the session stands in none either it refuses every edit and Bash
-  call. The modes:
+  the one of the worktree or the repository the session stands in. (A session
+  started inside a worktree runs that worktree's copy of the hook, and so its
+  scripts.) Keep the hook inside the repository it guards: one that lies in no
+  repository has only the session's checkout to read the mode from, whichever
+  repository that is, and where the session stands in none either it refuses
+  every edit and Bash call. The modes:
 
   | Mode | The call | The trace |
   | --- | --- | --- |

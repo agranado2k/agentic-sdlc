@@ -144,6 +144,7 @@ guard_in "$SCRATCH/nowhere" 'not json'
 expect_status 0 "an unparseable call goes through in that checkout's observe"
 expect_err_lacks "runs enforce" "and the gates policy was read"
 expect_count 1 gate.observe "with one gate.observe in its trace"
+expect_event gate.observe '"subject":"branch:feat/x"' "on the branch of the hook's checkout"
 
 banner "R16 a caller in another repository is judged from the checkout that holds the hook, and runs none of its scripts"
 fixture observe
@@ -162,6 +163,7 @@ expect_status 0 "a call the guard reads goes through"
 guard_in "$OTHER" 'not json'
 expect_status 0 "an unparseable call goes through in the hook's observe"
 expect_count 1 gate.observe "with one gate.observe in the hook's own trace"
+expect_event gate.observe '"subject":"branch:feat/x"' "on the branch of the hook's checkout"
 [ ! -e "$SCRATCH/sentinel" ] && pass "and nothing of the other repository ran" ||
 	fail "the other repository's scripts ran: $(grep -c . "$SCRATCH/sentinel") time(s)"
 
