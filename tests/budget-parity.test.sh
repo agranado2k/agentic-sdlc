@@ -6,7 +6,9 @@
 # every suite with it (docs/specs/port.md, ruling 11). T-125's own suite
 # compares the program with the dispatcher at a frozen commit, so it cannot
 # see today's library move. This one runs TODAY's library and the program on
-# the same fake hosts, policies and counters: one home changed alone is red.
+# the same fake hosts, policies and counters, and compares the numbers, the
+# verdicts and the scope properties and rlimits: one of those changed in one
+# home alone is red.
 #
 # The program is the agentic-sdlc on PATH, as for every suite whose tool is a
 # forward. No leg opens a real scope or starts an agent CLI.
@@ -28,12 +30,14 @@ t_no_user_manager "$NOSD"
 SD="$SCRATCH/sd-yes"
 mkdir -p "$SD"
 printf '#!/bin/sh\nexit 0\n' >"$SD/systemctl"
-# The scope's wrapper in one line: run the command, then leave FAKE_VERDICT as
+# The scope's wrapper, cut short: log the properties the scope was asked for,
+# run the command, then leave FAKE_VERDICT as
 # the counters it read. Its last three arguments are the marker, the verdict
 # file and the command; the pre-flight's last is `true`.
 cat >"$SD/systemd-run" <<'EOF'
 #!/bin/sh
 for _a; do _started=${_verdict:-}; _verdict=${_cmd:-}; _cmd=$_a; done
+_p=; for _a; do [ "$_p" != -p ] || printf '%s\n' "$_a"; _p=$_a; done >"$SCOPE_LOG"
 [ "$_cmd" = true ] && exit 0
 : >"$_started"
 eval "$_cmd"
@@ -41,6 +45,8 @@ _st=$?
 printf '%s\n' "$FAKE_VERDICT" >"$_verdict"
 exit "$_st"
 EOF
+SCOPE_LOG="$SCRATCH/scope-properties"
+export SCOPE_LOG
 chmod +x "$WORKER" "$SD/systemctl" "$SD/systemd-run"
 
 # policy <line…> — a policy file mapping the implementer tier to the stub.
@@ -156,8 +162,43 @@ same_verdict '- 0 5' unreadable
 same_verdict '0 - 5' unreadable
 same_verdict 'garbage' unreadable
 
-banner "3. One home changed alone is caught"
+banner "3. What each home confines the command with"
+# confined <label> <the library's file> <the program's file>
+confined() {
+	[ -s "$2" ] && cmp -s "$2" "$3" && pass "$1: $(tr '\n' ' ' <"$2")" || {
+		fail "$1: the two homes differ"
+		sed 's/^/        the library: /' "$2"
+		sed 's/^/        the program: /' "$3"
+	}
+}
+for _controllers in 'cpu memory pids' 'cpu pids'; do
+	echo "$_controllers" >"$SLICE/session-1.scope/cgroup.controllers"
+	lib budget_derive >"$SCRATCH/record"
+	FAKE_VERDICT='0 0 5' lib budget_run "$SCRATCH/record" "$SCRATCH/verdict" -- true >/dev/null
+	cp "$SCOPE_LOG" "$SCRATCH/by-lib"
+	rm -f "$SCOPE_LOG"
+	FAKE_VERDICT='0 0 5' dispatch >/dev/null
+	confined "the scope's properties with '$_controllers' delegated" "$SCRATCH/by-lib" "$SCOPE_LOG"
+done
+# The rlimit rung, read back from inside. A ceiling this host can set and no
+# fork here reaches: one under the limit this suite already runs in.
+BIN=$NOSD
+LIMITS="$SCRATCH/limits"
+printf '#!/bin/sh\ncat >/dev/null\n{ ulimit -u 2>/dev/null || ulimit -p; ulimit -d; } >"%s"\n' "$LIMITS" >"$WORKER"
+_max=$(ulimit -u 2>/dev/null || ulimit -p)
+case $_max in unlimited) _max=50000 ;; *) _max=$((_max - 1)) ;; esac
+lib budget_derive --tasks "$_max" --memory 3000 >"$SCRATCH/record"
+lib budget_run "$SCRATCH/record" "$SCRATCH/verdict" -- "$WORKER" </dev/null
+mv "$LIMITS" "$SCRATCH/by-lib"
+dispatch --budget-tasks "$_max" --budget-memory 3000 >/dev/null
+grep -qx "$_max" "$SCRATCH/by-lib" && grep -qx 3072000 "$SCRATCH/by-lib" && pass "the rlimit rung set both ceilings" ||
+	fail "the rlimit rung did not set $_max tasks and 3072000 KiB: $(tr '\n' ' ' <"$SCRATCH/by-lib")"
+confined "the rlimits the command runs under" "$SCRATCH/by-lib" "$LIMITS"
+
+banner "4. One home changed alone is caught"
 # The same comparison, against a library whose default task share has moved.
+policy
+BIN=$SD
 LIBDIR="$SCRATCH/drift"
 mkdir -p "$LIBDIR"
 cp "$KIT/scripts/agents.lib.sh" "$LIBDIR/"
