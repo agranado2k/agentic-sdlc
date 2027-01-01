@@ -165,6 +165,37 @@ unset AGENT_DISPATCH_BUDGET_MEMORY_MIB
 same_answer "half an inherited pair" 2
 unset AGENT_DISPATCH_BUDGET_TASKS
 
+# The policy each home finds by itself, AGENTS_CONFIG unset: the repository
+# root's scripts/, a decoy beside the tools never read, then the one beside
+# the tools outside any repository. The task ceiling names which was read.
+# found <label> <tools directory> <expected tasks>
+found() {
+	_f_lib=$(env -u AGENTS_CONFIG AGENT_DISPATCH_HOST_ROOT="$HOST" PATH="$BIN:$PATH" \
+		sh -c '_budget_here="$1"; . "$1/budget.lib.sh"; budget_derive' lib "$2" 2>/dev/null | sed -n 's/^tasks=//p')
+	_f_prog=$(env -u AGENTS_CONFIG AGENT_DISPATCH_HOST_ROOT="$HOST" PATH="$BIN:$PATH" TRACE_CONFIG="$SCRATCH/none" \
+		sh "$2/agent-dispatch.sh" implementer --prompt x --dry-run 2>&1)
+	case $_f_prog in
+	*"$WORKER"*"tasks $3 —"*) [ "$_f_lib" = "$3" ] && pass "$1: both read it" || fail "$1: the library derived '$_f_lib' tasks, expected $3" ;;
+	*)
+		fail "$1: the program did not read it"
+		printf '%s\n' "$_f_prog" | sed 's/^/        > /'
+		;;
+	esac
+}
+t_repo
+mkdir -p "$REPO/scripts" "$REPO/vendor" "$SCRATCH/plain"
+for _d in "$REPO/vendor" "$SCRATCH/plain"; do
+	cp "$KIT/scripts/agent-dispatch.sh" "$KIT/scripts/agents.lib.sh" "$KIT/scripts/budget.lib.sh" "$_d/"
+done
+policy "AGENT_BUDGET_TASKS_CEILING='301'"
+cp "$CFG" "$REPO/scripts/agents.config.sh"
+policy "AGENT_BUDGET_TASKS_CEILING='302'"
+cp "$CFG" "$REPO/vendor/agents.config.sh"
+cp "$CFG" "$SCRATCH/plain/agents.config.sh"
+found "the policy at the repository root" "$REPO/vendor" 301
+found "the policy beside the tools, outside a repository" "$SCRATCH/plain" 302
+policy
+
 banner "2. The verdict a scope's counters leave"
 policy
 BIN=$SD

@@ -1281,6 +1281,20 @@ unset FIXTURE_ORACLE_GREEN
 	fail "a refused policy gave the cascade status $T_STATUS: $T_ERR"
 [ -z "$(spawn_rungs)" ] && pass "…and no rung is recorded as passed or escalated" ||
 	fail "a rung no worker ran was judged: $(spawn_rungs)"
+# 127 is the forward with no program on PATH; a stand-in says it, since the
+# skill dispatcher needs the program itself.
+write_policy 'stub:model-cheap'
+mv "$STUBTREE/scripts/agent-dispatch.sh" "$SCRATCH/agent-dispatch.kept"
+echo 'exit 127' >"$STUBTREE/scripts/agent-dispatch.sh"
+fresh_wt
+FIXTURE_ORACLE_GREEN=1
+export FIXTURE_ORACLE_GREEN
+cascade "$T_ORACLE"
+unset FIXTURE_ORACLE_GREEN
+rm -f "$STUBTREE/scripts/agent-dispatch.sh"
+mv "$SCRATCH/agent-dispatch.kept" "$STUBTREE/scripts/agent-dispatch.sh"
+[ "$T_STATUS" = 127 ] && [ -z "$(spawn_rungs)" ] && pass "a dispatcher with no program ends the cascade with its 127, no rung recorded" ||
+	fail "a missing program gave the cascade status $T_STATUS and rungs '$(spawn_rungs)': $T_ERR"
 printf '%s\n' "$_cfg125" >"$STUBTREE/scripts/agents.kit.stub.config.sh"
 
 t_done "skill cascade"
