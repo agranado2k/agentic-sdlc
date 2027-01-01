@@ -4,15 +4,18 @@ type: ticket
 title: The review steps say a second review of one commit needs a new run
 parent: agentic-sdlc
 class: toil
-stage: build
+stage: review
 created: 2027-01-01
 updated: 2027-01-01
 deps: []
 priority: 3
+links:
+  pr: "#1194"
 stages:
   - {stage: proposed, at: 2027-01-01T00:22Z}
   - {stage: ready, at: 2027-01-01T13:42Z}
   - {stage: build, at: 2027-01-01T20:12Z}
+  - {stage: review, at: 2027-01-01T20:13Z}
 approved_by: "agranado"
 approved_at: 2027-01-01T13:42Z
 ---
