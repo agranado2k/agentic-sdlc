@@ -864,7 +864,7 @@ else
 	fail ".unreleased/T-129.md is missing: the port moves five shipped tools and lands unreleased (ADR-0053)"
 fi
 for t in $TOOLS; do
-	if awk '/^files:/ { f = 1; next } f && /^  / { print substr($0, 3) }' "$ROOT/VERSION" | grep -qx "$t"; then
+	if manifest_section files <"$ROOT/VERSION" | grep -qx "$t"; then
 		[ -f "$FRAG" ] && grep -qx "Moves: $t" "$FRAG" &&
 			pass "the fragment names the VERSION-listed $t on a Moves: line" ||
 			fail "$t is VERSION-listed and the fragment has no 'Moves: $t' line"
