@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2027-01-01
-- **Deciders**: the operator (PRD-22, approved 2026-12-05, D-05's decisions of 2026-12-02 to 2026-12-05, and T-150's acceptance test, approved 2026-12-31) for what is marked **[operator]**; the implementer session for T-150 for what is marked **[session]**, each the choice easiest to take back and **not yet confirmed by the operator**, who is asked to confirm or change them before T-151 writes the first schema-2 event
+- **Deciders**: the operator (PRD-22, approved 2026-12-05, D-05's decisions of 2026-12-02 to 2026-12-05, and T-150's acceptance test, approved 2026-12-31, save what it states as an assumption) for what is marked **[operator]**; the implementer session for T-150 for what is marked **[session]**, each the choice easiest to take back and **not yet confirmed by the operator**, who is asked to confirm or change them before T-151 writes the first schema-2 event
 - **Supersedes / amends**: amends ADR-0024 clauses 1, 3 and 4 as a new record (ADR-0024 is at its amendment cap, ADR-0021); ADR-0024's "Private data stays local" stands until PRD-23's record reverses it
 - **Superseded by**: —
 
@@ -55,8 +55,9 @@ Chosen: **option 1.**
 
    Every other field keeps its name, order and shape. The five fields and what
    they say are **[operator]**. How a line spells them is **[session]**: the
-   opening, the place after `subject`, the order, and the 32 digits with no
-   prefix all come from the approved test, which took them as an assumption.
+   opening, the place after `subject`, the order, the shape of the two versions,
+   and the 32 digits with no prefix all follow the approved test, which took
+   its spelling as an assumption.
    PRD-22's scenarios print shorter ids with a prefix (`p-7f3a…`).
 2. **A reader judges each line by its own `v`**, 1 or 2, in one directory,
    whichever of the two `SCHEMA` names, and a `SCHEMA` past 2 is exit 3
