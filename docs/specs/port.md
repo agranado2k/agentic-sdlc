@@ -104,6 +104,16 @@ The operator ruled on T-114's decision brief (operator, 2026-12-15):
     `drift` and hold cases were added. The acceptance covers the two files'
     edits as they stood at fe9061bf311a28867cb1b64d161f1a56d9200c70 and
     nothing more; port/R1 binds every other port as written.
+14. **The trace hooks' port changes two existing suites** (operator,
+    2027-01-01, T-128). Asked "Do you accept removing the five outdated lines
+    from tests/port-hooks.test.sh and keeping the changes to five checks in
+    tests/trace-hooks.test.sh, so that I can land #1193?", the operator
+    answered "yes". The five lines said that a hook still sources the hook
+    library, and none does. The five checks read a hook's sh source, which no
+    forward can pass. The acceptance covers the removal of those five lines,
+    and the edits to tests/trace-hooks.test.sh as they stood at
+    f41c95eb5629c44653e649d8a65d032b63bc81b7, and nothing more; port/R1 binds
+    every other port as written.
 
 One forward is written, not ported: `.githooks/commit-msg`, the commit gate
 (PRD-19, T-134), is `rust` from its first landing. Its one line differs from
@@ -153,15 +163,17 @@ Their three policy values (`TRACE_TOOLS`, `TRACE_AGENT_WAIT_MS`,
 `TRACE_BEHIND_WARN`) are read through the parser (R5, R6), so a policy file
 that holds a command sets none of them.
 
-`tests/trace-hooks.test.sh` held five checks that read a hook's sh source,
-which no forward can pass (T-128's Acceptance names them). T-128 changes those
-five and nothing else in that suite: an exception to R1, and a session ruling,
-not the operator's. Four proved that the check "tracing off
-spawns no trace work" can fail, by taking a guard line out of an sh body; they
-now prove it by running the same hook with tracing on. The fifth read the
-spelling of an sh pattern and is gone with the pattern; the hostile model ids
-beside it still run through the hook. `tests/port-inventory-edges.test.sh`
-gains cases for the recording hooks' forward, and no check it had is touched.
+Ruling 14 covers five checks of `tests/trace-hooks.test.sh`, and no other
+check there changes. Four proved that the check "tracing off spawns no trace
+work" can fail, by taking a guard line out of an sh body; they now prove it by
+running the same hook with tracing on. The fifth read the spelling of an sh
+pattern and is gone with the pattern; the hostile model ids beside it still run
+through the hook.
+
+Two more edits under `tests/` are session rulings, not the operator's, and
+change no existing check: `tests/port-inventory-edges.test.sh` gains cases for
+the recording hooks' forward, and the words beside the library's inventory
+check in `tests/port-hooks.test.sh` now name the root guard as its reader.
 
 ## Requirements
 
