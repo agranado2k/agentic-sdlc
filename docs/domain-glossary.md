@@ -166,6 +166,14 @@ Grouped by the seam each term belongs to. Entry shape:
   (ADR-0058, PRD-19 R7, R8).
   - _Avoid_: "escape" alone — that is the **low-risk lane**'s **Escape**, a
     post-merge outcome; and "bypass", which leaves no record.
+- **Gate report** — `agentic-sdlc gate report <gate>`: each `gate.observe` of
+  a gate since its mode last changed at the base, with its latest **gate
+  ruling**, and a last line saying whether the gate is ready for `enforce`.
+  It promotes nothing (PRD-19 R18 to R20).
+- **Gate ruling** — `right` or `wrong` on one would-have-blocked case,
+  recorded by `agentic-sdlc gate rule` as one `gate.ruling`; the latest stands.
+  - _Avoid_: "ruling" alone — that is `keep` or `change` on a confirm-list
+    item (ADR-0048).
 - **Verification stamp** — the one `Verified-by:` trailer a commit carries,
   its words from a closed list (`suite`, `acceptance`, `review`, `verifier`,
   `manual`, `none`), recorded per commit as one `commit.stamp` naming the
