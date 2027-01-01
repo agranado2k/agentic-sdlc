@@ -837,11 +837,12 @@ model on stderr; exit 0 lets the call through. Nothing goes to stdout.
   a tool call it cannot parse (`unparsed`), a root it cannot resolve
   (`unresolved`) and a `hook.lib.sh` it cannot load (`unloaded`). The gate's
   mode is its line in `scripts/gates.config.sh`, read at the base branch through
-  the `scripts/policy.sh` of the checkout that holds the hook, never through the
-  one of the worktree or the repository the session stands in. Keep the hook
-  inside the repository it guards: one that lies in no repository has only the
-  session's checkout to read the mode from, whichever repository that is. The
-  modes:
+  the `scripts/policy.sh` of the checkout that holds the hook, never through
+  the one of the worktree or the repository the session stands in. Keep the
+  hook inside the repository it guards: one that lies in no repository has only
+  the session's checkout to read the mode from, whichever repository that is,
+  and where the session stands in none either it refuses every edit and Bash
+  call. The modes:
 
   | Mode | The call | The trace |
   | --- | --- | --- |
@@ -859,9 +860,8 @@ model on stderr; exit 0 lets the call through. Nothing goes to stdout.
   one `gate.pass` when there was one. Reading the mode costs a few git calls on
   each edit and Bash call, and in `observe` and `enforce` a read of the trace's
   event files. The commit hook is no fail-closed backstop for any of it — a
-  cooperative agent meets it, and nothing more.
-  Unlike the trace hooks above the guard does exit non-zero:
-  changing the session is its whole purpose.
+  cooperative agent meets it, and nothing more. Unlike the trace hooks above the
+  guard does exit non-zero: changing the session is its whole purpose.
 
 ### The kill switch's trip marker
 

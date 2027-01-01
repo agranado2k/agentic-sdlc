@@ -121,7 +121,9 @@ outside the repository. Two callers stand apart:
   its base, has nothing to be judged by: its call goes through unrecorded. Any
   other caller meets R3's `enforce` there.
 - One whose hook lies in no repository is judged from the checkout the caller
-  stands in, whichever repository that is.
+  stands in, whichever repository that is. Where the caller stands in none
+  either there is no base to read: the gate is R3's `enforce`, and with no
+  trace to count blocks in, every guarded call is refused and none escapes.
 
 **The subject** is `branch:<name>`, the branch spelled as the commit gate
 spells it: a call the guard could not read names nothing else.

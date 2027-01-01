@@ -195,6 +195,17 @@ guard_in "$OTHER" 'not json'
 expect_status 2 "an unparseable call is refused"
 expect_err_has "root-guard-open runs enforce: no base" "and stderr says why"
 
+banner "R16 a hook and a caller both in no repository have no mode to read: every guarded call is refused"
+fixture off
+mkdir -p "$SCRATCH/loose/$HOOKS"
+cp "$FIX/$HOOKS/"*.sh "$SCRATCH/loose/$HOOKS/"
+FIX="$SCRATCH/loose"
+for _n in 1 2 3; do
+	guard_in "$SCRATCH/nowhere" '{"tool_name":"Bash","tool_input":{"command":"ls"}}'
+	expect_status 2 "call $_n is refused, and with no trace none escapes"
+done
+expect_err_has "root-guard-open runs enforce" "and stderr says the gate runs enforce"
+
 banner "R16 a caller in a linked worktree is judged on that worktree's branch, and runs none of its scripts"
 fixture observe
 git -C "$FIX" worktree add -q "$SCRATCH/linked" -b feat/wt
