@@ -21,7 +21,7 @@ stages:
 
 A run also ends `pass` when crapper found nothing it can score, such as a change in a language it does not read. It prints the same last line, `crap: pass`, as a run in which every function scored low. Only the event's count, `data.functions=0`, tells them apart, and nothing says why it is 0.
 
-- A function is judged when the change added it or changed its text, or when its score differs from the one it has at the merge base. A score alone is not enough: a function rewritten and still at 31 is a changed one. An untouched function whose score moved is judged on purpose: the change took some of its tests away. Any other function is neither printed nor recorded as the change's.
+- A function is judged when the change added it or changed its text, or when its score differs from the one it has at the merge base. A score alone is not enough: a function rewritten and still at 31 is a changed one. An untouched function whose score moved is judged on purpose: the change altered how well it is tested. Any other function is neither printed nor recorded as the change's.
 - A function that cannot be matched with one at the merge base, renamed or moved, is judged as added. crapper names no line, so how a run sees a changed text is the build's first question. Where it cannot tell, the function is judged.
 - A run with no function to judge says so, in its last line and in its event's reason, apart from a run whose scores are all low. Its outcome stays `pass`, as T-157's approved test of an empty change asks.
 - ADR-0065 and `docs/specs/evidence.md` leave the untouched function to T-159. This ticket settles it instead, and brings the spec and the decision record up to date.
