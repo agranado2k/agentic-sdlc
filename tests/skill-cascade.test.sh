@@ -1265,4 +1265,22 @@ rm -rf "$STUBTREE/.factory"
 printf '%s\n' "$_tc964" >"$STUBTREE/scripts/trace.kit.config.sh"
 write_policy 'stub:model-cheap'
 
+banner "A dispatch that never ran a worker is no rung's work (T-125)"
+# The dispatcher reads its policy and runs none of it, so a command line in one
+# is exit 78 before any worker. The oracle here is green on an untouched tree:
+# a cascade that judged that rung would pass work nobody did.
+_cfg125=$(cat "$STUBTREE/scripts/agents.kit.stub.config.sh")
+write_policy 'stub:model-cheap'
+echo ':' >>"$STUBTREE/scripts/agents.kit.stub.config.sh"
+fresh_wt
+FIXTURE_ORACLE_GREEN=1
+export FIXTURE_ORACLE_GREEN
+cascade "$T_ORACLE"
+unset FIXTURE_ORACLE_GREEN
+[ "$T_STATUS" = 78 ] && pass "a policy the dispatcher refuses ends the cascade with its 78" ||
+	fail "a refused policy gave the cascade status $T_STATUS: $T_ERR"
+[ -z "$(spawn_rungs)" ] && pass "…and no rung is recorded as passed or escalated" ||
+	fail "a rung no worker ran was judged: $(spawn_rungs)"
+printf '%s\n' "$_cfg125" >"$STUBTREE/scripts/agents.kit.stub.config.sh"
+
 t_done "skill cascade"

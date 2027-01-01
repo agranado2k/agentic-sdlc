@@ -313,11 +313,14 @@ impl Trace {
         sibling::sh_out(TRACE, args, &[("TRACE_QUIET", OsStr::new("1"))])
     }
 
-    fn emit(&self, fields: &[Vec<u8>]) {
-        if self.live {
-            let args: Vec<&[u8]> = [&b"emit"[..]].into_iter().chain(fields.iter().map(Vec::as_slice)).collect();
-            self.call(&args);
+    /// Write one event; false when a signal killed the writer, as a Ctrl-C
+    /// that reaches the whole process group does.
+    fn emit(&self, fields: &[Vec<u8>]) -> bool {
+        if !self.live {
+            return true;
         }
+        let args: Vec<&[u8]> = [&b"emit"[..]].into_iter().chain(fields.iter().map(Vec::as_slice)).collect();
+        self.call(&args).code.is_some()
     }
 
     /// Open the worker's run. The trace is this process's own child, since
@@ -721,8 +724,8 @@ impl Dispatch {
         self.checkpoint()?;
         let mut event = vec![field("kind", "spawn"), field("subject", cat(&[b"run:", &self.trace.run]))];
         event.extend(fields);
-        self.trace.emit(&event);
-        self.trace.pair_open = true;
+        // A writer a signal killed left no spawn for an end to pair with.
+        self.trace.pair_open = self.trace.emit(&event);
         self.checkpoint()
     }
 

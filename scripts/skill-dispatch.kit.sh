@@ -713,7 +713,10 @@ _cascade_rung() {
 	# shellcheck disable=SC2086  # TIER_ARGS is one or two words, by construction
 	(cd "$CASCADE_WT" && TRACE_RUN=$CASCADE_RUN TRACE_PARENT=$CASCADE_PARENT AGENTS_CONFIG=$_cr_cfg \
 		sh "$ROOT/scripts/agent-dispatch.sh" $TIER_ARGS "$@") >"$_cr_out" || RUNG_STATUS=$?
-	case "$RUNG_STATUS" in 2 | 3 | 4 | 69) return 0 ;; esac
+	# No worker ran: 78 is a policy the dispatcher refused to read, 127 no
+	# program to dispatch with. A worker's own 78 or 127 stops here too, never
+	# judged as work.
+	case "$RUNG_STATUS" in 2 | 3 | 4 | 69 | 78 | 127) return 0 ;; esac
 	_cascade_judge
 }
 
@@ -871,7 +874,7 @@ _cascade() {
 		# shellcheck disable=SC2086
 		exec sh "$ROOT/scripts/agent-dispatch.sh" $TIER_ARGS "$@"
 		;;
-	2 | 4) cat "$_cs_tmp/rung1.out"; exit "$RUNG_STATUS" ;;
+	2 | 4 | 78 | 127) cat "$_cs_tmp/rung1.out"; exit "$RUNG_STATUS" ;;
 	esac
 	_cascade_after1 "$@"
 }
@@ -902,7 +905,7 @@ _cascade_after1() {
 		cat "$_cs_tmp/rung2.out"
 		exit "$RUNG_STATUS"
 		;;
-	2 | 4) cat "$_cs_tmp/rung2.out"; exit "$RUNG_STATUS" ;;
+	2 | 4 | 78 | 127) cat "$_cs_tmp/rung2.out"; exit "$RUNG_STATUS" ;;
 	esac
 	cat "$_cs_tmp/rung2.out"
 	_cascade_after2

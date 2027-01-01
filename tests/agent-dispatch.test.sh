@@ -2524,6 +2524,22 @@ for _pre_env in '' _SPAWNED=1; do
 	fi
 done
 
+# A Ctrl-C reaches the whole process group, the trace's writer with it: a
+# spawn the signal kept off the disk gets no end either (T-125).
+GRP_DIR="$SCRATCH/group-signal"
+bait_trace "$GRP_DIR" /dev/null none
+cat >"$GRP_DIR/trace.sh" <<BAIT
+#!/bin/sh
+case "\$*" in "emit kind=spawn "*) kill -TERM "\$PPID"; kill -KILL "\$\$" ;; esac
+exec sh "$KIT/scripts/trace.sh" "\$@"
+BAIT
+TR_GRP="$SCRATCH/trace-group-signal"
+tr_new "$TR_GRP"
+t_exec env AGENTS_CONFIG="$CFG_TR" TRACE_DIR="$TR_GRP" sh "$GRP_DIR/agent-dispatch.sh" implementer --prompt 'x'
+expect_status 143 "a TERM that also kills the spawn's writer exits 143"
+tr_assert_count "$TR_GRP" 0 "…and writes no end for a spawn that is not there"
+tr_assert_runs "$TR_GRP" 2 "…and the worker's run is ended"
+
 # A signal AFTER THE PAIR CLOSED writes no second end. The bait holds the
 # dispatcher removing its scratch, past the end of a worker that exited 5, and the
 # TERM lands there: one spawn, one end, and the end still the worker's own
