@@ -1111,6 +1111,21 @@ jobs:
       - name: Wave 2's trace port suite
         run: sh tests/port-trace.test.sh
 
+  forward-version-gap:
+    name: The trace forward names an older program's version gap
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # Full history: the suite builds the program as it was before the trace's
+      # port from a commit, and fails naming why on a shallow clone.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # cargo is on the runner. Two release builds of one crate, under a
+      # minute together where measured; the release feed is off.
+      - name: Forward version gap suite
+        run: sh tests/forward-version-gap.test.sh
+
   port-vocab:
     name: The vocabulary checker runs in the program, byte for byte
     runs-on: ubuntu-latest
