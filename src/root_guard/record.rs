@@ -5,7 +5,6 @@
 //! stage that does not rank, and the discard is refused as every other is.
 //! Nothing is fetched.
 
-use crate::policy_reader::date_ok;
 use crate::requirement::{cat, is_blank, lines, path, readable_file, trim_end, trim_start};
 use crate::sibling::{find, git, s};
 
@@ -48,7 +47,7 @@ fn later(item: &[u8], manifest: &[u8], theirs: &[u8], ours: &[u8]) -> Option<Str
     if theirs.id != item || ours.id != item || theirs.kind.is_empty() || theirs.kind != ours.kind {
         return None;
     }
-    if !date_ok(&theirs.updated) || !date_ok(&ours.updated) {
+    if !dated(&theirs.updated) || !dated(&ours.updated) {
         return None;
     }
     let order = stages_of(manifest, &theirs.kind);
@@ -157,6 +156,12 @@ fn stage_entry(line: &[u8]) -> Option<Vec<u8>> {
     Some(word.iter().copied().filter(|&c| c != b'"').collect())
 }
 
+/// Whether the value has a date's shape, `YYYY-MM-DD`: the two are only
+/// ordered, never read against a calendar.
+fn dated(v: &[u8]) -> bool {
+    v.len() == 10 && v.iter().enumerate().all(|(i, c)| if i == 4 || i == 7 { *c == b'-' } else { c.is_ascii_digit() })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -176,6 +181,8 @@ mod tests {
         assert!(judged(("2026-02-02", "ready"), ("2026-02-01", "done")).unwrap().starts_with("updated 2026-02-02, later"));
         assert_eq!(judged(("2026-02-01", "build"), ("2026-02-02", "ready")).unwrap(), "stage build, after the edit's ready");
         assert!(judged(("2026-02-01", "ready"), ("2026-02-01", "ready")).is_some());
+        // The shape is what is asked, as the sh hook asked it.
+        assert!(judged(("2026-02-30", "ready"), ("2026-02-01", "ready")).is_some());
     }
 
     #[test]

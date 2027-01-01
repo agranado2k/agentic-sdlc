@@ -98,8 +98,9 @@
 #
 # THE FORWARD (PRD-18, T-127): the guard is the agentic-sdlc program's
 # `root-guard`, and the last line of this file runs it. The marker list above
-# the line is the one the program reads, word for word, kept here for the
-# suites that hold the kit's lists equal. WITH NO PROGRAM ON PATH NOTHING IS
+# the line is a copy of the program's own (AGENT_MARKERS, src/ruling.rs), kept
+# here for the suites that hold the kit's lists equal: editing it changes
+# nothing the hook does. WITH NO PROGRAM ON PATH NOTHING IS
 # REFUSED: one line names the installer, exit 127, which the agent harness
 # shows and lets the call through. A program older than this hook answers its
 # usage with exit 2, which BLOCKS every edit and Bash call until it is updated

@@ -60,8 +60,9 @@
 #
 # THE FORWARD (PRD-18, T-127): the hook is the agentic-sdlc program's
 # `pre-commit`, and the last line of this file runs it. The marker list above
-# the line is the one the program reads, word for word, kept here for the
-# suites that hold the kit's lists equal. WITH NO PROGRAM ON PATH THE COMMIT IS
+# the line is a copy of the program's own (AGENT_MARKERS, src/ruling.rs), kept
+# here for the suites that hold the kit's lists equal: editing it changes
+# nothing the hook does. WITH NO PROGRAM ON PATH THE COMMIT IS
 # REFUSED, anyone's: one line names the installer, exit 127. A program older
 # than this hook refuses it too, with its usage, exit 2.
 
