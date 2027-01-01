@@ -767,7 +767,7 @@ impl Policy {
 
 /// Digits with no leading zero, `0` itself allowed.
 fn plain_digits(d: &str) -> bool {
-    !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit()) && !(d.len() > 1 && d.starts_with('0'))
+    crate::sibling::digits(d.as_bytes()) && !(d.len() > 1 && d.starts_with('0'))
 }
 
 /// A canonical factory id's number: 2 to 6 digits, a leading zero only in

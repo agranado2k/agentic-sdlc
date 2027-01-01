@@ -861,10 +861,7 @@ impl Sh {
             die(format!("cannot create {tmp}"));
         }
         let (staged, f) = stage_in(&tmp, "payload").unwrap_or_else(|_| die("cannot stage the payload"));
-        let (hash, bytes) = super::fill_blob(src, &staged, f).unwrap_or_else(|stop| match stop {
-            super::Stop::Die(why) => die(why),
-            super::Stop::Usage => usage(),
-        });
+        let (hash, bytes) = super::fill_blob(src, &staged, f).unwrap_or_else(|stop| leave(super::said(stop)));
         let dest = format!("{}/blobs/{}/{hash}", self.root, &hash[..2.min(hash.len())]);
         if is_file(&dest) {
             let _ = fs::remove_file(&staged);
