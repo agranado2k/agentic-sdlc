@@ -7,7 +7,7 @@
 #   branch alone for an opening, and the line says so, never naming a key.
 # - THE RUN is TRACE_RUN's, else the one open on the caller's stack, from any
 #   directory of the checkout.
-# - THE MARKER is read on a body's first line only, and /implement's LOOKUP.md
+# - THE MARKER is read on a body's first line only, and /implement's REPEATED-FAILURE.md
 #   spells it as the program reads it.
 # - A BRANCH whose name a query would cut is asked for whole.
 # - UNKNOWN-OUTCOME under a run records one note naming the key; no other
@@ -104,9 +104,9 @@ expect_status 0 "from a directory below the top, the push is found"
 expect_out_has "found: $OPEN:push " "and its key is the open run's"
 
 banner "The marker counts on the body's first line, as /implement writes it"
-MARK=$(grep -o '<!-- idempotency: key=<run>:pr-open -->' "$ROOT/.agents/skills/implement/LOOKUP.md" | head -1 | sed "s/<run>/$OPEN/")
+MARK=$(grep -o '<!-- idempotency: key=<run>:pr-open -->' "$ROOT/.agents/skills/implement/REPEATED-FAILURE.md" | head -1 | sed "s/<run>/$OPEN/")
 [ -n "$MARK" ]
-_t_expect $? "/implement's LOOKUP.md spells the marker" "no '<!-- idempotency: key=<run>:pr-open -->' in it"
+_t_expect $? "/implement's REPEATED-FAILURE.md spells the marker" "no '<!-- idempotency: key=<run>:pr-open -->' in it"
 printf '%s\n\nThe slice.\n' "$MARK" >"$SCRATCH/body"
 look . pr-open
 expect_status 0 "a body that opens with /implement's marker is found"

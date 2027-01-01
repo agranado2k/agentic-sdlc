@@ -292,7 +292,7 @@ EOF
 git push   # no force, no hook bypass
 ```
 
-A push that fails is looked up before its retry: [`LOOKUP.md`](LOOKUP.md).
+Look a failed push up before its retry: `REPEATED-FAILURE.md`.
 
 A PR whose body carries a check table: after the push, rewrite its rows at the new head — [`CHECK-TABLE.md`](CHECK-TABLE.md).
 
