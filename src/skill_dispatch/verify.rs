@@ -73,7 +73,7 @@ pub(super) fn verify(d: &Dispatch, args: &[Vec<u8>]) -> Step<u8> {
     if d.o.pr.is_empty() {
         return Err(die("a verifier dispatch needs --pr <N>: its verdict, unavailable included, is recorded on that pull request"));
     }
-    let Some(dir) = super::git_dir(d.o.checkout()) else { return Err(die(&format!("'{}' is no git checkout", s(d.o.checkout())))) };
+    let dir = super::checkout_git_dir(d.o.checkout())?;
     let Some(scratch) = Scratch::make(STATE) else { return Err(die("no scratch for the verifier")) };
     hold_signals();
     let v = Verifier {

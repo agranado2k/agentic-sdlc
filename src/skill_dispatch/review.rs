@@ -175,7 +175,7 @@ pub(super) fn stage(d: &Dispatch, plan: &Plan, args: &[Vec<u8>]) -> Step<Staged>
     if commit_in(checkout, base).is_none() {
         return Err(die(&format!("BASE '{}' names no commit in '{}'", s(base), s(checkout))));
     }
-    let Some(dir) = git_dir(checkout) else { return Err(die(&format!("'{}' is no git checkout", s(checkout)))) };
+    let dir = super::checkout_git_dir(checkout)?;
     let state = join(&dir, plan.state);
     let at = s(&state);
     remove(&state);

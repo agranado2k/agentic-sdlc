@@ -19,6 +19,7 @@ mod review;
 mod verify;
 
 use crate::agent_dispatch::{self, signalled};
+use crate::budget::quoted;
 use crate::guards::{self, print, Policy};
 use crate::policy_reader::logical_abs;
 use crate::requirement::{self as req, cat, chomp, is_blank, is_file, is_space, lines, os, path, trim_start, trim_with};
@@ -176,12 +177,6 @@ fn declared_phase(text: &[u8]) -> Vec<u8> {
 /// tool printed.
 fn own_size(root: &[u8], tiers: &Tiers, skill: &[u8]) -> Step<Sizing> {
     tiers.of_phase(&skill_phase(root, skill).unwrap_or_default())
-}
-
-/// An argument in single quotes, for a command a reader may paste.
-fn quoted(a: &[u8]) -> Vec<u8> {
-    let parts: Vec<&[u8]> = a.split(|&c| c == b'\'').collect();
-    cat(&[b"'", &chomp(parts.join(&br"'\''"[..])), b"'"])
 }
 
 /// This dispatcher's own flags. The rest of the line, `args`, is
@@ -707,6 +702,12 @@ fn git_loud(dir: &[u8], args: &[&[u8]]) -> Ran {
 fn git_dir(dir: &[u8]) -> Option<Vec<u8>> {
     let r = git(dir, &[b"rev-parse", b"--absolute-git-dir"]);
     r.ok().then(|| r.text())
+}
+
+/// The same for a checkout that must be one: git's own line, then ours.
+fn checkout_git_dir(dir: &[u8]) -> Step<Vec<u8>> {
+    let r = git_loud(dir, &[b"rev-parse", b"--absolute-git-dir"]);
+    r.ok().then(|| r.text()).ok_or_else(|| die(&format!("'{}' is no git checkout", s(dir))))
 }
 
 /// The commit a ref names in a checkout, its refusal on stderr as git gives
