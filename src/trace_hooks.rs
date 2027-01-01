@@ -24,7 +24,7 @@ mod wait;
 
 use crate::policy;
 use crate::requirement::{cat, chomp, env_nonempty, forward_dir_of, is_file, is_space, join, keyed_string, lines, os, path, physical, trim_start};
-use crate::sibling::{base, digits, find, run as ran, Ran};
+use crate::sibling::{command, digits, find, run as ran, Ran};
 use std::io::Read;
 use std::os::unix::ffi::OsStringExt;
 use std::process::{Command, Stdio};
@@ -110,7 +110,7 @@ impl Hook {
     }
 
     fn asking(&self, args: &[&[u8]]) -> Command {
-        let mut c = base("sh");
+        let mut c = command("sh");
         c.arg("scripts/trace.sh").args(args.iter().map(|a| os(a))).current_dir(path(&self.repo)).env("TRACE_QUIET", "1").stdin(Stdio::null());
         for (name, value) in [("TRACE_RUN", &self.run), ("TRACE_PARENT", &self.parent)] {
             if let Some(v) = value {
@@ -228,7 +228,7 @@ fn whole_number(v: &[u8]) -> Result<Option<i64>, Vec<u8>> {
 
 /// A Node reader beside the hooks, `input` on its stdin: what it left.
 fn reader(hook: &Hook, name: &str, args: &[&[u8]], input: &[u8]) -> Ran {
-    let mut c = base("node");
+    let mut c = command("node");
     c.arg(os(&join(&hook.here, name))).args(args.iter().map(|a| os(a)));
     ran(c, Some(input))
 }

@@ -96,6 +96,14 @@ The operator ruled on T-114's decision brief (operator, 2026-12-15):
     handed none of the forge's four token variables, as the verifier already
     was not, and a HUP, INT or TERM is passed on to the worker, its scratch
     removed. `tests/skill-dispatch-edges.test.sh` holds both.
+13. **The landing script's port changes two existing suites** (operator,
+    2027-01-01, T-121). Asked "Do you accept the edits to tests/land.test.sh
+    and tests/risk.test.sh, so that I can land #1167?", the operator answered
+    to land it. The edits go past what T-121's approved test excuses: checks
+    that read the script's sh text now read the program's modules, and lane
+    `drift` and hold cases were added. The acceptance covers the two files'
+    edits as they stood at fe9061bf311a28867cb1b64d161f1a56d9200c70 and
+    nothing more; port/R1 binds every other port as written.
 
 One forward is written, not ported: `.githooks/commit-msg`, the commit gate
 (PRD-19, T-134), is `rust` from its first landing. Its one line differs from

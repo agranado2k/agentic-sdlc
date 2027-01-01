@@ -10,7 +10,7 @@
 
 use super::{id_ok, keyed};
 use crate::requirement::{is_blank, lines, os, path};
-use crate::sibling::{base, digits, run as ran};
+use crate::sibling::{command, digits, run as ran};
 
 /// A poll's nap, in milliseconds, and the nap of a `sleep` with no fractions.
 const NAP: i64 = 50;
@@ -35,7 +35,7 @@ pub fn ended_by(transcript: &[u8]) -> Option<&'static str> {
 
 /// A `date` answer of digits alone.
 fn date(args: &[&[u8]]) -> Option<i64> {
-    let mut c = base("date");
+    let mut c = command("date");
     c.args(args.iter().map(|a| os(a)));
     let asked = ran(c, None);
     let said = asked.text();
@@ -53,7 +53,7 @@ fn millis(file: Option<&[u8]>) -> Option<i64> {
 }
 
 fn sleep(seconds: &str) -> bool {
-    let mut c = base("sleep");
+    let mut c = command("sleep");
     c.arg(seconds);
     ran(c, None).ok()
 }

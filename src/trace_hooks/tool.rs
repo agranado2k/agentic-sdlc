@@ -38,7 +38,7 @@ fn opened(hook: Hook) -> Option<(Hook, Vec<u8>)> {
 fn stage(dir: &[u8], name: &str) -> Option<Scratch> {
     let tmp = join(dir, "tmp");
     std::fs::create_dir_all(path(&tmp)).ok()?;
-    Scratch::under(path(&tmp), name)
+    Scratch::make_in(path(&tmp), name)
 }
 
 /// What the reader printed of a payload: one `key value` line per scalar.
@@ -58,7 +58,7 @@ impl Read {
 /// the post-tool hook could never remove it.
 pub fn pre(hook: Hook) {
     let Some((hook, dir)) = opened(hook) else { return };
-    if !on_path("node") {
+    if on_path("node").is_none() {
         return;
     }
     let Some(stage) = stage(&dir, "pre") else { return };
@@ -80,7 +80,7 @@ pub fn post(hook: Hook) {
     let Some(stage) = stage(&dir, "tool") else {
         return fail(&hook, b"no scratch could be staged inside the trace directory, so the tool payload had nowhere private to be read into, and nothing was stored");
     };
-    if !on_path("node") {
+    if on_path("node").is_none() {
         return fail(&hook, "node is not on PATH, so the tool payload could not be read — one line of JSON whose values are arbitrary text needs a parser".as_bytes());
     }
     let read = Read::of(&hook, &stage);

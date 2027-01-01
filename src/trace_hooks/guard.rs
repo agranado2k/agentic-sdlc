@@ -11,7 +11,7 @@ use super::handed::PROMPT_BYTES;
 use super::{clip, id_ok, Hook};
 use crate::guards::say;
 use crate::requirement::{cat, is_file, join, lines};
-use crate::sibling::{base, find, run as ran};
+use crate::sibling::{self, find, run as ran};
 use crate::stamp::on_path;
 use crate::trace::is_agent_type;
 
@@ -70,8 +70,8 @@ pub fn command(hook: &Hook) -> u8 {
     if ty.is_empty() && !names(b"pgrep") {
         return 0;
     }
-    let broken = if on_path("node") {
-        let mut c = base("node");
+    let broken = if on_path("node").is_some() {
+        let mut c = sibling::command("node");
         c.args(["-e", COMMAND_JS]);
         broken_rule(&ran(c, Some(&hook.json)).out, !ty.is_empty())
     } else if !ty.is_empty() && [&b"pkill"[..], b"killall", b"pgrep"].into_iter().any(names) {

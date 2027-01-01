@@ -289,7 +289,7 @@ fn broker(root: &[u8], args: &[Vec<u8>]) -> Step<()> {
         None
     } else {
         let e = Endpoints::allowed(root, &opts.pr)?;
-        if !on_path("gh") {
+        if on_path("gh").is_none() {
             return Err(die(EX_UNAVAILABLE, &["the forge CLI 'gh' is not on PATH — the broker has no other way to reach the forge".as_bytes()]));
         }
         Some(e)

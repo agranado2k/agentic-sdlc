@@ -10,7 +10,7 @@ use super::usage::of_session;
 use super::{expand, fields, id_ok, or, whole_number, Fields, Hook, HARNESS};
 use crate::guards::{print, say};
 use crate::requirement::{cat, dirname, env_nonempty, join, path, toplevel};
-use crate::sibling::{base, digits, find, run as ran, s};
+use crate::sibling::{command, digits, find, run as ran, s};
 use crate::trace::sh::{context_ok, pointer_of};
 use std::io::Write;
 
@@ -144,7 +144,7 @@ fn append(file: &[u8], text: &[u8]) -> std::io::Result<()> {
 /// How many commits the last FETCHED origin/main holds that the checkout's
 /// HEAD does not. Never the network: a partial clone fetches nothing either.
 fn behind(root: &[u8]) -> Option<Vec<u8>> {
-    let mut c = base("git");
+    let mut c = command("git");
     c.arg("-C").arg(path(root)).args(["rev-list", "--count", MAIN]);
     c.env("GIT_NO_LAZY_FETCH", "1").env_remove("GIT_DIR").env_remove("GIT_WORK_TREE");
     let asked = ran(c, None);

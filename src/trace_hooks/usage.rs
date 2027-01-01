@@ -54,7 +54,7 @@ impl Hook {
     pub fn tokens(&self, transcript: &[u8], kind: &str, rollup: bool, anchors: &Anchors, shared: &Fields) {
         let kind = ("kind", kind.as_bytes());
         let fail = |why: &[u8]| self.emit(&[kind, ("outcome", b"fail"), ("reason", why)], shared);
-        if !on_path("node") {
+        if on_path("node").is_none() {
             return fail(NO_NODE.as_bytes());
         }
         let flags: &[&[u8]] = if rollup { &[b"--rollup", b"--resume"] } else { &[b"--resume"] };

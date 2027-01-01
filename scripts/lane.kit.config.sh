@@ -25,11 +25,12 @@
 #                would make the record self-certifying, and a lens edit waits
 #                for the operator (ADR-0048, PRD-11's process/R146).
 #                And the program's sources and build (src/, Cargo.toml,
-#                Cargo.lock, build.rs): the risk rule and the ruling recorder
-#                run in it since their port (T-120), so scripts/risk.sh alone
-#                no longer holds the judge. Fails closed: every program change
-#                waits for the operator; running the lane on a program built
-#                from the base is T-121's.
+#                Cargo.lock, build.rs, .cargo/ and the toolchain file):
+#                the risk rule and the ruling recorder run in it since their
+#                port (T-120), so scripts/risk.sh alone no longer holds the
+#                judge. Fails closed: every program change waits for the
+#                operator, and a program not built from the base's sources
+#                holds the lane with `drift` (T-121).
 #                A `*` crosses a `/`; scripts/lane.config.sh says the shape.
 # LANE_LAND_COMMAND  the landing script; /pr-iterate's lane step runs it with --lane,
 #                the pull request and its ticket (PRD-10, process/R80). A
@@ -37,4 +38,4 @@
 
 LANE_OPERATOR=''
 LANE_LAND_COMMAND='sh scripts/land.kit.sh'
-LANE_HOLD_PATTERNS='scripts/land.kit.sh scripts/risk.sh scripts/risk.kit.sh src/* Cargo.toml Cargo.lock build.rs .githooks/* adapters/claude-code/* .claude/settings.json .github/workflows/* .agents/skills/review-pr/* .claude/skills/review-pr'
+LANE_HOLD_PATTERNS='scripts/land.kit.sh scripts/risk.sh scripts/risk.kit.sh src/* Cargo.toml Cargo.lock build.rs .cargo/* rust-toolchain rust-toolchain.toml .githooks/* adapters/claude-code/* .claude/settings.json .github/workflows/* .agents/skills/review-pr/* .claude/skills/review-pr'

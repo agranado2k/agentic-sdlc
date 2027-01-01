@@ -3,17 +3,21 @@ id: T-121
 type: ticket
 title: Port land.kit.sh to the program, with the lane's policy reading
 parent: PRD-18
-stage: ready
+stage: review
 created: 2026-12-05
 updated: 2027-01-01
 deps: [T-115]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+  - {stage: build, at: 2026-12-31T20:49Z}
+  - {stage: review, at: 2026-12-31T21:27Z}
 tests:
   commit: "d5abd961c83e25210da6eb8f10b59db97507ab00"
   by: "agranado"
   at: 2027-01-01T13:41Z
+links:
+  pr: "#1167"
 ---
 
 # T-121 · Port land.kit.sh to the program, with the lane's policy reading

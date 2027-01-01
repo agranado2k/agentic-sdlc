@@ -125,7 +125,7 @@ R80. WHEN the landing script runs with `--lane`, it SHALL make every refusal it 
 R81. IF `--lane` is given with `--no-iteration`, `--no-review`, `--unasked` or `--train`, THEN the landing script SHALL exit 2, merging and recording nothing. [UC1 4]
 R82. WHEN every refusal has passed in lane mode, the landing script SHALL check, in this order, `closed`, `drift`, `escape`, `path`, `base-red`, `check-table`, `verifier`, `switch` and `risk`, and on the first that applies SHALL print `lane: held <token>`, merge nothing and exit 4. [UC1 5]
 R83. The lane SHALL read as closed, holding with `closed`, when the lane policy names no operator or cannot be read under the base-branch policy contract. [UC1 5a, UC4 6]
-R84. IF the landing script or the risk rule in the running checkout differs from its version on the base branch, THEN a lane run SHALL hold with `drift`. [UC1 5b]
+R84. IF the landing script or the risk rule in the running checkout differs from its version on the base branch, or the program that runs them was not built from the base branch's sources, THEN a lane run SHALL hold with `drift`. [UC1 5b]
 R85. IF the PR's diff from its merge base touches a file `VERSION`'s `files:` list names at either end, a policy file read under the base-branch policy contract, or a path the lane policy's hold patterns select, THEN a lane run SHALL hold with `path`. [UC2 1, 2, 1a]
 R86. IF the latest run of any workflow on the base branch's head did not succeed, THEN a lane run SHALL hold with `base-red`. [UC1 6a]
 R87. IF the check-table reader, given the PR body and the ticket body, exits anything but 0, or no ticket body is given, THEN a lane run SHALL hold with `check-table`. [UC1 5c]

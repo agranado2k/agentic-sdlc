@@ -15,9 +15,9 @@ use crate::policy;
 use crate::ruling;
 use crate::requirement::{is_space, trim_with};
 use crate::sibling::{self, commit, committed_at, digits, envelope, field, git, lines, s, say_out, sh};
+use crate::stamp::Scratch;
 use std::ffi::{OsStr, OsString};
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
-use std::os::unix::fs::DirBuilderExt;
 use std::path::PathBuf;
 
 const USAGE: &str =
@@ -30,24 +30,6 @@ fn say(why: &str) {
 fn die(why: &str) -> u8 {
     say(why);
     2
-}
-
-/// A scratch directory, removed when dropped.
-struct Scratch(PathBuf);
-
-impl Scratch {
-    fn new() -> Option<Scratch> {
-        let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok()?.subsec_nanos();
-        let p = std::env::temp_dir().join(format!("risk.{}{nanos:x}", std::process::id()));
-        std::fs::DirBuilder::new().mode(0o700).create(&p).ok()?;
-        Some(Scratch(p))
-    }
-}
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
 }
 
 /// The scratch directory and the stand-in in it, for the signal handler.
@@ -74,14 +56,12 @@ extern "C" fn on_signal(sig: std::ffi::c_int) {
     }
 }
 
-impl Scratch {
-    /// Remove the directory on HUP, INT or TERM as well as on drop.
-    fn on_signals(&self) {
-        let c = |p: &std::path::Path| std::ffi::CString::new(p.as_os_str().as_bytes()).ok();
-        if let (Some(dir), Some(gh)) = (c(&self.0), c(&self.0.join("gh"))) {
-            if SCRATCH_PATHS.set([dir, gh]).is_ok() {
-                crate::requirement::on_terminating_signals(on_signal);
-            }
+/// Remove the scratch directory on HUP, INT or TERM as well as on drop.
+fn on_signals(tmp: &Scratch) {
+    let c = |p: &std::path::Path| std::ffi::CString::new(p.as_os_str().as_bytes()).ok();
+    if let (Some(dir), Some(gh)) = (c(&tmp.0), c(&tmp.0.join("gh"))) {
+        if SCRATCH_PATHS.set([dir, gh]).is_ok() {
+            crate::requirement::on_terminating_signals(on_signal);
         }
     }
 }
@@ -133,8 +113,8 @@ pub fn run(args: &[OsString]) -> u8 {
     if !mb.ok() {
         return die("the base and the head share no history");
     }
-    let Some(tmp) = Scratch::new() else { return die("no scratch directory") };
-    tmp.on_signals();
+    let Some(tmp) = Scratch::make("risk") else { return die("no scratch directory") };
+    on_signals(&tmp);
     let pr = s(&pr);
 
     let planner = planner_risk(&tmp, &ticket, &ticket_file);
@@ -429,7 +409,7 @@ mod tests {
     #[test]
     fn the_scratch_directory_is_the_callers_alone() {
         use std::os::unix::fs::PermissionsExt;
-        let tmp = Scratch::new().unwrap();
+        let tmp = Scratch::make("risk").unwrap();
         let mode = std::fs::metadata(&tmp.0).unwrap().permissions().mode();
         assert_eq!(mode & 0o777, 0o700);
     }
