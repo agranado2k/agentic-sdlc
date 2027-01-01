@@ -315,6 +315,32 @@ mod tests {
         assert_eq!(assigned(b"TRACE_TOOLS=1\ntouch ran\n", "TRACE_TOOLS"), b"");
     }
 
+    // The suite's own scan of what the hooks write reads their sh files, which
+    // are forwards: the words the modules write are held to the trace's table here.
+    #[test]
+    fn every_outcome_the_hooks_write_is_declared_for_its_kind() {
+        const WRITTEN: [(&str, &str); 7] = [
+            ("session.start", "fail"),
+            ("session.usage", "fail"),
+            ("agent.stop", "fail"),
+            ("tool.use", "ok"),
+            ("tool.use", "fail"),
+            ("tool.use", "denied"),
+            ("note", "denied"),
+        ];
+        let declared = crate::trace::Tables::from_text(include_str!("../scripts/trace.sh")).outcomes;
+        for (kind, word) in WRITTEN {
+            assert_eq!(crate::trace::check_outcome(kind, word, &declared), Ok(()));
+        }
+        let modules = [include_str!("trace_hooks.rs"), include_str!("trace_hooks/session.rs"), include_str!("trace_hooks/stop.rs"), include_str!("trace_hooks/tool.rs"), include_str!("trace_hooks/usage.rs")];
+        let lead = concat!("(\"out", "come\", b\"");
+        let words: Vec<&str> = modules.iter().flat_map(|m| m.split(lead).skip(1)).filter_map(|rest| rest.split('"').next()).collect();
+        assert!(words.len() > 8, "the scan reads the modules: {words:?}");
+        for word in words {
+            assert!(WRITTEN.iter().any(|(_, w)| *w == word), "'{word}' is written and not in WRITTEN");
+        }
+    }
+
     #[test]
     fn a_reader_is_quoted_over_its_runtime() {
         assert_eq!(why_of(b"(node:1) Warning\nx tool-payload: no\n", "tool-payload"), b"x tool-payload: no");

@@ -441,7 +441,7 @@ pub(crate) fn is_kind(v: &str, kinds: &str) -> bool {
 }
 
 /// The kind's own outcome vocabulary, read from TRACE_OUTCOMES.
-fn check_outcome(kind: &str, value: &str, outcomes: &str) -> Result<(), String> {
+pub(crate) fn check_outcome(kind: &str, value: &str, outcomes: &str) -> Result<(), String> {
     let Some(words) = outcomes.split(' ').find_map(|e| e.strip_prefix(kind).and_then(|r| r.strip_prefix('='))) else {
         return Err(format!("{kind} has no row in TRACE_OUTCOMES — the table and the kind list have drifted"));
     };

@@ -281,6 +281,8 @@ mod tests {
             assert!(broken(c).is_some_and(|w| w.starts_with("pkill signals")), "{c}");
         }
         assert_eq!(broken("kill $(pgrep -f suite)").unwrap(), "kill is fed by pgrep, which matches by name");
+        // Both rules broken: the kill rule alone answers.
+        assert_eq!(broken("while true; do kill $(pgrep -f x); done").unwrap(), "kill is fed by pgrep, which matches by name");
         assert_eq!(broken("kill -s TERM suite").unwrap(), "kill was handed a name, suite, rather than a pid or a job");
     }
 

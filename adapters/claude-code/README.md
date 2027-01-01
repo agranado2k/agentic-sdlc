@@ -316,7 +316,8 @@ live here rather than in the shared script (the kit's ADR-0008 clause 8).
 | `hooks/hook.lib.sh` | not a hook either: the sh library the seven shared before their bodies moved into the `agentic-sdlc` program. The root guard still asks it for the root checkout, so keep it beside the hooks |
 
 **They are dormant until a settings file names them.** Three properties make
-that safe to leave in your tree: every hook exits 0 whatever happens, none of
+that safe to leave in your tree: with the program installed, a hook that records
+exits 0 whatever happens and a guard exits 2 only to refuse, none of
 them writes to stdout but the behind note's one object, and each sets the trace's quiet variable so a project
 that never turned tracing on hears nothing. Observability that can fail a
 session is worse than none.
@@ -451,10 +452,10 @@ Two things the post-tool hook deliberately does not do:
   its marker is only the evidence that a call began. (The root guard below is
   one more `PreToolUse` hook, and records only its gate
   `root-guard-open`'s events.)
-- **It never reads an event's fields with `hook_field` on a tool payload.**
+- **It never reads an event's fields with a key-name search on a tool payload.**
   One best-effort use is not a field of the event: when the reader refuses a
   post payload, the call still returned, so its pending marker is dropped by
-  the ids `hook_field` finds — held to the marker's identifier class, so a
+  the ids a key-name search finds — held to the marker's identifier class, so a
   wrong answer leaves a marker behind and is never a path. Every live payload arrives
   compact, as one line of JSON, so a key-name search finds the LAST occurrence
   — harmless for the session payloads, whose keys occur once, but a tool
