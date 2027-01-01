@@ -264,6 +264,49 @@ pub fn say_out(line: &[u8]) {
     let _ = o.write_all(line).and_then(|()| o.write_all(b"\n")).and_then(|()| o.flush());
 }
 
+/// One stderr line, as the sh tools' `echo … >&2` wrote it.
+pub fn say_err(line: &[u8]) {
+    let mut e = std::io::stderr().lock();
+    let _ = e.write_all(line).and_then(|()| e.write_all(b"\n"));
+}
+
+/// A git command in the C locale, what it said on stderr passed on.
+pub fn git_loud(args: &[&[u8]]) -> Ran {
+    let ran = git(args);
+    let _ = std::io::stderr().write_all(&ran.err);
+    ran
+}
+
+/// A command on the caller's own streams and in the caller's locale, the
+/// forward's name taken out of its environment.
+pub fn through(program: &[u8], args: &[&[u8]]) -> Command {
+    let mut c = Command::new(OsStr::from_bytes(program));
+    c.args(args.iter().map(|a| OsStr::from_bytes(a))).env_remove("AGENTIC_SDLC_SCRIPT");
+    c
+}
+
+/// Run a command to its end: its status as sh reports it, 127 or 126 with one
+/// line on stderr when it cannot run.
+pub fn status(c: &mut Command) -> u8 {
+    match c.status() {
+        Ok(st) => crate::stamp::code(st) as u8,
+        Err(e) => {
+            say_err(format!("{}: {e}", c.get_program().to_string_lossy()).as_bytes());
+            if e.kind() == std::io::ErrorKind::NotFound { 127 } else { 126 }
+        }
+    }
+}
+
+/// A shell builtin's own refusal, which differs from one shell to the next
+/// and names the tool's file and a line of it: `code`, run by sh as line
+/// `line` of the forward's file. Its status.
+pub fn shell_line(line: usize, code: &str, args: &[&[u8]]) -> u8 {
+    let script = "\n".repeat(line - 1) + code;
+    let mut c = through(b"sh", &[b"-c", script.as_bytes()]);
+    c.arg(std::env::var_os("AGENTIC_SDLC_SCRIPT").unwrap_or_default());
+    status(c.args(args.iter().map(|a| OsStr::from_bytes(a))))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

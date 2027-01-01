@@ -81,6 +81,9 @@ cp adapters/node-ts/workflows/mutation-delta.yml .github/workflows/
 
 **Then, and none of these are optional:**
 
+0. **Have the `agentic-sdlc` program on `PATH`** — on your machine and on the
+   workflow's runner. Both scripts are forwards to it and exit 127 without it;
+   the kit's `install.sh` installs it. The workflow marks where its step goes.
 1. **Add the runner as a dependency** of the target package, not the root:
    `pnpm --filter <pkg> add -D @stryker-mutator/core @stryker-mutator/vitest-runner`
 2. **Edit `scripts/mutation.config.sh`** — `MUTATION_PKG_DIR`,
