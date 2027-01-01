@@ -1095,7 +1095,7 @@ banner "4j-2. A second review of one commit needs a new run (T-246)"
 # root manual's broker row. tests/forge-broker.test.sh holds the skip itself.
 SECOND_WORDS='a second review of the same commit needs a new run
 sh scripts/trace.sh begin --detached review-pr subject=pr:#<PR>
-TRACE_RUN=<that id>
+Put `TRACE_RUN=<that id>` before the dispatcher'"'"'s command and the broker'"'"'s
 still exits 0
 never by its exit status or its URLs
 of another report under this run'"'"'s key already landed: <url>
