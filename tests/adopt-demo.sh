@@ -124,7 +124,7 @@ expect_said "kept docs/diary.md"
 expect_unsaid "COLLISION memory"
 
 # The safe set landed.
-for f in VERSION scripts/guards.lib.sh constitution/shared-invariants.md \
+for f in VERSION scripts/evidence.config.sh scripts/guards.lib.sh constitution/shared-invariants.md \
 	constitution/shared-code-craft.md .claude/skills/implement/SKILL.md \
 	docs/domain-glossary.md docs/adr/INDEX.md docs/adr/NNNN-template.md docs/specs/README.md \
 	.github/PULL_REQUEST_TEMPLATE.md .github/workflows/tdd-pairing.yml \
