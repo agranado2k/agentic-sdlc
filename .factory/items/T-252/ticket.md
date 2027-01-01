@@ -4,13 +4,16 @@ type: ticket
 title: The commit gate tells an older program's user how to replace it
 parent: agentic-sdlc
 class: toil
-stage: proposed
+stage: ready
 created: 2027-01-01
 updated: 2027-01-01
 deps: []
 priority: 3
 stages:
   - {stage: proposed, at: 2027-01-01T04:30Z}
+  - {stage: ready, at: 2027-01-01T13:42Z}
+approved_by: "agranado"
+approved_at: 2027-01-01T13:42Z
 ---
 
 # T-252 · The commit gate tells an older program's user how to replace it

@@ -5,15 +5,15 @@ title: Port skill-dispatch.kit.sh to the program
 parent: PRD-18
 stage: ready
 created: 2026-12-05
-updated: 2026-12-31
+updated: 2027-01-01
 deps: [T-115, T-105]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
 tests:
-  commit: "e6df730c37471e808cb04d0554d3a910e37c6e26"
+  commit: "7e7547cf4e6373e6aaef4721f59e580d5cf411ed"
   by: "agranado"
-  at: 2026-12-31T20:30Z
+  at: 2027-01-01T13:41Z
 ---
 
 # T-124 · Port skill-dispatch.kit.sh to the program

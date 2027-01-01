@@ -4,13 +4,16 @@ type: ticket
 title: The root guard finds the root checkout itself, and the adapter hook library goes
 parent: agentic-sdlc
 class: toil
-stage: proposed
+stage: ready
 created: 2027-01-01
 updated: 2027-01-01
 deps: [T-128, T-139]
 priority: 3
 stages:
   - {stage: proposed, at: 2027-01-01T06:06Z}
+  - {stage: ready, at: 2027-01-01T13:42Z}
+approved_by: "agranado"
+approved_at: 2027-01-01T13:42Z
 ---
 
 # T-253 · The root guard finds the root checkout itself, and the adapter hook library goes
