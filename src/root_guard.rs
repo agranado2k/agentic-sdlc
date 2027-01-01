@@ -390,8 +390,8 @@ mod tests {
 
     #[test]
     fn the_markers_read_are_the_ones_the_forwards_list() {
-        for file in [".githooks/pre-commit", "adapters/claude-code/hooks/root-guard.sh"] {
-            let text = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(file)).unwrap();
+        for (dir, file) in [(".githooks", "pre-commit"), ("adapters/claude-code/hooks", "root-guard.sh")] {
+            let text = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(dir).join(file)).unwrap();
             let want = format!("agent_markers='{}'", crate::ruling::AGENT_MARKERS);
             assert!(text.lines().any(|l| l == want), "{file} lists other markers");
         }
