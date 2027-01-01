@@ -213,13 +213,7 @@ pub fn judge(vocab: &[u8], pr: &[u8], tk: &[u8], paths: Option<&[u8]>) -> Result
 
     // --- the table: outside every fence, above the appendix marker
     let clean: Vec<u8> = pr.iter().copied().filter(|&c| c != b'\r').collect();
-    let mut above: Vec<Vec<u8>> = Vec::new();
-    for line in req::fence_strip(&req::lines(&chomp(clean))) {
-        if is_marker(&line, b"<!-- explain-diff-appendix -->", blank) {
-            break;
-        }
-        above.push(line);
-    }
+    let above = above_appendix(&chomp(clean));
     // The sh tool counted the markers with grep, whose `[ \t]` is a space, a
     // backslash or a `t`, and parsed the table with awk, whose `[ \t]` is a
     // space or a tab: both readings are kept as they were.
@@ -292,6 +286,46 @@ pub fn judge(vocab: &[u8], pr: &[u8], tk: &[u8], paths: Option<&[u8]>) -> Result
     Ok(out)
 }
 
+/// A body's lines outside every fence, down to the appendix marker.
+fn above_appendix(body: &[u8]) -> Vec<Vec<u8>> {
+    let own = req::fence_strip(&req::lines(body)).into_iter();
+    own.take_while(|l| !is_marker(l, b"<!-- explain-diff-appendix -->", blank)).collect()
+}
+
+/// A `pass` row, and the test its evidence pins: each of the three is `-`
+/// when the evidence is a URL.
+#[derive(Debug, PartialEq)]
+pub struct Pin {
+    pub id: Vec<u8>,
+    pub path: Vec<u8>,
+    pub test: Vec<u8>,
+    pub commit: Vec<u8>,
+}
+
+/// The `pass` rows of a body's check table, one per id, for a caller that had
+/// the table held to its grammar first.
+pub fn pins(body: &[u8]) -> Vec<Pin> {
+    let clean: Vec<u8> = body.iter().copied().filter(|&c| c != b'\r').collect();
+    let above = above_appendix(&clean);
+    let mut found: Vec<Pin> = Vec::new();
+    for row in table(&above).into_iter().flat_map(table_rows) {
+        let Some([id, _, result, evidence]) = row_cells(row) else { continue };
+        if result != b"pass" || !req::is_bounded_id(id) || found.iter().any(|p| p.id == id) {
+            continue;
+        }
+        let none = || b"-".to_vec();
+        let (path, test, commit) = match pin_parts(evidence) {
+            Some(at) => {
+                let colons = evidence.iter().position(|&c| c == b':').unwrap_or(at);
+                (evidence[..colons].to_vec(), evidence[colons + 2..at].to_vec(), evidence[at + 1..].to_vec())
+            }
+            None => (none(), none(), none()),
+        };
+        found.push(Pin { id: id.to_vec(), path, test, commit });
+    }
+    found
+}
+
 /// An `Accept-test:` value, as `<id>` and its `<path>::<test>`: the first
 /// field, and the value with that field and the blanks after it dropped —
 /// up to the next tab, as the sh tool's tab-split read it.
@@ -324,62 +358,48 @@ fn parse_rows(above: &[Vec<u8>], tiers: &[u8], results: &[u8]) -> Result<Vec<Row
         let needle = [&b" "[..], tok, b" "].concat();
         !tok.is_empty() && set.windows(needle.len()).any(|w| w == needle.as_slice())
     };
-    let mut state = 0;
     let mut rows = Vec::new();
-    let mut r = 0;
-    for line in above {
-        match state {
-            0 => {
-                if is_marker(line, b"<!-- check-table -->", blank) {
-                    state = 1;
-                }
-            }
-            1 => {
-                if trim(line) != HEAD {
-                    return Err("the header row".into());
-                }
-                state = 2;
-            }
-            2 => {
-                if !is_separator(trim(line)) {
-                    return Err("the separator row".into());
-                }
-                state = 3;
-            }
-            _ => {
-                if line.first() != Some(&b'|') {
-                    break;
-                }
-                r += 1;
-                if r > 64 {
-                    return Err(format!("row {r} (a table holds at most 64 rows)"));
-                }
-                let t = trim(line);
-                if t.last() != Some(&b'|') || t.len() < 2 {
-                    return Err(format!("row {r}"));
-                }
-                let inner = &t[1..t.len() - 1];
-                let cells: Vec<&[u8]> = if inner.is_empty() { Vec::new() } else { inner.split(|&c| c == b'|').collect() };
-                if cells.len() != 4 {
-                    return Err(format!("row {r}"));
-                }
-                let (id, tier, res, ev) = (trim(cells[0]), trim(cells[1]), trim(cells[2]), trim(cells[3]));
-                if !req::is_bounded_id(id) || !has(&tiers, tier) || !has(&results, res) || !evidence_ok(ev, res) {
-                    return Err(format!("row {r}"));
-                }
-                let key = match pin_parts(ev) {
-                    Some(at) => ev[..at].to_vec(),
-                    None => b"-".to_vec(),
-                };
-                rows.push(Row { id: id.to_vec(), tier: tier.to_vec(), res: res.to_vec(), key });
-            }
+    let Some(table) = table(above) else { return Ok(rows) };
+    if table.first().map(|l| trim(l)) != Some(HEAD) {
+        return Err("the header row".into());
+    }
+    if !table.get(1).is_some_and(|l| is_separator(trim(l))) {
+        return Err("the separator row".into());
+    }
+    for (r, line) in (1..).zip(table_rows(table)) {
+        if r > 64 {
+            return Err(format!("row {r} (a table holds at most 64 rows)"));
         }
+        let Some([id, tier, res, ev]) = row_cells(line) else { return Err(format!("row {r}")) };
+        if !req::is_bounded_id(id) || !has(&tiers, tier) || !has(&results, res) || !evidence_ok(ev, res) {
+            return Err(format!("row {r}"));
+        }
+        let key = match pin_parts(ev) {
+            Some(at) => ev[..at].to_vec(),
+            None => b"-".to_vec(),
+        };
+        rows.push(Row { id: id.to_vec(), tier: tier.to_vec(), res: res.to_vec(), key });
     }
-    match state {
-        1 => Err("the header row".into()),
-        2 => Err("the separator row".into()),
-        _ => Ok(rows),
-    }
+    Ok(rows)
+}
+
+/// What follows the check-table marker, its header first; `None` with no
+/// marker.
+fn table(above: &[Vec<u8>]) -> Option<&[Vec<u8>]> {
+    let at = above.iter().position(|l| is_marker(l, b"<!-- check-table -->", blank))?;
+    Some(&above[at + 1..])
+}
+
+/// A table's rows, past its header and separator.
+fn table_rows(table: &[Vec<u8>]) -> impl Iterator<Item = &Vec<u8>> {
+    table.iter().skip(2).take_while(|l| l.first() == Some(&b'|'))
+}
+
+/// A closed row's four cells, trimmed; `None` for any other line.
+fn row_cells(line: &[u8]) -> Option<[&[u8]; 4]> {
+    let inner = trim(line).strip_prefix(b"|")?.strip_suffix(b"|")?;
+    let cells: Vec<&[u8]> = inner.split(|&c| c == b'|').map(trim).collect();
+    cells.try_into().ok()
 }
 
 /// `^\|([ \t]*:?-+:?[ \t]*\|){4}$`.

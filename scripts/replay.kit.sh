@@ -67,8 +67,8 @@
 #   the PR's merge message less its first line (its title and body) as the
 #   spec, the commit named as REVIEWED. It spawns the reviewer the kit's tier
 #   resolver names, then stages the verifier contract — the dispatcher's own
-#   verifier role, read from scripts/skill-dispatch.kit.sh, before the same
-#   worker contract — with that trial's kit findings, the reviewer's report's
+#   verifier role, read from src/skill_dispatch/verifier-role.txt, before the
+#   same worker contract — with that trial's kit findings, the reviewer's report's
 #   findings in the dispatcher's `findings` shape, and no pins, and spawns
 #   the verifier the kit wrapper's cross-provider walk names.
 # - A spawn goes through scripts/agent-dispatch.sh on a copy of the tier
@@ -709,8 +709,8 @@ cmd_run() {
 	} >"$rundir/run"
 	worker="$KIT/.agents/prompts/review-worker.md"
 	[ -f "$worker" ] || die "run: no worker contract at $worker"
-	awk '/<<.VERIFIER_ROLE.$/ { f = 1; next } f && /^VERIFIER_ROLE$/ { exit } f' "$KIT/scripts/skill-dispatch.kit.sh" >"$tmp/role"
-	[ -s "$tmp/role" ] || die "run: the verifier's role could not be read from scripts/skill-dispatch.kit.sh"
+	role="$KIT/src/skill_dispatch/verifier-role.txt"
+	[ -s "$role" ] || die "run: the verifier's role could not be read from src/skill_dispatch/verifier-role.txt"
 	last_sig='' streak=0 stop_file="$rundir/stopped"
 	ref=$(default_ref)
 
@@ -743,7 +743,7 @@ cmd_run() {
 				cp "$stage/diff" "$vstage/diff"
 				cp "$case_spec" "$vstage/spec"
 				{
-					cat "$tmp/role"
+					cat "$role"
 					printf '%s
 
 ' "The pins file is $vstage/pins, its spec lines and pinned tests under $vstage/pin/ as <n>.spec and <n>.test, <n> its line number. The findings file is $vstage/findings. An empty file means there is nothing of that kind to judge, and no line of that kind to write."

@@ -118,7 +118,13 @@ pub fn sh_file(file: &std::path::Path, args: &[&[u8]]) -> Ran {
 /// The committer date of a commit, in UTC ISO seconds; empty when git gives
 /// none.
 pub fn committed_at(commit: &[u8]) -> Vec<u8> {
+    committed_in(b".", commit)
+}
+
+/// The same, asked of the checkout at `dir`.
+pub fn committed_in(dir: &[u8], commit: &[u8]) -> Vec<u8> {
     let mut c = command("git");
+    c.arg("-C").arg(OsStr::from_bytes(dir));
     c.env("TZ", "UTC").args(["show", "-s", "--date=format-local:%Y-%m-%dT%H:%M:%SZ", "--format=%cd"]);
     c.arg(OsStr::from_bytes(commit));
     run(c, None).text()
@@ -160,7 +166,8 @@ pub fn changed_paths(from: &[u8], to: &[u8]) -> Vec<Vec<u8>> {
     r.out.split(|&c| c == 0 || c == b'\n').filter(|l| !l.is_empty()).map(<[u8]>::to_vec).collect()
 }
 
-/// Run a command to its end, `input` on its stdin when given.
+/// Run a command to its end, its stdout and stderr kept, `input` on its stdin
+/// when given.
 pub fn run(mut c: Command, input: Option<&[u8]>) -> Ran {
     let none = || Ran { code: None, out: Vec::new(), err: Vec::new() };
     c.stdout(Stdio::piped()).stderr(Stdio::piped());
@@ -209,6 +216,20 @@ pub fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
     hay.windows(needle.len()).position(|w| w == needle)
 }
 
+/// A ticket file's stamp, read THROUGH the stamp reader, so its lift, bound
+/// and checker apply. The reader fetches an issue by number: a stand-in `gh`
+/// in the caller's scratch hands it the file as the tracker's answer.
+pub fn stamp_of_file(scratch: &std::path::Path, issue: &[u8], file: &[u8]) -> std::io::Result<Ran> {
+    use std::os::unix::fs::PermissionsExt;
+    let gh = scratch.join("gh");
+    std::fs::write(&gh, "#!/bin/sh\nexec cat \"$STAMP_TICKET_FILE\"\n")?;
+    std::fs::set_permissions(&gh, std::fs::Permissions::from_mode(0o700))?;
+    let mut path = scratch.as_os_str().to_os_string();
+    path.push(":");
+    path.push(std::env::var_os("PATH").unwrap_or_default());
+    Ok(sh("stamp.sh", &[issue], &[("PATH", &path), ("STAMP_TICKET_FILE", OsStr::from_bytes(file))], None))
+}
+
 /// An event line split at its data map: the envelope before `,"data":{`,
 /// and the map from there on (empty when it carries none).
 pub fn envelope(line: &[u8]) -> (&[u8], &[u8]) {
@@ -216,6 +237,15 @@ pub fn envelope(line: &[u8]) -> (&[u8], &[u8]) {
         Some(d) => (&line[..d], &line[d..]),
         None => (line, b""),
     }
+}
+
+/// The trace's events of one kind on a pull request, each line's subject
+/// matched on its envelope; `None` when the trace cannot be read.
+pub fn pr_events(pr: &str, kind: &str) -> Option<Vec<Vec<u8>>> {
+    let subject = format!("pr:#{pr}");
+    let r = sh("trace.sh", &[b"show", subject.as_bytes(), b"--kind", kind.as_bytes()], &[], None);
+    let want = format!("\"subject\":\"{subject}\"");
+    r.ok().then(|| lines(&r.out).into_iter().filter(|l| find(envelope(l).0, want.as_bytes()).is_some()).map(<[u8]>::to_vec).collect())
 }
 
 /// The review areas a diff touched: each `(area, path)`.
@@ -249,6 +279,48 @@ pub fn is_iso(v: &[u8]) -> bool {
 pub fn say_out(line: &[u8]) {
     let mut o = std::io::stdout().lock();
     let _ = o.write_all(line).and_then(|()| o.write_all(b"\n")).and_then(|()| o.flush());
+}
+
+/// One stderr line, as the sh tools' `echo … >&2` wrote it.
+pub fn say_err(line: &[u8]) {
+    crate::guards::say(&[line]);
+}
+
+/// A git command in the C locale, what it said on stderr passed on.
+pub fn git_loud(args: &[&[u8]]) -> Ran {
+    let ran = git(args);
+    let _ = std::io::stderr().write_all(&ran.err);
+    ran
+}
+
+/// A command on the caller's own streams and in the caller's locale, the
+/// forward's name taken out of its environment.
+pub fn through(program: &[u8], args: &[&[u8]]) -> Command {
+    let mut c = Command::new(OsStr::from_bytes(program));
+    c.args(args.iter().map(|a| OsStr::from_bytes(a))).env_remove("AGENTIC_SDLC_SCRIPT");
+    c
+}
+
+/// Run a command to its end: its status as sh reports it, 127 or 126 with one
+/// line on stderr when it cannot run.
+pub fn status(c: &mut Command) -> u8 {
+    match c.status() {
+        Ok(st) => crate::stamp::code(st) as u8,
+        Err(e) => {
+            say_err(format!("{}: {e}", c.get_program().to_string_lossy()).as_bytes());
+            if e.kind() == std::io::ErrorKind::NotFound { 127 } else { 126 }
+        }
+    }
+}
+
+/// A shell builtin's own refusal, which differs from one shell to the next
+/// and names the tool's file and a line of it: `code`, run by sh as line
+/// `line` of the forward's file. Its status.
+pub fn shell_line(line: usize, code: &str, args: &[&[u8]]) -> u8 {
+    let script = "\n".repeat(line - 1) + code;
+    let mut c = through(b"sh", &[b"-c", script.as_bytes()]);
+    c.arg(std::env::var_os("AGENTIC_SDLC_SCRIPT").unwrap_or_default());
+    status(c.args(args.iter().map(|a| OsStr::from_bytes(a))))
 }
 
 #[cfg(test)]

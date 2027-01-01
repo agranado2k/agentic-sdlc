@@ -3,17 +3,32 @@ id: T-157
 type: ticket
 title: agentic-sdlc evidence crap scores each changed function and records one evidence event
 parent: PRD-20
-stage: ready
+stage: done
 created: 2026-12-05
 updated: 2027-01-01
 deps: [T-156, T-112, T-119]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+  - {stage: build, at: 2027-01-01T17:27Z}
+  - {stage: review, at: 2027-01-01T17:49Z}
+  - {stage: qa, at: 2027-01-01T19:21Z}
+  - {stage: done, at: 2027-01-01T19:21Z}
+links:
+  pr: "#1190"
 tests:
   commit: "bfe0e8f08f5a6cdd5c3cb7f59e0995af30092375"
   by: "agranado"
   at: 2027-01-01T13:41Z
+review:
+  outcome: approved
+  commit: "add54c386511316c30a64141cdfb9e7302040f30"
+  by: "claude-agent (delegated by operator, 2026-12-30): review-pr did not block and the verifier, on the author's own provider, passed at the final head (#1190)"
+  at: 2027-01-01T19:21Z
+qa:
+  outcome: pass
+  by: "claude-agent (delegated by operator, 2026-12-30): #1190 landed, QA suites green on main"
+  at: 2027-01-01T19:21Z
 ---
 
 # T-157 · agentic-sdlc evidence crap scores each changed function and records one evidence event

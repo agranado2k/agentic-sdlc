@@ -27,13 +27,17 @@ R8. IF a change passes a gate between two blocks, THEN the count of blocks towar
 R10. Each commit message SHALL be able to carry one `Verified-by:` trailer whose words come from the closed list `suite`, `acceptance`, `review`, `verifier`, `manual`, `none`. [UC1 2]
 R11. WHEN a commit is made, the commit gate SHALL record one `commit.stamp` event naming the commit's tree and the stamp's words, or `missing`. [UC1 4]
 R12. WHILE the commit gate is `enforce`, it SHALL refuse a commit whose stamp is missing or holds a word outside the list. [UC2 2]
+R13. WHILE the commit gate is `enforce`, it SHALL refuse a commit whose stamp claims `suite` when the trace holds no `suite.run outcome=pass` for that commit's tree. [UC2 2, 2a]
 R14. The commit gate SHALL accept the stamp `none` in every mode. [UC2 2b]
 R15. The commit gate SHALL start in `observe` in the shipped gates policy. [UC1 1]
+R16. The root guard's fail-open cases (a call it cannot parse, a root it cannot resolve, a library it cannot load) SHALL be one gate, `root-guard-open`, run in its mode. [UC3 2, 3; UC3 1a]
+R17. A refusal the root guard makes by its own rules today SHALL be made in every mode of `root-guard-open`. [UC3 2a]
 R18. `gate report <gate>` SHALL list each `gate.observe` of that gate since its mode last changed, with its subject, reason, date and ruling. [UC4 1]
 R19. `gate rule <event> right|wrong` SHALL record one ruling per event and outcome, and record nothing on a repeat. [UC4 2]
 R20. `gate report` SHALL end with `ready: enforce` only when every listed case is ruled `right`, and with `not-ready: <n> wrong` or `not-ready: <n> unruled` otherwise. [UC4 3, 3a, 3b]
 R21. WHEN `agentic-sdlc suite` runs, it SHALL run every script in `tests/` and record one `suite.run` event naming the tree it ran on and the outcome `pass` or `fail`. [UC2 2a]
 R22. IF the working tree differs from the index when `agentic-sdlc suite` runs, THEN the `suite.run` event SHALL name the working tree's content, so that a claim is backed only for the tree the suite saw. [UC2 2a]
+R23. WHEN this PRD changes the root guard or a git hook, that tool SHALL first be ported to the Rust program with its existing suites passing unchanged. [UC3 1]
 R24. The commit gate SHALL judge every commit, whether or not an agent-harness marker is set. [UC1 2]
 
 ## The commit gate
@@ -55,8 +59,21 @@ R24. The commit gate SHALL judge every commit, whether or not an agent-harness m
    `stamped` or `unknown` with the words, or `missing`. A commit `enforce`
    refuses is judged too, so its `commit.stamp` stands beside its
    `gate.block`.
-5. A missing stamp or an unknown word goes to the mode switch as `missing` or
-   `unknown`; any other commit is a pass, which ends a run of blocks.
+5. A stamp that claims `suite`, alone or beside other listed words, is held to
+   the trace: the latest `suite.run` on that `tree:<id>` must be a `pass`. A fail,
+   a run on another tree, or no run leaves the claim unbacked; its
+   `commit.stamp` is still `stamped`. No other word is checked.
+6. A missing stamp, an unknown word or an unbacked claim goes to the mode
+   switch as `missing`, `unknown` or `unbacked`; any other commit is a pass,
+   which ends a run of blocks.
+
+**The trace a claim is held to** is found as the gate escape's is: an
+environment `TRACE_DIR` first, else the one the base's trace policy names, so a
+branch cannot point its own policy at a forged run.
+A trace that is unconfigured or cannot be read holds no run: in `enforce` a
+`suite` claim is refused there, and `none` still passes. The suite runner
+records under the trace policy its caller names, so a run made under another
+policy than the commit's backs nothing.
 
 **The commits it does not judge**, each unrecorded:
 
@@ -73,6 +90,45 @@ R24. The commit gate SHALL judge every commit, whether or not an agent-harness m
 
 On a detached HEAD the branch is recorded as `HEAD`, and a character of a
 branch name outside printable ASCII as `_`, the trace's shape for a branch.
+
+## The root guard's open cases
+
+The adapter's root guard, `agentic-sdlc root-guard`, hands a call it cannot
+judge to the gate `root-guard-open` (`GATE_ROOT_GUARD_OPEN`, `observe` as
+shipped), and exits 2, the agent harness's refusal, where the switch blocks:
+
+- `unloaded` — `hook.lib.sh`, beside the hook, is missing, does not parse or
+  defines no `hook_root`. It is asked first, before the payload is read.
+- `unresolved` — the library names no root checkout, the hook lying in no
+  repository.
+- `unparsed` — the payload is no JSON value, and what the guard judges by
+  cannot be read from it: the tool's name, an editing tool's path or a Bash
+  call's command. A truncated payload whose tool and path are whole is judged
+  by the guard's rules, as before the gate; JSON that names no tool, and a
+  tool the guard does not judge, are calls it read.
+
+**A call it read is a pass**, a refusal by its own rules included: it ends a
+run of blocks, and is no case of the gate.
+
+**The checkout judged from** is the one that holds the hook, whose policy
+reader and trace script it runs (ADR-0058 clause 2). The hook runs on every
+guarded call, so it never runs the scripts of the linked worktree or the
+repository the caller stands in. The branch is the caller's, so a linked
+worktree's calls count on its own, and the hook's checkout's for a caller
+outside the repository. A session started inside a worktree runs that
+worktree's copy of the hook, and so its scripts. Two callers stand apart
+(ADR-0066, proposed):
+
+- One in another repository, where the hook's checkout has no gates policy at
+  its base, has nothing to be judged by: its call goes through unrecorded. Any
+  other caller meets R3's `enforce` there.
+- One whose hook lies in no repository is judged from the checkout the caller
+  stands in, whichever repository that is. Where the caller stands in none
+  either there is no base to read: the gate is R3's `enforce`, and with no
+  trace to count blocks in, every guarded call is refused and none escapes.
+
+**The subject** is `branch:<name>`, the branch spelled as the commit gate
+spells it: a call the guard could not read names nothing else.
 
 ## The gate escape
 

@@ -78,6 +78,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - name: Task entry acceptance test
         run: sh tests/task.test.sh
 
@@ -87,6 +89,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - name: Catalogue admission acceptance test
         run: sh tests/catalogue.test.sh
 
@@ -258,6 +262,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       # Nothing under adapters/ runs in this repo, and the kit has no Node
       # project to run it against — which is exactly why the tree needs a check.
       # This asserts what CAN be asserted from here: every shell file parses,
@@ -339,6 +345,21 @@ jobs:
       # program from this tree and runs the broker's own suite against it.
       - name: Broker idempotency suite
         run: sh tests/broker-idempotency.test.sh
+
+  lookup-idempotency:
+    name: A push and a pull request opening are looked up before they are retried
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # cargo and jq are on the runner. The suite builds the program from this
+      # tree and FAILS, never skips, when it cannot. NO NETWORK: the remote is a
+      # local bare repository and the forge a stub gh that keeps state.
+      - name: Lookup idempotency suite
+        run: sh tests/lookup-idempotency.test.sh
+
+      - name: Lookup edges suite
+        run: sh tests/lookup-edges.test.sh
 
   forge-broker:
     name: The broker lands a dispatched review
@@ -911,6 +932,10 @@ jobs:
         uses: ./.github/actions/program-on-path
       - name: Root guard suite
         run: sh tests/root-guard.test.sh
+      - name: Root guard open-cases suite
+        run: sh tests/root-guard-open.test.sh
+      - name: Root guard open-cases edges suite
+        run: sh tests/root-guard-open-edges.test.sh
 
   trace-prices:
     name: The price table's staleness advisory and its refresh
@@ -1071,6 +1096,8 @@ jobs:
         run: sh tests/commit-gate.test.sh
       - name: Commit gate edges suite
         run: sh tests/commit-gate-edges.test.sh
+      - name: Commit gate suite-claim suite
+        run: sh tests/commit-gate-suite-claim.test.sh
       - name: Gate report suite
         run: sh tests/gate-report.test.sh
       - name: Gate report edges suite
@@ -1103,6 +1130,33 @@ jobs:
       # FAILS, never skips, when it cannot; the release feed is off.
       - name: Wave 1's first port suite
         run: sh tests/port-first-tools.test.sh
+
+  port-cleanup-task:
+    name: The worktree cleanup, the task contract, the catalogue check and the mutation-delta scripts run in the program, byte for byte
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      # Full history: the suite compares against the sh tools as a commit
+      # before the port had them, and fails naming why on a shallow clone.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # cargo, node and jq are on the runner. The suite builds the program from
+      # this tree and FAILS, never skips, when it cannot; the release feed is
+      # off, and gh and the mutation runner are stubs: no network.
+      - name: Wave 5's cleanup and task port suite
+        run: sh tests/port-cleanup-task.test.sh
+
+  cleanup-task-edges:
+    name: The lifecycle tools refuse to run with no forward, and never run a mutation policy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # cargo is on the runner. The suite builds the program from this tree and
+      # FAILS, never skips, when it cannot; the release feed is off.
+      - name: The lifecycle tools' edges suite
+        run: sh tests/cleanup-task-edges.test.sh
 
   port-trace:
     name: Every trace subcommand runs in the program, byte for byte
@@ -1250,6 +1304,23 @@ jobs:
       - name: Wave 5's hooks port suite
         run: sh tests/port-hooks.test.sh
 
+  evidence-crap:
+    name: agentic-sdlc evidence crap scores each changed function and records one event
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      # Full history and tags: the nested trace and self-host suites read them.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # cargo is on the runner. The suite builds the program from this tree and
+      # FAILS, never skips, when it cannot. NO NETWORK: crapper is a stand-in on
+      # PATH, every fetching tool and agent CLI a failing one, the feed is off.
+      - name: The CRAP evidence run's suite
+        run: sh tests/evidence-crap.test.sh
+      - name: The CRAP evidence run's edges suite
+        run: sh tests/evidence-crap-edges.test.sh
+
   port-agent-dispatch:
     name: The agent dispatcher runs in the program, byte for byte
     runs-on: ubuntu-latest
@@ -1265,6 +1336,48 @@ jobs:
       # service manager are stand-ins, and the release feed is off.
       - name: Wave 4's agent dispatcher port suite
         run: sh tests/port-agent-dispatch.test.sh
+
+  port-lens-slice:
+    name: The lens slicer and the guards library run in the program, byte for byte, and their callers' suites pass against the forward
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      # Full history: the suite compares against the sh slicer as a commit
+      # before the port had it, and fails naming why on a shallow clone.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # cargo is on the runner. The suite builds the program from this tree and
+      # FAILS, never skips, when it cannot; the release feed is off.
+      - name: Wave 4's lens slicer port suite
+        run: sh tests/port-lens-slice.test.sh
+
+  port-skill-dispatch:
+    name: The skill dispatcher runs in the program, byte for byte
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      # Full history: the suite compares against the sh tool as a commit
+      # before the port had it, and fails naming why on a shallow clone.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # cargo is on the runner. The suite builds the program from this tree and
+      # FAILS, never skips, when it cannot; the agent harness, gh and factory
+      # are stand-ins, the release feed is off and no model is spawned.
+      - name: Wave 4's skill dispatcher port suite
+        run: sh tests/port-skill-dispatch.test.sh
+
+  skill-dispatch-edges:
+    name: A dispatched review holds no forge token, and a stopped one leaves nothing
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # cargo is on the runner. The suite builds the program from this tree and
+      # FAILS, never skips, when it cannot; the agent harness is a stand-in.
+      - name: Skill dispatcher edges suite
+        run: sh tests/skill-dispatch-edges.test.sh
 
   policy-forward:
     name: The program reads policy files as sh does, and a forward passes everything through or names the install command

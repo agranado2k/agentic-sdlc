@@ -292,13 +292,15 @@ EOF
 git push   # no force, no hook bypass
 ```
 
+Look a failed push up before its retry: `REPEATED-FAILURE.md`.
+
 A PR whose body carries a check table: after the push, rewrite its rows at the new head — [`CHECK-TABLE.md`](CHECK-TABLE.md).
 
 **Tooling reminders:**
 
-- `.githooks/pre-push` runs the docs gate and the TDD pairing guard before the push leaves your machine. If either blocks you, that is the signal working — fix the cause, don't reach for `PUSH_WITHOUT_DOCS=1` / `PUSH_WITHOUT_TESTS=1`. Both are logged, and both only *defer* the failure to CI.
+- `.githooks/pre-push` runs the docs gate and the TDD pairing guard before the push leaves your machine. If either blocks you, fix the cause, don't reach for `PUSH_WITHOUT_DOCS=1` / `PUSH_WITHOUT_TESTS=1`. Both are logged, and both only *defer* the failure to CI.
 - If the repo lints commit messages at write time and it rejects yours, fix the message and retry — never bypass the hook.
-- Pushing to a feature branch is safe; never push to the default branch from here.
+- Never push to the default branch from here.
 
 **For replies on inline review-thread comments:**
 

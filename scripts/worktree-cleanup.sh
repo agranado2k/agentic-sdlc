@@ -14,7 +14,7 @@
 # is kept and reported with the reason — including a FRESH branch, one with no
 # commits of its own yet, which ancestry alone would misread as merged, and a
 # LIVE one, merged and clean but still held by a session: an open run on its
-# run stack, or a process working in it (live_reason below says how). Nothing
+# run stack, or a process working in it (below). Nothing
 # is ever force-removed: the whole value of the script is that a human can run
 # it without reading it first.
 #
@@ -40,249 +40,39 @@
 #                               session still holds a worktree. Unset, that
 #                               script reads scripts/trace.config.sh.
 #
+# WHAT IT ASKS, in order, of each worktree but the root checkout, which it
+# resolves with `git rev-parse --path-format=absolute --git-common-dir`, so it
+# runs from inside a linked worktree too. The first that answers keeps it:
+#
+#   outside     not under worktree/;
+#   detached    no branch checked out;
+#   dirty       uncommitted or untracked changes;
+#   fresh       the branch has not moved since it was created — its tip is
+#               still the oldest entry of its own reflog;
+#   unmerged    neither an ancestor of the base nor, by the forge's answer, the
+#               head of a merged pull request (a squash merge is no ancestor);
+#   live        an open run on that checkout's run stack, any session's, asked
+#               of `scripts/trace.sh stack <dir> --all` in the root checkout —
+#               a trace that refuses to answer is doubt, and doubt keeps — or a
+#               process standing inside it, read from /proc where it exists. A
+#               run a crashed session left open keeps its worktree until it is
+#               closed: the reason names the run.
+#
+# The root checkout fast-forwards first, and only when it is on the base branch
+# with no tracked change. The post-sync command runs when it moved.
+#
 # THIS FILE IS YOURS. It is not part of the shared layer (see VERSION): it
 # encodes one worktree convention, and a project that arranges branches
-# differently is expected to edit it rather than diff it against the kit.
+# differently is expected to replace it rather than diff it against the kit.
 #
-# POSIX sh and git only. `gh` is used opportunistically for squash-merge
-# detection and is not required.
+# `gh` is used opportunistically for squash-merge detection and is not
+# required.
 #
-# Exit: 0 on success (including "nothing to do"), non-zero if git itself fails.
-
-set -eu
-
-DRY_RUN=0
-case "${1:-}" in
---dry-run) DRY_RUN=1 ;;
-"") ;;
-*)
-	echo "worktree-cleanup: unknown argument '$1' (expected --dry-run)" >&2
-	exit 2
-	;;
-esac
-
-say() { printf '%s\n' "$*"; }
-run() {
-	if [ "$DRY_RUN" = 1 ]; then
-		say "  [dry-run] $*"
-	else
-		"$@"
-	fi
-}
-
-# Resolve the root checkout even when invoked from inside a linked worktree.
-COMMON_DIR=$(git rev-parse --path-format=absolute --git-common-dir) || {
-	echo "worktree-cleanup: not inside a git repository." >&2
-	exit 2
-}
-ROOT=$(dirname "$COMMON_DIR")
-cd "$ROOT"
-
-# --- the base ref -------------------------------------------------------------
-BASE=${WORKTREE_CLEANUP_BASE:-}
-if [ -z "$BASE" ]; then
-	if origin_head=$(git symbolic-ref --quiet refs/remotes/origin/HEAD 2>/dev/null); then
-		BASE=${origin_head#refs/remotes/}
-	else
-		BASE="origin/main"
-	fi
-fi
-BASE_BRANCH=${BASE##*/}
-
-# is_merged <branch> — merged into BASE, or the head of a merged pull request.
+# Exit: 0 on success (including "nothing to do"), 2 on a caller error, git's
+# own status if git itself fails.
 #
-# Two tests because they cover two merge methods. Ancestry is exact for merge
-# commits and rebases; it is WRONG for squash merges, which rewrite the commits
-# so the branch is never an ancestor of anything. The tracker lookup is the
-# second opinion that covers those, and it is optional so the script still works
-# in a repo with no forge CLI installed.
-is_merged() {
-	if git merge-base --is-ancestor "$1" "$BASE" 2>/dev/null; then
-		return 0
-	fi
-	if command -v gh >/dev/null 2>&1; then
-		pr=$(gh pr list --head "$1" --state merged --json number --jq '.[0].number' 2>/dev/null || true)
-		[ -n "$pr" ] && return 0
-	fi
-	return 1
-}
-
-# is_fresh <branch> — the branch has not moved since it was created: no commits
-# of its own, so nothing can have been merged from it.
-#
-# The case the two tests above get wrong. A branch created a minute ago points
-# at a commit the base already contains, so ancestry reads it as merged — and a
-# cleanup run while a session is starting would remove that session's worktree
-# and branch. The creation point is the oldest entry of the branch's own reflog;
-# a tip still equal to it is fresh, however far the base has moved on since. A
-# branch with no reflog (logging disabled) cannot be told apart, and falls
-# through to the merged tests exactly as before.
-#
-# Every miss this test can make is a keep, never a removal: a branch created at
-# a tip that already carries commits (checked out from a pushed branch), or one
-# whose creation entry has expired from the reflog, reads as fresh and stays
-# until a human removes it.
-is_fresh() {
-	# Positional parameters rather than a variable: no global leaks out.
-	set -- "$(git reflog show --format=%H "refs/heads/$1" -- 2>/dev/null | tail -n 1)" \
-		"$(git rev-parse "refs/heads/$1")"
-	[ -n "$1" ] && [ "$1" = "$2" ]
-}
-
-# live_reason <worktree> — prints why a live session still holds <worktree>,
-# and returns 0, or returns 1 with nothing printed when no evidence says so.
-# Asked only of a worktree the tests above would remove: merged and clean is
-# exactly what a session looks like in the minutes after its pull request
-# lands, while it still works in its worktree (#680; the kit's ADR-0023).
-#
-# Two kinds of evidence, each answered by whoever owns it:
-#   - an open run on that checkout's run stack, any session's — asked of
-#     `scripts/trace.sh stack <dir> --all` in the root checkout, the one reader
-#     of a stack's format. Tracing off, or no trace script, answers nothing; a
-#     trace that REFUSES to answer is doubt, and doubt keeps.
-#   - a process whose current directory is inside the worktree, read from
-#     /proc where it exists; elsewhere that leg is silent.
-# A run a crashed session left open keeps its worktree until it is closed —
-# the reason names the run, which is what the operator closes.
-live_reason() {
-	if [ -f "$ROOT/scripts/trace.sh" ]; then
-		if lr_runs=$(sh "$ROOT/scripts/trace.sh" stack "$1" --all 2>/dev/null); then
-			if [ -n "$lr_runs" ]; then
-				printf 'open run %s' "$(printf '%s\n' "$lr_runs" | head -n 1)"
-				return 0
-			fi
-		else
-			printf 'the trace could not answer for its run stack (exit %s) — kept until it can' "$?"
-			return 0
-		fi
-	fi
-	[ -d /proc/self ] || return 1
-	for lr_p in /proc/[0-9]*; do
-		lr_cwd=$(readlink "$lr_p/cwd" 2>/dev/null) || continue
-		case $lr_cwd in
-		"$1" | "$1"/*)
-			printf 'process %s works in it' "${lr_p#/proc/}"
-			return 0
-			;;
-		esac
-	done
-	return 1
-}
-
-say "==> git fetch --prune origin"
-git fetch --prune origin
-
-# --- 1. Fast-forward the root checkout's base branch --------------------------
-BASE_MOVED=0
-current=$(git branch --show-current)
-# "Dirty" here means TRACKED changes only, deliberately. The linked worktrees
-# themselves live under `worktree/` in the root checkout, and a project that has
-# not gitignored that directory would otherwise look permanently dirty and never
-# fast-forward — a silent no-op that is very hard to notice. Untracked files are
-# still safe: `git merge --ff-only` refuses rather than overwriting one.
-if ! git diff --quiet || ! git diff --cached --quiet; then
-	say "!! Root checkout has uncommitted changes — skipping fast-forward. Commit or stash first."
-elif [ "$current" != "$BASE_BRANCH" ]; then
-	say "!! Root checkout is on '$current', not $BASE_BRANCH — skipping fast-forward."
-elif ! git rev-parse --verify --quiet "$BASE" >/dev/null; then
-	say "!! $BASE does not exist — skipping fast-forward."
-else
-	before=$(git rev-parse HEAD)
-	after=$(git rev-parse "$BASE")
-	if [ "$before" = "$after" ]; then
-		say "==> $BASE_BRANCH already up to date with $BASE ($(git rev-parse --short HEAD))"
-	else
-		say "==> Fast-forwarding $BASE_BRANCH: $(git rev-parse --short "$before") -> $(git rev-parse --short "$after")"
-		run git merge --ff-only "$BASE"
-		BASE_MOVED=1
-	fi
-fi
-
-# --- 2. Prune merged, clean worktrees -----------------------------------------
-# Newline-delimited accumulators rather than arrays: this is POSIX sh, like the
-# rest of the kit's core, so it runs wherever `sh` does.
-REMOVED=""
-KEPT=""
-n_removed=0
-n_kept=0
-
-keep() {
-	KEPT="$KEPT$1
-"
-	n_kept=$((n_kept + 1))
-}
-
-# The list is materialised to a file first, for two reasons: `git worktree
-# remove` mutates the very list being iterated, and in POSIX sh the right-hand
-# side of a pipe may run in a SUBSHELL — which would silently discard every
-# accumulator below and print an empty summary after doing real work.
-listing=$(mktemp) || exit 2
-trap 'rm -f "$listing"' EXIT INT TERM HUP
-git worktree list --porcelain | awk '/^worktree /{print substr($0, 10)}' >"$listing"
-
-while IFS= read -r wt; do
-	[ -n "$wt" ] || continue
-	[ "$wt" = "$ROOT" ] && continue
-	case "$wt" in
-	"$ROOT"/worktree/*) ;;
-	*)
-		keep "$wt — outside worktree/, skipped"
-		continue
-		;;
-	esac
-
-	branch=$(git -C "$wt" branch --show-current)
-	if [ -z "$branch" ]; then
-		keep "$wt — detached HEAD, skipped"
-	elif [ -n "$(git -C "$wt" status --porcelain)" ]; then
-		keep "$wt ($branch) — uncommitted changes"
-	elif is_fresh "$branch"; then
-		keep "$wt ($branch) — fresh: no commits of its own, nothing to merge"
-	elif ! is_merged "$branch"; then
-		keep "$wt ($branch) — not merged into $BASE"
-	elif live=$(live_reason "$wt"); then
-		keep "$wt ($branch) — live: $live"
-	else
-		say "==> Removing merged worktree $wt ($branch)"
-		run git worktree remove "$wt"
-		run git branch -D "$branch"
-		# Most forges delete the head branch on merge; catch any that survived.
-		if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
-			run git push origin --delete "$branch"
-		fi
-		REMOVED="$REMOVED$wt ($branch)
-"
-		n_removed=$((n_removed + 1))
-	fi
-done <"$listing"
-
-# --- 3. Post-sync hook --------------------------------------------------------
-if [ "$BASE_MOVED" = 1 ]; then
-	if [ -n "${WORKTREE_CLEANUP_POST_SYNC:-}" ]; then
-		say "==> $BASE_BRANCH moved — running WORKTREE_CLEANUP_POST_SYNC"
-		run sh -c "$WORKTREE_CLEANUP_POST_SYNC"
-	else
-		say "==> $BASE_BRANCH moved — reinstall dependencies if your project needs it"
-		say "    (set WORKTREE_CLEANUP_POST_SYNC to do it automatically)"
-	fi
-fi
-
-# --- 4. Summary ---------------------------------------------------------------
-say ""
-if [ "$DRY_RUN" = 1 ]; then
-	say "== worktree-cleanup summary (dry-run — nothing was changed)"
-else
-	say "== worktree-cleanup summary"
-fi
-say "$BASE_BRANCH: $(git rev-parse --short HEAD) ($(git log -1 --format=%s HEAD | cut -c1-80))"
-say "removed ($n_removed):"
-printf '%s' "$REMOVED" | while IFS= read -r r; do
-	[ -n "$r" ] && say "  - $r"
-done
-say "kept ($n_kept):"
-printf '%s' "$KEPT" | while IFS= read -r k; do
-	[ -n "$k" ] && say "  - $k"
-done
-say ""
-say "Reminder: refresh the 'Active worktrees' row in docs/diary.md — its update"
-say "protocol says the Current state block is edited in place, history is not."
+# THE FORWARD (PRD-18, T-129; docs/specs/port.md, ruling 5): the body is the
+# agentic-sdlc program's `worktree-cleanup`, which this file runs with the same
+# arguments and streams. With no program on PATH it prints one line naming the
+# install command and exits 127, having pruned nothing.
+command -v agentic-sdlc >/dev/null 2>&1 || { echo "x worktree-cleanup: the agentic-sdlc program is not installed — install it with the kit's install.sh (UPDATING.md)" >&2; exit 127; }; AGENTIC_SDLC_SCRIPT=$0 exec agentic-sdlc worktree-cleanup "$@"

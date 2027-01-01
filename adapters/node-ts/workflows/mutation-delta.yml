@@ -99,6 +99,10 @@ jobs:
       - name: Install (frozen lockfile)
         run: pnpm install --frozen-lockfile
 
+      # EDIT ME: put the `agentic-sdlc` program on PATH here, with the kit's
+      # install.sh or your own step. The script below is a forward to it and
+      # exits 127 without it.
+
       - name: Measure the delta and report it on the PR
         env:
           # `gh` reads GH_TOKEN; the job-scoped token carries the

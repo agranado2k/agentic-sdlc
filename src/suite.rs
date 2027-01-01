@@ -22,7 +22,7 @@ use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
 
-use crate::{gate, trace};
+use crate::{gate, json, trace};
 
 const USAGE: &str = "usage: agentic-sdlc suite";
 
@@ -41,6 +41,18 @@ pub fn run(args: &[String]) -> u8 {
             2
         }
     }
+}
+
+/// Whether the latest `suite.run` on `subject` among a trace's event lines, in
+/// the order written, is a `pass`: a later fail on the same tree withdraws an
+/// earlier pass. A line that names both and is not JSON counts as no pass.
+pub(crate) fn last_passed(lines: &str, subject: &str) -> bool {
+    let on = format!(r#""subject":"{subject}""#);
+    lines
+        .lines()
+        .rfind(|l| l.contains(r#""kind":"suite.run""#) && l.contains(&on))
+        .and_then(json::parse)
+        .is_some_and(|e| e.get("outcome").and_then(json::Value::as_str) == Some("pass"))
 }
 
 /// The repository's top, its scripts and the tree they run on — or why there

@@ -370,7 +370,7 @@ fn scope_properties(rung: Rung, tasks: &str, memory: &str) -> Vec<String> {
 }
 
 /// One word a shell `eval` reads back as itself.
-fn quoted(word: &[u8]) -> Vec<u8> {
+pub fn quoted(word: &[u8]) -> Vec<u8> {
     let mut out = b"'".to_vec();
     for &c in &chomp(word.to_vec()) {
         if c == b'\'' {

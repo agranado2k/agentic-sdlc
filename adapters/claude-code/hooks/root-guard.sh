@@ -83,18 +83,32 @@
 # call and stderr is shown to the model, exit 0 lets it through. Nothing is
 # ever written to stdout, which the agent harness parses.
 #
-# IT FAILS OPEN, deliberately. A payload it cannot read, a tool it does not
-# know or a root it cannot resolve is exit 0: a guard that blocked every call
-# on a parse failure would brick the session. The commit hook is no fail-closed
-# backstop for it — git lets any committer skip a hook, which is why this one
-# refuses the ways around it. Of the two, this is the layer that refuses; the
-# commit hook is a guard a cooperative agent meets.
+# A CALL IT CANNOT JUDGE IS THE GATE `root-guard-open` (the kit's ADR-0058,
+# T-139): a payload it cannot parse (`unparsed`), a root it cannot resolve
+# (`unresolved`) or a hook.lib.sh it cannot load (`unloaded`). The gate's mode
+# is its line in scripts/gates.config.sh AT THE BASE BRANCH, read with the
+# scripts of the checkout that holds this file, never with those of the worktree
+# or the repository the caller stands in (a session started inside a worktree
+# runs that worktree's copy of this file, and so its scripts). A hook that lies
+# in no repository has only the caller's checkout to read it with, and refuses
+# every call where the caller stands in none either. The modes: `observe`, as
+# shipped, lets the call through with one gate.observe in the trace; `enforce`
+# refuses it, exit 2, with one gate.block, and lets the third in a row on a
+# branch through; `off`, or no line, lets it through in silence. With no gates
+# policy at the base the gate is `enforce` and stderr says so, so land that file
+# before the program that has this gate; only a caller in another repository
+# then goes through, unrecorded. What the guard refuses by its rules above it
+# refuses in every mode, and a tool it does not know is exit 0. The commit hook
+# is no fail-closed backstop for any of it — git lets any committer skip a hook,
+# which is why this one refuses the ways around it. Of the two, this is the
+# layer that refuses; the commit hook is a guard a cooperative agent meets.
 #
 # NOT hook.lib.sh's rule 1. The trace hooks beside this file exit 0 always,
 # because observability must never change a session; this hook exists to
-# change one. It asks their library for one thing, hook_root, and a library
-# that is missing or does not parse is exit 0: the library is read before the
-# payload, and a broken one must never block every call.
+# change one. It asks their library for one thing, hook_root, before it reads
+# the payload: in `enforce` a broken library therefore refuses every edit and
+# Bash call, but each third with a trace configured, until it is repaired from
+# the operator's shell.
 #
 # THE FORWARD (PRD-18, T-127): the guard is the agentic-sdlc program's
 # `root-guard`, and the last line of this file runs it. The marker list above

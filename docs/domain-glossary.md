@@ -182,18 +182,36 @@ Grouped by the seam each term belongs to. Entry shape:
     template, and a ticket's stamp is its `Tier:`, `Confidence:` lines.
 - **Commit gate** — the `commit-msg` hook that judges each commit's
   **verification stamp**, in its **gate mode**, whether or not an
-  agent-harness marker is set (PRD-19). It judges every commit git
+  agent-harness marker is set (PRD-19), holding a `suite` claim to the
+  **suite runner**'s latest record on the commit's tree. It judges every commit git
   runs the hook for but one on an unborn HEAD or one with an empty message; a cherry-pick, a rebase's
   picks and `--no-verify` run no hook.
 - **Suite runner** — `agentic-sdlc suite`, which runs every script in
   `tests/` and records one `suite.run`, `pass` or `fail`, naming the tree it
   ran on: the evidence a `suite` stamp is checked against (PRD-19).
+- **Evidence run** — one scoring of the code a change touches by an outside
+  tool, recorded as one trace event naming the head and the base. The CRAP
+  run, `agentic-sdlc evidence crap`, records `evidence.crap`; the mutation
+  run records `evidence.mutation`. Its outcome is one of five: `pass`; `over`,
+  a CRAP score above the threshold; `survived`, a mutant no test killed;
+  `unavailable`, the tool is missing or gave no result that can be read; and
+  `capped`, a mutation run stopped at a limit. Only `pass` is a pass
+  (ADR-0065, PRD-20).
+  - _Avoid_: "evidence" alone for it — the **check table**'s evidence cell is a
+    pin or a URL.
+- **Evidence policy** — `scripts/evidence.config.sh`, the limits an **evidence
+  run** judges by and the commit each tool is installed at, read at the base
+  through the policy reader. Ships filled, no kit twin (ADR-0065).
+- **CRAP score** — crapper's number for one function: its complexity weighed
+  against how much of it the tests cover. Higher is riskier; 30 is the shipped
+  threshold, and a score must be above it to be `over`.
 - **Guard** — a rule about a *diff* rather than about the tree: the pairing
   guard, the behavior-delta guard. Guards read git history and produce a
   verdict about a range. The **root guard** is the one about *where* a change
   is made rather than what it holds: `.githooks/pre-commit` refuses an agent's
   commit from the root checkout, and the adapter's pre-tool hook refuses an
-  agent's edit there (hard rule 1).
+  agent's edit there (hard rule 1). A call that hook cannot judge is the gate
+  `root-guard-open`, run in its **gate mode** (PRD-19).
 - **Docs harness** — `scripts/docs-conformance/`, the Node implementation of the
   docs gate's reference checks. Dependency-free ESM. When node is absent,
   `scripts/check.sh` runs a **reduced POSIX fallback** and prints a notice
@@ -924,8 +942,10 @@ Grouped by the seam each term belongs to. Entry shape:
   taken: the run id and the step, `<run>:<step>`, as `<run>:review-post`. The
   tool looks the key up at the forge before it acts and reuses what it finds;
   a lookup the forge does not answer is the outcome `unknown-outcome`, and
-  nothing is done. The broker writes it in the hidden marker of each body. One
-  spelling, `src/idempotency.rs`. Ref: PRD-21, `docs/specs/reliability.md`.
+  nothing is done. The broker writes it in the hidden marker of each body, and
+  `/implement` in the one that opens a pull request's; a skill looks up its own
+  push or opening with `agentic-sdlc lookup`. One spelling,
+  `src/idempotency.rs`. Ref: PRD-21, `docs/specs/reliability.md`.
   - _Avoid_: "marker" for the key — the marker is the HTML comment that holds
     it, beside the report's content hash.
 - **Verifier** — a reviewer-tier spawn in the `cross-provider` domain that

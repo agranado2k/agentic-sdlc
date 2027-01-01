@@ -94,6 +94,7 @@ pub fn on_path(name: &str) -> Option<Vec<u8>> {
 pub(crate) struct Scratch(pub(crate) std::path::PathBuf);
 
 impl Scratch {
+    /// One named `<name>.<unique>`.
     pub(crate) fn make(name: &str) -> Option<Scratch> {
         let base = std::env::var_os("TMPDIR").filter(|t| !t.is_empty()).unwrap_or_else(|| "/tmp".into());
         Scratch::make_in(std::path::Path::new(&base), name)

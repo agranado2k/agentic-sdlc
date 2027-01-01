@@ -3,17 +3,32 @@ id: T-129
 type: ticket
 title: Port worktree-cleanup.sh, task.sh, catalogue.sh, mutation-delta.sh and mutation-delta-ci.sh to the program
 parent: PRD-18
-stage: ready
+stage: done
 created: 2026-12-05
 updated: 2027-01-01
 deps: [T-115]
+links:
+  pr: "#1191"
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+  - {stage: build, at: 2027-01-01T18:04Z}
+  - {stage: review, at: 2027-01-01T18:37Z}
+  - {stage: qa, at: 2027-01-01T20:52Z}
+  - {stage: done, at: 2027-01-01T20:52Z}
 tests:
   commit: "79807e725e58d78068bff1e318e31dd546778255"
   by: "agranado"
   at: 2027-01-01T13:41Z
+review:
+  outcome: approved
+  commit: "746d13d4bf4dda605ce2afeaa4dafc49ed2296f7"
+  by: "claude-agent (delegated by operator, 2026-12-30): review-pr did not block and the verifier, on the author's own provider, passed at the final head (#1191)"
+  at: 2027-01-01T20:52Z
+qa:
+  outcome: pass
+  by: "claude-agent (delegated by operator, 2026-12-30): #1191 landed, QA suites green on main"
+  at: 2027-01-01T20:52Z
 ---
 
 # T-129 · Port worktree-cleanup.sh, task.sh, catalogue.sh, mutation-delta.sh and mutation-delta-ci.sh to the program

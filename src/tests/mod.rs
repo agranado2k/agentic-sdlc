@@ -624,6 +624,20 @@ fn the_run_of_blocks_restarts_at_a_pass_or_an_escape() {
     assert!(gate::run_in("", "g", "feat/x").is_empty());
 }
 
+// gates/R13: the latest suite.run on the tree decides; another tree's, another
+// kind's and a torn line never back a claim.
+#[test]
+fn the_latest_suite_run_on_the_tree_backs_a_claim() {
+    let ev = |kind: &str, tree: &str, outcome: &str| format!(r#"{{"v":1,"kind":"{kind}","subject":"tree:{tree}","outcome":"{outcome}"}}"#);
+    let backed = |lines: &[String]| suite::last_passed(&lines.join("\n"), "tree:aa");
+    assert!(!backed(&[]));
+    assert!(backed(&[ev("suite.run", "aa", "fail"), ev("suite.run", "aa", "pass"), ev("suite.run", "bb", "fail")]));
+    assert!(!backed(&[ev("suite.run", "aa", "pass"), ev("suite.run", "aa", "fail"), ev("suite.run", "bb", "pass")]));
+    assert!(!backed(&[ev("suite.run", "aab", "pass"), ev("commit.stamp", "aa", "pass")]));
+    let torn = ev("suite.run", "aa", "pass").replace('}', "");
+    assert!(!backed(&[ev("suite.run", "aa", "pass"), torn]));
+}
+
 // gates/R8: `gate pass` takes no reason; its other arguments are check's.
 #[test]
 fn gate_pass_refuses_a_reason_and_each_malformed_argument() {
@@ -1135,9 +1149,9 @@ fn a_guard_run_directly_never_runs_a_planted_reader() {
 }
 
 /// Run directly with no forward naming the kit, the risk rule, the ruling
-/// recorder and the forge broker refuse with exit 2 and never run a sibling
+/// recorder, the forge broker and the lens slicer refuse with exit 2 and never run a sibling
 /// tool planted under the current directory: the PR they judge would otherwise
-/// choose what its judge reads (T-120, review finding M-6; T-123).
+/// choose what its judge reads (T-120, review finding M-6; T-123; T-122).
 #[test]
 fn a_judge_run_directly_never_runs_a_planted_sibling() {
     if let Some(which) = std::env::var_os("JUDGE_PLANTED_CHILD") {
@@ -1145,12 +1159,14 @@ fn a_judge_run_directly_never_runs_a_planted_sibling() {
             Some("risk") => ["HEAD", "HEAD", "--pr", "1"].iter().map(std::ffi::OsString::from).collect(),
             Some("land.kit") => ["1"].iter().map(std::ffi::OsString::from).collect(),
             Some("forge-broker-kit") => ["1", "report.md", "--validate"].iter().map(std::ffi::OsString::from).collect(),
+            Some("lens-slice") => ["HEAD", "slices"].iter().map(std::ffi::OsString::from).collect(),
             _ => ["1", "--unruled", "--head", "HEAD"].iter().map(std::ffi::OsString::from).collect(),
         };
         let code = match which.to_str() {
             Some("risk") => crate::risk::run(&a),
             Some("land.kit") => crate::land::run(&a),
             Some("forge-broker-kit") => crate::forge_broker::run(&a),
+            Some("lens-slice") => crate::lens_slice::run(&a),
             _ => crate::ruling::run(&a),
         };
         std::process::exit(i32::from(code));
@@ -1162,7 +1178,7 @@ fn a_judge_run_directly_never_runs_a_planted_sibling() {
     for f in ["policy.sh", "trace.sh", "stamp.sh", "lens-slice.sh", "vocab.sh", "ruling.sh"] {
         std::fs::write(scripts.join(f), format!("echo {f} >>'{}'\n", ran.display())).unwrap();
     }
-    for which in ["risk", "ruling", "land.kit", "forge-broker-kit"] {
+    for which in ["risk", "ruling", "land.kit", "forge-broker-kit", "lens-slice"] {
         let o = std::process::Command::new(std::env::current_exe().unwrap())
             .args(["tests::a_judge_run_directly_never_runs_a_planted_sibling", "--exact", "--nocapture"])
             .current_dir(&dir)
@@ -1175,5 +1191,152 @@ fn a_judge_run_directly_never_runs_a_planted_sibling() {
         assert!(err.contains("AGENTIC_SDLC_SCRIPT names no kit"), "{which} stderr: {err}");
     }
     assert!(!ran.exists(), "a planted script ran: {}", std::fs::read_to_string(&ran).unwrap_or_default());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// A new repository in `dir` with all it holds in one commit.
+fn commit_all(dir: &std::path::Path) {
+    for args in [&["init", "-q"][..], &["add", "-A"], &["commit", "-q", "-m", "chore: base"]] {
+        let git = std::process::Command::new("git")
+            .args(["-c", "user.name=x", "-c", "user.email=x@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"])
+            .args(args)
+            .current_dir(dir)
+            .status();
+        assert!(git.unwrap().success(), "git {args:?}");
+    }
+}
+
+/// With `POLICY_BASE` set and no guards library beside the slicer there is no
+/// base read, so it fails closed: exit 3, the whole diff for every lens, never
+/// the working tree's policy (ADR-0039, T-122).
+#[test]
+fn a_base_read_without_the_guards_library_hands_every_lens_the_whole_diff() {
+    if std::env::var_os("LENS_NO_LIB_CHILD").is_some() {
+        std::process::exit(i32::from(crate::lens_slice::run(&["HEAD~1".into(), "slices".into()])));
+    }
+    let dir = scratch();
+    std::fs::write(dir.join("lens-slice.config.sh"), "LENS_SLICE_RULES='security ^docs/'\n").unwrap();
+    commit_all(&dir);
+    std::fs::write(dir.join("code.txt"), "new\n").unwrap();
+    commit_all(&dir);
+    let script = dir.join("lens-slice.sh");
+    let env = [("LENS_NO_LIB_CHILD", "1"), ("AGENTIC_SDLC_SCRIPT", script.to_str().unwrap()), ("LENS_SLICE_CONFIG", ""), ("POLICY_BASE", "HEAD")];
+    let (code, _, err) = child_test("tests::a_base_read_without_the_guards_library_hands_every_lens_the_whole_diff", &dir, &env);
+    assert_eq!(code, Some(3), "stderr: {err}");
+    assert!(err.contains("guards.lib.sh, the base read, is missing beside the slicer."), "stderr: {err}");
+    let slice = |lens: &str| std::fs::read_to_string(dir.join(format!("slices/{lens}.diff"))).unwrap();
+    assert!(slice("behavior").contains("+++ b/code.txt"), "{}", slice("behavior"));
+    assert_eq!(slice("security"), slice("behavior"));
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// A lens-slice policy that is not plain assignments is refused with exit 78
+/// and nothing written, given by an override (docs/specs/port.md, ruling 8;
+/// T-122).
+#[test]
+fn a_lens_slice_policy_that_runs_a_command_is_refused_unsliced() {
+    if std::env::var_os("LENS_REFUSED_CHILD").is_some() {
+        std::process::exit(i32::from(crate::lens_slice::run(&["HEAD".into(), "slices".into()])));
+    }
+    let dir = scratch();
+    let policy = dir.join("policy.sh");
+    std::fs::write(&policy, "LENS_SLICE_RULES='security ^docs/'\ntouch ran\n").unwrap();
+    let script = dir.join("lens-slice.sh");
+    let env = [("LENS_REFUSED_CHILD", "1"), ("AGENTIC_SDLC_SCRIPT", script.to_str().unwrap()), ("LENS_SLICE_CONFIG", policy.to_str().unwrap())];
+    let (code, _, err) = child_test("tests::a_lens_slice_policy_that_runs_a_command_is_refused_unsliced", &dir, &env);
+    assert_eq!(code, Some(78), "stderr: {err}");
+    assert!(err.contains("policy.sh:2: not a comment"), "stderr: {err}");
+    assert!(!dir.join("slices").exists() && !dir.join("ran").exists());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// The guards library's forwards print what the sh functions left in the
+/// caller's variables, and answer with their statuses (T-122).
+#[test]
+fn the_guards_library_prints_the_values_its_functions_set() {
+    if let Some(which) = std::env::var_os("GUARDS_LIB_CHILD") {
+        let args: &[&str] = match which.to_str() {
+            Some("load") => &["guards_load_config"],
+            Some("no-base") => &["guards_load_policy", "."],
+            Some("value") => &["policy_value", "guards.sh", "GUARD_TEST_RE"],
+            Some("refused") => &["policy_value", "runs.sh", "GUARD_TEST_RE"],
+            Some("outside") => &["policy_at_base", ".", "/nowhere", "guards.sh", "scripts/guards.config.sh"],
+            Some("closed") => &["policy_at_base", ".", ".", "", "scripts/guards.config.sh"],
+            _ => &["no_such_function"],
+        };
+        let args: Vec<std::ffi::OsString> = args.iter().map(std::ffi::OsString::from).collect();
+        std::process::exit(i32::from(crate::guards::lib_run(&args)));
+    }
+    let dir = scratch();
+    std::fs::write(dir.join("guards.sh"), "GUARD_SOURCE_RE='^src/'\nGUARD_TEST_RE='^tests/'\n").unwrap();
+    std::fs::write(dir.join("runs.sh"), "GUARD_TEST_RE=$(cat x)\n").unwrap();
+    for (which, code, said) in [
+        ("load", 0, "GUARD_SOURCE_RE=^src/\0GUARD_TEST_RE=^tests/\0"),
+        ("value", 0, "^tests/"),
+        ("refused", 78, ""),
+        ("outside", 1, ""),
+        ("closed", 3, ""),
+        ("no-base", 3, ""),
+        ("usage", 2, ""),
+    ] {
+        let env = [("GUARDS_LIB_CHILD", which), ("GUARDS_CONFIG", "guards.sh"), ("POLICY_BASE", "HEAD")];
+        let (got, out, err) = child_test("tests::the_guards_library_prints_the_values_its_functions_set", &dir, &env);
+        assert_eq!(got, Some(code), "{which}: {err}");
+        assert!(out.ends_with(said), "{which} stdout: {out:?}");
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// With `POLICY_BASE` set the guards library's base reads answer from the
+/// ref, never from the working tree's edited policy (ADR-0039, T-122).
+#[test]
+fn the_guards_library_reads_the_policy_at_the_base() {
+    if let Some(which) = std::env::var_os("GUARDS_BASE_CHILD") {
+        let args: &[&str] = match which.to_str() {
+            Some("policy") => &["guards_load_policy", "scripts"],
+            _ => &["policy_at_base", "scripts", ".", "", "scripts/guards.config.sh"],
+        };
+        let args: Vec<std::ffi::OsString> = args.iter().map(std::ffi::OsString::from).collect();
+        std::process::exit(i32::from(crate::guards::lib_run(&args)));
+    }
+    let dir = scratch();
+    std::fs::create_dir_all(dir.join("scripts")).unwrap();
+    let policy = dir.join("scripts/guards.config.sh");
+    std::fs::write(&policy, "GUARD_TEST_RE='^base/'\n").unwrap();
+    // A stand-in reader: the real one is a forward to an installed program.
+    std::fs::write(dir.join("scripts/policy.sh"), "git show \"$4:$2\" >copy && echo \"$PWD/copy\"\n").unwrap();
+    commit_all(&dir);
+    std::fs::write(&policy, "GUARD_TEST_RE='^edited/'\n").unwrap();
+    let copy = format!("{}\n", dir.canonicalize().unwrap().join("copy").display());
+    for (which, said) in [("policy", "GUARD_TEST_RE=^base/\0"), ("copy", copy.as_str())] {
+        let env = [("GUARDS_BASE_CHILD", which), ("POLICY_BASE", "HEAD"), ("GUARDS_CONFIG", "")];
+        let (code, out, err) = child_test("tests::the_guards_library_reads_the_policy_at_the_base", &dir, &env);
+        assert_eq!(code, Some(0), "{which}: {err}");
+        assert!(out.ends_with(said), "{which} stdout: {out:?}");
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// The guards library's functions are child processes: one sees `POLICY_BASE`
+/// when its caller exported it and not when it was only assigned, as the
+/// library's header tells a script that sources it (T-122).
+#[test]
+fn the_guards_library_sees_only_what_its_caller_exports() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = scratch();
+    let stub = dir.join("agentic-sdlc");
+    std::fs::write(&stub, "#!/bin/sh\necho \"$* base=${POLICY_BASE-unset}\"\n").unwrap();
+    std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let lib = concat!(env!("CARGO_MANIFEST_DIR"), "/scripts/guards.lib.sh");
+    for (set, said) in [("POLICY_BASE=HEAD", "unset"), ("export POLICY_BASE=HEAD", "HEAD")] {
+        let o = std::process::Command::new("sh")
+            .args(["-c", &format!(". \"$1\"; {set}; guards_load_policy here"), "sh", lib])
+            .env("PATH", format!("{}:{}", dir.display(), std::env::var("PATH").unwrap()))
+            .env_remove("POLICY_BASE")
+            .output()
+            .unwrap();
+        let out = String::from_utf8_lossy(&o.stdout);
+        assert_eq!(out, format!("guards-lib guards_load_policy here base={said}\n"), "{set}: {}", String::from_utf8_lossy(&o.stderr));
+    }
     std::fs::remove_dir_all(&dir).unwrap();
 }

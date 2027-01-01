@@ -1413,6 +1413,8 @@ gate.escape escaped
 gate.ruling right wrong
 commit.stamp stamped missing unknown
 suite.run pass fail
+evidence.crap pass over unavailable
+evidence.mutation pass survived unavailable capped
 note *
 '
 OV="$SCRATCH/outcome-vocab"; OVON=$(policy "$OV")
@@ -1465,6 +1467,7 @@ ov_held() {
 		item) echo data.item=A2-1 ;;
 		surface) echo data.surface=other ;;
 		head) echo data.head=0123456789abcdef0123456789abcdef01234567 ;;
+		base) echo data.base=0123456789abcdef0123456789abcdef01234567 ;;
 		by) echo data.by=operator ;;
 		gate) echo data.gate=fixture-gate ;;
 		cause) echo data.cause=missing ;;
@@ -3251,8 +3254,9 @@ banner "37. Callers reach run identity only through the trace (ticket #746)"
 # the trace and this, its own suite, may spell the run id's pattern, mint one
 # from the clock, or scrape an event's JSON for the run it carries. The dated
 # records that quote history are exempt: VERSION, UPDATING.md, the diary and
-# the decision records. So is T-125's approved suite, which writes every run id
-# out of two dispatches' output before it compares them, and judges none.
+# the decision records. So are T-125's and T-124's approved suites, which write
+# every run id out of two dispatches' output before they compare them, and judge
+# none.
 # Requirement held here: runtime/R15.
 # CS_SCANS — one `<ERE>@<what it catches>` per line, read by cs_scan. The
 # expression's braces may be escaped, so a BRE spelling (\{8\}) is caught too.
@@ -3266,7 +3270,7 @@ cs_scan() {
 	printf '%s\n' "$CS_SCANS" | while IFS='@' read -r _cs_ere _cs_what; do
 		git -C "$1" grep -lE -- "$_cs_ere" -- . ':!scripts/trace.sh' ':!tests/trace.test.sh' \
 			':!VERSION' ':!UPDATING.md' ':!docs/diary.md' ':!docs/adr/' \
-			':!tests/port-agent-dispatch.test.sh' 2>/dev/null |
+			':!tests/port-agent-dispatch.test.sh' ':!tests/port-skill-dispatch.test.sh' 2>/dev/null |
 			while IFS= read -r _cs_file; do printf '%s: %s\n' "$_cs_file" "$_cs_what"; done
 	done
 }

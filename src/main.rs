@@ -10,9 +10,11 @@
 //! Every command but a usage error, `trace emit`, `policy-values`, `gate
 //! check`, `gate pass`, `gate report`, `gate rule`, `commit-msg`, `suite` and the ported tools (`failure-signature`,
 //! `coverage`, `check-table`, `stamp`, `policy`, `vocab`, the guards, `risk`,
-//! `ruling`, `forge-broker-kit`, `agent-dispatch`, `land-kit` save after a
-//! landing off the lane, and the hooks `root-guard`, `pre-commit` and
-//! `pre-push`) may print one release line on stderr (`nudge`),
+//! `ruling`, `forge-broker-kit`, `agent-dispatch`, `skill-dispatch-kit`, `lens-slice`,
+//! `guards-lib`, `worktree-cleanup`, `task`, `catalogue`, `mutation-delta`,
+//! `mutation-delta-ci`, `land-kit` save after a landing off the lane, and the hooks
+//! `root-guard`, `pre-commit` and `pre-push`) may print one release line on
+//! stderr (`nudge`),
 //! never touching its stdout or exit status; an emit runs from hooks many
 //! times a minute, so it asks no feed, and nor does `gate check`, the mode
 //! switch a kit gate hands a would-block case to (PRD-19, the kit's
@@ -20,7 +22,10 @@
 //! commit gate, nor `policy-values`, which
 //! reads a policy file to its values without running it (PRD-18), nor `suite`, the suite
 //! runner, which runs every `tests/*.sh` and records one `suite.run` naming
-//! the tree it ran on. `update`
+//! the tree it ran on, nor `lookup`, which says whether a push or a pull
+//! request opening was already taken, before it is retried (PRD-21), nor
+//! `evidence`, which scores the change since a base with a code-quality tool
+//! and records the scores (PRD-20). `update`
 //! lists the releases since the project's and replaces the program on a
 //! `yes`, then hands over to the new program's `update --migrate`, which
 //! commits each release's migration on a review branch.
@@ -30,11 +35,13 @@ mod agent_dispatch;
 mod archive;
 mod behavior_delta;
 mod budget;
+mod catalogue;
 mod check_table;
 mod checkout;
 mod commit_gate;
 mod coverage;
 mod ere;
+mod evidence;
 mod failure_signature;
 mod forge_broker;
 mod gate;
@@ -45,7 +52,10 @@ mod history;
 mod idempotency;
 mod json;
 mod land;
+mod lens_slice;
+mod lookup;
 mod migrate;
+mod mutation_delta;
 mod nudge;
 mod policy;
 mod policy_reader;
@@ -57,13 +67,16 @@ mod root_guard;
 mod ruling;
 mod sha256;
 mod sibling;
+mod skill_dispatch;
 mod stamp;
 mod suite;
+mod task;
 mod trace;
 mod update;
 mod version;
 mod vocab;
 mod worker_prompt;
+mod worktree_cleanup;
 #[cfg(test)]
 mod tests;
 
@@ -87,6 +100,8 @@ const USAGE: &str = "usage: agentic-sdlc version
        agentic-sdlc gate report <gate> | rule <event> right|wrong
        agentic-sdlc commit-msg <message-file>
        agentic-sdlc suite
+       agentic-sdlc lookup push|pr-open
+       agentic-sdlc evidence crap --base <ref>
        agentic-sdlc failure-signature sign <name> [<log>|-] | streak <state-file>
        agentic-sdlc coverage <prd-body-file> <ticket-file>...
        agentic-sdlc check-table [--paths <file>] <pr-body-file> <ticket-body-file>
@@ -102,9 +117,17 @@ const USAGE: &str = "usage: agentic-sdlc version
        agentic-sdlc land-kit <PR#> [the landing script's options] | --escapes
        agentic-sdlc forge-broker-kit <PR> <report|-> [--dry-run|--validate] [--commit <sha>] [--model <id>] [--harness <name>] [--verifier --rung <rung> --provider <token> --staged <dir>]
        agentic-sdlc agent-dispatch <tier> [domain] (--prompt-file <path> | --prompt <text>) [--set NAME=VALUE …] [--set-file NAME=path …] [--timeout <seconds>] [--budget-tasks <n>] [--budget-memory <MiB>] [--no-budget] [--dry-run]
+       agentic-sdlc skill-dispatch-kit <skill> [--tier <tier> [--domain <token>]] [--ticket <N>|T-<n>] [--prompt <text> | --prompt-file <path>] [--set NAME=VALUE …] [--set-file NAME=path …] [--ticket-file <path> [--worktree <dir> --base <ref> [--rung-done|--deliver|--restart]]] [--pr <N> [--pr-body <file>] [--spawn-failed <model>]] [--dry-run] | --tier-of <skill> | --phase-tier <phase>
        agentic-sdlc root-guard
        agentic-sdlc pre-commit
        agentic-sdlc pre-push [<remote> <url>]
+       agentic-sdlc worktree-cleanup [--dry-run]
+       agentic-sdlc task start <repository> <contract> | status <repository>
+       agentic-sdlc catalogue check <repository> [<declaration>]
+       agentic-sdlc mutation-delta [--list] [<base-ref>]
+       agentic-sdlc mutation-delta-ci
+       agentic-sdlc lens-slice <base-ref> <out-dir> | --areas
+       agentic-sdlc guards-lib <function> [<argument> …]
        agentic-sdlc update [--migrate]
        agentic-sdlc bootstrap [bootstrap.sh's options] [\"My Project\" [\"One line.\"]]";
 
@@ -147,13 +170,26 @@ fn run_bytes(name: &str, args: &[OsString]) -> Option<u8> {
         "land-kit" | "land" => land::run(args),
         // The forge broker (T-123), the first of wave 4: a kit-only tool.
         "forge-broker-kit" => forge_broker::run(args),
+        // The lens slicer and the guards library, whose last sh sourcer it
+        // was (T-122): wave 4.
+        "lens-slice" => lens_slice::run(args),
+        "guards-lib" => guards::lib_run(args),
         // The agent dispatcher (T-125), the worker's budget with it.
         "agent-dispatch" => agent_dispatch::run(args),
+        // The skill dispatcher (T-124): a kit-only tool.
+        "skill-dispatch-kit" => skill_dispatch::run(args),
         // The root guard and the git hooks (T-127), opening wave 5: they run
         // on every tool call, commit and push.
         "root-guard" => root_guard::run(),
         "pre-commit" => pre_commit::run(),
         "pre-push" => pre_push::run(),
+        // The worktree cleanup, the task contract, the catalogue check and
+        // the node-ts adapter's mutation delta (T-129), wave 5.
+        "worktree-cleanup" => worktree_cleanup::run(args),
+        "task" => task::run(args),
+        "catalogue" => catalogue::run(args),
+        "mutation-delta" => mutation_delta::run(args),
+        "mutation-delta-ci" => mutation_delta::ci_run(),
         _ => return None,
     })
 }
@@ -198,6 +234,10 @@ fn run_text(args: &[String]) -> ExitCode {
         Some("commit-msg") => ExitCode::from(commit_gate::run(&args[1..])),
         // The suite's stdout is its record of each script, so it asks no feed.
         Some("suite") => ExitCode::from(suite::run(&args[1..])),
+        // Asked between an attempt and its retry: its answer alone, no feed.
+        Some("lookup") => ExitCode::from(lookup::run(&args[1..])),
+        // A gate will read its last line as the outcome, so no feed.
+        Some("evidence") => ExitCode::from(evidence::run(&args[1..])),
         // No newer-project warning here: `update` is its remedy.
         Some("update") if args.len() == 1 => update::run(),
         Some("update") if args.len() == 2 && args[1] == "--migrate" => migrate::run(VERSION, HISTORY),

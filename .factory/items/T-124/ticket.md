@@ -3,17 +3,32 @@ id: T-124
 type: ticket
 title: Port skill-dispatch.kit.sh to the program
 parent: PRD-18
-stage: ready
+stage: done
 created: 2026-12-05
 updated: 2027-01-01
 deps: [T-115, T-105]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+  - {stage: build, at: 2027-01-01T01:57Z}
+  - {stage: review, at: 2027-01-01T15:16Z}
+  - {stage: qa, at: 2027-01-01T19:21Z}
+  - {stage: done, at: 2027-01-01T19:21Z}
 tests:
   commit: "7e7547cf4e6373e6aaef4721f59e580d5cf411ed"
   by: "agranado"
   at: 2027-01-01T13:41Z
+links:
+  pr: "#1186"
+review:
+  outcome: approved
+  commit: "6e423671210c828756c84dc892ba6f3cf5debc66"
+  by: "claude-agent (delegated by operator, 2026-12-30): review-pr did not block and the verifier, on the author's own provider, passed at the final head (#1186)"
+  at: 2027-01-01T19:21Z
+qa:
+  outcome: pass
+  by: "claude-agent (delegated by operator, 2026-12-30): #1186 landed, QA suites green on main"
+  at: 2027-01-01T19:21Z
 ---
 
 # T-124 · Port skill-dispatch.kit.sh to the program
