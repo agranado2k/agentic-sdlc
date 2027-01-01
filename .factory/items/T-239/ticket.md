@@ -4,14 +4,15 @@ type: ticket
 title: A forward on an older program names the version gap instead of writing nothing
 parent: agentic-sdlc
 class: toil
-stage: ready
+stage: build
 created: 2026-12-30
-updated: 2026-12-31
+updated: 2027-01-01
 deps: []
 priority: 3
 stages:
   - {stage: proposed, at: 2026-12-30T20:31Z}
   - {stage: ready, at: 2026-12-31T20:57Z}
+  - {stage: build, at: 2027-01-01T03:22Z}
 approved_by: "agranado"
 approved_at: 2026-12-31T20:57Z
 ---
