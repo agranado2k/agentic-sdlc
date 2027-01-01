@@ -3,13 +3,14 @@ id: T-150
 type: ticket
 title: Trace readers judge schema 1 and schema 2, under a recorded schema-2 decision
 parent: PRD-22
-stage: ready
+stage: build
 created: 2026-12-05
-updated: 2026-12-31
+updated: 2027-01-01
 deps: [T-112, T-119]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+  - {stage: build, at: 2027-01-01T03:23Z}
 tests:
   commit: "f8203f8c4541b9d97bb32ebc3680f4047920c162"
   by: "agranado"
