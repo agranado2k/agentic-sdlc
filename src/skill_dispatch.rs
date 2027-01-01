@@ -587,6 +587,10 @@ fn become_it(mut c: Command) -> u8 {
 /// dispatch, on the signal's status, and every scratch goes as the callers
 /// return.
 fn wait(mut c: Command) -> Step<u8> {
+    // One that came during an earlier step starts nothing more.
+    if let Some(sig) = signalled() {
+        return Err(128 + sig);
+    }
     let mut child = c.spawn().map_err(|why| {
         say(&format!("cannot run sh: {why}"));
         NO_PROGRAM

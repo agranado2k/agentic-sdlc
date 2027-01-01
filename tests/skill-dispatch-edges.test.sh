@@ -12,7 +12,8 @@
 #   them;
 # - a TERM while the worker runs is passed on to it; the dispatch then ends on
 #   the signal's status with its staged contract and the worker's own scratch
-#   gone. The sh tool left that to the shell it ran on.
+#   gone. The sh tool left that to the shell it ran on. One that comes while
+#   the dispatch is still working towards a worker starts none.
 #
 # HERMETIC. The program is built from this tree, and FAILS naming why where it
 # cannot be. The kit is a scratch copy on a stand-in policy, the agent harness
@@ -50,6 +51,7 @@ t_commit "$TREE" 'feat: under review' >/dev/null
 # marks that file and stays until it is ended.
 cat >"$SCRATCH/harness" <<'EOF'
 #!/bin/sh
+[ -z "${EDGE_RAN:-}" ] || : >"$EDGE_RAN"
 echo "TOKENS: ${GH_TOKEN:-unset} ${GITHUB_TOKEN:-unset} ${GH_ENTERPRISE_TOKEN:-unset} ${GITHUB_ENTERPRISE_TOKEN:-unset}"
 [ -z "${EDGE_HOLD:-}" ] || { echo $$ >"$EDGE_HOLD"; exec sleep 60; }
 EOF
@@ -60,6 +62,8 @@ AGENT_HARNESS_STUB_CMD='$SCRATCH/harness {model_flag} < {prompt_file}'
 AGENT_HARNESS_STUB_MODEL_FLAG='--model {model}'
 AGENT_TIER_REVIEWER='stub:model-r'
 AGENT_TIER_IMPLEMENTER='stub:model-i'
+AGENT_TIER_MECHANICAL='stub:model-m'
+AGENT_CASCADE_MECHANICAL='stub:model-c'
 EOF
 printf "TRACE_DIR=''\n" >"$TREE/scripts/trace.kit.config.sh"
 
@@ -111,5 +115,39 @@ else
 	fail "the worker ($e_worker) outlived its dispatch"
 	[ -z "$e_worker" ] || kill "$e_worker" 2>/dev/null
 fi
+
+banner "A TERM before the worker starts none"
+# The cascade's first step under its scratch policy asks the resolver, whose
+# stand-in holds there until it is released.
+mv "$TREE/scripts/agents.lib.sh" "$TREE/scripts/agents.lib.real.sh"
+cat >"$TREE/scripts/agents.lib.sh" <<'EOF'
+case "${EDGE_STEP:-}:${AGENTS_CONFIG:-}" in
+?*:*/cheap.config.sh)
+	: >"$EDGE_STEP"
+	n=0
+	while [ ! -e "$EDGE_STEP.go" ] && [ "$n" -lt 150 ]; do sleep 0.2; n=$((n + 1)); done
+	;;
+esac
+. "${0%/*}/agents.lib.real.sh"
+EOF
+git -C "$TREE" worktree add -q "$SCRATCH/wt" -b chore/rung main
+printf '## Acceptance\n\nthe oracle: `sh scripts/check.sh`\n' >"$SCRATCH/ticket.md"
+S_TMP="$SCRATCH/step-tmp"
+mkdir -p "$S_TMP"
+edge TMPDIR="$S_TMP" EDGE_STEP="$SCRATCH/step" EDGE_RAN="$SCRATCH/ran" \
+	sh scripts/skill-dispatch.kit.sh implement --tier mechanical --ticket-file "$SCRATCH/ticket.md" \
+	--worktree "$SCRATCH/wt" --base main --prompt x >/dev/null 2>"$SCRATCH/step.err" &
+s_pid=$!
+s_wait=0
+while [ ! -e "$SCRATCH/step" ] && [ "$s_wait" -lt 150 ]; do sleep 0.2; s_wait=$((s_wait + 1)); done
+[ -e "$SCRATCH/step" ] && pass "the dispatch is at a step before its first worker" ||
+	fail "the cascade never reached the held step: $(cat "$SCRATCH/step.err")"
+kill -TERM "$s_pid"
+: >"$SCRATCH/step.go"
+wait "$s_pid"
+s_status=$?
+[ "$s_status" = 143 ] && pass "it ends on the signal's status, 143" || fail "it exited $s_status, not 143"
+[ ! -e "$SCRATCH/ran" ] && pass "and no worker was started" || fail "a worker was started after the TERM"
+[ -z "$(ls "$S_TMP")" ] && pass "and its scratch is gone" || fail "left in scratch: $(ls "$S_TMP" | tr '\n' ' ')"
 
 t_done "skill dispatcher edges"
