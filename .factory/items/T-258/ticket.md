@@ -19,8 +19,8 @@ stages:
 
 Found in T-144's review.
 
-- `reliability/R2` says a retried action's key is looked up in the trace and at the forge. ADR-0063 clause 3 lets the forge decide whatever the trace says, and T-142 and T-144 were built to it: the lookup asks the forge, or the remote for a push, and never the trace, since an action that reported a failure was not recorded there. R2's text is reworded to say that, as a change to the spec. Approving this ticket is the operator's yes to the new wording: "WHEN an outward action is retried, the tool SHALL look the key up where the action would have landed, at the forge or at the remote, before acting, and SHALL reuse the found result without acting again. [UC1 2, 3]"
-- PRD-21's R2, its decision that "the lookup reads both", and T-143's behaviour line, not yet built, say the trace too. They take the same wording, under the same approval. T-143's approved tests ask the forge alone, so they do not change.
+- `reliability/R2` says a retried action's key is looked up in the trace and at the forge. ADR-0063 clause 3 lets the forge decide whatever the trace says, and T-142 and T-144 were built to it: the lookup asks the forge, or the remote for a push, and never the trace, since an action that reported a failure was not recorded there. R2's text is reworded to say that, as a change to the spec. Approving this ticket is the operator's yes to the new wording: "WHEN an outward action is retried, the tool SHALL look the action up where it would have landed, by its key at the forge or by its commit at the remote, before acting, and SHALL reuse the found result without acting again. [UC1 2, 3]"
+- PRD-21's "Check before retrying" bullet, its R2, its decision that "the lookup reads both", and T-143's behaviour line, not yet built, say the trace too. They take the same wording, under the same approval. T-143's approved tests ask the forge alone, so they do not change.
 - The forge returns no body at all for a pull request opened without one. The lookup already reads that as a body with no marker, and no suite holds it to that.
 
 ## Acceptance
