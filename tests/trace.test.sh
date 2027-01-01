@@ -4531,7 +4531,8 @@ fe_bare "$FE_BIN" begin --detached agent-dispatch
 t_exec env TRACE_DIR= TRACE_QUIET=1 PATH="$FE_BIN" sh "$TRACE" begin --detached agent-dispatch
 [ "$T_STATUS" = 0 ] && [ -n "$T_OUT" ] && [ -z "$T_ERR" ] && pass "TRACE_QUIET=1 drops the note and keeps the id" ||
 	fail "TRACE_QUIET=1: exit $T_STATUS, stdout '$T_OUT', stderr '$T_ERR'"
-for _fe_a in 'begin agent-dispatch' 'begin --detached' 'emit kind=note reason=x' 'emit --detached x'; do
+# A call that names no skill, which the program refuses, prints no id either.
+for _fe_a in 'begin agent-dispatch' 'begin --detached' 'begin --detached subject=pr:#1' 'begin --detached -x' 'emit kind=note reason=x' 'emit --detached x'; do
 	# shellcheck disable=SC2086
 	fe_bare "$FE_BIN" $_fe_a
 	[ "$T_STATUS" = 0 ] && [ -z "$T_OUT" ] && pass "$_fe_a stays the no-op: exit 0, nothing on stdout" ||
