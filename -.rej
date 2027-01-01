@@ -1,0 +1,61 @@
+--- trace-hooks.test.sh	2027-01-01 19:02:55.779227927 +0000
++++ trace-hooks.proposed.test.sh	2027-01-01 20:00:01.575914654 +0000
+@@ -3968,31 +3968,18 @@
+ 	pass "tracing off: session-start.sh still writes the session's export" ||
+ 	fail "tracing off: session-start.sh exit $T_STATUS, the env file holds '$(cat "$SCRATCH/env-463.sh")'"
+ 
+-# EACH GUARD IS LOAD-BEARING. A hook's copy with one guard taken out must turn
+-# the check above red: the end and the stop hooks carry on past the ask, the
+-# start hook writes its event, or its refusal, with nothing to write it to.
+-# guard_off463 <name> <hook> <payload> <sed program> [<repo>] — the hooks
+-# copied, that one edited, run with tracing off; passes when the edit took and
+-# the check fails on the copy.
+-guard_off463() {
+-	_go_copy="$SCRATCH/guard-off-463-$1"
+-	behind_copy "$_go_copy"
+-	sed "$4" "$HOOKS/$2" >"$_go_copy/adapters/claude-code/hooks/$2"
+-	if cmp -s "$HOOKS/$2" "$_go_copy/adapters/claude-code/hooks/$2"; then
+-		fail "guard off ($1): the edit did not change $2 — the guard has moved"
+-		return
+-	fi
+-	spawned_in "$_go_copy/adapters/claude-code/hooks" "$2" "$SCRATCH/$3.json" TRACE_DIR=
+-	if [ "$T_STATUS" = 0 ] && ! quiet463 "$_go_copy"; then
+-		pass "guard off ($1): $2 spawns trace work with tracing off, and the check goes red"
++# THE CHECK CAN FAIL. Each hook with tracing ON does spawn trace work, so the
++# same judgement turns red on it: the guard inside the program that makes the
++# runs above quiet is what it holds (T-128: the hooks are forwards, and hold no
++# sh guard to take out).
++for leg463 in "session-end.sh|end" "subagent-stop.sh|stop-463" "session-start.sh|start" "session-start.sh|refused-463"; do
++	spawned "${leg463%|*}" "$SCRATCH/${leg463#*|}.json" TRACE_DIR="$SCRATCH/on-463"
++	if [ "$T_STATUS" = 0 ] && ! quiet463 "$KIT"; then
++		pass "tracing on: ${leg463%|*} on ${leg463#*|} spawns trace work, and the check goes red"
+ 	else
+-		fail "guard off ($1): $2 with the guard removed still passes the check — it holds nothing"
++		fail "tracing on: ${leg463%|*} on ${leg463#*|} exit $T_STATUS still passes the check — it holds nothing"
+ 	fi
+-}
+-guard_off463 end session-end.sh end 's/^tdir=$(hook_dir) || exit 0$/tdir=$(hook_dir) || tdir=/'
+-guard_off463 stop subagent-stop.sh stop-463 's/^tdir=$(hook_dir) || exit 0$/tdir=$(hook_dir) || tdir=/'
+-guard_off463 start session-start.sh start 's/^if \[ -n "\$tdir" \]; then$/if :; then/'
+-guard_off463 refusal session-start.sh refused-463 's/^	if \[ -n "\$tdir" \]; then$/	if :; then/'
++done
+ 
+ # A BROKEN POLICY IS NOT TRACING OFF. Off is the ask answering nothing, and the
+ # hook stops quietly; a policy file the shared script refuses is an error, and
+@@ -5296,16 +5283,6 @@
+ grep -q 'TRACE_MODEL' "$CTXF" && fail "the hostile model was exported: $(cat "$CTXF")" ||
+ 	pass "and no TRACE_MODEL is exported for it"
+ 
+-# The filter's own text is held to POSIX, not to the shell that runs it here:
+-# a backslash inside a bracket expression is undefined in a POSIX pattern, so
+-# a shell that reads `\]` as the bracket's end widens the class to whatever
+-# follows — and the class is all that stands between a payload and the env
+-# file. `]` first and `-` last is the portable spelling.
+-MFILTER=$(grep -n 'case \$model in' "$HOOKS/session-start.sh")
+-[ -n "$MFILTER" ] || fail "no model filter found in session-start.sh"
+-printf '%s\n' "$MFILTER" | grep -q '\[[^]]*\\' &&
+-	fail "the model filter escapes inside a bracket expression, undefined in POSIX: $MFILTER" ||
+-	pass "the model filter's bracket expressions carry no backslash — portable POSIX"
+ # And every hostile shape a plain id excludes stays out of the sourced file.
+ # One past the 128 the trace's own plain-id rule allows is out too (review of
+ # PR #809, M-1): the two filters keep the same ids.

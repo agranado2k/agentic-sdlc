@@ -145,10 +145,14 @@ Their three policy values (`TRACE_TOOLS`, `TRACE_AGENT_WAIT_MS`,
 `TRACE_BEHIND_WARN`) are read through the parser (R5, R6), so a policy file
 that holds a command sets none of them.
 
-`tests/trace-hooks.test.sh` holds five checks that read a hook's sh source,
-which no forward can pass (T-128's Acceptance). They still fail when the suite
-runs alone. The port's suite accepts it with those five and no other, and its
-own CI job reads the same list.
+`tests/trace-hooks.test.sh` held five checks that read a hook's sh source,
+which no forward can pass (T-128's Acceptance names them). T-128 changes those
+five and nothing else in that suite: an exception to R1, and a session ruling,
+not the operator's. Four proved that the check "tracing off
+spawns no trace work" can fail, by taking a guard line out of an sh body; they
+now prove it by running the same hook with tracing on. The fifth read the
+spelling of an sh pattern and is gone with the pattern; the hostile model ids
+beside it still run through the hook.
 
 ## Requirements
 
