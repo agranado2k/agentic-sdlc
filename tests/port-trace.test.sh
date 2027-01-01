@@ -355,9 +355,10 @@ ev damaged 2026-11-02T10:00:00Z no.such.kind ",\"outcome\":\"x\""
 ev damaged 2026-11-02T10:01:00Z pr.open ",\"subject\":\"pr:#7\",\"outcome\":\"sideways\""
 ev damaged 2026-11-02T10:02:00Z finding.raise ",\"subject\":\"pr:#7\",\"outcome\":\"raised\"" '"severity":"low"'
 ev damaged 2026-11-02T10:03:00Z note ",\"subject\":\"pr:007\",\"outcome\":\"remark\""
-# schema2 — the clean trace, its SCHEMA naming a version no reader here reads.
-cp -R "$TRACES/clean" "$TRACES/schema2"
-printf '2\n' >"$TRACES/schema2/SCHEMA"
+# schema3 — the clean trace, its SCHEMA naming a version no reader here reads,
+# the reference (which reads 1) and the program (1 and 2, T-150) alike.
+cp -R "$TRACES/clean" "$TRACES/schema3"
+printf '3\n' >"$TRACES/schema3/SCHEMA"
 # legacy — the clean trace with no SCHEMA file; bare — a directory and no events.
 cp -R "$TRACES/clean" "$TRACES/legacy"
 rm "$TRACES/legacy/SCHEMA"
@@ -493,7 +494,7 @@ case_add() {
 }
 
 # --- the readers' cases -----------------------------------------------------------------
-for f in clean damaged schema2 legacy; do
+for f in clean damaged schema3 legacy; do
 	case_add "show pr:#101 on the $f trace" "$f" - fx - raw show 'pr:#101'
 	case_add "show --kind merge.land on the $f trace" "$f" - fx - raw show --kind merge.land
 	case_add "summary on the $f trace" "$f" - fx - raw summary
@@ -628,6 +629,9 @@ replay() {
 			RUN_IN=$_rp_in "$_rp_run" "$_rp_p" "$_rp_cwd" "$_rp_env" "$@"
 			# An export's priced_at is the moment it was read: written out.
 			sed "s#,$TS_RE,/#,PRICED_AT,/#" "$_rp_p.out" >"$_rp_p.out.n" && mv "$_rp_p.out.n" "$_rp_p.out"
+			# The program reads schema 2 too (T-150): its refusal says so, the
+			# reference's names 1 alone.
+			sed 's/ and this script reads 1 and 2 — / and this script reads 1 — /' "$_rp_p.err" >"$_rp_p.err.n" && mv "$_rp_p.err.n" "$_rp_p.err"
 			if [ "$_rp_mask" = ev ]; then snap "$TD" | blank_events >"$_rp_p.tree"; else snap "$TD" >"$_rp_p.tree"; fi
 		done
 		if same_run "$SCRATCH/case$_rp_n.a" "$SCRATCH/case$_rp_n.b"; then
@@ -649,7 +653,7 @@ cp -R "$TD" "$TRACES/outcomes"
 	[ "$(cat "$TRACES/outcomes/events/"*.jsonl | grep -c '"kind":"merge.outcome"')" = 3 ] &&
 	pass "the reference's outcome recorder writes three outcomes on the clean trace" ||
 	fail "the reference's outcome recorder did not write three outcomes: $(cat "$SCRATCH/mk-outcomes.err")"
-for want in clean:0 damaged:1 schema2:3 legacy:0 runs:0 outcomes:0; do
+for want in clean:0 damaged:1 schema3:3 legacy:0 runs:0 outcomes:0; do
 	fresh_trace "${want%%:*}"
 	ref "$SCRATCH/sanity" fx - verify
 	[ "$(cat "$SCRATCH/sanity.status")" = "${want#*:}" ] &&
@@ -667,12 +671,12 @@ replay ref "the sh reader" prog "the program"
 [ "$REPLAYED" -ge 130 ] && pass "$REPLAYED cases replayed" || fail "only $REPLAYED reader cases replayed"
 # Exit 3 is the program's own answer, not only the reference's.
 for sub in verify export 'export --csv' 'record --settled'; do
-	fresh_trace schema2
+	fresh_trace schema3
 	# shellcheck disable=SC2086
 	prog "$SCRATCH/s3" fx - $sub
 	[ "$(cat "$SCRATCH/s3.status")" = 3 ] && [ ! -s "$SCRATCH/s3.out" ] &&
 		pass "the program's $sub on a SCHEMA it cannot judge: exit 3, nothing on stdout" ||
-		fail "the program's $sub on SCHEMA 2 exits $(cat "$SCRATCH/s3.status"), not 3 with nothing on stdout"
+		fail "the program's $sub on SCHEMA 3 exits $(cat "$SCRATCH/s3.status"), not 3 with nothing on stdout"
 done
 fresh_trace damaged
 prog "$SCRATCH/v1" fx - verify
@@ -998,8 +1002,8 @@ case_add "show --kind merge.land --since" clean - fx - raw show --kind merge.lan
 case_add "summary --by model" clean - fx - raw summary --by model
 case_add "export --csv" clean - fx - raw export --csv
 case_add "verify, the damaged trace" damaged - fx - raw verify
-case_add "verify, SCHEMA 2" schema2 - fx - raw verify
-case_add "export, SCHEMA 2" schema2 - fx - raw export
+case_add "verify, SCHEMA 3" schema3 - fx - raw verify
+case_add "export, SCHEMA 3" schema3 - fx - raw export
 case_add "record" clean - fx - raw record
 case_add "record --settled" clean - fx - raw record --settled
 case_add "dir, relative" clean - wt TRACE_DIR=.trace-rel raw dir

@@ -1205,6 +1205,7 @@ sh tests/commit-gate-edges.test.sh                      # the commit gate with n
 sh tests/gate-report.test.sh                            # gate report lists a gate's gate.observe cases since its mode last changed at the base; gate rule records one gate.ruling per event and outcome; the last line says ready: enforce or not-ready
 sh tests/gate-report-edges.test.sh                      # a mode change dates from its merge into the base; a shallow clone lists every case; no case, a torn event or an unreadable policy never reads ready
 sh tests/trace-schema.test.sh                           # the trace's readers judge schema-1 and schema-2 events side by side; a schema past 2 still exits 3
+sh tests/trace-schema-edges.test.sh                     # a schema-2 line is judged, advised on and counted as a schema-1 one; the ruling recorder, the risk rule, the gate report and escape, the cost summary and end --unregistered read it
 sh tests/gate-env.test.sh                               # the mode switch reads the policy of the checkout it stands in, whatever GIT_DIR a hook hands it; no policy reader is enforce, no trace writer changes no exit
 sh tests/suite-run.test.sh                              # agentic-sdlc suite runs every tests/*.sh from the top and records one suite.run naming the tree it ran on, the working tree's content when it differs from the index
 sh tests/port-inventory.test.sh                         # the port inventory lists every shipped sh tool with its wave and state; a rust tool with an sh body, or an unlisted tool, is named
