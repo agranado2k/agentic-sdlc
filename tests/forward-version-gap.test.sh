@@ -82,12 +82,11 @@ t_git_identity "$FX" "Gap Fixture" "fixture@example.invalid"
 cp -R "$ROOT/scripts" "$FX/scripts"
 printf "TRACE_DIR='%s'\n" "$TD" >"$SCRATCH/configured.sh"
 
-# run <old|new> <NAME=value …|-> <command…> — the command in the fixture, that
+# run <old|new> <NAME=value …> <command…> — the command in the fixture, that
 # program first on PATH: RC, and $SCRATCH/out and $SCRATCH/err.
 run() {
 	_r_p=$1 _r_e=$2
 	shift 2
-	[ "$_r_e" = - ] && _r_e=
 	rm -rf "$TD"
 	# shellcheck disable=SC2086
 	(cd "$FX" && env -u TRACE_DIR -u TRACE_CONFIG -u TRACE_QUIET -u TRACE_SESSION -u TRACE_RUN -u TRACE_PARENT \
