@@ -374,11 +374,16 @@ pub fn toplevel(dir: Option<&[u8]>) -> Option<Vec<u8>> {
 /// no forward (`AGENTIC_SDLC_SCRIPT` unset or empty) there is no kit to name,
 /// and a `scripts/` under the current directory is never run in its place.
 pub fn forward_dir(stem: &str) -> Result<Vec<u8>, u8> {
+    forward_dir_of(stem, &format!("scripts/{stem}.sh"))
+}
+
+/// The same for a forward kept outside `scripts/`, its file named.
+pub fn forward_dir_of(stem: &str, file: &str) -> Result<Vec<u8>, u8> {
     match std::env::var_os("AGENTIC_SDLC_SCRIPT").filter(|s| !s.is_empty()) {
         Some(p) => Ok(dirname(p.as_bytes())),
         None => {
             let line = format!(
-                "x {stem}: run it through scripts/{stem}.sh - AGENTIC_SDLC_SCRIPT names no kit, and the current directory's scripts are never run\n"
+                "x {stem}: run it through {file} - AGENTIC_SDLC_SCRIPT names no kit, and the current directory's scripts are never run\n"
             );
             let _ = std::io::stderr().write_all(line.as_bytes());
             Err(2)

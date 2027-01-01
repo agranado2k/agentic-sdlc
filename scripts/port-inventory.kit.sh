@@ -45,6 +45,11 @@
 # program's exit 1 alone and lets a commit through, said on stderr, when the
 # program is absent or could not run the gate. Held byte for byte (PI_COMMIT).
 #
+# A HOOK'S FORWARD (T-127): a file under `.githooks/` or an adapter's `hooks/`
+# is a tool's forward, and may keep ONE line above it, the agent-harness marker
+# list other suites read from the hook's file: `agent_markers='<names>'`, a
+# literal that runs nothing. Any other assignment is an sh body.
+#
 # A LIBRARY'S FORWARD (Q2, Q3): a `*.lib.sh` is sourced, so it stays a
 # sourceable file. Each code line is either one function forward —
 #   <fn>() { command -v agentic-sdlc >/dev/null 2>&1 || { echo "x <stem>: …
@@ -134,6 +139,7 @@ is_forward() {
 	case $1 in
 	*.lib.sh) _lib=1 ;;
 	scripts/trace.sh) _lib=2 _pre=$PI_TRACE_HOOK ;;
+	.githooks/* | adapters/*/hooks/*) _lib=3 ;;
 	*) _lib=0 ;;
 	esac
 	_tool="$_pre$_guard exit 127; }; AGENTIC_SDLC_SCRIPT=\$0 exec agentic-sdlc $_sub \"\$@\""
@@ -148,6 +154,12 @@ is_forward() {
 		# the trace: literal tables, then the forward as its last code line
 		lib == 2 {
 			if (last != "" && last !~ /^[A-Z_][A-Z0-9_]*=(\047[^\047]*\047|[A-Za-z0-9_.:\/-]*)$/) bad = 1
+			last = $0
+			next
+		}
+		# a hook: at most its marker list, then the forward as its last line
+		lib == 3 {
+			if (last != "" && (code != 2 || last !~ /^agent_markers=\047[A-Z_]+( [A-Z_]+)*\047$/)) bad = 1
 			last = $0
 			next
 		}
@@ -184,7 +196,7 @@ is_forward() {
 		}
 		{ bad = 1 }
 		END {
-			if (lib == 2 && last != ENVIRON["PI_TOOL"]) bad = 1
+			if (lib >= 2 && last != ENVIRON["PI_TOOL"]) bad = 1
 			exit (bad || (lib == 0 && code != 1)) ? 1 : 0
 		}
 	' "$root/$1"
