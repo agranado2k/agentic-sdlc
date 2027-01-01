@@ -1,14 +1,17 @@
 //! `agentic-sdlc commit-msg <message-file>` — the commit gate (PRD-19 R10 to
-//! R12, R14, R15, R24; the kit's ADR-0058), run by the `commit-msg` hook on
-//! every commit, an agent-harness marker set or not.
+//! R15, R24; the kit's ADR-0058), run by the `commit-msg` hook on every
+//! commit, an agent-harness marker set or not.
 //!
 //! It reads the message's `Verified-by:` trailer, whose words are the
 //! vocabulary checker's field `verified-by`, held to the vocabulary policy at
 //! the base. Not `off`, it records one `commit.stamp` naming the tree being
 //! committed: `stamped` or `unknown` with the words, or `missing`. A missing
-//! stamp, or a word outside the list, is a would-block case handed to the
-//! gate's mode; any other commit is a pass. Exit 0 through, 1 refused, 2 a
-//! caller error; the hook refuses the commit on 1 alone.
+//! stamp, a word outside the list, or a `suite` claim the trace does not back
+//! is a would-block case handed to the gate's mode; any other commit is a
+//! pass. A claim is backed when the latest `suite.run` on the commit's tree
+//! passed, in the trace the base's trace policy names; no other word is
+//! checked. Exit 0 through, 1 refused, 2 a caller error; the hook refuses the
+//! commit on 1 alone.
 //!
 //! A commit on an unborn HEAD, a repository's first, is not judged: HEAD names
 //! no commit yet, and bootstrapping a project ends in exactly that one, the
@@ -17,11 +20,15 @@
 
 use std::path::Path;
 
-use crate::{ere, gate, requirement, trace, vocab};
+use crate::{ere, gate, requirement, suite, trace, vocab};
 
 const USAGE: &str = "usage: agentic-sdlc commit-msg <message-file>";
 const GATE: &str = "commit-stamp";
 const FIELD: &str = "verified-by";
+/// The one word of the stamp that is checked against the trace.
+const CHECKED: &str = "suite";
+const STAMP_HINT: &str = "End the message with one `Verified-by:` trailer of what checked this commit; `none` always passes.";
+const SUITE_HINT: &str = "Run `agentic-sdlc suite` with the working tree holding exactly what you commit, or claim only what checked it; `none` always passes.";
 const VOCABULARY: &str = "scripts/vocab.config.sh";
 /// The line git writes above the diff of `git commit -v`, its comment
 /// character left out.
@@ -55,21 +62,20 @@ pub fn run(args: &[String]) -> u8 {
     call.subject = format!("tree:{tree}");
 
     let words = words(&trailers);
-    let refusal = refusal(top.as_deref(), &call, &words);
-    let (outcome, cause) = match (&refusal, words.is_empty()) {
-        (None, _) => ("stamped", None),
-        (Some(_), true) => ("missing", Some("missing")),
-        (Some(_), false) => ("unknown", Some("unknown")),
+    let (outcome, blocked) = match refusal(top.as_deref(), &call, &words) {
+        Some(why) if words.is_empty() => ("missing", Some(("missing", why, STAMP_HINT))),
+        Some(why) => ("unknown", Some(("unknown", why, STAMP_HINT))),
+        None => ("stamped", unbacked(top.as_deref(), &call, &words).map(|why| ("unbacked", why, SUITE_HINT))),
     };
     record(top.as_deref(), &call.subject, outcome, &words);
-    let (Some(why), Some(cause)) = (refusal, cause) else {
+    let Some((cause, why, hint)) = blocked else {
         gate::passed(top.as_deref(), &call);
         return 0;
     };
     call.cause = cause.into();
     let status = gate::would_block(top.as_deref(), &call, mode);
     if status != 0 {
-        eprintln!("{why}\n  End the message with one `Verified-by:` trailer of what checked this commit; `none` always passes.");
+        eprintln!("{why}\n  {hint}");
     }
     status
 }
@@ -113,6 +119,23 @@ fn refusal(top: Option<&Path>, call: &gate::Call, words: &[String]) -> Option<St
     }
     let policy = top.and_then(|t| gate::policy_copy(t, &gate::base_of(t, call).ok()?, VOCABULARY).ok());
     words.iter().filter(|w| *w != "none").find_map(|w| vocab::refusal_under(policy.as_deref(), FIELD, w))
+}
+
+/// Why a `suite` claim would be blocked (gates/R13): the trace holds no
+/// passing run as the tree's latest. A trace that is unconfigured or cannot be
+/// read holds none. Nothing when the stamp claims no suite, or it is backed.
+fn unbacked(top: Option<&Path>, call: &gate::Call, words: &[String]) -> Option<String> {
+    if !words.iter().any(|w| w == CHECKED) {
+        return None;
+    }
+    let held = match top.and_then(|t| gate::trace_dir(t, call)) {
+        None => "the trace is unconfigured, or its policy cannot be read at the base, so it holds".to_string(),
+        Some(dir) => match gate::trace_lines(&dir) {
+            Ok(lines) if suite::last_passed(&lines, &call.subject) => return None,
+            _ => format!("the trace at {} holds", dir.display()),
+        },
+    };
+    Some(format!("x commit-msg: the stamp claims `suite`, and {held} no passing suite run as the latest on {}", call.subject))
 }
 
 /// One `commit.stamp`, its words left out when the trace's shape for them
