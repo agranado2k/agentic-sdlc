@@ -1263,6 +1263,17 @@ jobs:
       - name: Wave 4's skill dispatcher port suite
         run: sh tests/port-skill-dispatch.test.sh
 
+  skill-dispatch-edges:
+    name: A dispatched review holds no forge token, and a stopped one leaves nothing
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # cargo is on the runner. The suite builds the program from this tree and
+      # FAILS, never skips, when it cannot; the agent harness is a stand-in.
+      - name: Skill dispatcher edges suite
+        run: sh tests/skill-dispatch-edges.test.sh
+
   policy-forward:
     name: The program reads policy files as sh does, and a forward passes everything through or names the install command
     runs-on: ubuntu-latest
