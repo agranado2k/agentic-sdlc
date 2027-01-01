@@ -1504,7 +1504,8 @@ _verify() {
 	_without_markers _verify_dispatch "$@"
 }
 # _verify_dispatch <dispatch args…> — run the staged verifier, re-resolving
-# once past a failed spawn; exits 0, 3, 6 or 2 as _verify's header says.
+# once past a failed spawn; exits 0, 3, 6 or 2 as _verify's header says, and
+# 78 for a policy the dispatcher refuses.
 _verify_dispatch() {
 	while :; do
 		# The walk's answer is mapped for this one call, on a copy of the
@@ -1526,9 +1527,11 @@ _verify_dispatch() {
 			echo "skill-dispatch: the verifier is yours to spawn in-session — agent type 'reviewer', model '${_v_out:-none}', rung $_v_rung, its prompt verbatim from $_v_state/prompt (commit $_rh_sha; the diff and the ticket body beside it). Save its report to a file outside the working tree, then: sh scripts/forge-broker.kit.sh $VERIFY_PR <report file> --commit $_rh_sha --verifier --rung $_v_rung --provider $_v_provider --staged $_v_state. If the spawn fails, run this same call again with --spawn-failed '$_v_out'." >&2
 			exit 3
 			;;
-		2)
+		2 | 78)
+			# 78: a policy the dispatcher refuses to read, which no other
+			# model answers. Not a verifier that failed, so none is recorded.
 			rm -rf "$_v_state"
-			exit 2
+			exit "$_v_rc"
 			;;
 		esac
 		[ -z "$_v_retried" ] ||

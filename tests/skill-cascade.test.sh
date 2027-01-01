@@ -1291,10 +1291,21 @@ FIXTURE_ORACLE_GREEN=1
 export FIXTURE_ORACLE_GREEN
 cascade "$T_ORACLE"
 unset FIXTURE_ORACLE_GREEN
+_rungs127=$(spawn_rungs) _status127=$T_STATUS
+# The same on rung 2: rung 1 runs and leaves nothing, so its oracle is red.
+cat >"$STUBTREE/scripts/agent-dispatch.sh" <<STANDIN
+[ ! -e '$SCRATCH/rung1-ran' ] || exit 127
+: >'$SCRATCH/rung1-ran'
+STANDIN
+fresh_wt
+cascade "$T_ORACLE"
 rm -f "$STUBTREE/scripts/agent-dispatch.sh"
 mv "$SCRATCH/agent-dispatch.kept" "$STUBTREE/scripts/agent-dispatch.sh"
-[ "$T_STATUS" = 127 ] && [ -z "$(spawn_rungs)" ] && pass "a dispatcher with no program ends the cascade with its 127, no rung recorded" ||
-	fail "a missing program gave the cascade status $T_STATUS and rungs '$(spawn_rungs)': $T_ERR"
+[ "$_status127" = 127 ] && [ -z "$_rungs127" ] && pass "a dispatcher with no program ends the cascade with its 127, no rung recorded" ||
+	fail "a missing program gave the cascade status $_status127 and rungs '$_rungs127'"
+[ "$T_STATUS" = 127 ] && [ "$(spawn_rungs | awk '{print $1 $2}')" = escalated1 ] &&
+	pass "…and on rung 2 too, with rung 1's escalation the only record" ||
+	fail "a missing program on rung 2 gave status $T_STATUS and rungs '$(spawn_rungs)': $T_ERR"
 printf '%s\n' "$_cfg125" >"$STUBTREE/scripts/agents.kit.stub.config.sh"
 
 t_done "skill cascade"

@@ -873,6 +873,16 @@ case $(v_verdicts 75) in
 esac
 [ "$(v_verdicts 75 | grep -c verify.verdict)" = 1 ] && pass "…exactly one" || fail "more than one verdict on pr:#75: $(v_verdicts 75)"
 unset VSTUB_FAIL
+# A policy the dispatcher reads and refuses is no failed spawn: its 78 is the
+# answer, and the trace is told of no verifier that was unavailable (T-125).
+v_kit_at_head 780
+cp "$VTREE/scripts/agents.kit.vstub.config.sh" "$SCRATCH/vstub.kept"
+echo ':' >>"$VTREE/scripts/agents.kit.vstub.config.sh"
+v_dispatch vstub --pr 780
+cp "$SCRATCH/vstub.kept" "$VTREE/scripts/agents.kit.vstub.config.sh"
+[ "$T_STATUS" = 78 ] && [ ! -e "$V_STATE" ] && [ -z "$(v_verdicts 780)" ] &&
+	pass "a policy the dispatcher refuses ends the verifier with its 78, nothing staged or recorded" ||
+	fail "a refused policy exited $T_STATUS, verdicts '$(v_verdicts 780)': $T_ERR"
 # An in-session spawn that failed is the session's to report: --spawn-failed
 # names the model, the walk re-resolves once past it, and a second failure
 # is unavailable.
