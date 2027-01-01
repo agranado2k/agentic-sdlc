@@ -143,8 +143,8 @@ fn opened(branch: &[u8], key: Option<&[u8]>) -> Answer {
     // %3A, not a colon: the forge's CLI reads `:owner`, `:repo` and `:branch`
     // in an endpoint as placeholders.
     let endpoint = cat(&[b"repos/{owner}/{repo}/pulls?state=open&head={owner}%3A", &in_query(branch)]);
-    let read = br#".[] | select(.author_association | IN("OWNER","MEMBER","COLLABORATOR")) | "\(.html_url)\t\((.body // "") | split("\n")[0])""#;
-    let listing = gh(&[b"api", &endpoint, b"--jq", read], None);
+    let read = cat(&[b".[] | ", idempotency::BY_A_WRITER, br#" | "\(.html_url)\t\((.body // "") | split("\n")[0])""#]);
+    let listing = gh(&[b"api", &endpoint, b"--jq", &read], None);
     if !listing.ok() {
         return Answer::Unanswered;
     }
