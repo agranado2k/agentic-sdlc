@@ -826,6 +826,12 @@ model on stderr; exit 0 lets the call through. Nothing goes to stdout.
   outside the repository (a dispatch's scratch lives under `$TMPDIR`), and the
   two runtime directories a session legitimately writes at the root, `.trace/`
   and `.retro/`.
+- **It needs the `agentic-sdlc` program.** The hook is a one-line forward.
+  With no program on PATH it prints the install line and exits 127, which the
+  agent harness shows as a hook error and lets the call through: nothing is
+  refused. A program older than the hook does not know the command and exits 2,
+  so every edit and Bash call is blocked until you update it from your own
+  shell. Update the program before you take this file.
 - **It fails open.** A payload it cannot read, a tool it does not know or a
   root it cannot resolve lets the call through: a guard that blocked every
   call on a parse failure would end the session. The commit hook is no

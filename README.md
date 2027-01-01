@@ -101,8 +101,8 @@ second time rather than overwriting a manual you have since edited.
 | `scripts/gates.config.sh` | **Yours.** The gates policy: each kit gate's mode, `GATE_<NAME>=off\|observe\|enforce`, read at the base through the policy reader by `agentic-sdlc gate check`. A gate with no line is `off`; an unreadable policy or a bad mode runs it as `enforce`. Ships filled with the kit's defaults: the commit gate, `commit-stamp`, at `observe`. No kit twin. |
 | `scripts/ruling.sh` | The ruling recorder: records the operator's `keep` or `change` on one outward item of a PR's Axis-2 confirm-list as a `ruling` event at the head the verdict was made at, `by` read from the environment; `--unruled` lists the items not yet ruled `keep` with both commands. Closed tokens only. |
 | `scripts/worktree-cleanup.sh` | Prunes merged worktrees and fast-forwards the root checkout. Driven by the `/worktree-cleanup` skill. **Yours** — not shared layer. |
-| `.githooks/pre-push` | Runs the docs gate and the pairing guard before every push, each with its own loud, logged bypass. |
-| `.githooks/pre-commit` | Refuses an agent's commit from the main working copy or on the default branch (hard rule 1, "Worktree, always"); a human with no agent-harness marker set commits as before. One loud bypass, documented in the hook. |
+| `.githooks/pre-push` | Runs the docs gate and the pairing guard before every push, each with its own loud, logged bypass. A one-line forward to the `agentic-sdlc` program; with none on PATH, or an older one, the push is refused. |
+| `.githooks/pre-commit` | Refuses an agent's commit from the main working copy or on the default branch (hard rule 1, "Worktree, always"); a human with no agent-harness marker set commits as before. One loud bypass, documented in the hook. A forward to the `agentic-sdlc` program; with none on PATH, or an older one, every commit is refused, a human's too. |
 | `.githooks/commit-msg` | The commit gate: records each commit's `Verified-by:` stamp as one `commit.stamp`, and hands a missing or unknown one to its mode in `scripts/gates.config.sh`, `observe` as shipped. A one-line forward to the `agentic-sdlc` program; with none on PATH, or an older one, the commit goes through with one stderr line. |
 | `templates/workflows/` | CI workflow templates, copied into `.github/workflows/` by bootstrap. Two ship live (the docs gate, the TDD pairing gate); two ship as `.example` — commit linting, and the AI review below. |
 | `templates/workflows/ai-review.example.yml` | The cross-provider review workflow: two advisory reviewers from two vendors, one identical prompt, firing on PR open. This is what `/implement` requests when it delivers. **Inert on arrival** — rename it once a provider secret exists. |
@@ -1222,8 +1222,8 @@ runs its own `bootstrap.sh` there — the same project, file for file, as
 `sh bootstrap.sh` builds, which `tests/program.test.sh` holds. The kit's code
 was POSIX sh and git by rule; ADR-0050 retired that rule, and code now moves
 into the program one tool at a time, each behind its unchanged sh suite. A
-consumer project still runs on `sh` and `git` alone: the program's sources are
-kit-only, and bootstrap strips them. Building it needs a Rust toolchain;
+consumer project runs the program its tools and git hooks forward to, installed
+ready-built: its sources are kit-only, and bootstrap strips them. Building it needs a Rust toolchain;
 `cargo test` runs its unit tests, in their own CI job.
 
 `bootstrap.sh` is edited by several kit tickets at once. Each one's changes live

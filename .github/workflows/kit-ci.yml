@@ -170,12 +170,16 @@ jobs:
   demo:
     name: Bootstrap demo (end-to-end)
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # The demo commits and pushes through the project's own hooks, forwards to
+      # the agentic-sdlc program (PRD-18, T-127), so the program goes on PATH.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - name: Kit acceptance test
         run: sh tests/kit-demo.sh
 
@@ -887,11 +891,13 @@ jobs:
   root-guard:
     name: The root checkout refuses an agent's edit and an agent's commit
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      # Pure sh and git: the pre-tool hook reads its payload without a JSON
-      # parser, and the pre-commit hook is plain git, so no node here.
+      # Both hooks are forwards to the agentic-sdlc program (PRD-18, T-127), so
+      # the program goes on PATH; no node here.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - name: Root guard suite
         run: sh tests/root-guard.test.sh
 

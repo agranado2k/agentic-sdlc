@@ -132,6 +132,11 @@ git add -A
 git commit -m "chore: bootstrap from agentic-sdlc $KIT_RELEASE"
 ```
 
+The project's git hooks are forwards to the `agentic-sdlc` program. With none
+on PATH the commit stops with one line naming the installer, and so does every
+later commit and push. Installing it is your human's act (the last section
+below): say so and stop there, never work around the hook.
+
 ## 6. The remote — propose, create at most, push never
 
 If the plan's yes covered it and the forge CLI is available, you may create
