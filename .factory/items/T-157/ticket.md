@@ -37,6 +37,16 @@ Covers: R1, R3, R7
 Test-tier: R1 suite
 Test-tier: R3 suite
 Test-tier: R7 suite
+Accept-test: R1 tests/evidence-crap.test.sh::R1 each-changed-function-is-one-line-with-its-crap-score-as-crapper-gave-it
+Accept-test: R1 tests/evidence-crap.test.sh::R1 no-free-text-from-crapper-is-printed-or-recorded
+Accept-test: R1 tests/evidence-crap.test.sh::R1 the-evidence-policy-ships-filled-and-the-threshold-is-the-one-at-the-base
+Accept-test: R1 tests/evidence-crap.test.sh::R1 an-evidence-policy-the-base-cannot-give-fails-closed
+Accept-test: R1 tests/evidence-crap.test.sh::R1 the-evidence-area-has-its-living-spec-and-the-glossary-its-words
+Accept-test: R3 tests/evidence-crap.test.sh::R3 each-run-records-one-evidence-crap-naming-the-head-the-base-and-each-score
+Accept-test: R3 tests/evidence-crap.test.sh::R3 a-later-head-is-recorded-as-itself-and-an-empty-diff-as-one-pass
+Accept-test: R3 tests/evidence-crap.test.sh::R3 both-evidence-kinds-join-the-closed-table-and-the-trace-suites-pass
+Accept-test: R3 tests/evidence-crap.test.sh::R3 the-fragment-names-the-moved-trace-script-and-self-host-reports-it-unreleased
+Accept-test: R7 tests/evidence-crap.test.sh::R7 with-no-crapper-the-run-prints-the-install-command-and-records-unavailable
 Tier: planner
 Confidence: medium
 Label: none

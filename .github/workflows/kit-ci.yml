@@ -1231,6 +1231,21 @@ jobs:
       - name: Wave 5's hooks port suite
         run: sh tests/port-hooks.test.sh
 
+  evidence-crap:
+    name: agentic-sdlc evidence crap scores each changed function and records one event
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      # Full history and tags: the nested port and self-host suites read them.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # cargo is on the runner. The suite builds the program from this tree and
+      # FAILS, never skips, when it cannot. NO NETWORK: crapper is a stand-in on
+      # PATH, every fetching tool and agent CLI a failing one, the feed is off.
+      - name: The CRAP evidence run's suite
+        run: sh tests/evidence-crap.test.sh
+
   port-agent-dispatch:
     name: The agent dispatcher runs in the program, byte for byte
     runs-on: ubuntu-latest
