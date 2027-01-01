@@ -105,6 +105,13 @@ expect_out_is "sh-body: .githooks/commit-msg" "a tool's forward, which stops a c
 banner "port/R8 a hook may keep the agent-harness marker list above its forward, and no other line"
 MARKER_LINE=$(grep '^agent_markers=' "$ROOT/.githooks/pre-commit")
 [ -n "$MARKER_LINE" ] && pass "the kit's pre-commit hook carries the list" || fail "no agent_markers line in .githooks/pre-commit"
+# The line is a copy: the program reads its own list, so a name added to one
+# alone would leave the hook's file saying what the hook does not do.
+OWN=$(sed -n '/^pub const AGENT_MARKERS/,/;$/s/^ *"\(.*\)";$/\1/p' "$ROOT/src/ruling.rs")
+for f in .githooks/pre-commit adapters/claude-code/hooks/root-guard.sh; do
+	[ -n "$OWN" ] && grep -qxF "agent_markers='$OWN'" "$ROOT/$f" && pass "$f lists the markers the program reads" ||
+		fail "$f lists other markers than AGENT_MARKERS in src/ruling.rs: '$OWN'"
+done
 # hook_fixture <path> <line>… — a fixture whose one tool, a hook at <path>
 # listed `rust`, holds the lines.
 hook_fixture() {
