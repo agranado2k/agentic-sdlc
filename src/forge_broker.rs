@@ -723,12 +723,12 @@ impl Landing<'_> {
         // write the next one first: only a body by someone who may write to the
         // repository is read. And of each only the first line, the marker's: a
         // worker's own text, posted under the operator's name, could carry one.
-        let read: &[u8] = match self.marker.run {
-            Some(_) => br#".[] | select(.author_association | IN("OWNER","MEMBER","COLLABORATOR")) | "\(.html_url)\t\(.body | split("\n")[0])""#,
-            None => br#".[] | "\(.html_url)\t\(.body)""#,
+        let read = match self.marker.run {
+            Some(_) => cat(&[b".[] | ", idempotency::BY_A_WRITER, br#" | "\(.html_url)\t\(.body | split("\n")[0])""#]),
+            None => br#".[] | "\(.html_url)\t\(.body)""#.to_vec(),
         };
         let listing = forge(
-            &[b"api", endpoint, b"--paginate", b"--jq", read],
+            &[b"api", endpoint, b"--paginate", b"--jq", &read],
             None,
             &[
                 format!("the forge did not list the {what} of PR #").as_bytes(),

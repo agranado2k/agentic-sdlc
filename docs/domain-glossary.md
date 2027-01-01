@@ -926,8 +926,10 @@ Grouped by the seam each term belongs to. Entry shape:
   taken: the run id and the step, `<run>:<step>`, as `<run>:review-post`. The
   tool looks the key up at the forge before it acts and reuses what it finds;
   a lookup the forge does not answer is the outcome `unknown-outcome`, and
-  nothing is done. The broker writes it in the hidden marker of each body. One
-  spelling, `src/idempotency.rs`. Ref: PRD-21, `docs/specs/reliability.md`.
+  nothing is done. The broker writes it in the hidden marker of each body, and
+  `/implement` in the one that opens a pull request's; a skill looks up its own
+  push or opening with `agentic-sdlc lookup`. One spelling,
+  `src/idempotency.rs`. Ref: PRD-21, `docs/specs/reliability.md`.
   - _Avoid_: "marker" for the key — the marker is the HTML comment that holds
     it, beside the report's content hash.
 - **Verifier** — a reviewer-tier spawn in the `cross-provider` domain that
