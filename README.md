@@ -51,7 +51,9 @@ rm -rf .git && git init -b main
 #    unasked trace is named as off in the next-steps text.
 sh bootstrap.sh "My Project" "One line about what it does."
 
-# 3. Check the gate is green, then make the first commit yours.
+# 3. Check the gate is green, then make the first commit yours. The git hooks
+#    run the agentic-sdlc program: with none on PATH they refuse the commit, so
+#    install it first, with install.sh from the kit's repository.
 sh scripts/check.sh
 git add -A && git commit -m "chore: bootstrap from agentic-sdlc $KIT_TAG"
 
@@ -66,8 +68,8 @@ clone-at-tag ritual above is the supported way in, for humans and agents both.)
 `bootstrap.sh` stamps `constitution/AGENTS.md.template` into a root `AGENTS.md`,
 writes the two one-line shims (`CLAUDE.md`, `GEMINI.md`) that point at it, stamps
 the documentation set out of `templates/docs/`, wires the pre-push gate
-with native `git config core.hooksPath .githooks` (no hook manager, no
-dependency), prints your next steps, and removes itself. It refuses to run a
+with native `git config core.hooksPath .githooks` (no hook manager; the
+hooks run the `agentic-sdlc` program), prints your next steps, and removes itself. It refuses to run a
 second time rather than overwriting a manual you have since edited.
 
 ## What you get
@@ -101,8 +103,8 @@ second time rather than overwriting a manual you have since edited.
 | `scripts/gates.config.sh` | **Yours.** The gates policy: each kit gate's mode, `GATE_<NAME>=off\|observe\|enforce`, read at the base through the policy reader by `agentic-sdlc gate check`. A gate with no line is `off`; an unreadable policy or a bad mode runs it as `enforce`. Ships filled with the kit's defaults: the commit gate, `commit-stamp`, at `observe`. No kit twin. |
 | `scripts/ruling.sh` | The ruling recorder: records the operator's `keep` or `change` on one outward item of a PR's Axis-2 confirm-list as a `ruling` event at the head the verdict was made at, `by` read from the environment; `--unruled` lists the items not yet ruled `keep` with both commands. Closed tokens only. |
 | `scripts/worktree-cleanup.sh` | Prunes merged worktrees and fast-forwards the root checkout. Driven by the `/worktree-cleanup` skill. **Yours** — not shared layer. |
-| `.githooks/pre-push` | Runs the docs gate and the pairing guard before every push, each with its own loud, logged bypass. |
-| `.githooks/pre-commit` | Refuses an agent's commit from the main working copy or on the default branch (hard rule 1, "Worktree, always"); a human with no agent-harness marker set commits as before. One loud bypass, documented in the hook. |
+| `.githooks/pre-push` | Runs the docs gate and the pairing guard before every push, each with its own loud, logged bypass. A one-line forward to the `agentic-sdlc` program; with none on PATH, or an older one, the push is refused. |
+| `.githooks/pre-commit` | Refuses an agent's commit from the main working copy or on the default branch (hard rule 1, "Worktree, always"); a human with no agent-harness marker set commits as before. One loud bypass, documented in the hook. A forward to the `agentic-sdlc` program; with none on PATH, or an older one, every commit is refused, a human's too. |
 | `.githooks/commit-msg` | The commit gate: records each commit's `Verified-by:` stamp as one `commit.stamp`, and hands a missing or unknown one to its mode in `scripts/gates.config.sh`, `observe` as shipped. A one-line forward to the `agentic-sdlc` program; with none on PATH, or an older one, the commit goes through with one stderr line. |
 | `templates/workflows/` | CI workflow templates, copied into `.github/workflows/` by bootstrap. Two ship live (the docs gate, the TDD pairing gate); two ship as `.example` — commit linting, and the AI review below. |
 | `templates/workflows/ai-review.example.yml` | The cross-provider review workflow: two advisory reviewers from two vendors, one identical prompt, firing on PR open. This is what `/implement` requests when it delivers. **Inert on arrival** — rename it once a provider secret exists. |
@@ -1094,8 +1096,9 @@ why, and for how `bootstrap.sh` keeps a consumer's first run working anyway: it
 strips the kit's own files before stamping yours, so what you receive is exactly
 what you received before the kit had any.
 
-Wire the hook in your clone, once — hooks path is per-clone config and cannot be
-committed:
+Wire the hooks in your clone, once — hooks path is per-clone config and cannot be
+committed — and put the program on PATH (`cargo install --path .`), which the
+hooks refuse every commit and push without:
 
 ```sh
 git config core.hooksPath .githooks
@@ -1205,6 +1208,7 @@ sh tests/port-inventory.test.sh                         # the port inventory lis
 sh tests/port-inventory-edges.test.sh                   # the port inventory checker names a library assignment that runs a command, a bad line once, and refuses a caller error
 sh tests/policy-forward.test.sh                         # agentic-sdlc policy-values reads every policy file to sh's values and refuses any other line, exit 78; a forward passes arguments, stdin, streams and status through, or prints the install line, exit 127
 sh tests/port-first-tools.test.sh                       # agentic-sdlc failure-signature, coverage and check-table give the sh tools' stdout, stderr and status byte for byte; each sh file is the forward, listed rust, and its own suite passes against it
+sh tests/port-hooks.test.sh                             # agentic-sdlc root-guard, pre-commit and pre-push give the sh hooks' stdout, stderr, status and side effects byte for byte in throwaway fixture repositories; each hook is the forward, listed rust, git runs it as its hook, and the root guard's and the tripwires' suites pass against it
 sh tests/port-vocab.test.sh                             # agentic-sdlc vocab gives the sh checker's stdout, stderr and status byte for byte, its policy read at the base too; vocab.sh is the forward, listed rust, and its suites and its callers' pass against it
 sh tests/port-guards.test.sh                            # agentic-sdlc acceptance-guard, tdd-pairing-guard, tdd-pairing-guard-ci and behavior-delta give the sh tools' stdout, stderr and status byte for byte; the four files are forwards, listed rust, closing wave 1, and their suites and callers' pass against them
 sh tests/port-stamp-policy.test.sh                      # agentic-sdlc stamp and policy give the sh tools' stdout, stderr, status, stand-in calls and copies byte for byte; each sh file is the forward, listed rust, and its suites and the policy reader's callers' suites pass against it
@@ -1230,8 +1234,8 @@ runs its own `bootstrap.sh` there — the same project, file for file, as
 `sh bootstrap.sh` builds, which `tests/program.test.sh` holds. The kit's code
 was POSIX sh and git by rule; ADR-0050 retired that rule, and code now moves
 into the program one tool at a time, each behind its unchanged sh suite. A
-consumer project still runs on `sh` and `git` alone: the program's sources are
-kit-only, and bootstrap strips them. Building it needs a Rust toolchain;
+consumer project runs the program its tools and git hooks forward to, installed
+ready-built: its sources are kit-only, and bootstrap strips them. Building it needs a Rust toolchain;
 `cargo test` runs its unit tests, in their own CI job.
 
 `bootstrap.sh` is edited by several kit tickets at once. Each one's changes live

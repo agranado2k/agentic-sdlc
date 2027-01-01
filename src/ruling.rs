@@ -22,6 +22,11 @@ use std::os::unix::ffi::OsStringExt;
 pub const AGENT_MARKERS: &str =
     "CLAUDECODE CLAUDE_CODE_SESSION_ID TRACE_SESSION GEMINI_CLI CODEX_SANDBOX CODEX_SANDBOX_NETWORK_DISABLED CODEX_THREAD_ID";
 
+/// The first agent-harness marker set and non-empty; none is the operator.
+pub fn agent_marker() -> Option<&'static str> {
+    AGENT_MARKERS.split(' ').find(|m| crate::requirement::env_nonempty(m).is_some())
+}
+
 const USAGE: &str = "usage: sh scripts/ruling.sh <PR> <A2-n> keep|change [--head <commit>] | <PR> --unruled [--head <commit>] | <PR> --defaults --base <ref> [--head <commit>]";
 
 /// A stop: the stderr line and the exit status.
@@ -353,8 +358,7 @@ fn rule(pr: &str, head: &[u8], item: &[u8], outcome: &[u8], state: &State) -> Re
             s(item)
         )));
     };
-    let session = AGENT_MARKERS.split(' ').any(|m| std::env::var_os(m).is_some_and(|v| !v.is_empty()));
-    let by: &[u8] = if session { b"session" } else { b"operator" };
+    let by: &[u8] = if agent_marker().is_some() { b"session" } else { b"operator" };
     let line = format!("ruling: {} pr:#{pr} {} {} {} {}", s(outcome), s(item), s(surface), s(head), s(by));
     if state.holds(item, by, Some(outcome)) {
         say("that ruling is already in the trace — nothing recorded");

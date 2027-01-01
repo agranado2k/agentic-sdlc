@@ -10,7 +10,9 @@
 //! Every command but a usage error, `trace emit`, `policy-values`, `gate
 //! check`, `gate pass`, `gate report`, `gate rule`, `commit-msg`, `suite` and the ported tools (`failure-signature`,
 //! `coverage`, `check-table`, `stamp`, `policy`, `vocab`, the guards, `risk`,
-//! `ruling`, `forge-broker-kit`, `agent-dispatch`, `skill-dispatch-kit`) may print one release line on stderr (`nudge`),
+//! `ruling`, `forge-broker-kit`, `agent-dispatch`, `skill-dispatch-kit`, and the
+//! hooks `root-guard`, `pre-commit` and `pre-push`) may print one release line on
+//! stderr (`nudge`),
 //! never touching its stdout or exit status; an emit runs from hooks many
 //! times a minute, so it asks no feed, and nor does `gate check`, the mode
 //! switch a kit gate hands a would-block case to (PRD-19, the kit's
@@ -29,6 +31,7 @@ mod archive;
 mod behavior_delta;
 mod budget;
 mod check_table;
+mod checkout;
 mod commit_gate;
 mod coverage;
 mod ere;
@@ -37,6 +40,7 @@ mod forge_broker;
 mod gate;
 mod gate_report;
 mod guards;
+mod held;
 mod history;
 mod idempotency;
 mod json;
@@ -44,8 +48,11 @@ mod migrate;
 mod nudge;
 mod policy;
 mod policy_reader;
+mod pre_commit;
+mod pre_push;
 mod requirement;
 mod risk;
+mod root_guard;
 mod ruling;
 mod sha256;
 mod sibling;
@@ -95,6 +102,9 @@ const USAGE: &str = "usage: agentic-sdlc version
        agentic-sdlc forge-broker-kit <PR> <report|-> [--dry-run|--validate] [--commit <sha>] [--model <id>] [--harness <name>] [--verifier --rung <rung> --provider <token> --staged <dir>]
        agentic-sdlc agent-dispatch <tier> [domain] (--prompt-file <path> | --prompt <text>) [--set NAME=VALUE …] [--set-file NAME=path …] [--timeout <seconds>] [--budget-tasks <n>] [--budget-memory <MiB>] [--no-budget] [--dry-run]
        agentic-sdlc skill-dispatch-kit <skill> [--tier <tier> [--domain <token>]] [--ticket <N>|T-<n>] (--prompt <text> | --prompt-file <path>) [--dry-run] | --tier-of <skill> | --phase-tier <phase>
+       agentic-sdlc root-guard
+       agentic-sdlc pre-commit
+       agentic-sdlc pre-push [<remote> <url>]
        agentic-sdlc update [--migrate]
        agentic-sdlc bootstrap [bootstrap.sh's options] [\"My Project\" [\"One line.\"]]";
 
@@ -138,6 +148,11 @@ fn run_bytes(name: &str, args: &[OsString]) -> Option<u8> {
         "agent-dispatch" => agent_dispatch::run(args),
         // The skill dispatcher (T-124): a kit-only tool.
         "skill-dispatch-kit" => skill_dispatch::run(args),
+        // The root guard and the git hooks (T-127), opening wave 5: they run
+        // on every tool call, commit and push.
+        "root-guard" => root_guard::run(),
+        "pre-commit" => pre_commit::run(),
+        "pre-push" => pre_push::run(),
         _ => return None,
     })
 }

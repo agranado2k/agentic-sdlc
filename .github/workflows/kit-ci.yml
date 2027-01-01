@@ -170,12 +170,16 @@ jobs:
   demo:
     name: Bootstrap demo (end-to-end)
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # The demo commits and pushes through the project's own hooks, forwards to
+      # the agentic-sdlc program (PRD-18, T-127), so the program goes on PATH.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - name: Kit acceptance test
         run: sh tests/kit-demo.sh
 
@@ -898,11 +902,13 @@ jobs:
   root-guard:
     name: The root checkout refuses an agent's edit and an agent's commit
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      # Pure sh and git: the pre-tool hook reads its payload without a JSON
-      # parser, and the pre-commit hook is plain git, so no node here.
+      # Both hooks are forwards to the agentic-sdlc program (PRD-18, T-127), so
+      # the program goes on PATH; no node here.
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - name: Root guard suite
         run: sh tests/root-guard.test.sh
 
@@ -1159,6 +1165,22 @@ jobs:
       # release feed is off.
       - name: Wave 4's broker port suite
         run: sh tests/port-forge-broker.test.sh
+
+  port-hooks:
+    name: The root guard and the pre-commit and pre-push hooks run in the program, byte for byte
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      # Full history: the suite compares against the sh hooks as a commit
+      # before the port had them, and fails naming why on a shallow clone.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # cargo is on the runner. The suite builds the program from this tree and
+      # FAILS, never skips, when it cannot; every hook runs in a throwaway
+      # fixture repository, never this checkout's, and the release feed is off.
+      - name: Wave 5's hooks port suite
+        run: sh tests/port-hooks.test.sh
 
   port-agent-dispatch:
     name: The agent dispatcher runs in the program, byte for byte

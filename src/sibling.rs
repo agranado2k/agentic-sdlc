@@ -100,6 +100,20 @@ pub fn gh(args: &[&[u8]], input: Option<&[u8]>) -> Ran {
     run(c, input)
 }
 
+/// A program with `input` on its stdin, in the caller's checkout.
+pub fn fed(program: &str, args: &[&[u8]], input: &[u8]) -> Ran {
+    let mut c = base(program);
+    c.args(args.iter().map(|a| OsStr::from_bytes(a)));
+    run(c, Some(input))
+}
+
+/// `sh <file> <args…>`, a script named by its path.
+pub fn sh_file(file: &std::path::Path, args: &[&[u8]]) -> Ran {
+    let mut c = base("sh");
+    c.arg(file).args(args.iter().map(|a| OsStr::from_bytes(a)));
+    run(c, None)
+}
+
 /// The committer date of a commit, in UTC ISO seconds; empty when git gives
 /// none.
 pub fn committed_at(commit: &[u8]) -> Vec<u8> {

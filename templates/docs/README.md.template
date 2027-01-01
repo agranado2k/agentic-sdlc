@@ -14,7 +14,9 @@ stays true.
 
 ```sh
 # Clone, then wire the git hooks. Hook path is per-clone config and cannot be
-# committed, so every collaborator runs this once.
+# committed, so every collaborator runs this once. The hooks run the
+# agentic-sdlc program, which must be installed: with none on PATH they refuse
+# every commit and push.
 git config core.hooksPath .githooks
 
 # The docs gate. Runs automatically before every push.
