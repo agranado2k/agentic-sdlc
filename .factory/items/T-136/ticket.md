@@ -30,6 +30,14 @@ Part of PRD-19 (Gate modes and the verification stamp): Give every kit gate a mo
 Blocked by: T-134, T-135
 Covers: R13
 Test-tier: R13 suite
+Accept-test: R13 tests/commit-gate-suite-claim.test.sh::R13 in-enforce-a-suite-claim-with-no-suite-run-for-the-tree-is-refused-with-one-gate-block-unbacked
+Accept-test: R13 tests/commit-gate-suite-claim.test.sh::R13 after-agentic-sdlc-suite-passes-on-the-tree-the-same-commit-passes-with-no-block
+Accept-test: R13 tests/commit-gate-suite-claim.test.sh::R13 a-failing-suite-run-on-the-tree-does-not-back-the-claim
+Accept-test: R13 tests/commit-gate-suite-claim.test.sh::R13 a-passing-run-on-another-tree-or-on-a-dirty-working-tree-does-not-back-the-claim
+Accept-test: R13 tests/commit-gate-suite-claim.test.sh::R13 the-tree-s-latest-suite-run-decides-a-later-fail-withdraws-the-claim-and-a-later-pass-restores-it
+Accept-test: R13 tests/commit-gate-suite-claim.test.sh::R13 in-observe-the-unbacked-claim-lands-with-one-gate-observe-unbacked-and-in-off-with-nothing-recorded
+Accept-test: R13 tests/commit-gate-suite-claim.test.sh::R13 the-other-words-are-recorded-as-claimed-and-not-checked-and-suite-among-them-still-is
+Accept-test: R13 tests/commit-gate-suite-claim.test.sh::R13 the-uc2-demo-two-unbacked-attempts-are-refused-and-the-unchanged-third-escapes
 Tier: implementer
 Confidence: high
 Label: ready-for-agent
