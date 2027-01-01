@@ -624,6 +624,20 @@ fn the_run_of_blocks_restarts_at_a_pass_or_an_escape() {
     assert!(gate::run_in("", "g", "feat/x").is_empty());
 }
 
+// gates/R13: the latest suite.run on the tree decides; another tree's, another
+// kind's and a torn line never back a claim.
+#[test]
+fn the_latest_suite_run_on_the_tree_backs_a_claim() {
+    let ev = |kind: &str, tree: &str, outcome: &str| format!(r#"{{"v":1,"kind":"{kind}","subject":"tree:{tree}","outcome":"{outcome}"}}"#);
+    let backed = |lines: &[String]| suite::last_passed(&lines.join("\n"), "tree:aa");
+    assert!(!backed(&[]));
+    assert!(backed(&[ev("suite.run", "aa", "fail"), ev("suite.run", "aa", "pass"), ev("suite.run", "bb", "fail")]));
+    assert!(!backed(&[ev("suite.run", "aa", "pass"), ev("suite.run", "aa", "fail"), ev("suite.run", "bb", "pass")]));
+    assert!(!backed(&[ev("suite.run", "aab", "pass"), ev("commit.stamp", "aa", "pass")]));
+    let torn = ev("suite.run", "aa", "pass").replace('}', "");
+    assert!(!backed(&[ev("suite.run", "aa", "pass"), torn]));
+}
+
 // gates/R8: `gate pass` takes no reason; its other arguments are check's.
 #[test]
 fn gate_pass_refuses_a_reason_and_each_malformed_argument() {
