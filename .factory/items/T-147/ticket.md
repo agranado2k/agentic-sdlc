@@ -3,17 +3,21 @@ id: T-147
 type: ticket
 title: The trace's cost summary counts missing usage and prints unknown above 5%
 parent: PRD-21
-stage: ready
+stage: review
 created: 2026-12-05
-updated: 2026-12-31
+updated: 2027-01-01
 deps: [T-119]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+  - {stage: build, at: 2027-01-01T02:18Z}
+  - {stage: review, at: 2027-01-01T02:43Z}
 tests:
   commit: "60ea1f4384fefeda3d0b212115dbf4901cf8ec20"
   by: "agranado"
   at: 2026-12-31T20:30Z
+links:
+  pr: "#1176"
 ---
 
 # T-147 · The trace's cost summary counts missing usage and prints unknown above 5%

@@ -864,7 +864,9 @@ Grouped by the seam each term belongs to. Entry shape:
   trace is read and never when an event is written (ADR-0008 clause 6), so
   editing it re-prices the whole past; an export stamps `priced_at` and
   `price_src` to say which table answered. A model the table does not name
-  reads **unpriced** — never 0 — wherever a cost would go. The kit ships no
+  reads **unpriced** — never 0 — wherever a cost would go, and a summary whose
+  window misses too much usage reads **unknown** (`TRACE_USAGE_MISSING_PCT`).
+  The kit ships no
   price, for the reason it ships no model id. The table carries its own date —
   a `Last checked: <YYYY-MM-DD>` line in the policy file — and its own
   **staleness window**, `TRACE_PRICES_STALE_DAYS`, empty in the shipped file

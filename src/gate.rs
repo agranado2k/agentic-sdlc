@@ -244,7 +244,7 @@ pub(crate) enum TracePolicy {
 /// nor an alias of the toplevel turns a branch file into an outside one.
 /// None for an outside path that names no file, as the trace script refuses
 /// one.
-fn trace_policy(top: &Path) -> Option<TracePolicy> {
+pub(crate) fn trace_policy(top: &Path) -> Option<TracePolicy> {
     let Some(named) = env::var_os("TRACE_CONFIG").filter(|v| !v.is_empty()) else {
         return Some(TracePolicy::InTree(TRACE_POLICY.into()));
     };

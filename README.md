@@ -1166,6 +1166,8 @@ sh tests/trace-hooks.test.sh                           # the Claude Code adapter
 sh tests/failure-signature.test.sh                     # a loop stops on the third identical failure
 sh tests/root-guard.test.sh                            # the root checkout refuses an agent's edit and an agent's commit
 sh tests/trace-prices.test.sh                          # the price table's staleness advisory and its kit-only refresh
+sh tests/trace-cost-missing.test.sh                    # the trace's cost summary counts the spawns and sessions with no usage, prints the total and the count missing at 5% or fewer, cost: unknown (<n> missing) and no total above, the threshold the trace policy's at the base
+sh tests/trace-cost-missing-edges.test.sh              # the cost summary's edges: none missing, an unpriced total, a threshold or base that cannot be read allowing none missing, TRACE_CONFIG's file at the base
 sh tests/trace-skills.test.sh                          # every chain skill emits at its decision points, and none reads the trace
 sh tests/fixture-builders.test.sh                      # the test harness's fixture builders
 sh tests/harness-helpers.test.sh                       # the test harness's folded assertion helpers

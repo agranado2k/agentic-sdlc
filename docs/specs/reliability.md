@@ -11,7 +11,8 @@ numbers R1 to R21; each requirement joins this file with the ticket that
 delivers it. R1 to R4 name every outward action and join here with the first
 tool to hold them, the broker (T-142); the landing script follows with T-143,
 a push and a pull request opening with T-144. R21 holds for each port-first
-tool as its ticket lands, the broker's first (T-123, T-142). Outside this file
+tool as its ticket lands, the broker's first (T-123, T-142), then the trace's
+(T-119, T-147), whose cost summary R12 to R14 hold. Outside this file
 a requirement is cited as `reliability/R<n>`, and the docs gate fails one that
 no suite under `tests/` names. The kit's own: bootstrap strips it, so no
 consumer inherits a spec whose tests it does not have.
@@ -20,6 +21,9 @@ R1. Each outward action the kit's tools take (a push, a PR opened, a review or c
 R2. WHEN an outward action is retried, the tool SHALL look the key up in the trace and at the forge before acting, and SHALL reuse the found result without acting again. [UC1 2, 3]
 R3. IF the key is not found, THEN the tool SHALL act once, as on a first attempt. [UC1 2a]
 R4. IF the lookup cannot reach the forge, THEN the tool SHALL not act, and SHALL fail with the outcome `unknown-outcome`. [UC1 2b]
+R12. The trace's cost summary SHALL count the spawns and sessions in its window that have no usage. [UC4 1]
+R13. IF more than 5% of the window's spawns and sessions have no usage, THEN the cost summary SHALL print `unknown (<n> missing)` and no total. [UC4 2]
+R14. WHILE 5% or fewer have no usage, the cost summary SHALL print the total and the count missing. [UC4 1a]
 R21. WHEN this PRD changes an sh tool, that tool SHALL first be ported to the Rust program with its existing suites passing unchanged. [UC1 1]
 
 ## The broker's two steps
@@ -52,3 +56,18 @@ before the key.
 - **`unknown-outcome`.** A forge that does not answer before the posts, at the
   head, the diff or a listing, stops both, exit 69; one `note` with that
   outcome and `data.key` is what the caller counts as a retry.
+
+## The cost summary's missing usage
+
+`agentic-sdlc trace summary` counts a **spawn** per `agent.stop` subject and a
+**session** per `session.usage` subject, each once however many events it has,
+and calls one missing when none of its events carries a token count, or the
+`data.last_msg` a hook carries forward when nothing is new since a message an
+earlier event counted.
+
+- **The threshold.** `TRACE_USAGE_MISSING_PCT` in the trace policy, read at
+  `POLICY_BASE` when that is set; 5 when the policy names none. A value that
+  is no whole percentage, or a policy that cannot be read, allows none missing.
+- **The lines.** `cost: <total> (<n> missing)` or `cost: unknown (<n>
+  missing)`, after the table. With none missing there is no such line, and the
+  table reads as it did before the count.
