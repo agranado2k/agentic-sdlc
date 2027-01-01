@@ -3,13 +3,14 @@ id: T-136
 type: ticket
 title: The commit gate refuses a suite claim with no passing suite run for the commit's tree
 parent: PRD-19
-stage: ready
+stage: build
 created: 2026-12-05
 updated: 2027-01-01
 deps: [T-134, T-135]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+  - {stage: build, at: 2027-01-01T14:57Z}
 tests:
   commit: "71b0a908000336b495e8702bb7d9dbb409c5f9c8"
   by: "agranado"
