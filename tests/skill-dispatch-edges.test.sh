@@ -206,4 +206,49 @@ t_exec edge_out $CASCADE
 [ "$T_STATUS" = 2 ] && pass "with the record unwritable, the cascade exits 2" || fail "an unrecorded author exited $T_STATUS"
 case "$T_ERR" in *"cannot record the rung's author"*) pass "and says why" ;; *) fail "it did not say why: $T_ERR" ;; esac
 
+banner "A TERM once the cheap rung is red resets nothing"
+rmdir "$AUTHOR"
+echo 'exit 1' >"$SCRATCH/wt/tests/edge-oracle.sh"
+t_commit "$SCRATCH/wt" 'test: a red oracle' >/dev/null
+W_HEAD=$(git -C "$SCRATCH/wt" rev-parse HEAD)
+# The trace holds while it records the escalation, the step before the reset.
+mv "$TREE/scripts/trace.sh" "$TREE/scripts/trace.real.sh"
+cat >"$TREE/scripts/trace.sh" <<'EOF'
+case "${EDGE_ESC:-} $* " in
+/*" outcome=escalated "*)
+	: >"$EDGE_ESC"
+	n=0
+	while [ ! -e "$EDGE_ESC.go" ] && [ "$n" -lt 150 ]; do sleep 0.2; n=$((n + 1)); done
+	;;
+esac
+. "${0%/*}/trace.real.sh"
+EOF
+# shellcheck disable=SC2086
+edge EDGE_ESC="$SCRATCH/esc" $CASCADE --base main >/dev/null 2>"$SCRATCH/esc.err" &
+x_pid=$!
+x_wait=0
+while [ ! -e "$SCRATCH/esc" ] && [ "$x_wait" -lt 150 ]; do sleep 0.2; x_wait=$((x_wait + 1)); done
+[ -e "$SCRATCH/esc" ] && pass "the cheap rung is red and about to be reset" || fail "no escalation was recorded: $(cat "$SCRATCH/esc.err")"
+kill -TERM "$x_pid"
+: >"$SCRATCH/esc.go"
+wait "$x_pid"
+x_status=$?
+[ "$x_status" = 143 ] && pass "it ends on the signal's status, 143" || fail "it exited $x_status, not 143"
+[ "$(git -C "$SCRATCH/wt" rev-parse HEAD)" = "$W_HEAD" ] && pass "and the cheap rung's work is still there" ||
+	fail "the worktree was reset after the stop"
+
+banner "A review's cascade with no worker to reach leaves no scratch"
+U_POLICY="$TREE/scripts/agents.kit.edge.config.sh"
+sed "s|^AGENT_HARNESS_STUB_CMD=.*|AGENT_HARNESS_STUB_CMD='edge-no-such-program < {prompt_file}'|" "$U_POLICY" >"$SCRATCH/none.sh"
+cat "$SCRATCH/none.sh" >"$U_POLICY"
+U_TMP="$SCRATCH/none-tmp"
+mkdir -p "$U_TMP"
+# shellcheck disable=SC2086
+t_exec edge_out TMPDIR="$U_TMP" $REVIEW --tier mechanical --ticket-file "$SCRATCH/green.md" --worktree "$SCRATCH/wt" --base main
+case "$T_STATUS $T_ERR" in
+69*'cascade refused'*) pass "the cascade gives way, and the plain dispatch is unreachable too, 69" ;;
+*) fail "it exited $T_STATUS: $T_ERR" ;;
+esac
+[ -z "$(ls "$U_TMP")" ] && pass "every scratch directory is gone" || fail "left in scratch: $(ls "$U_TMP" | tr '\n' ' ')"
+
 t_done "skill dispatcher edges"

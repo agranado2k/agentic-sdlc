@@ -17,7 +17,7 @@
 //! which is what its review is resolved against (ADR-0030).
 
 use super::{
-    become_it, commit_in, die, git, git_dir, git_loud, has_trace, hold_signals, is_run, quiet, remove, say, staged, tier_policy, tier_policy_file,
+    commit_in, die, git, git_dir, git_loud, has_trace, hold_signals, is_run, quiet, remove, say, signalled, staged, tier_policy, tier_policy_file,
     tier_policy_text, wait, write, Dispatch, Step, EX_CONFIG, EX_USAGE, IN_SESSION, NO_PROGRAM, RESOLVER, TRACE, UNREACHABLE,
 };
 use crate::budget::policy_value;
@@ -273,7 +273,8 @@ impl Cascade {
         match end {
             Ok(End::Plain) => {
                 self.close(UNREACHABLE);
-                Err(become_it(d.worker(args)))
+                // Waited on, not become: the caller may hold a scratch to remove.
+                wait(d.worker(args))
             }
             Ok(End::Status(status)) | Err(status) => {
                 self.close(status);
@@ -356,6 +357,11 @@ impl Cascade {
             v.guard,
             s(&self.base)
         ));
+        // A stop keeps the cheap rung's work: nothing is discarded for a rung
+        // that will not run.
+        if let Some(sig) = signalled() {
+            return Err(128 + sig);
+        }
         let reset = git_loud(&self.worktree, &[b"reset", b"-q", b"--hard", &self.base]).ok() && git_loud(&self.worktree, &[b"clean", b"-qfd"]).ok();
         if !reset {
             return Err(die(&format!("the reset of '{}' to {} failed; rung 2 does not run on a dirty tree", s(&self.worktree), s(&self.base))));
