@@ -116,8 +116,11 @@ banner "A remote that stops answering part way is unknown"
 t_commit "$REPO" 'feat: a later slice' >/dev/null
 git -C "$REPO" push -q origin HEAD
 git -C "$REPO" reset -q --hard "$HEAD_SHA"
+git -C "$REPO" update-ref "refs/remotes/origin/$BRANCH" "$HEAD_SHA"
 look . push
 expect_status 0 "a commit below the remote branch's tip is found"
+[ "$(git -C "$REPO" rev-parse "refs/remotes/origin/$BRANCH")" = "$HEAD_SHA" ]
+_t_expect $? "and the clone's own copy of that branch has not moved" "the lookup's fetch moved it"
 echo fetch >"$SCRATCH/git-down"
 look . push
 expect_status 69 "the tip's history not fetched, it is unknown"
