@@ -1020,6 +1020,10 @@ jobs:
         run: sh tests/commit-gate.test.sh
       - name: Commit gate edges suite
         run: sh tests/commit-gate-edges.test.sh
+      - name: Gate report suite
+        run: sh tests/gate-report.test.sh
+      - name: Gate report edges suite
+        run: sh tests/gate-report-edges.test.sh
       - name: Suite runner suite
         run: sh tests/suite-run.test.sh
 
