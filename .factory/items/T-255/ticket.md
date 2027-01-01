@@ -4,13 +4,16 @@ type: ticket
 title: The landing waits only for workflow runs its merge started
 parent: agentic-sdlc
 class: toil
-stage: proposed
+stage: ready
 created: 2027-01-01
 updated: 2027-01-01
 deps: [T-121]
 priority: 3
 stages:
   - {stage: proposed, at: 2027-01-01T17:13Z}
+  - {stage: ready, at: 2027-01-01T20:51Z}
+approved_by: "agranado"
+approved_at: 2027-01-01T20:51Z
 ---
 
 # T-255 · The landing waits only for workflow runs its merge started
