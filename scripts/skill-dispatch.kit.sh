@@ -800,6 +800,19 @@ _cascade_handback() {
 	exit 3
 }
 
+# _cascade_stage_policy <value> <file> — the policy with the mechanical tier
+# mapped to <value>, an assignment's right-hand side, for one rung: a copy with
+# assignments after it and nothing else, since the dispatcher reads a policy
+# file and never runs one (T-125). An empty domain value is an unmapped one.
+_cascade_stage_policy() {
+	{
+		cat "$AGENTS_CONFIG"
+		printf '\nAGENT_TIER_MECHANICAL=%s\n' "$1"
+		[ -z "$_cascade_domain" ] ||
+			printf "AGENT_TIER_MECHANICAL_%s=''\n" "$(printf '%s' "$_cascade_domain" | tr 'a-z-' 'A-Z_')"
+	} >"$2"
+}
+
 # _cascade <dispatch args…> — the two rungs. Never returns.
 _cascade() {
 	CASCADE_AUTHOR="${CASCADE_STATE%/*}/$CASCADE_AUTHOR_NAME"
@@ -807,13 +820,7 @@ _cascade() {
 	_cs_tmp=$(mktemp -d "${TMPDIR:-/tmp}/skill-cascade.XXXXXX") || die "no scratch for the cascade"
 	CASCADE_RUN='' CASCADE_OPEN=0
 	trap '_cs_rc=$?; rm -rf "$_cs_tmp"; _cascade_close "$_cs_rc"' EXIT
-	case "$AGENTS_CONFIG" in *"'"*) die "the policy path carries a quote; the cascade cannot stage its rung policy" ;; esac
-	{
-		printf ". '%s'\n" "$AGENTS_CONFIG"
-		printf 'AGENT_TIER_MECHANICAL=$AGENT_CASCADE_MECHANICAL\n'
-		[ -n "$_cascade_domain" ] &&
-			printf 'unset AGENT_TIER_MECHANICAL_%s\n' "$(printf '%s' "$_cascade_domain" | tr 'a-z-' 'A-Z_')"
-	} >"$_cs_tmp/cheap.config.sh"
+	_cascade_stage_policy '$AGENT_CASCADE_MECHANICAL' "$_cs_tmp/cheap.config.sh"
 	_m1=$(_cascade_model "$_cs_tmp/cheap.config.sh")
 
 	if [ "$RUNG_DONE" = 1 ]; then
@@ -919,12 +926,7 @@ _cascade_escalation_policy() {
 		_esc_harness=$(AGENTS_CONFIG=$AGENTS_CONFIG sh "$ROOT/scripts/agents.lib.sh" --harness implementer $_cascade_domain 2>/dev/null) || _esc_harness=''
 		if [ -n "$_esc_model" ]; then
 			case "$_esc_harness$_esc_model" in *"'"*) die "the implementer tier's value carries a quote; the cascade cannot stage its escalation" ;; esac
-			{
-				printf ". '%s'\n" "$AGENTS_CONFIG"
-				printf "AGENT_TIER_MECHANICAL='%s%s'\n" "${_esc_harness:+$_esc_harness:}" "$_esc_model"
-				[ -n "$_cascade_domain" ] &&
-					printf 'unset AGENT_TIER_MECHANICAL_%s\n' "$(printf '%s' "$_cascade_domain" | tr 'a-z-' 'A-Z_')"
-			} >"$_cs_tmp/escalate.config.sh"
+			_cascade_stage_policy "'${_esc_harness:+$_esc_harness:}$_esc_model'" "$_cs_tmp/escalate.config.sh"
 			_cs_cfg2=$_cs_tmp/escalate.config.sh
 			[ -z "${1:-}" ] ||
 				echo "skill-dispatch: the mechanical tier maps the cascade's own model ($_m1); rung 2 escalates to the implementer tier's model ($_esc_model)" >&2

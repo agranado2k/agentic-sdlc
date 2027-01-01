@@ -73,6 +73,14 @@ The operator ruled on T-114's decision brief (operator, 2026-12-15):
     no-op it was, exit 0, even with no program on PATH; every other call with
     no program prints the install line and exits 127. The "only emit calls the
     program" half of T-112's suite is retired with it.
+11. **The budget library stays sh past the dispatcher's port** (T-125). Ruling
+    1 sent it with the agent dispatcher as its last sh sourcer, and the
+    dispatcher was not: the test harness, `tests/lib.sh`, sources
+    `scripts/budget.lib.sh` for every suite, with or without a program on
+    PATH. So the file is unchanged, listed `4 sh`, while the program carries
+    the dispatcher's budget itself and runs with no library beside it. Until
+    the harness has another way to confine a suite, the rule has two homes,
+    held together by T-125's suite, which compares the two byte for byte.
 
 One forward is written, not ported: `.githooks/commit-msg`, the commit gate
 (PRD-19, T-134), is `rust` from its first landing. Its one line differs from

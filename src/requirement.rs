@@ -244,16 +244,27 @@ pub fn path(p: &[u8]) -> &Path {
 
 extern "C" {
     fn access(path: *const std::ffi::c_char, mode: std::ffi::c_int) -> std::ffi::c_int;
-    /// signal(2): `None` is SIG_DFL.
-    pub fn signal(sig: std::ffi::c_int, handler: Option<extern "C" fn(std::ffi::c_int)>) -> usize;
+    /// signal(2): a handler's address, SIG_DFL or SIG_IGN, and the one before.
+    pub fn signal(sig: std::ffi::c_int, handler: usize) -> usize;
+    pub fn kill(pid: std::ffi::c_int, sig: std::ffi::c_int) -> std::ffi::c_int;
     pub fn unlink(path: *const std::ffi::c_char) -> std::ffi::c_int;
 }
 
+pub const SIG_DFL: usize = 0;
+pub const SIG_IGN: usize = 1;
+
 /// Install `handler` for HUP, INT and TERM — the signals the sh tools trapped.
+/// One the caller started this process ignoring stays ignored, as a shell's
+/// `trap` leaves it.
 pub fn on_terminating_signals(handler: extern "C" fn(std::ffi::c_int)) {
     for sig in [1, 2, 15] {
-        // SAFETY: handler is an extern "C" fn(c_int), the shape signal(2) takes.
-        unsafe { signal(sig, Some(handler)) };
+        // SAFETY: handler is an extern "C" fn(c_int), the shape signal(2)
+        // takes, and SIG_IGN is the value it documents.
+        unsafe {
+            if signal(sig, handler as *const () as usize) == SIG_IGN {
+                signal(sig, SIG_IGN);
+            }
+        }
     }
 }
 
