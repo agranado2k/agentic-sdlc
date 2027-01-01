@@ -9,6 +9,9 @@
 #   directory of the checkout.
 # - THE MARKER is read on a body's first line only, and /implement's REPEATED-FAILURE.md
 #   spells it as the program reads it.
+# - A STRANGER'S pull request, open from the branch, is never this run's.
+# - A REMOTE that lists its branches and then answers no more is unknown,
+#   never "not found".
 # - A BRANCH whose name a query would cut is asked for whole.
 # - UNKNOWN-OUTCOME under a run records one note naming the key; no other
 #   answer records anything.
@@ -41,7 +44,17 @@ else
 fi
 mkdir -p "$SCRATCH/bin"
 ln -s "$BIN" "$SCRATCH/bin/agentic-sdlc"
-# The forge: $SCRATCH/body, when present, is the one open pull request's body.
+# The real git, but for the one subcommand $FORGE/git-down names, which fails.
+REAL_GIT=$(command -v git)
+export REAL_GIT
+cat >"$SCRATCH/bin/git" <<'EOS'
+#!/bin/sh
+[ "${1:-}" != "$(cat "$FORGE/git-down" 2>/dev/null)" ] || [ -z "${1:-}" ] || exit 128
+exec "$REAL_GIT" "$@"
+EOS
+chmod +x "$SCRATCH/bin/git"
+# The forge: $SCRATCH/body, when present, is the one open pull request's body,
+# and $SCRATCH/author its author's association, OWNER with none.
 cat >"$SCRATCH/bin/gh" <<'EOS'
 #!/bin/sh
 printf '%s\n' "$2" >"$FORGE/asked"
@@ -49,7 +62,8 @@ printf '%s\n' "$2" >"$FORGE/asked"
 prev=
 for a; do [ "$prev" != --jq ] || jqp=$a; prev=$a; done
 if [ -e "$FORGE/body" ]; then
-	jq -Rs '[{html_url: "https://forge.invalid/o/r/pull/7", body: .}]' "$FORGE/body"
+	jq -Rs --arg by "$(cat "$FORGE/author" 2>/dev/null || echo OWNER)" \
+		'[{html_url: "https://forge.invalid/o/r/pull/7", author_association: $by, body: .}]' "$FORGE/body"
 else
 	echo '[]'
 fi | jq -r "$jqp"
@@ -93,6 +107,25 @@ look . pr-open
 expect_status 0 "no run: a pull request open from the branch is found, marker or none"
 expect_out_has "looked up by its branch $BRANCH alone https://forge.invalid/o/r/pull/7" "no run: the line says the branch alone answered, and its URL"
 
+echo NONE >"$SCRATCH/author"
+look . pr-open
+expect_status 1 "no run: a stranger's pull request open from the branch is not found"
+rm "$SCRATCH/author"
+
+banner "A remote that stops answering part way is unknown"
+t_commit "$REPO" 'feat: a later slice' >/dev/null
+git -C "$REPO" push -q origin HEAD
+git -C "$REPO" reset -q --hard "$HEAD_SHA"
+look . push
+expect_status 0 "a commit below the remote branch's tip is found"
+echo fetch >"$SCRATCH/git-down"
+look . push
+expect_status 69 "the tip's history not fetched, it is unknown"
+echo merge-base >"$SCRATCH/git-down"
+look . push
+expect_status 69 "the history not readable, it is unknown"
+rm "$SCRATCH/git-down"
+
 banner "A branch is asked for by its whole name"
 grep -qF 'head={owner}%3Afix/t-900-a%23b%26c' "$SCRATCH/asked"
 _t_expect $? "the # and the & in the branch's name reach the forge encoded" "it was asked: $(cat "$SCRATCH/asked")"
@@ -113,6 +146,10 @@ _t_expect $? "and /implement's step 8, which opens the pull request, writes the 
 printf '%s\n\nThe slice.\n' "$MARK" >"$SCRATCH/body"
 look . pr-open
 expect_status 0 "a body that opens with /implement's marker is found"
+echo NONE >"$SCRATCH/author"
+look . pr-open
+expect_status 1 "the marker on a stranger's pull request is not"
+rm "$SCRATCH/author"
 printf 'The slice.\n\n%s\n' "$MARK" >"$SCRATCH/body"
 look . pr-open
 expect_status 1 "a body that quotes the marker further down is not"
