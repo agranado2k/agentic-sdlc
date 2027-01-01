@@ -260,10 +260,11 @@
 # A PROGRAM OLDER THAN THIS FILE (T-239). One built before T-119 has an `emit`
 # of its own, which reads no policy file: it would call a configured trace
 # unconfigured and lose the event at exit 0. It does read the kind table from
-# the environment, so a configured `begin` or `emit` hands it one holding no
-# kind, whose text names the gap: that program refuses the line with it, exit
-# 2. A current program reads the table below from this file, never from the
-# environment; an older one has no other subcommand, and exits 2 on each.
+# the environment, so the forward hands it one holding no kind, whose text
+# names the gap: its `emit` refuses the line with that text, exit 2. It has no
+# other subcommand, `begin` included, and exits 2 on each with its usage line,
+# which does not name the gap. A current program reads the table below from
+# this file, never from the environment.
 #
 # A relative TRACE_DIR resolves, as it always did, against the parent of the
 # repository's common directory, asked from this file's directory as

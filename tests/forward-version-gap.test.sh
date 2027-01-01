@@ -119,6 +119,12 @@ for env in "$CONF" "$CONF TRACE_QUIET=1" "TRACE_DIR=$TD" "$CONF TRACE_KINDS=note
 	names_the_gap && pass "emit ($label): exit $RC, one line, nothing written" ||
 		fail "emit ($label) did not name the gap — $(said)"
 done
+# The consumer's shape: the policy file beside the script, no variable set.
+cp "$SCRATCH/configured.sh" "$FX/scripts/trace.config.sh"
+run old "HOME=$SCRATCH/home" sh scripts/trace.sh emit kind=note reason=x
+names_the_gap && pass "emit (scripts/trace.config.sh names the directory): exit $RC, one line, nothing written" ||
+	fail "emit under the project's own policy file did not name the gap — $(said)"
+cp "$ROOT/scripts/trace.config.sh" "$FX/scripts/trace.config.sh"
 kinds=$(sed -n "s/^TRACE_KINDS='\(.*\)'\$/\1/p" "$ROOT/scripts/trace.sh")
 missed=
 [ -n "$kinds" ] || missed=' (no TRACE_KINDS line read)'

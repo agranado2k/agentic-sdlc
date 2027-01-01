@@ -94,11 +94,11 @@ A program older than a forward fails loudly on it: an unknown subcommand is its
 usage line and exit 2. The trace's `emit` was the one exception (T-239). A
 program from before T-119 has an `emit` of its own that reads no policy file,
 so it called a configured trace unconfigured and lost the event at exit 0. The
-forward line therefore hands it, on a configured `begin` or `emit`, a
-`TRACE_KINDS` that holds no kind and whose text names the gap and the
-reinstall; that program refuses the line with it, exit 2, and a current one
-never reads it. An unconfigured `emit` stays the no-op on any program, and the
-commit gate keeps letting a commit through.
+forward line therefore hands it, on a configured trace, a `TRACE_KINDS` that
+holds no kind and whose text names the gap and the reinstall. Its `emit`
+refuses the line with that text, exit 2; its missing `begin` stays the usage
+line; a current program never reads the variable. An unconfigured `emit` stays
+the no-op on any program, and the commit gate keeps letting a commit through.
 
 The pre-commit hook and the adapter's root guard keep one line above their
 ruling 5 forward, the agent-harness marker list: `agent_markers='…'`, a literal
