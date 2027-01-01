@@ -51,7 +51,7 @@ fn later(item: &[u8], manifest: &[u8], theirs: &[u8], ours: &[u8]) -> Option<Str
         return None;
     }
     let order = stages_of(manifest, &theirs.kind);
-    let rank = |stage: &[u8]| order.iter().rposition(|k| k == stage);
+    let rank = |stage: &[u8]| order.iter().rev().find(|(_, k)| k == stage).map(|(at, _)| *at);
     let (main_rank, our_rank) = (rank(&theirs.stage)?, rank(&ours.stage)?);
     let (at, edit) = (s(&theirs.updated), s(&ours.updated));
     if theirs.updated > ours.updated {
@@ -65,8 +65,9 @@ fn later(item: &[u8], manifest: &[u8], theirs: &[u8], ours: &[u8]) -> Option<Str
     }
 }
 
-/// The manifest's `stages:` list for an item type; the last one written wins.
-fn stages_of(manifest: &[u8], kind: &[u8]) -> Vec<Vec<u8>> {
+/// The manifest's `stages:` for an item type, each with its place in its list;
+/// of a stage written twice the last is the one that counts.
+fn stages_of(manifest: &[u8], kind: &[u8]) -> Vec<(usize, Vec<u8>)> {
     let mut within = false;
     let mut found = Vec::new();
     for line in lines(manifest) {
@@ -76,7 +77,7 @@ fn stages_of(manifest: &[u8], kind: &[u8]) -> Vec<Vec<u8>> {
             within = false;
         } else if let Some((key, list)) = within.then(|| flow_list(line)).flatten() {
             if key == kind {
-                found = list;
+                found.extend(list.into_iter().enumerate());
             }
         }
     }
@@ -89,7 +90,8 @@ fn flow_list(line: &[u8]) -> Option<(&[u8], Vec<Vec<u8>>)> {
     let n = body.iter().take_while(|&&c| c.is_ascii_alphabetic() || c == b'_' || c == b'-').count();
     let list = trim_start(body[n..].strip_prefix(b":")?, is_blank).strip_prefix(b"[")?;
     let list = list.split(|&c| c == b']').next().unwrap_or(b"");
-    let words = list.split(|&c| c == b',').map(|w| w.iter().copied().filter(|&c| !is_blank(c)).collect());
+    // `[]` is no words, not one empty word a record with no stage would match.
+    let words = list.split(|&c| c == b',').filter(|_| !list.is_empty()).map(|w| w.iter().copied().filter(|&c| !is_blank(c)).collect());
     (n > 0).then(|| (&body[..n], words.collect()))
 }
 
@@ -193,6 +195,12 @@ mod tests {
         assert_eq!(judged(("soon", "done"), ("2026-02-01", "ready")), None);
         assert_eq!(later(b"T-9", MANIFEST, &record("2026-02-02", "done"), &record("2026-02-01", "ready")), None);
         assert_eq!(later(b"T-5", MANIFEST, b"no front matter", &record("2026-02-01", "ready")), None);
+    }
+
+    #[test]
+    fn an_empty_stage_list_ranks_nothing() {
+        let bare = b"---\nid: T-5\ntype: ticket\nupdated: 2026-02-01\n---\n";
+        assert_eq!(later(b"T-5", b"stages:\n  ticket: []\n", bare, bare), None);
     }
 
     #[test]
