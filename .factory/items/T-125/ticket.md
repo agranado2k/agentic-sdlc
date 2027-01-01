@@ -3,13 +3,14 @@ id: T-125
 type: ticket
 title: Port agent-dispatch.sh and budget.lib.sh to the program
 parent: PRD-18
-stage: ready
+stage: build
 created: 2026-12-05
-updated: 2026-12-31
+updated: 2027-01-01
 deps: [T-115, T-105]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+  - {stage: build, at: 2027-01-01T00:19Z}
 tests:
   commit: "76605e1e5d3652f6d392f625513be98094688d6a"
   by: "agranado"
