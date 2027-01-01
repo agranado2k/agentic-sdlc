@@ -145,4 +145,12 @@ git -C "$REPO" checkout -q --detach
 look . push
 expect_status 2 "a detached HEAD has no branch to look up"
 
+banner "The skills retry once, under the run the lookup reads"
+for skill in implement pr-iterate; do
+	grep -F -- '- **1, `not-found:`**' "$ROOT/.agents/skills/$skill/REPEATED-FAILURE.md" | grep -qF 'do not act again'
+	_t_expect $? "/$skill ends at the second failure, never a third attempt" "its not-found line sets no end"
+done
+grep -F '**The marker' "$ROOT/.agents/skills/implement/REPEATED-FAILURE.md" | grep -qF 'scripts/trace.sh current'
+_t_expect $? "/implement takes the marker's run from trace.sh current, as the lookup does" "it names another source"
+
 t_done "lookup-edges"

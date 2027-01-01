@@ -36,7 +36,7 @@ Opened from `/pr-iterate` step 4 when its `git push` fails.
 It asks the remote whether the branch holds your commit, acts on nothing, and answers by its exit status:
 
 - **0, `found:`** — the remote has it; do not push again. Run `git fetch origin`, so the next iteration's check sees it, and go on.
-- **1, `not-found:`** — push once. When that fails too, look it up again before anything else.
+- **1, `not-found:`** — push once. When that fails too, look it up once more: on `found:` go on; on any other answer do not act again — end the iteration `stopped` and report the failure the command printed.
 - **69, `unknown-outcome`** — the remote did not answer, so nobody can tell. Push nothing: end the iteration `stopped` (step 6) with the reason `unknown-outcome`, and report the key.
 - **Any other status** — no lookup was made: a program that is missing, or older than this command. Stop as for 69, and report the line it printed.
 
