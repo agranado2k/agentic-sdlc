@@ -266,8 +266,7 @@ pub fn say_out(line: &[u8]) {
 
 /// One stderr line, as the sh tools' `echo … >&2` wrote it.
 pub fn say_err(line: &[u8]) {
-    let mut e = std::io::stderr().lock();
-    let _ = e.write_all(line).and_then(|()| e.write_all(b"\n"));
+    crate::guards::say(&[line]);
 }
 
 /// A git command in the C locale, what it said on stderr passed on.

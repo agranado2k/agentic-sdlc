@@ -7,9 +7,8 @@
 //! filesystem would answer. Nothing is printed unless every root is admitted.
 
 use crate::requirement::{self as req, cat, is_file, lines, path};
-use crate::sibling::{git_loud, shell_line};
+use crate::sibling::{git_loud, say_err, shell_line};
 use std::ffi::OsString;
-use std::io::Write;
 use std::os::unix::ffi::OsStringExt;
 
 type Step<T> = Result<T, u8>;
@@ -18,7 +17,7 @@ const SOURCE: &[u8] = b".agents/skills";
 
 /// `die`: one stderr line, the refusal's status.
 fn die(parts: &[&[u8]]) -> u8 {
-    let _ = std::io::stderr().write_all(&cat(&[b"catalogue: ", &parts.concat(), b"\n"]));
+    say_err(&cat(&[b"catalogue: ", &parts.concat()]));
     2
 }
 

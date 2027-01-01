@@ -11,7 +11,10 @@
 # - the mutation policy is read, never run (docs/specs/port.md, port/R5 and
 #   port/R6): a line that is a command is refused, exit 78, and never runs, and
 #   a MUTATION_ name the policy does not assign is not taken from the
-#   environment.
+#   environment;
+# - the cleanup finds its root with the flag pair the retro skill quotes:
+#   tests/retro-skill.test.sh reads that off the sh file, which is a forward
+#   now and holds it in a comment alone, so the code is read here.
 #
 # HERMETIC. The program is built from this tree, and FAILS naming why where it
 # cannot be. The fixture is a scratch repository; the release feed is off.
@@ -83,5 +86,10 @@ printf "MUTATION_PKG_NAME='domain'\n" >"$POLICY"
 t_exec env MUTATION_CONFIG="$POLICY" MUTATION_PKG_DIR=packages/domain sh "$DELTA" --list HEAD~1
 expect_status 2 "a package only the environment names is no policy"
 expect_err_has 'MUTATION_PKG_DIR is empty' "…and the refusal says the policy names none"
+
+banner "The cleanup's root derivation is the one the retro skill quotes"
+grep -qF -- 'asked(&[b"rev-parse", b"--path-format=absolute", b"--git-common-dir"])' "$ROOT/src/worktree_cleanup.rs" &&
+	pass "the program asks git with the same flag pair" ||
+	fail "src/worktree_cleanup.rs no longer asks 'rev-parse --path-format=absolute --git-common-dir' — the retro skill's parity claim is stale"
 
 t_done cleanup-task-edges
