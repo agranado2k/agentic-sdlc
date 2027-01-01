@@ -336,7 +336,7 @@ impl Cascade {
             b"1" => self.after_first(d, args, scratch, model, &v),
             b"2" => {
                 let policy = self.escalation(d, scratch, model, false)?;
-                Ok(self.after_second(d, &policy, &v))
+                self.after_second(d, &policy, &v)
             }
             _ => Err(die("--rung-done: the hand-back state names no rung this cascade has")),
         }
@@ -345,11 +345,11 @@ impl Cascade {
     /// Rung 1's verdict, then rung 2 on a red one.
     fn after_first(&mut self, d: &Dispatch, args: &[Vec<u8>], scratch: &[u8], model: &[u8], v: &Judged) -> Step<End> {
         if v.green() {
-            self.verdict(d, 1, model, "passed", v, "the oracle and the pairing guard are green on the cascade model");
+            self.verdict(d, 1, model, "passed", v, "the oracle and the pairing guard are green on the cascade model")?;
             remove(&self.state);
             return Ok(End::Status(pass_through(&join(scratch, "rung1.out"), 0)));
         }
-        self.verdict(d, 1, model, "escalated", v, "the oracle or the pairing guard is red on the cascade model");
+        self.verdict(d, 1, model, "escalated", v, "the oracle or the pairing guard is red on the cascade model")?;
         say(&format!(
             "cascade escalated — oracle exit {}, pairing guard exit {} on the cascade model; resetting the worktree to {} and running the mechanical tier's mapped model",
             v.oracle,
@@ -367,7 +367,7 @@ impl Cascade {
         match self.rung(d, args, &second)? {
             Rung::Judged(v) => {
                 pass_through(&out, 0);
-                Ok(self.after_second(d, &policy, &v))
+                self.after_second(d, &policy, &v)
             }
             Rung::InSession => self.hand_back(d, &second),
             Rung::Unreachable => {
@@ -378,19 +378,19 @@ impl Cascade {
         }
     }
 
-    fn after_second(&mut self, d: &Dispatch, policy: &[u8], v: &Judged) -> End {
+    fn after_second(&mut self, d: &Dispatch, policy: &[u8], v: &Judged) -> Step<End> {
         let model = model_under(d, policy);
         remove(&self.state);
         if v.green() {
-            self.verdict(d, 2, &model, "passed", v, "the oracle and the pairing guard are green on the mapped model");
-            return End::Status(0);
+            self.verdict(d, 2, &model, "passed", v, "the oracle and the pairing guard are green on the mapped model")?;
+            return Ok(End::Status(0));
         }
-        self.verdict(d, 2, &model, "failed", v, "the oracle or the pairing guard is red on the mapped model too");
+        self.verdict(d, 2, &model, "failed", v, "the oracle or the pairing guard is red on the mapped model too")?;
         say(&format!(
             "cascade failed — the mapped model's rung is red too (oracle exit {}, pairing guard exit {}); the ticket goes back to a human",
             v.oracle, v.guard
         ));
-        End::Status(1)
+        Ok(End::Status(1))
     }
 
     /// The policy rung 2 runs under: the tier's own, or — when that maps the
@@ -499,15 +499,17 @@ impl Cascade {
     /// A judged rung's record, its model named as the work's author. A passed
     /// one leaves that author beside the state, an unnamed model included: the
     /// record is also the evidence that a cascade ran (#881).
-    fn verdict(&self, d: &Dispatch, n: u8, model: &[u8], outcome: &str, v: &Judged, reason: &str) {
+    fn verdict(&self, d: &Dispatch, n: u8, model: &[u8], outcome: &str, v: &Judged, reason: &str) -> Step<()> {
         let mut judged = vec![format!("data.oracle_exit={}", v.oracle).into_bytes(), format!("data.guard_exit={}", v.guard).into_bytes()];
         if !model.is_empty() {
             judged.push(cat(&[b"data.author=", model]));
         }
         self.emit(d, model, outcome, n, &judged, reason);
         if outcome == "passed" {
-            let _ = write(&self.author, &cat(&[b"model=", model, b"\nticket=", d.o.ticket_or_none(), b"\n"]));
+            write(&self.author, &cat(&[b"model=", model, b"\nticket=", d.o.ticket_or_none(), b"\n"]))
+                .map_err(|_| die(&format!("cannot record the rung's author at '{}'; its review would be resolved from the wrong model", s(&self.author))))?;
         }
+        Ok(())
     }
 
     /// One `spawn` under the cascade's run, or none.

@@ -185,4 +185,25 @@ t_exec edge_out EDGE_STEP="$SCRATCH/walk" $VERIFY
 [ "$T_STATUS" = 6 ] && [ "$(unavailable)" = 1 ] && pass "the control: a walk that names none exits 6 and is recorded once" ||
 	fail "the control exited $T_STATUS with $(unavailable) verdicts: $T_ERR"
 
+banner "A passed rung whose author cannot be recorded stops"
+# The author is what the diff's review is resolved against (ADR-0030), so a
+# cascade that lost it is no pass. A directory holds the record's name.
+mkdir -p "$SCRATCH/wt/tests"
+echo 'exit 0' >"$SCRATCH/wt/tests/edge-oracle.sh"
+echo 'exit 0' >"$SCRATCH/wt/scripts/guards.kit.sh"
+t_commit "$SCRATCH/wt" 'test: a green oracle and guard' >/dev/null
+printf '## Acceptance\n\nthe oracle: `sh tests/edge-oracle.sh`\n' >"$SCRATCH/green.md"
+CASCADE="sh scripts/skill-dispatch.kit.sh implement --tier mechanical --ticket-file $SCRATCH/green.md --worktree $SCRATCH/wt --base chore/rung --prompt x"
+AUTHOR="$(git -C "$SCRATCH/wt" rev-parse --absolute-git-dir)/skill-cascade-author"
+# shellcheck disable=SC2086
+t_exec edge_out $CASCADE
+[ "$T_STATUS" = 0 ] && grep -q '^model=model-c$' "$AUTHOR" && pass "the control: a green rung passes and records its model" ||
+	fail "the control exited $T_STATUS: $T_ERR"
+rm -f "$AUTHOR"
+mkdir "$AUTHOR"
+# shellcheck disable=SC2086
+t_exec edge_out $CASCADE
+[ "$T_STATUS" = 2 ] && pass "with the record unwritable, the cascade exits 2" || fail "an unrecorded author exited $T_STATUS"
+case "$T_ERR" in *"cannot record the rung's author"*) pass "and says why" ;; *) fail "it did not say why: $T_ERR" ;; esac
+
 t_done "skill dispatcher edges"

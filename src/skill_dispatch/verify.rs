@@ -105,7 +105,7 @@ impl Verifier<'_> {
             return Ok(0);
         }
         let sha = self.stage(args, scratch)?;
-        self.record(&answer);
+        self.record(&answer)?;
         self.spawn(answer, &sha, args, scratch)
     }
 
@@ -260,12 +260,13 @@ impl Verifier<'_> {
 
     /// The walk's answer and the one retry, staged for the broker and for a
     /// later `--spawn-failed`.
-    fn record(&self, a: &Answer) {
+    fn record(&self, a: &Answer) -> Step<()> {
         for (name, value) in [("rung", &a.rung), ("provider", &a.provider), ("model", &a.model), ("harness", &a.harness), (RETRIED, &self.retried)] {
             if name != RETRIED || !value.is_empty() {
-                let _ = write(&join(&self.state, name), &cat(&[value, b"\n"]));
+                write(&join(&self.state, name), &cat(&[value, b"\n"])).map_err(|_| self.refuse(&format!("cannot stage the walk's answer under '{}'", s(&self.state))))?;
             }
         }
+        Ok(())
     }
 
     /// Run the staged verifier, re-resolving once past a spawn that failed.
@@ -324,7 +325,7 @@ impl Verifier<'_> {
                     return Err(self.unavailable(&format!("the verifier's spawn failed on '{}' (agent-dispatch exit {status}), and the re-resolve past it named none: {why}", s(&value))));
                 }
             };
-            self.record(&answer);
+            self.record(&answer)?;
         }
     }
 }
