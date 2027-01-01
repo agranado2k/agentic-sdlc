@@ -19,12 +19,12 @@ stages:
 
 Found in T-122's review. Since the slicer runs in the program it has two exits the review skill does not name: 78, a slice policy holding a line that is no assignment, and 127, no program on PATH. Both write no slice. A session that reads on finds no file for any lens, and an absent slice can be taken for an empty one, which means a lens has nothing to read.
 
-- The review skill names both exits beside the one it names today. On either, no lens runs, the review records no verdict, and the report quotes the slicer's line.
-- The slice policy's header says a pattern cannot hold a space, since a space ends the field, and gives the spelling to use instead. Today such a pattern is split in two and can leave its lens an empty slice, with no word said.
+- The review skill names both exits beside the two it names today, 2 and 3. On either, no lens runs, the review records `blocked` with the reason `no lens ran`, as any review in which none ran does, and the report quotes the slicer's line.
+- The slice policy's header says a pattern cannot hold a space, since a space ends the field, and gives a spelling that works, `[[:space:]]`. The one it gives today, `[ ]`, holds a space itself: the pattern is split in two, awk refuses the first half on stderr, and the lens gets an empty slice with exit 0. A pattern with a bare space is split the same way, and with no word said when both halves are valid.
 
 ## Acceptance
 
-- A suite reads the review skill's passage and finds both exits and the stop on each, and goes red with either taken out.
+- A suite reads the review skill's passage and finds both exits and the `blocked` verdict on each, and goes red with either taken out.
 - The spelling the policy's header gives selects a path holding a space, in the slicer's suite.
 
 Tier: implementer

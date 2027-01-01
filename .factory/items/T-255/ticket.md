@@ -17,9 +17,9 @@ stages:
 
 ## Behaviour
 
-Found at pr:#1184's landing on 2027-01-01. The daily run of the branch-rules workflow started on the merge commit while the landing waited, and failed for a missing secret, as it does every day. The landing counted it with the merge's own runs, exited 1 and recorded a failed landing of a change that broke nothing.
+Found at pr:#1184's landing on 2027-01-01. The daily run of the branch-rules workflow started on the merge commit while the landing waited, and failed for a missing secret, as it does every day. The landing counted it with the merge's own runs, exited 1 and recorded `workflows=failure` for a change that broke nothing.
 
-- The landing's wait, and the failure it judges, take in only the runs the merge's own push started, a release's tag push included as today.
+- The landing's wait, and the failure it judges, take in only the runs the merge's push to the base branch started. A run that a release's tag push started is not among them, as today: it runs on the tag, not the branch.
 - A run of another trigger on the same commit, scheduled or by hand, is neither waited for nor judged. One that failed is named on stderr, so it is not lost.
 - The lane's check that the base's head is green keeps its own reading of the base's runs: this ticket does not change it.
 - A landing that finds no run started by its push behaves as it does today when it finds none.
