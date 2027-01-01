@@ -14,8 +14,8 @@
 //! is). `--settled` counts each area's 20 most recent settled landings,
 //! digits only, for the risk rule.
 
-use super::read::{data, days, envelope, lossy, tr_str, tr_unesc};
-use super::sh::{byte_records, find, first_line, out, today, Sh};
+use super::read::{data, days, envelope, lossy, match_class, tr_str, tr_unesc};
+use super::sh::{byte_records, out, today, Sh};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::process::{Command, Stdio};
@@ -67,17 +67,20 @@ pub fn is_hex(b: u8) -> bool {
 
 /// The hex value of `"<key>":"[0-9a-f]+"` in a data map.
 pub fn hex_value(d: &[u8], key: &str) -> String {
-    let needle = format!("\"{key}\":\"");
-    let mut from = 0;
-    while let Some(i) = find(&d[from..], needle.as_bytes()) {
-        let start = from + i + needle.len();
-        let n = d[start..].iter().take_while(|&&c| is_hex(c)).count();
-        if n > 0 && d.get(start + n) == Some(&b'"') {
-            return String::from_utf8_lossy(&d[start..start + n]).into_owned();
-        }
-        from = from + i + 1;
-    }
-    String::new()
+    match_class(d, format!("\"{key}\":\"").as_bytes(), is_hex).map(lossy).unwrap_or_default()
+}
+
+/// The commits a `git cat-file --batch-check` answer names, in its order.
+pub fn commits_in(said: &str) -> Vec<String> {
+    said.split('\n')
+        .filter_map(|l| {
+            let mut it = l.split_whitespace();
+            match (it.next(), it.next()) {
+                (Some(n), Some("commit")) => Some(n.to_string()),
+                _ => None,
+            }
+        })
+        .collect()
 }
 
 struct Raise {
@@ -135,10 +138,8 @@ pub fn record(sh: &mut Sh, args: &[String]) -> u8 {
         return 0;
     }
     if settled {
-        let f = format!("{}/SCHEMA", sh.root);
-        let schema = first_line(&f);
-        if !schema.is_empty() && schema != sh.tables.schema {
-            eprintln!("x  trace: {f} says schema {schema} and this script reads {} — a trace it does not know is not its to judge", sh.tables.schema);
+        if let Some(why) = super::read::foreign_schema(sh) {
+            eprintln!("x  trace: {why}");
             return 3;
         }
     }
@@ -226,12 +227,7 @@ pub fn record(sh: &mut Sh, args: &[String]) -> u8 {
     if !shas.is_empty() {
         let input = format!("{}\n", shas.join("\n"));
         if let Some((_, o)) = cmd_with("git", &["cat-file", "--batch-check=%(objectname) %(objecttype)"], &input) {
-            for l in String::from_utf8_lossy(&o).split('\n') {
-                let mut it = l.split_whitespace();
-                if let (Some(n), Some("commit")) = (it.next(), it.next()) {
-                    have.push(n.to_string());
-                }
-            }
+            have = commits_in(&lossy(&o));
         }
         let gone = shas.len() - have.len().min(shas.len());
         if gone != 0 {
@@ -249,7 +245,7 @@ pub fn record(sh: &mut Sh, args: &[String]) -> u8 {
         ) {
             let mut c = String::new();
             for l in String::from_utf8_lossy(&o).split('\n') {
-                if let Some(h) = l.strip_prefix('@').filter(|h| !h.is_empty() && h.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())) {
+                if let Some(h) = l.strip_prefix('@').filter(|h| !h.is_empty() && h.bytes().all(is_hex)) {
                     c = h.to_string();
                     continue;
                 }

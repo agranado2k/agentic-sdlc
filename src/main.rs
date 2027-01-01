@@ -8,9 +8,12 @@
 //! `trace emit` is the decision trace's writer, the first ported tool: it
 //! writes the event `scripts/trace.sh emit` forwards to it (PRD-17 R21).
 //! Every command but a usage error, `trace emit`, `policy-values`, `gate
-//! check`, `gate pass`, `commit-msg`, `suite` and the ported tools (`failure-signature`,
+//! check`, `gate pass`, `gate report`, `gate rule`, `commit-msg`, `suite` and the ported tools (`failure-signature`,
 //! `coverage`, `check-table`, `stamp`, `policy`, `vocab`, the guards, `risk`,
-//! `ruling`, `forge-broker-kit`, `lens-slice`, `guards-lib`) may print one release line on stderr (`nudge`),
+//! `ruling`, `forge-broker-kit`, `agent-dispatch`, `lens-slice`,
+//! `guards-lib`, and the hooks
+//! `root-guard`, `pre-commit` and `pre-push`) may print one release line on
+//! stderr (`nudge`),
 //! never touching its stdout or exit status; an emit runs from hooks many
 //! times a minute, so it asks no feed, and nor does `gate check`, the mode
 //! switch a kit gate hands a would-block case to (PRD-19, the kit's
@@ -24,25 +27,34 @@
 //! commits each release's migration on a review branch.
 
 mod acceptance;
+mod agent_dispatch;
 mod archive;
 mod behavior_delta;
+mod budget;
 mod check_table;
+mod checkout;
 mod commit_gate;
 mod coverage;
 mod ere;
 mod failure_signature;
 mod forge_broker;
 mod gate;
+mod gate_report;
 mod guards;
+mod held;
 mod history;
+mod idempotency;
 mod json;
 mod lens_slice;
 mod migrate;
 mod nudge;
 mod policy;
 mod policy_reader;
+mod pre_commit;
+mod pre_push;
 mod requirement;
 mod risk;
+mod root_guard;
 mod ruling;
 mod sha256;
 mod sibling;
@@ -52,6 +64,7 @@ mod trace;
 mod update;
 mod version;
 mod vocab;
+mod worker_prompt;
 #[cfg(test)]
 mod tests;
 
@@ -72,6 +85,7 @@ const USAGE: &str = "usage: agentic-sdlc version
        agentic-sdlc policy-values <file|->
        agentic-sdlc gate check <gate> --subject <type:ref> --branch <name> --reason <cause> [--base <ref>]
        agentic-sdlc gate pass <gate> --subject <type:ref> --branch <name> [--base <ref>]
+       agentic-sdlc gate report <gate> | rule <event> right|wrong
        agentic-sdlc commit-msg <message-file>
        agentic-sdlc suite
        agentic-sdlc failure-signature sign <name> [<log>|-] | streak <state-file>
@@ -87,6 +101,10 @@ const USAGE: &str = "usage: agentic-sdlc version
        agentic-sdlc risk <base> <head> --pr <N> [--ticket <N>|T-<n>] [--ticket-file <path>]
        agentic-sdlc ruling <PR> <A2-n> keep|change [--head <commit>] | <PR> --unruled [--head <commit>] | <PR> --defaults --base <ref> [--head <commit>]
        agentic-sdlc forge-broker-kit <PR> <report|-> [--dry-run|--validate] [--commit <sha>] [--model <id>] [--harness <name>] [--verifier --rung <rung> --provider <token> --staged <dir>]
+       agentic-sdlc agent-dispatch <tier> [domain] (--prompt-file <path> | --prompt <text>) [--set NAME=VALUE …] [--set-file NAME=path …] [--timeout <seconds>] [--budget-tasks <n>] [--budget-memory <MiB>] [--no-budget] [--dry-run]
+       agentic-sdlc root-guard
+       agentic-sdlc pre-commit
+       agentic-sdlc pre-push [<remote> <url>]
        agentic-sdlc lens-slice <base-ref> <out-dir> | --areas
        agentic-sdlc guards-lib <function> [<argument> …]
        agentic-sdlc update [--migrate]
@@ -132,6 +150,13 @@ fn run_bytes(name: &str, args: &[OsString]) -> Option<u8> {
         // was (T-122): wave 4.
         "lens-slice" => lens_slice::run(args),
         "guards-lib" => guards::lib_run(args),
+        // The agent dispatcher (T-125), the worker's budget with it.
+        "agent-dispatch" => agent_dispatch::run(args),
+        // The root guard and the git hooks (T-127), opening wave 5: they run
+        // on every tool call, commit and push.
+        "root-guard" => root_guard::run(),
+        "pre-commit" => pre_commit::run(),
+        "pre-push" => pre_push::run(),
         _ => return None,
     })
 }
@@ -160,14 +185,18 @@ fn run_text(args: &[String]) -> ExitCode {
             ExitCode::SUCCESS
         }
         // Forwarded by `scripts/trace.sh`, every subcommand is the program's
-        // (T-119); called directly, `trace emit` keeps the environment's context.
-        Some("trace") if std::env::var_os("AGENTIC_SDLC_SCRIPT").is_some() => ExitCode::from(trace::sh::main(&args[1..])),
+        // (T-119); called directly, the variable unset or empty, `trace emit`
+        // keeps the environment's context.
+        Some("trace") if std::env::var_os("AGENTIC_SDLC_SCRIPT").is_some_and(|s| !s.is_empty()) => ExitCode::from(trace::sh::main(&args[1..])),
         Some("trace") if args.get(1).map(String::as_str) == Some("emit") => ExitCode::from(trace::emit(&args[2..])),
         // A policy file is read by every ported tool on every call: no feed.
         Some("policy-values") => ExitCode::from(policy::run(&args[1..])),
         // A gate runs from hooks on every change, so it asks no feed either.
         Some("gate") if args.get(1).map(String::as_str) == Some("check") => ExitCode::from(gate::check(&args[2..])),
         Some("gate") if args.get(1).map(String::as_str) == Some("pass") => ExitCode::from(gate::pass(&args[2..])),
+        // The report's last line is its verdict, so neither asks the feed.
+        Some("gate") if args.get(1).map(String::as_str) == Some("report") => ExitCode::from(gate_report::report(&args[2..])),
+        Some("gate") if args.get(1).map(String::as_str) == Some("rule") => ExitCode::from(gate_report::rule(&args[2..])),
         // The commit-msg hook's call: it runs on every commit, so no feed.
         Some("commit-msg") => ExitCode::from(commit_gate::run(&args[1..])),
         // The suite's stdout is its record of each script, so it asks no feed.

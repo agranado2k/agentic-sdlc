@@ -135,19 +135,51 @@ bait_term() {
 	wait "$_bt_pid" 2>/dev/null
 	bt_status=$?
 }
-# bait_copy DIR MARKER AWK — a copy of the dispatcher rewritten by the awk
-# program AWK (MARKER is its `mark`), in DIR beside links to its real
-# siblings, under the name the dispatcher insists on. The dispatcher itself is
-# never linked: the copy is written to a path that was never a link, so
-# nothing can write through one into the real file. Exit 1 when AWK changed
-# nothing — a bait that is not planted proves nothing, and its leg is not run.
-bait_copy() {
+# A BAIT HOLDS THE DISPATCHER STILL at one point, for three seconds, as a
+# loaded host would. The dispatcher is a forward to the program (T-125), so a
+# bait is a stand-in for a command the dispatcher runs at that point, never an
+# edit of its text; the stand-in writes MARKER as the hold begins and runs the
+# real command, so nothing else about the dispatch changes.
+#
+# bait_trace DIR MARKER SUBCOMMAND — the dispatcher in DIR beside links to its
+# real siblings, its trace.sh the stand-in: `begin` is held after the real one
+# returned, which is the last moment before the spawn is written; `current`
+# before, which is between the spawn's record and the worker's start.
+bait_trace() {
 	mkdir -p "$1"
 	for _f in "$KIT"/scripts/*; do
-		[ "${_f##*/}" = agent-dispatch.sh ] || ln -s "$_f" "$1/${_f##*/}"
+		[ "${_f##*/}" = trace.sh ] || ln -s "$_f" "$1/${_f##*/}"
 	done
-	awk -v mark="$2" "$3" "$DISPATCH" >"$1/agent-dispatch.sh"
-	! cmp -s "$DISPATCH" "$1/agent-dispatch.sh"
+	cat >"$1/trace.sh" <<BAIT
+#!/bin/sh
+hold() { : >"$2"; sleep 3; }
+[ "\$1" = "$3" ] || exec sh "$KIT/scripts/trace.sh" "\$@"
+[ "\$1" = begin ] || hold
+sh "$KIT/scripts/trace.sh" "\$@"
+_st=\$?
+[ "\$1" != begin ] || hold
+exit "\$_st"
+BAIT
+}
+# bait_tool DIR MARKER TOOL — DIR/TOOL, for the front of PATH: `mktemp` held
+# before it makes the dispatch scratch, `rm` after it removed it.
+bait_tool() {
+	mkdir -p "$1"
+	cat >"$1/$3" <<BAIT
+#!/bin/sh
+case "\$*" in *agent-dispatch.*) ;; *) exec "$(command -v "$3")" "\$@" ;; esac
+hold() { : >"$2"; sleep 3; }
+[ "$3" = rm ] || hold
+"$(command -v "$3")" "\$@"
+_st=\$?
+[ "$3" != rm ] || hold
+exit "\$_st"
+BAIT
+	chmod +x "$1/$3"
+}
+# bait_reached MARKER LABEL — a hold that never began proves nothing.
+bait_reached() {
+	[ -e "$1" ] && pass "the bait held the dispatcher$2" || fail "the bait never held the dispatcher$2 — its leg proved nothing"
 }
 # assert_term_aftermath STATUS SLEEPS_BEFORE LABEL — after a signal leg: the
 # dispatcher exited STATUS, no worker from $PIDFILE is still running, and no
@@ -931,26 +963,21 @@ term_leg() {
 }
 term_leg "$DISPATCH" ""
 
-# The bait: a copy of the dispatcher that is slow to reach its timed-path trap,
+# The bait: a dispatcher that is slow to reach its timed path,
 # as a loaded host makes the real one. A leg that signals on the clock lands
 # its TERM before the trap and reads the global cleanup's status instead; a
 # leg that waits on the worker's own marker cannot, because the worker is
-# spawned after the trap. A bait that is not planted proves nothing: the leg
-# is not run, and the suite says why rather than printing passes against an
-# unbaited copy.
+# spawned after the trap.
 BAIT_DIR="$SCRATCH/slow-trap"
-if bait_copy "$BAIT_DIR" "" '/^\ttrap .* 130. INT$/ { print "\tsleep 3" } { print }'; then
-	term_leg "$BAIT_DIR/agent-dispatch.sh" " (a dispatcher slow to reach its trap)"
-else
-	fail "the bait was not planted — the timed path's INT trap line has moved"
-	skip "the slow-trap TERM leg — no bait to run it against"
-fi
+bait_trace "$BAIT_DIR" "$BAIT_DIR.entered" current
+term_leg "$BAIT_DIR/agent-dispatch.sh" " (a dispatcher slow to reach its trap)"
+bait_reached "$BAIT_DIR.entered" " short of its timed path"
 
 # The same bait, signalled IN its gap rather than past it (#465, M-5 of PR
 # #425's review). The global trap that holds the dispatcher before the timed
 # path installs its own used to clean up and never exit: a TERM in the gap
 # was swallowed, the dispatcher ran on without its scratch, and a later step
-# failed with an unrelated status. Here the copy writes a marker as it enters
+# failed with an unrelated status. Here the bait writes its marker as it enters
 # the gap, so the signal lands inside it by the marker, never by the clock,
 # and the leg holds the dispatcher to 128+signal, no worker, no watchdog sleep
 # and no scratch left under its own temp location. TERM and HUP both: each has
@@ -961,28 +988,22 @@ GAP_DIR="$SCRATCH/gap-trap"
 GAP_MARK="$SCRATCH/gap-trap.entered"
 GAP_TMP="$SCRATCH/gap-tmp"
 mkdir -p "$GAP_TMP"
-GAP_PLANTED=0
-bait_copy "$GAP_DIR" "$GAP_MARK" '/^\ttrap .* 130. INT$/ { print "\t: >\"" mark "\"; sleep 3" } { print }' && GAP_PLANTED=1
-if [ "$GAP_PLANTED" = 1 ]; then
-	for bt_sig in TERM:143 HUP:129; do
-		_gap_status=${bt_sig#*:}
-		bt_sig=${bt_sig%:*}
-		rm -f "$PIDFILE" "$GAP_MARK"
-		sleeps_before=$(own_sleep_pids 50)
-		if bait_term -e "$GAP_MARK" env TMPDIR="$GAP_TMP" sh "$GAP_DIR/agent-dispatch.sh" implementer --prompt 'x' --timeout 50; then
-			sleep 1
-			assert_term_aftermath "$_gap_status" "$sleeps_before" " (a $bt_sig before the timed path's trap)"
-			gap_left=$(ls -d "$GAP_TMP"/agent-dispatch.* 2>/dev/null)
-			[ -z "$gap_left" ] && pass "…nor its scratch (a $bt_sig in the gap)" || fail "a $bt_sig in the gap left scratch behind: $gap_left"
-		else
-			fail "the gap bait never wrote its marker in 30s — nothing to $bt_sig"
-		fi
-	done
-	bt_sig=TERM
-else
-	fail "the gap bait was not planted — the timed path's INT trap line has moved"
-	skip "the signal-in-the-gap legs — no bait to run them against"
-fi
+bait_trace "$GAP_DIR" "$GAP_MARK" current
+for bt_sig in TERM:143 HUP:129; do
+	_gap_status=${bt_sig#*:}
+	bt_sig=${bt_sig%:*}
+	rm -f "$PIDFILE" "$GAP_MARK"
+	sleeps_before=$(own_sleep_pids 50)
+	if bait_term -e "$GAP_MARK" env TMPDIR="$GAP_TMP" sh "$GAP_DIR/agent-dispatch.sh" implementer --prompt 'x' --timeout 50; then
+		sleep 1
+		assert_term_aftermath "$_gap_status" "$sleeps_before" " (a $bt_sig before the timed path's trap)"
+		gap_left=$(ls -d "$GAP_TMP"/agent-dispatch.* 2>/dev/null)
+		[ -z "$gap_left" ] && pass "…nor its scratch (a $bt_sig in the gap)" || fail "a $bt_sig in the gap left scratch behind: $gap_left"
+	else
+		fail "the gap bait never wrote its marker in 30s — nothing to $bt_sig"
+	fi
+done
+bt_sig=TERM
 
 AGENTS_CONFIG="$CFG"
 export AGENTS_CONFIG
@@ -1172,7 +1193,7 @@ cat >/dev/null
 echo "\$\$" >"$PIDFILE"
 exec sleep 30
 EOF
-# kill_leg DISPATCHER TMP LABEL — KILL a dispatch run by DISPATCHER under
+# kill_leg TOOLS TMP LABEL — KILL a dispatch run with TOOLS first on PATH under
 # TMPDIR=TMP mid-run, then hold TMP to ONE leftover named agent-dispatch.*
 # carrying its staged prompt; LEFTOVER names it (a placeholder on a fail, so
 # the sweep legs below still have one to age). The KILL waits on the worker's
@@ -1184,7 +1205,7 @@ kill_leg() {
 	# KILL is uncatchable, so the cleanup trap never runs; the worker is
 	# orphaned and reaped here so it cannot outlive the suite.
 	bt_sig=KILL
-	bait_term -s "$PIDFILE" env TMPDIR="$2" sh "$1" implementer --prompt 'x'
+	bait_term -s "$PIDFILE" env TMPDIR="$2" PATH="${1:+$1:}$PATH" sh "$DISPATCH" implementer --prompt 'x'
 	_kl_marked=$?
 	bt_sig=TERM
 	LEFTOVER=
@@ -1214,7 +1235,7 @@ kill_leg() {
 	[ -n "$LEFTOVER" ] || { LEFTOVER="$2/agent-dispatch.unnamed"; mkdir -p "$LEFTOVER"; }
 }
 # The bait first, under a temp location of its own so the sweep legs below see
-# only the real dispatcher's leftover: a copy slow to create its scratch, as a
+# only the unbaited dispatch's leftover: a dispatcher slow to create its scratch, as a
 # loaded host makes the real one. A KILL sent on the clock lands before the
 # scratch exists and leaves nothing to name; one sent on the worker's own pid
 # file cannot, because the worker is spawned after its prompt is staged — the
@@ -1223,13 +1244,10 @@ kill_leg() {
 KILL_BAIT_DIR="$SCRATCH/slow-scratch"
 KILL_BAIT_TMP="$SCRATCH/sweep-tmp-bait"
 mkdir -p "$KILL_BAIT_TMP"
-if bait_copy "$KILL_BAIT_DIR" "" '/^SCRATCH=\$\(mktemp -d / { print "sleep 3" } { print }'; then
-	kill_leg "$KILL_BAIT_DIR/agent-dispatch.sh" "$KILL_BAIT_TMP" " (a dispatcher slow to create its scratch)"
-else
-	fail "the bait was not planted — the dispatcher's scratch mktemp line has moved"
-	skip "the slow-scratch KILL leg — no bait to run it against"
-fi
-kill_leg "$DISPATCH" "$SWEEP_TMP" ""
+bait_tool "$KILL_BAIT_DIR" "$KILL_BAIT_DIR.entered" mktemp
+kill_leg "$KILL_BAIT_DIR" "$KILL_BAIT_TMP" " (a dispatcher slow to create its scratch)"
+bait_reached "$KILL_BAIT_DIR.entered" " short of its scratch"
+kill_leg "" "$SWEEP_TMP" ""
 
 # Age the leftover past the sweep age, and plant what the sweep must NOT
 # touch: a fresh dispatch scratch (a dispatch still running), a stale
@@ -1615,7 +1633,7 @@ echo "WRAPPER_ENV=[${_brun_record:-}${_brun_verdict:-}${_brun_unit:-}${_brun_pro
 echo "BUDGET=${AGENT_DISPATCH_BUDGET_TASKS:-}/${AGENT_DISPATCH_BUDGET_MEMORY_MIB:-}"
 p=$PPID
 while [ "$p" -gt 1 ]; do
-	if tr '\0' ' ' <"/proc/$p/cmdline" 2>/dev/null | grep -q 'agent-dispatch\.sh'; then
+	if tr '\0' ' ' <"/proc/$p/cmdline" 2>/dev/null | grep -q 'agentic-sdlc agent-dispatch '; then
 		echo "DISPATCHER_NPROC=$(awk '/^Max processes/ { print $3 }' "/proc/$p/limits")"
 		break
 	fi
@@ -2412,37 +2430,33 @@ fi
 
 # The same close from the GLOBAL trap: a TERM in the gap before the timed
 # path's trap — past the spawn, before the worker — still writes the end, with
-# 143, rather than leaving the pair open (#465). The gap bait is the copy the
+# 143, rather than leaving the pair open (#465). The gap bait is the one the
 # signal legs above planted; its marker, not the clock, places the TERM.
 TR_GAP="$SCRATCH/trace-gap"
 tr_new "$TR_GAP"
-if [ "$GAP_PLANTED" = 1 ]; then
-	rm -f "$GAP_MARK"
-	if bait_term -e "$GAP_MARK" env AGENTS_CONFIG="$CFG_TR" TRACE_DIR="$TR_GAP" \
-		sh "$GAP_DIR/agent-dispatch.sh" implementer --prompt 'x' --timeout 30; then
-		# The two assertions that name the fix are the 143s: before #465 the
-		# global trap swallowed the TERM and the dispatch ran on to an end of
-		# some later status, so a closed pair alone proves nothing about it
-		# (L-7, review of PR #488).
-		[ "$bt_status" = 143 ] &&
-			pass "a traced dispatcher sent TERM in the gap is ended by it: exit 143" ||
-			fail "a traced dispatcher sent TERM in the gap exited $bt_status, not 143"
-		tr_assert_count "$TR_GAP" 2 "…its spawn and one end, no more"
-		tr_assert_runs "$TR_GAP" 2 "…and the worker's run is closed by the same way out"
-		tr_event_has "$TR_GAP" 2 '"kind":"spawn.end"' "…the second being the spawn.end that closes the pair"
-		tr_event_has "$TR_GAP" 2 '"exit":"143"' "…and the end records the signal's 143, not a later failure's status"
-		# No worker ever started, so no rung ran one; the signal that ended the
-		# dispatch is a field of its own (L-4, review of PR #488).
-		tr_event_has "$TR_GAP" 2 '"signal":"TERM"' "…and names the signal"
-		case $(tr_nth "$TR_GAP" 2) in
-		*'"rung"'*) fail "…an end before any worker started names a rung: $(tr_nth "$TR_GAP" 2)" ;;
-		*) pass "…and names no rung, since no worker started" ;;
-		esac
-	else
-		fail "the traced gap bait never wrote its marker in 30s — nothing to TERM"
-	fi
+rm -f "$GAP_MARK"
+if bait_term -e "$GAP_MARK" env AGENTS_CONFIG="$CFG_TR" TRACE_DIR="$TR_GAP" \
+	sh "$GAP_DIR/agent-dispatch.sh" implementer --prompt 'x' --timeout 30; then
+	# The two assertions that name the fix are the 143s: before #465 the
+	# global trap swallowed the TERM and the dispatch ran on to an end of
+	# some later status, so a closed pair alone proves nothing about it
+	# (L-7, review of PR #488).
+	[ "$bt_status" = 143 ] &&
+		pass "a traced dispatcher sent TERM in the gap is ended by it: exit 143" ||
+		fail "a traced dispatcher sent TERM in the gap exited $bt_status, not 143"
+	tr_assert_count "$TR_GAP" 2 "…its spawn and one end, no more"
+	tr_assert_runs "$TR_GAP" 2 "…and the worker's run is closed by the same way out"
+	tr_event_has "$TR_GAP" 2 '"kind":"spawn.end"' "…the second being the spawn.end that closes the pair"
+	tr_event_has "$TR_GAP" 2 '"exit":"143"' "…and the end records the signal's 143, not a later failure's status"
+	# No worker ever started, so no rung ran one; the signal that ended the
+	# dispatch is a field of its own (L-4, review of PR #488).
+	tr_event_has "$TR_GAP" 2 '"signal":"TERM"' "…and names the signal"
+	case $(tr_nth "$TR_GAP" 2) in
+	*'"rung"'*) fail "…an end before any worker started names a rung: $(tr_nth "$TR_GAP" 2)" ;;
+	*) pass "…and names no rung, since no worker started" ;;
+	esac
 else
-	skip "the traced signal-in-the-gap leg — its bait was not planted (said above)"
+	fail "the traced gap bait never wrote its marker in 30s — nothing to TERM"
 fi
 
 # The UNTIMED path has no trap of its own: a signal there is the global
@@ -2485,66 +2499,73 @@ fi
 # A signal BEFORE THE SPAWN IS ON DISK leaves no pair to close: the dispatch
 # ends 143 and writes nothing at all — an end that paired with no spawn would
 # be an event nobody can take back (ADR-0008: the record is append-only; H-2
-# and L-2, review of PR #488). The bait sits inside _trace_spawn, the last
-# moment before the spawn is written, so it holds where the flag is set as
-# well as the branch. Run a second time with _SPAWNED=1 in the environment:
+# and L-2, review of PR #488). The bait holds it once the worker's run is
+# begun, the last moment before the spawn is written. Run a second time with _SPAWNED=1 in the environment:
 # the flag is the dispatcher's own, never a caller's (L-1).
 PRE_DIR="$SCRATCH/pre-spawn"
 PRE_MARK="$SCRATCH/pre-spawn.entered"
-if bait_copy "$PRE_DIR" "$PRE_MARK" 'index(prev, "--blob \"$PROMPT_FILE\"") && $0 == "\t_trace \"$@\"" { print "\t: >\"" mark "\"; sleep 3" } { print; prev = $0 }'; then
-	for _pre_env in '' _SPAWNED=1; do
-		_pre_label=${_pre_env:+" (with $_pre_env in the environment)"}
-		TR_PRE="$SCRATCH/trace-pre-spawn"
-		tr_new "$TR_PRE"
-		rm -f "$PRE_MARK"
-		if bait_term -e "$PRE_MARK" env $_pre_env AGENTS_CONFIG="$CFG_TR" TRACE_DIR="$TR_PRE" \
-			sh "$PRE_DIR/agent-dispatch.sh" implementer --prompt 'x'; then
-			[ "$bt_status" = 143 ] &&
-				pass "a TERM before the spawn is written exits 143$_pre_label" ||
-				fail "a TERM before the spawn is written exited $bt_status$_pre_label"
-			tr_assert_count "$TR_PRE" 0 "…and leaves no spawn event, so nothing unpaired$_pre_label"
-			# The worker's run is begun just before the spawn is written; a
-			# signal between the two still ends it (#746), never leaves it open.
-			tr_assert_runs "$TR_PRE" 2 "…and the worker's run it had begun is ended, not left open$_pre_label"
-		else
-			fail "the pre-spawn bait never wrote its marker in 30s — nothing to TERM$_pre_label"
-		fi
-	done
-else
-	fail "the pre-spawn bait was not planted — _trace_spawn's write has moved"
-	skip "the TERM-before-the-spawn legs — no bait to run them against"
-fi
+bait_trace "$PRE_DIR" "$PRE_MARK" begin
+for _pre_env in '' _SPAWNED=1; do
+	_pre_label=${_pre_env:+" (with $_pre_env in the environment)"}
+	TR_PRE="$SCRATCH/trace-pre-spawn"
+	tr_new "$TR_PRE"
+	rm -f "$PRE_MARK"
+	if bait_term -e "$PRE_MARK" env $_pre_env AGENTS_CONFIG="$CFG_TR" TRACE_DIR="$TR_PRE" \
+		sh "$PRE_DIR/agent-dispatch.sh" implementer --prompt 'x'; then
+		[ "$bt_status" = 143 ] &&
+			pass "a TERM before the spawn is written exits 143$_pre_label" ||
+			fail "a TERM before the spawn is written exited $bt_status$_pre_label"
+		tr_assert_count "$TR_PRE" 0 "…and leaves no spawn event, so nothing unpaired$_pre_label"
+		# The worker's run is begun just before the spawn is written; a
+		# signal between the two still ends it (#746), never leaves it open.
+		tr_assert_runs "$TR_PRE" 2 "…and the worker's run it had begun is ended, not left open$_pre_label"
+	else
+		fail "the pre-spawn bait never wrote its marker in 30s — nothing to TERM$_pre_label"
+	fi
+done
+
+# A Ctrl-C reaches the whole process group, the trace's writer with it: a
+# spawn the signal kept off the disk gets no end either (T-125).
+GRP_DIR="$SCRATCH/group-signal"
+bait_trace "$GRP_DIR" /dev/null none
+cat >"$GRP_DIR/trace.sh" <<BAIT
+#!/bin/sh
+case "\$*" in "emit kind=spawn "*) kill -TERM "\$PPID"; kill -KILL "\$\$" ;; esac
+exec sh "$KIT/scripts/trace.sh" "\$@"
+BAIT
+TR_GRP="$SCRATCH/trace-group-signal"
+tr_new "$TR_GRP"
+t_exec env AGENTS_CONFIG="$CFG_TR" TRACE_DIR="$TR_GRP" sh "$GRP_DIR/agent-dispatch.sh" implementer --prompt 'x'
+expect_status 143 "a TERM that also kills the spawn's writer exits 143"
+tr_assert_count "$TR_GRP" 0 "…and writes no end for a spawn that is not there"
+tr_assert_runs "$TR_GRP" 2 "…and the worker's run is ended"
 
 # A signal AFTER THE PAIR CLOSED writes no second end. The bait holds the
-# dispatcher in its EXIT trap, past the end of a worker that exited 5, and the
+# dispatcher removing its scratch, past the end of a worker that exited 5, and the
 # TERM lands there: one spawn, one end, and the end still the worker's own
 # (L-3, review of PR #488). Run untimed and timed: the timed path's traps
 # outlive its worker, so they are held to the same flag (M-1 of the local
 # review of PR #488).
 POST_DIR="$SCRATCH/post-end"
 POST_MARK="$SCRATCH/post-end.entered"
-if bait_copy "$POST_DIR" "$POST_MARK" '$0 == "trap cleanup EXIT" { print "trap \047cleanup; : >\"" mark "\"; sleep 3\047 EXIT"; next } { print }'; then
-	for _post_timeout in '' 30; do
-		_post_label=${_post_timeout:+" (timed)"}
-		TR_POST="$SCRATCH/trace-post-end"
-		tr_new "$TR_POST"
-		rm -f "$POST_MARK"
-		if bait_term -e "$POST_MARK" env AGENTS_CONFIG="$CFG_TR" TRACE_DIR="$TR_POST" TR_WORKER_EXIT=5 \
-			sh "$POST_DIR/agent-dispatch.sh" implementer --prompt 'x' ${_post_timeout:+--timeout "$_post_timeout"}; then
-			[ "$bt_status" = 143 ] &&
-				pass "a TERM after the pair closed still ends the dispatch 143$_post_label" ||
-				fail "a TERM after the pair closed exited $bt_status, not 143 — did the handler run?$_post_label"
-			tr_assert_count "$TR_POST" 2 "a TERM after the pair closed writes no second end$_post_label"
-			tr_assert_runs "$TR_POST" 2 "…and no second run.end either$_post_label"
-			tr_event_has "$TR_POST" 2 '"exit":"5"' "…and the one end is still the worker's own$_post_label"
-		else
-			fail "the post-end bait never wrote its marker in 30s — nothing to TERM$_post_label"
-		fi
-	done
-else
-	fail "the post-end bait was not planted — the global EXIT trap line has moved"
-	skip "the TERM-after-the-end legs — no bait to run them against"
-fi
+bait_tool "$POST_DIR" "$POST_MARK" rm
+for _post_timeout in '' 30; do
+	_post_label=${_post_timeout:+" (timed)"}
+	TR_POST="$SCRATCH/trace-post-end"
+	tr_new "$TR_POST"
+	rm -f "$POST_MARK"
+	if bait_term -e "$POST_MARK" env PATH="$POST_DIR:$PATH" AGENTS_CONFIG="$CFG_TR" TRACE_DIR="$TR_POST" TR_WORKER_EXIT=5 \
+		sh "$DISPATCH" implementer --prompt 'x' ${_post_timeout:+--timeout "$_post_timeout"}; then
+		[ "$bt_status" = 143 ] &&
+			pass "a TERM after the pair closed still ends the dispatch 143$_post_label" ||
+			fail "a TERM after the pair closed exited $bt_status, not 143 — did the handler run?$_post_label"
+		tr_assert_count "$TR_POST" 2 "a TERM after the pair closed writes no second end$_post_label"
+		tr_assert_runs "$TR_POST" 2 "…and no second run.end either$_post_label"
+		tr_event_has "$TR_POST" 2 '"exit":"5"' "…and the one end is still the worker's own$_post_label"
+	else
+		fail "the post-end bait never wrote its marker in 30s — nothing to TERM$_post_label"
+	fi
+done
 
 # THE UNREACHABLE CROSSING (#263's own review was this case). A vendor whose
 # account has hit its usage limit, or one not installed here, is not a fail:

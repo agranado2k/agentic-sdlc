@@ -126,6 +126,10 @@ impl Policy {
     pub fn get(&self, name: &str) -> &[u8] {
         self.0.get(name).unwrap_or_default()
     }
+    /// The value of a name the file assigns, an empty one included.
+    pub fn assigned(&self, name: &str) -> Option<&[u8]> {
+        self.0.get(name)
+    }
 }
 
 /// What loading the guards policy gives.

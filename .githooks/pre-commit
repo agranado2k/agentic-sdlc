@@ -57,94 +57,14 @@
 # manual's row, where the operator's say-so is the condition.
 #
 #     COMMIT_WITHOUT_WORKTREE=1 git commit …
+#
+# THE FORWARD (PRD-18, T-127): the hook is the agentic-sdlc program's
+# `pre-commit`, and the last line of this file runs it. The marker list above
+# the line is a copy of the program's own (AGENT_MARKERS, src/ruling.rs), kept
+# here for the suites that hold the kit's lists equal: editing it changes
+# nothing the hook does. WITH NO PROGRAM ON PATH THE COMMIT IS
+# REFUSED, anyone's: one line names the installer, exit 127. A program older
+# than this hook refuses it too, with its usage, exit 2.
 
 agent_markers='CLAUDECODE CLAUDE_CODE_SESSION_ID TRACE_SESSION GEMINI_CLI CODEX_SANDBOX CODEX_SANDBOX_NETWORK_DISABLED CODEX_THREAD_ID'
-
-# The marker an agent harness set, or nothing for a human.
-marker=
-for m in $agent_markers; do
-	eval "v=\${$m:-}"
-	if [ -n "$v" ]; then
-		marker=$m
-		break
-	fi
-done
-
-# default_base — the default branch as this clone last saw it: `origin/HEAD`,
-# else `origin/main`, else `main`; status 1 when none is a commit.
-default_base() {
-	for _db in refs/remotes/origin/HEAD refs/remotes/origin/main refs/heads/main; do
-		git rev-parse -q --verify "$_db^{commit}" >/dev/null 2>&1 && { printf '%s' "$_db"; return 0; }
-	done
-	return 1
-}
-
-# held_staged — one `<ticket> <path>` line per staged held file whose staged
-# content is not its approval commit's; nothing, whenever the guard cannot
-# answer (fail open).
-held_staged() {
-	_base=$(default_base) || return 0
-	_staged=$(git diff --cached --name-only --no-renames 2>/dev/null) || return 0
-	[ -n "$_staged" ] || return 0
-	printf '%s\n' "$_staged" | sed 's/^/ /; s/$/::/' |
-		git grep -q -F -f - "$_base" -- '.factory/items/*/ticket.md' 2>/dev/null || return 0
-	git cat-file -e "$_base:scripts/acceptance-guard.sh" 2>/dev/null || return 0
-	(
-		unset POLICY_BASE
-		cd "$(git rev-parse --show-toplevel)" || exit 0
-		_judge=$(mktemp -d 2>/dev/null) || exit 0
-		trap 'rm -rf "$_judge"' EXIT
-		git archive "$_base" scripts 2>/dev/null | tar -x -C "$_judge" 2>/dev/null || exit 0
-		_g="$_judge/scripts/acceptance-guard.sh"
-		_held=$(sh "$_g" held --base "$_base" 2>/dev/null) || exit 0
-		printf '%s\n' "$_held" | while read -r _t _p; do
-			[ -n "$_p" ] || continue
-			printf '%s\n' "$_staged" | grep -qxF -- "$_p" || continue
-			_c=$(sh "$_g" tests "$_t" --base "$_base" 2>/dev/null | sed -n '1s/^approved //p') || continue
-			[ -n "$_c" ] || continue
-			_want=$(git rev-parse -q --verify "$_c:$_p" 2>/dev/null) || _want=
-			_have=$(git rev-parse -q --verify ":$_p" 2>/dev/null) || _have=
-			[ -n "$_want" ] && [ "$_want" = "$_have" ] || printf '%s %s\n' "$_t" "$_p"
-		done
-	)
-}
-
-if [ -n "$marker" ]; then
-	held=$(held_staged)
-	if [ -n "$held" ]; then
-		printf '%s\n' "$held" | sed 's/^/x pre-commit: refused — held: /' >&2
-		echo "  An approved acceptance test is the ticket's done: commit it only at its approved content. One that cannot pass unchanged is a stop — leave it, and report the change it would need for the operator to approve again." >&2
-		exit 1
-	fi
-fi
-
-if [ "${COMMIT_WITHOUT_WORKTREE:-}" = "1" ]; then
-	echo "WARNING  COMMIT_WITHOUT_WORKTREE=1 — worktree rule BYPASSED for this commit." >&2
-	exit 0
-fi
-
-# No marker: a human, let through.
-[ -n "$marker" ] || exit 0
-
-# No HEAD yet: the root commit.
-git rev-parse -q --verify HEAD >/dev/null 2>&1 || exit 0
-
-git_dir=$(cd "$(git rev-parse --git-dir)" && pwd -P) || exit 1
-common_dir=$(cd "$(git rev-parse --git-common-dir)" && pwd -P) || exit 1
-branch=$(git symbolic-ref -q --short HEAD 2>/dev/null || :)
-default=$(git symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null || :)
-default=${default#origin/}
-[ -n "$default" ] || default=main
-
-why=
-if [ "$git_dir" = "$common_dir" ]; then
-	why="this is the main working copy, not a worktree"
-elif [ "$branch" = "$default" ]; then
-	why="the branch is $default, the default branch"
-fi
-[ -z "$why" ] && exit 0
-
-echo "x pre-commit: refused — $why, and $marker says an agent is committing (hard rule 1, \"Worktree, always\")." >&2
-echo "  Commit from a worktree on a feature branch: git worktree add worktree/<slug> -b <type>/<slug>" >&2
-echo "  A commit from here is your operator's call: AGENTS.md, hard rule 1 and the row \"Keep work out of the root checkout\"." >&2
-exit 1
+command -v agentic-sdlc >/dev/null 2>&1 || { echo "x pre-commit: the agentic-sdlc program is not installed — install it with the kit's install.sh (UPDATING.md)" >&2; exit 127; }; AGENTIC_SDLC_SCRIPT=$0 exec agentic-sdlc pre-commit "$@"

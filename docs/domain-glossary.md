@@ -166,6 +166,14 @@ Grouped by the seam each term belongs to. Entry shape:
   (ADR-0058, PRD-19 R7, R8).
   - _Avoid_: "escape" alone — that is the **low-risk lane**'s **Escape**, a
     post-merge outcome; and "bypass", which leaves no record.
+- **Gate report** — `agentic-sdlc gate report <gate>`: each `gate.observe` of
+  a gate since its mode last changed at the base, with its latest **gate
+  ruling**, and a last line saying whether the gate is ready for `enforce`.
+  It promotes nothing (PRD-19 R18 to R20).
+- **Gate ruling** — `right` or `wrong` on one would-have-blocked case,
+  recorded by `agentic-sdlc gate rule` as one `gate.ruling`; the latest stands.
+  - _Avoid_: "ruling" alone — that is `keep` or `change` on a confirm-list
+    item (ADR-0048).
 - **Verification stamp** — the one `Verified-by:` trailer a commit carries,
   its words from a closed list (`suite`, `acceptance`, `review`, `verifier`,
   `manual`, `none`), recorded per commit as one `commit.stamp` naming the
@@ -551,11 +559,12 @@ Grouped by the seam each term belongs to. Entry shape:
   under, and the memory available right now — clamped to a policy floor and
   ceiling. Percentages and clamps are policy-file variables in
   `scripts/agents.config.sh`; derivation, the enforcement ladder and the
-  verdict are the Budget library's (`scripts/budget.lib.sh`), the exit status
-  (71) the dispatcher's, and `--dry-run` shows the budget before a token is
+  verdict are the program's for a dispatch and the Budget library's
+  (`scripts/budget.lib.sh`) for a suite, the exit status (71) the
+  dispatcher's, and `--dry-run` shows the budget before a token is
   spent. A nested dispatch inherits the outer's and never opens a fresh one.
   Every suite runs inside one too, applied by the shared test harness through
-  the same library and the same ladder; `AGENT_SUITE_BUDGET=off` is the off
+  that library, down the same ladder; `AGENT_SUITE_BUDGET=off` is the off
   switch. Ref: ADR-0006, and its #209 amendment.
 - **Session cap** — how many tickets of a frontier may run as sessions at
   once, stated by `/to-tickets` at its hand-off: the host's
@@ -578,8 +587,8 @@ Grouped by the seam each term belongs to. Entry shape:
   - _Avoid_: "log" (a trace is structured and joinable, a log is lines);
     "telemetry" (nothing leaves the machine); "memory" (ADR-0005's non-goal
     stands — the chain never reads it back).
-- **Event** — one line of the trace: a schema version, a UTC timestamp, an
-  id, a **kind** from a closed vocabulary (unknown is a usage error, like an
+- **Event** — one line of the trace: a schema version of its own (1 or 2,
+  ADR-0064), a UTC timestamp, an id, a **kind** from a closed vocabulary (unknown is a usage error, like an
   unknown tier), the resolver's words where they apply, an outcome
   (every kind has an outcome vocabulary of its own and refuses a word it
   does not declare; `note` alone takes any one word), a one-line reason, raw token counts, and an open `data` map of strings —
@@ -602,6 +611,32 @@ Grouped by the seam each term belongs to. Entry shape:
   it by the `file:line` both carry as `data.where` (ADR-0008, amended
   2026-09-30).
   - _Avoid_: "entry", "record" — both are used for the decision records.
+- **Stream** — whose tool wrote a trace event: `kit` or `factory`, the
+  `stream` field of a schema-2 event. An emit is the factory's only when it
+  passes `stream=factory`. Ref: ADR-0064, PRD-22.
+  - _Avoid_: "source" (a triage's `data.source` is where its finding came
+    from).
+- **Instance id** — a random id minted once per installation and kept under
+  the trace directory, never committed: the `instance` field of a schema-2
+  event. It names a trace directory, never a person or a machine's name. Ref:
+  ADR-0064.
+- **Project id** — a random id minted once per project and **committed**, in
+  the trace policy or, in a factory project, the factory's manifest, so every
+  developer's events carry one: the `project` field of a schema-2 event. Ref:
+  ADR-0064.
+  - _Avoid_: the project's name, or the manifest's `id:`; this one says
+    nothing private.
+- **Project key** — the secret a project's developers share by hand, under
+  which a private value is hashed into its id. Kept under the trace directory,
+  never committed and never sent. Ref: ADR-0064, PRD-22.
+  - _Avoid_: "token", "password" (it opens nothing; it makes ids agree).
+- **Id map** — the file under the trace directory pairing each id given to a
+  private value with the value, so an id can be turned back on the machine
+  that holds it. Never committed and never sent. Ref: ADR-0064, PRD-22.
+- **Sent form** — a trace event with its private values replaced by their ids
+  and its payload left out, the only form of an event that may leave the
+  machine. Nothing sends it yet. Ref: PRD-22, `docs/specs/trace-identity.md`.
+  - _Avoid_: "export" (`trace.sh export` prints events as they were written).
 - **Feedback** — the event kind that carries a human's verdict on a landed
   slice: subject `ticket:#N`, related to its `pr:#N`, outcome one of `hit`
   (the slice as planned), `adjusted` (the next slices re-cut on what it
@@ -855,7 +890,9 @@ Grouped by the seam each term belongs to. Entry shape:
   trace is read and never when an event is written (ADR-0008 clause 6), so
   editing it re-prices the whole past; an export stamps `priced_at` and
   `price_src` to say which table answered. A model the table does not name
-  reads **unpriced** — never 0 — wherever a cost would go. The kit ships no
+  reads **unpriced** — never 0 — wherever a cost would go, and a summary whose
+  window misses too much usage reads **unknown** (`TRACE_USAGE_MISSING_PCT`).
+  The kit ships no
   price, for the reason it ships no model id. The table carries its own date —
   a `Last checked: <YYYY-MM-DD>` line in the policy file — and its own
   **staleness window**, `TRACE_PRICES_STALE_DAYS`, empty in the shipped file
@@ -882,6 +919,15 @@ Grouped by the seam each term belongs to. Entry shape:
   - _Avoid_: "proxy" (a proxy forwards what it is given; the broker refuses
     most of it), "relay" (the operator pasting a review by hand — the thing
     the broker replaces), "poster".
+- **Idempotency key** — what an outward action (a review or comment posted, a
+  push, a PR opened, a merge) carries so a retry can tell it was already
+  taken: the run id and the step, `<run>:<step>`, as `<run>:review-post`. The
+  tool looks the key up at the forge before it acts and reuses what it finds;
+  a lookup the forge does not answer is the outcome `unknown-outcome`, and
+  nothing is done. The broker writes it in the hidden marker of each body. One
+  spelling, `src/idempotency.rs`. Ref: PRD-21, `docs/specs/reliability.md`.
+  - _Avoid_: "marker" for the key — the marker is the HTML comment that holds
+    it, beside the report's content hash.
 - **Verifier** — a reviewer-tier spawn in the `cross-provider` domain that
   reviews one PR head beside the kit's own `/review-pr`, with the review
   worker's contract. Its model is resolved by a walk: a model of another

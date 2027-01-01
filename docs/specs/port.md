@@ -73,12 +73,47 @@ The operator ruled on T-114's decision brief (operator, 2026-12-15):
     no-op it was, exit 0, even with no program on PATH; every other call with
     no program prints the install line and exits 127. The "only emit calls the
     program" half of T-112's suite is retired with it.
+11. **The budget library stays sh past the dispatcher's port** (T-125's
+    reading, not an operator ruling; its approved test requires it). Ruling 1
+    sent it with the agent dispatcher as its last sh sourcer, and the
+    dispatcher was not: the test harness, `tests/lib.sh`, sources
+    `scripts/budget.lib.sh` for every suite, with or without a program on
+    PATH. So the file keeps its sh body, listed `4 sh`, while the program carries
+    the dispatcher's budget itself and runs with no library beside it. Until
+    the harness has another way to confine a suite, the rule has two homes:
+    `tests/budget-parity.test.sh` holds today's library and the program to the
+    same derivation and the same verdicts.
 
 One forward is written, not ported: `.githooks/commit-msg`, the commit gate
 (PRD-19, T-134), is `rust` from its first landing. Its one line differs from
 ruling 5's where a hook must: it refuses a commit on the program's exit 1
 alone, and with no program on PATH, or one that cannot run the gate, it says
 so and exits 0. The inventory holds that line byte for byte.
+
+A program older than a forward fails loudly on it: an unknown subcommand is its
+usage line and exit 2. The trace's `emit` was the one exception (T-239). A
+program from before T-119 has an `emit` of its own that reads no policy file,
+so it called a configured trace unconfigured and lost the event at exit 0. The
+forward line therefore hands it, on a configured trace, a `TRACE_KINDS` that
+holds no kind and whose text names the gap and the reinstall. Its `emit`
+refuses the line with that text, exit 2; its missing `begin` stays the usage
+line; a current program never reads the variable. An unconfigured `emit` stays
+the no-op on any program, and the commit gate keeps letting a commit through.
+
+Ruling 10's carve-out writes nothing, and for one call it prints: with no
+program on PATH, `begin --detached <skill>` on an unconfigured trace prints a
+run id, as the sh trace did and runtime/R9 asks (T-238). The forward line mints
+it with `date`, `od` and `tr`, which no other call starts.
+
+The pre-commit hook and the adapter's root guard keep one line above their
+ruling 5 forward, the agent-harness marker list: `agent_markers='…'`, a literal
+that runs nothing, which `tests/root-guard.test.sh` and `tests/ruling.test.sh`
+read there (T-127; the acceptance test the operator approved on 2026-12-31
+requires it). The inventory lets a file under `.githooks/` or an adapter's
+`hooks/` keep that line and no other. Ruling 5 holds for the three hooks T-127
+ports whole: with no program on PATH each exits 127, which git reads as a
+refused commit or push, and the agent harness as a hook error that lets the
+call through.
 
 ## Requirements
 

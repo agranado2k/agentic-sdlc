@@ -307,7 +307,7 @@ reading anyone had of it. Its personas and surfaces are declared in
 | Hold a decision line to its vocabulary | `scripts/vocab.sh` — `sh scripts/vocab.sh '<Field>: <value>' …` exits 2 naming the field, the value and the vocabulary; the words are yours in `scripts/vocab.config.sh`. A ticket's stamp is read through it by `sh scripts/stamp.sh <N>` — or `T-<n>`, a factory ticket in a factory project, read through `factory stamp` and never 4 — exit 0 the checked lines, 2 refused, 3 none, 4 fetch failed, 5 too many lines |
 | Know which files are shared layer   | `VERSION`                                        |
 | Understand `CLAUDE.md` / `GEMINI.md` | shims — one import line each, pointing here. Never edit them; the gate rejects a shim that grows content |
-| Bypass the gate once, loudly        | `PUSH_WITHOUT_DOCS=1 git push` — logged, and it only defers the failure |
+| Bypass the gate once, loudly        | `PUSH_WITHOUT_DOCS=1 git push` — logged, and it only defers the failure. It reaches the gate, never a missing program: the git hooks run `agentic-sdlc`, and with none on PATH refuse every commit and push. Installing it is the operator's act |
 
 > **Kit note —** add a row per skill, hook, and command your project gains, and
 > delete the row when you delete the skill. This table is the map an agent reads

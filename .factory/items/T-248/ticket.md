@@ -1,0 +1,37 @@
+---
+id: T-248
+type: ticket
+title: The verifier is given a requirement's text when its id names no area
+parent: agentic-sdlc
+class: toil
+stage: proposed
+created: 2027-01-01
+updated: 2027-01-01
+deps: [T-124]
+priority: 3
+stages:
+  - {stage: proposed, at: 2027-01-01T00:22Z}
+---
+
+# T-248 · The verifier is given a requirement's text when its id names no area
+
+## Behaviour
+
+Found on T-123's verifier run (PR 1166). The verifier is handed one file per check-table row with the text of the requirement. The dispatcher finds that text only for an id that names its area, as `port/R1` does. The port tickets cover plain ids such as `R1`, so every one of those files was empty and the verifier had to find the text elsewhere.
+
+- A plain id is given the requirement's text from the spec or PRD its ticket covers.
+- When no text is found, the verifier's prompt says so for that row, rather than handing it an empty file in silence.
+
+It follows T-124, which moves the dispatcher to the program.
+
+## Acceptance
+
+- `tests/skill-phase.test.sh` holds a ticket covering a plain id to a non-empty requirement file, and an id with no text to the line that says so.
+
+Blocked by: T-124
+Tier: implementer
+Confidence: medium
+Class: toil
+Label: ready-for-agent
+Risk: low
+Risk-confidence: medium

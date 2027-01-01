@@ -3,17 +3,32 @@ id: T-140
 type: ticket
 title: gate report lists a gate's would-have-blocked cases and says when it is ready for enforce
 parent: PRD-19
-stage: ready
+stage: done
 created: 2026-12-05
-updated: 2026-12-31
+updated: 2027-01-01
 deps: [T-133, T-105]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+  - {stage: build, at: 2026-12-31T23:44Z}
+  - {stage: review, at: 2026-12-31T23:52Z}
+  - {stage: qa, at: 2027-01-01T00:22Z}
+  - {stage: done, at: 2027-01-01T00:22Z}
+links:
+  pr: "#1171"
 tests:
   commit: "21a0332da591ead6e9120aab13e39cec4a9e21df"
   by: "agranado"
   at: 2026-12-31T20:30Z
+review:
+  outcome: approved
+  commit: "642a52f3a3f5f9629d2d4a50d3a942538513583c"
+  by: "claude-agent (delegated by operator, 2026-12-30): review-pr passed and the verifier, on the same provider as the author, did not block at the final head (#1171)"
+  at: 2027-01-01T00:22Z
+qa:
+  outcome: pass
+  by: "claude-agent (delegated by operator, 2026-12-30): #1171 landed, QA suites green on main"
+  at: 2027-01-01T00:22Z
 ---
 
 # T-140 · gate report lists a gate's would-have-blocked cases and says when it is ready for enforce

@@ -63,13 +63,13 @@ extern "C" {
 extern "C" fn on_signal(sig: std::ffi::c_int) {
     // SAFETY: the paths are NUL-terminated and live for the program's life;
     // unlink, rmdir, signal and raise are async-signal-safe, and SIG_DFL
-    // (None) then raise ends the process by the signal itself.
+    // then raise ends the process by the signal itself.
     unsafe {
         if let Some([dir, gh]) = SCRATCH_PATHS.get() {
             crate::requirement::unlink(gh.as_ptr());
             rmdir(dir.as_ptr());
         }
-        crate::requirement::signal(sig, None);
+        crate::requirement::signal(sig, crate::requirement::SIG_DFL);
         raise(sig);
     }
 }
