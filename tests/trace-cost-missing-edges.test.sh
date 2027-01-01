@@ -169,6 +169,10 @@ policy "$SHIPPED"
 summary TRACE_USAGE_MISSING_PCT=0
 reads "nor stands in for a policy that names none" 99.000000 "cost: 99.000000 (1 missing)"
 
+rm "$SHIPPED"
+summary
+reads "no policy file at all" unknown "cost: unknown (1 missing)" "there is no trace policy file"
+
 git -C "$FX" checkout -q -b broken
 policy "$SHIPPED" "touch '$SCRATCH/ran'" "TRACE_USAGE_MISSING_PCT='50'"
 git -C "$FX" commit -q -am "chore: a policy with a command"
