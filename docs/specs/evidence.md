@@ -36,7 +36,7 @@ R7. IF a tool is not installed, THEN the wrapper SHALL record the outcome `unava
    `coverage` script; a tree that changes JavaScript and has no `package.json`
    is offered one in the throwaway worktree, holding Node's built-in coverage
    written as LCOV and no dependency. npm, pip, uv and cargo are told to stay
-   offline, so a tool nobody set up is a failed run, never a download.
+   offline; nothing else is kept off the network.
 5. crapper's `.metrics/crap.edn` is read into three closed fields: namespace,
    function and score. Any `.metrics` the commit carries is removed first, so
    a result is this run's own. crapper's other text is neither printed nor

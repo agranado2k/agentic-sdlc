@@ -29,7 +29,7 @@
 //! JavaScript. A tree that changes JavaScript and has no `package.json` is
 //! offered one in the throwaway worktree, holding that script alone: Node's
 //! built-in coverage, written as LCOV (T-156). npm, pip, uv and cargo are
-//! told to stay offline, so a tool not yet set up fails the run.
+//! told to stay offline; nothing else is kept off the network.
 //!
 //! It scores WHOLE FILES, so a function the change did not touch is listed
 //! when its file changed: crapper's result names no line to narrow it by.
