@@ -174,7 +174,11 @@ fn delta(args: &[Vec<u8>]) -> Step<u8> {
     }
     let dir = cat(&[&root, b"/", pkg]);
     let report = cat(&[&dir, b"/", or(p.get("MUTATION_REPORT"), b"reports/mutation/mutation.json")]);
-    let _ = std::fs::remove_file(path(&report));
+    // An old report that stays would be read as this run's.
+    match status(&mut through(b"rm", &[b"-f", &report])) {
+        0 => {}
+        failed => return Err(failed),
+    }
     let ended = mutate(&p, &dir, &files.join(&b','));
     if !is_file(&report) {
         // A diagnostic, never a gate: a failed run is reported, not raised.

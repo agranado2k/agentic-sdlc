@@ -12,6 +12,8 @@
 #   port/R6): a line that is a command is refused, exit 78, and never runs, and
 #   a MUTATION_ name the policy does not assign is not taken from the
 #   environment;
+# - two paths that suite's fixtures do not take: the policy beside the script,
+#   and a report an earlier run left;
 # - the cleanup finds its root with the flag pair the retro skill quotes:
 #   tests/retro-skill.test.sh reads that off the sh file, which is a forward
 #   now and holds it in a comment alone, so the code is read here.
@@ -86,6 +88,30 @@ printf "MUTATION_PKG_NAME='domain'\n" >"$POLICY"
 t_exec env MUTATION_CONFIG="$POLICY" MUTATION_PKG_DIR=packages/domain sh "$DELTA" --list HEAD~1
 expect_status 2 "a package only the environment names is no policy"
 expect_err_has 'MUTATION_PKG_DIR is empty' "…and the refusal says the policy names none"
+
+banner "The policy beside the script, and a report left by an earlier run"
+mkdir -p "$SCRATCH/beside"
+cp "$DELTA" "$SCRATCH/beside/mutation-delta.sh"
+printf "MUTATION_PKG_DIR='packages/domain'\n" >"$SCRATCH/beside/mutation.config.sh"
+t_exec sh "$SCRATCH/beside/mutation-delta.sh" --list HEAD~1
+expect_status 0 "with no policy named and none in scripts/, the one beside the script is read"
+expect_out_has '  src/a.ts' "…and the changed file is in its scope"
+printf '#!/bin/sh\n: >"%s"\n' "$SCRATCH/mutated" >"$SCRATCH/bin/npx"
+chmod +x "$SCRATCH/bin/npx"
+REPORT="$REPO/packages/domain/reports/mutation/mutation.json"
+mkdir -p "${REPORT%/*}"
+printf '{}\n' >"$REPORT"
+t_exec sh "$SCRATCH/beside/mutation-delta.sh" HEAD~1
+expect_status 0 "a runner that writes no report is a diagnostic, never a gate"
+expect_out_has 'Stryker produced no report (exit 0)' "…and the earlier run's report is not read as this one's"
+[ -e "$SCRATCH/mutated" ] && [ ! -e "$REPORT" ] && pass "…the runner ran, and the earlier report is gone" ||
+	fail "the runner did not run, or the earlier report is still there"
+rm -f "$SCRATCH/mutated"
+mkdir "$REPORT"
+t_exec sh "$SCRATCH/beside/mutation-delta.sh" HEAD~1
+expect_status 1 "an earlier report that cannot be removed stops the run"
+expect_err_has "$REPORT" "…naming it"
+[ ! -e "$SCRATCH/mutated" ] && pass "…before the runner starts" || fail "the runner ran beside a report it could not replace"
 
 banner "The cleanup's root derivation is the one the retro skill quotes"
 grep -qF -- 'asked(&[b"rev-parse", b"--path-format=absolute", b"--git-common-dir"])' "$ROOT/src/worktree_cleanup.rs" &&
