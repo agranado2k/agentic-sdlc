@@ -21,9 +21,9 @@ stages:
 
 A run also ends `pass` when crapper found nothing it can score, such as a change in a language it does not read. It prints the same last line, `crap: pass`, as a run in which every function scored low. Only the event's count, `data.functions=0`, tells them apart, and nothing says why it is 0.
 
-- A function is judged when the change added it or changed its text, or when its score differs from the one it has at the merge base. A score alone is not enough: a function rewritten and still at 31 is a changed one. Any other function is neither printed nor recorded as the change's.
+- A function is judged when the change added it or changed its text, or when its score differs from the one it has at the merge base. A score alone is not enough: a function rewritten and still at 31 is a changed one. An untouched function whose score moved is judged on purpose: the change took some of its tests away. Any other function is neither printed nor recorded as the change's.
 - A function that cannot be matched with one at the merge base, renamed or moved, is judged as added. crapper names no line, so how a run sees a changed text is the build's first question. Where it cannot tell, the function is judged.
-- A run with nothing to score says so, in its last line and in its event's reason, apart from a run whose scores are all low. Its outcome stays `pass`, as T-157's approved test of an empty change asks.
+- A run with no function to judge says so, in its last line and in its event's reason, apart from a run whose scores are all low. Its outcome stays `pass`, as T-157's approved test of an empty change asks.
 - ADR-0065 and `docs/specs/evidence.md` leave the untouched function to T-159. This ticket settles it instead, and brings the spec and the decision record up to date.
 - This lands before T-159's gate can be set to `enforce`. T-159 is approved, so its edges stay as they are, and the operator holds the order.
 
@@ -32,9 +32,9 @@ T-157's acceptance tests are approved. IF one of them cannot pass with this rule
 ## Acceptance
 
 - In a suite with a stub `crapper`: a file holding an untouched function at 50 and a changed one at 10 ends `pass` and prints the changed one alone.
-- An untouched function at 50 in a file the change touches never makes the run `over`; a new one at 50 does.
+- A function at 50 both at the merge base and at the head, its text the same, never makes the run `over` though the change touches its file; a new one at 50 does.
 - A function whose text changed and whose score stayed at 50 makes the run `over`.
-- A change crapper selects no file from ends `pass` with a last line and a recorded reason that a run with low scores does not have.
+- A change that leaves no function to judge, whether crapper selects no file or none of a selected file's functions changed, ends `pass` with a last line and a recorded reason that a run with low scores does not have.
 
 Tier: implementer
 Confidence: low

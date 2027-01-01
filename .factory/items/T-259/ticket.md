@@ -28,8 +28,8 @@ Measured at pr:#1188 on the operator's machine, 40 calls a row, with 37 MB of tr
 ## Acceptance
 
 - The approved suites of the root guard's gate and of the gate escape pass unchanged.
-- A suite runs a judged call in `observe` over an empty trace and over one of at least 30 MB that holds no block of the gate, and shows that the second opens no more event files than the first. It counts reads, not milliseconds, so a loaded machine cannot turn it red.
-- The pull request reports the median time of 20 calls for both.
+- A unit test of the program counts the event files a judged call in `observe` opens: as many over a trace of several event files, none holding a block of the gate, as over an empty one. It counts reads, not milliseconds, so a loaded machine cannot turn it red.
+- The pull request reports the median time of 20 calls over an empty trace and over one of at least 30 MB.
 
 Tier: implementer
 Confidence: medium

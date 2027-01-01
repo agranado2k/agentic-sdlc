@@ -27,6 +27,7 @@ Left by T-124's review and verifier, which found each and blocked on none. No be
 
 - The dispatchers' suites, the cascade's and the port's approved one pass unchanged.
 - Each of the two refusals, a bad marker name and a marker set twice, and the oracle line's opening words are declared once in the program's sources outside its tests.
+- The header of `scripts/skill-dispatch.kit.sh` names every cascade and verifier flag the program takes.
 
 Tier: implementer
 Confidence: high
