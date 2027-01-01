@@ -16,7 +16,7 @@
 
 mod contract;
 mod diff;
-mod tally;
+pub(crate) mod tally;
 
 use crate::guards::{self, print, Load};
 use crate::idempotency::{self, UNKNOWN_OUTCOME};
