@@ -587,8 +587,8 @@ Grouped by the seam each term belongs to. Entry shape:
   - _Avoid_: "log" (a trace is structured and joinable, a log is lines);
     "telemetry" (nothing leaves the machine); "memory" (ADR-0005's non-goal
     stands — the chain never reads it back).
-- **Event** — one line of the trace: a schema version, a UTC timestamp, an
-  id, a **kind** from a closed vocabulary (unknown is a usage error, like an
+- **Event** — one line of the trace: a schema version of its own (1 or 2,
+  ADR-0064), a UTC timestamp, an id, a **kind** from a closed vocabulary (unknown is a usage error, like an
   unknown tier), the resolver's words where they apply, an outcome
   (every kind has an outcome vocabulary of its own and refuses a word it
   does not declare; `note` alone takes any one word), a one-line reason, raw token counts, and an open `data` map of strings —
@@ -611,6 +611,32 @@ Grouped by the seam each term belongs to. Entry shape:
   it by the `file:line` both carry as `data.where` (ADR-0008, amended
   2026-09-30).
   - _Avoid_: "entry", "record" — both are used for the decision records.
+- **Stream** — whose tool wrote a trace event: `kit` or `factory`, the
+  `stream` field of a schema-2 event. An emit is the factory's only when it
+  passes `stream=factory`. Ref: ADR-0064, PRD-22.
+  - _Avoid_: "source" (a triage's `data.source` is where its finding came
+    from).
+- **Instance id** — a random id minted once per installation and kept under
+  the trace directory, never committed: the `instance` field of a schema-2
+  event. It names a trace directory, never a person or a machine's name. Ref:
+  ADR-0064.
+- **Project id** — a random id minted once per project and **committed**, in
+  the trace policy or, in a factory project, the factory's manifest, so every
+  developer's events carry one: the `project` field of a schema-2 event. Ref:
+  ADR-0064.
+  - _Avoid_: the project's name, or the manifest's `id:`; this one says
+    nothing private.
+- **Project key** — the secret a project's developers share by hand, under
+  which a private value is hashed into its id. Kept under the trace directory,
+  never committed and never sent. Ref: ADR-0064, PRD-22.
+  - _Avoid_: "token", "password" (it opens nothing; it makes ids agree).
+- **Id map** — the file under the trace directory pairing each id given to a
+  private value with the value, so an id can be turned back on the machine
+  that holds it. Never committed and never sent. Ref: ADR-0064, PRD-22.
+- **Sent form** — a trace event with its private values replaced by their ids
+  and its payload left out, the only form of an event that may leave the
+  machine. Nothing sends it yet. Ref: PRD-22, `docs/specs/trace-identity.md`.
+  - _Avoid_: "export" (`trace.sh export` prints events as they were written).
 - **Feedback** — the event kind that carries a human's verdict on a landed
   slice: subject `ticket:#N`, related to its `pr:#N`, outcome one of `hit`
   (the slice as planned), `adjusted` (the next slices re-cut on what it

@@ -1112,6 +1112,7 @@ mkdir -p "$UNS/events"
 printf '%s\n' '{"v":1,"ts":"'"$TODAY"'T11:00:00Z","id":"u1","kind":"session.usage","skill":"implement","subject":"session:su","session":"su","model":"m1","tok_in":1000000,"tok_out":0,"tok_cache_w":0,"tok_cache_r":0}' >"$UNS/events/$TODAY.jsonl"
 UPOL=$(policy "$UNS")
 printf "TRACE_PRICE_M1='3,15,3.75,0.30'\n" >>"$UPOL"
+# The probe is 3: schema 2 is read beside 1 (T-150, the kit's ADR-0064).
 # The two baselines first, because this section must move neither of them.
 t_exec env TRACE_CONFIG=$UPOL sh "$TRACE" verify
 [ "$T_STATUS" = 0 ] && pass "with no SCHEMA marker at all, verify is green — a trace from before the marker existed is still this reader's" || fail "verify exited $T_STATUS with no marker: $T_ERR"
@@ -1119,10 +1120,10 @@ printf '1\n' >"$UNS/SCHEMA"
 t_exec env TRACE_CONFIG=$UPOL sh "$TRACE" verify
 [ "$T_STATUS" = 0 ] && pass "and a marker naming version 1 is green too" || fail "verify exited $T_STATUS on schema 1: $T_ERR"
 
-printf '2\n' >"$UNS/SCHEMA"
+printf '3\n' >"$UNS/SCHEMA"
 t_exec env TRACE_CONFIG=$UPOL sh "$TRACE" verify
-[ "$T_STATUS" = 3 ] && pass "a SCHEMA of 2 makes verify exit 3 — no verdict is not a bad verdict (1), and the caller's command was well formed (2)" || fail "verify exited $T_STATUS on schema 2, and 3 is the code for a trace it cannot judge"
-case $T_ERR in *"schema 2"*) pass "and the refusal names the version it found" ;; *) fail "the refusal did not name version 2: $T_ERR" ;; esac
+[ "$T_STATUS" = 3 ] && pass "a SCHEMA of 3 makes verify exit 3 — no verdict is not a bad verdict (1), and the caller's command was well formed (2)" || fail "verify exited $T_STATUS on schema 3, and 3 is the code for a trace it cannot judge"
+case $T_ERR in *"schema 3"*) pass "and the refusal names the version it found" ;; *) fail "the refusal did not name version 3: $T_ERR" ;; esac
 case $T_ERR in *"reads 1"*) pass "and the version it does read, so the operator knows which end is behind" ;; *) fail "the refusal did not name the version it reads: $T_ERR" ;; esac
 [ -z "$T_OUT" ] && pass "and it judges no line" || fail "verify judged lines under a schema it cannot read: $T_OUT"
 
@@ -1140,7 +1141,7 @@ t_exec env TRACE_CONFIG=$UPOL sh "$TRACE" export --csv
 
 t_exec env TRACE_CONFIG=$UPOL sh "$TRACE" summary --by model
 [ "$T_STATUS" = 0 ] && pass "summary still exits 0 — a glance is not an import" || fail "summary exited $T_STATUS on an unsupported schema"
-case $(printf '%s\n' "$T_OUT" | sed -n 1p) in "verify: UNSUPPORTED SCHEMA 2") pass "and its FIRST line is that marker, naming the version" ;; *) fail "summary's first line was: $(printf '%s\n' "$T_OUT" | sed -n 1p)" ;; esac
+case $(printf '%s\n' "$T_OUT" | sed -n 1p) in "verify: UNSUPPORTED SCHEMA 3") pass "and its FIRST line is that marker, naming the version" ;; *) fail "summary's first line was: $(printf '%s\n' "$T_OUT" | sed -n 1p)" ;; esac
 case $T_OUT in *"bad line"*) fail "summary counted bad lines under a schema it never judged: $T_OUT" ;; *) pass "and counts no bad lines, because it judged none" ;; esac
 [ "$(summary_row "$T_OUT" m1)" = "1 1000000 0 0 0 3.000000" ] && pass "and the rows below are still the rows, priced as ever" || fail "the m1 row changed under an unsupported schema: $(summary_row "$T_OUT" m1)"
 
@@ -1153,9 +1154,9 @@ t_exec env TRACE_CONFIG=$UPOL sh "$TRACE" export
 [ "$T_STATUS" = 1 ] && pass "and export still carries that verdict out" || fail "export exited $T_STATUS on a bad line"
 t_exec env TRACE_CONFIG=$UPOL sh "$TRACE" summary --by model
 case $(printf '%s\n' "$T_OUT" | sed -n 1p) in "verify: FAILED — 1 bad line"*) pass "and summary still counts the bad line" ;; *) fail "summary's first line was: $(printf '%s\n' "$T_OUT" | sed -n 1p)" ;; esac
-printf '2\n' >"$UNS/SCHEMA"
+printf '3\n' >"$UNS/SCHEMA"
 t_exec env TRACE_CONFIG=$UPOL sh "$TRACE" verify
-[ "$T_STATUS" = 3 ] && pass "and a damaged trace under an UNKNOWN schema reports the schema, not the damage — a reader that cannot read the shape cannot call the line bad" || fail "verify exited $T_STATUS on a bad line under schema 2"
+[ "$T_STATUS" = 3 ] && pass "and a damaged trace under an UNKNOWN schema reports the schema, not the damage — a reader that cannot read the shape cannot call the line bad" || fail "verify exited $T_STATUS on a bad line under schema 3"
 : >"$UNS/SCHEMA"
 t_exec env TRACE_CONFIG=$UPOL sh "$TRACE" verify
 [ "$T_STATUS" = 1 ] && pass "while a marker that names nothing is no version at all, and the bad line is judged as ever (M-6, PR #263)" || fail "verify exited $T_STATUS on an empty marker"

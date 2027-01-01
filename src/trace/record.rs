@@ -15,7 +15,7 @@
 //! digits only, for the risk rule.
 
 use super::read::{data, days, envelope, lossy, tr_str, tr_unesc};
-use super::sh::{byte_records, find, first_line, out, today, Sh};
+use super::sh::{byte_records, find, out, today, Sh};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::process::{Command, Stdio};
@@ -135,10 +135,8 @@ pub fn record(sh: &mut Sh, args: &[String]) -> u8 {
         return 0;
     }
     if settled {
-        let f = format!("{}/SCHEMA", sh.root);
-        let schema = first_line(&f);
-        if !schema.is_empty() && schema != sh.tables.schema {
-            eprintln!("x  trace: {f} says schema {schema} and this script reads {} — a trace it does not know is not its to judge", sh.tables.schema);
+        if let Some(why) = super::read::foreign_schema(sh) {
+            eprintln!("x  trace: {why}");
             return 3;
         }
     }
