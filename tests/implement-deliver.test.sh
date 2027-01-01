@@ -1108,6 +1108,7 @@ every_word "$SECOND_WORDS" "$SECOND_FLAT" >/dev/null &&
 weakened "the same run will do" 's/needs a new run/needs no new run/g' "$SECOND_FLAT" "$SECOND_WORDS"
 weakened "the exit status tells" 's/never by its exit status/by its exit status/g' "$SECOND_FLAT" "$SECOND_WORDS"
 t_text_has "$VERIFY_FLAT" "a second verifier report on the same commit needs a new run" "the verifier's section says the same of its report" "the verifier section"
+t_text_has "$VERIFY_FLAT" "a skipped one shows on the broker's stderr" "the verifier's section says how a skipped report shows" "the verifier section"
 # The broker's own words, so a reworded line turns the step red.
 for _w in "of another report under this run's key" "for this report" " already landed: "; do
 	grep -qF -- "\"$_w\"" src/forge_broker.rs && pass "the broker prints '$_w'" || fail "the broker no longer prints '$_w' — the step tells a reader to look for it"
