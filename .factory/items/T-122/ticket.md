@@ -3,7 +3,7 @@ id: T-122
 type: ticket
 title: Port lens-slice.sh and guards.lib.sh to the program
 parent: PRD-18
-stage: review
+stage: done
 created: 2026-12-05
 updated: 2027-01-01
 deps: [T-117, T-118]
@@ -12,12 +12,23 @@ stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
   - {stage: build, at: 2026-12-31T23:11Z}
   - {stage: review, at: 2027-01-01T13:59Z}
+  - {stage: qa, at: 2027-01-01T17:12Z}
+  - {stage: done, at: 2027-01-01T17:12Z}
 tests:
   commit: "86a1a7fd978eb60b46551fd2815d39e0acbc03c3"
   by: "agranado"
   at: 2027-01-01T13:41Z
 links:
   pr: "#1184"
+review:
+  outcome: approved
+  commit: "606807e17f69176587c8eebf3fcc0dd5e5837538"
+  by: "claude-agent (delegated by operator, 2026-12-30): review-pr did not block and the verifier, on the author's own provider, passed at the final head (#1184)"
+  at: 2027-01-01T17:12Z
+qa:
+  outcome: pass
+  by: "claude-agent (delegated by operator, 2026-12-30): #1184 landed, QA suites green on main"
+  at: 2027-01-01T17:12Z
 ---
 
 # T-122 · Port lens-slice.sh and guards.lib.sh to the program
