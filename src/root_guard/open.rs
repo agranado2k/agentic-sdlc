@@ -16,8 +16,9 @@ impl Gate {
     /// The gate judged from the checkout the caller stands in (ADR-0058 clause
     /// 2), or from the hook's own where the caller stands in none or in
     /// another repository: judging runs the checkout's scripts, and a hook
-    /// never runs another repository's. None where that caller's hook lies in
-    /// a repository with no gates policy: nothing says how to judge.
+    /// never runs another repository's. None for a caller in another
+    /// repository whose hook's own has no gates policy at its base: nothing
+    /// says how to judge.
     pub fn from(hooks: &[u8]) -> Option<Gate> {
         let own = toplevel(Some(hooks)).map(|t| path(&t).to_path_buf());
         let caller = trace::toplevel();
@@ -25,7 +26,7 @@ impl Gate {
         let Some(own) = own.filter(|_| caller.is_none() || common(b".") != common(hooks)) else {
             return Some(Gate { top: caller });
         };
-        (caller.is_none() || own.join(gate::POLICY).is_file()).then_some(Gate { top: Some(own) })
+        (caller.is_none() || adopted(&own)).then_some(Gate { top: Some(own) })
     }
 
     /// A call the guard cannot judge, the exit status: 0 through, 2 refused.
@@ -68,4 +69,13 @@ impl Gate {
         let branch = gate::branch_here();
         gate::Call { gate: "root-guard-open".into(), subject: format!("branch:{branch}"), branch, cause: cause.into(), base: None }
     }
+}
+
+/// Whether the checkout's base holds a gates policy, a base that cannot be
+/// read counted as one: the gate then fails closed.
+fn adopted(top: &Path) -> bool {
+    let top_arg = top.to_string_lossy();
+    let git = |args: &[&str]| trace::git(&[&["-C", &*top_arg], args].concat());
+    let base = gate::default_base(top).and_then(|b| git(&["rev-parse", "--verify", "--quiet", &format!("{b}^{{commit}}")]));
+    base.is_none_or(|b| git(&["ls-tree", "--name-only", &b, "--", gate::POLICY]).is_some())
 }

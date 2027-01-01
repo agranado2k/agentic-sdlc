@@ -114,9 +114,10 @@ run of blocks, and is no case of the gate.
 (ADR-0058 clause 2), so a linked worktree's calls count on its own branch. A
 caller in no repository, or in a repository other than the hook's, is judged
 from the checkout that holds the hook: judging runs the checkout's policy
-reader and trace script, and a hook never runs another repository's. Where
-such a caller's hook lies in a checkout with no gates policy, there is nothing
-to judge by: the call goes through unrecorded. A hook that lies in no
+reader and trace script, and a hook never runs another repository's. Where the
+hook's checkout has no gates policy at its base, a caller in no repository
+meets R3's `enforce`, while one in another repository has nothing to be judged
+by: its call goes through unrecorded. A hook that lies in no
 repository has no checkout of its own, and is judged from the caller's,
 whichever repository that is.
 

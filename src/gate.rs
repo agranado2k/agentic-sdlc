@@ -444,7 +444,7 @@ fn value(copy: &Path, var: &str, what: &str) -> Result<Option<String>, String> {
 }
 
 /// POLICY_BASE, then origin/HEAD, then a local main, then master.
-fn default_base(top: &Path) -> Option<String> {
+pub(crate) fn default_base(top: &Path) -> Option<String> {
     if let Ok(b) = env::var("POLICY_BASE") {
         if !b.is_empty() {
             return Some(b);

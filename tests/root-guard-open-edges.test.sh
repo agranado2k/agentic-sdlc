@@ -178,6 +178,17 @@ expect_status 2 "a Write at the guarded root is still refused"
 [ ! -e "$SCRATCH/sentinel" ] && pass "and nothing of the other repository ran" ||
 	fail "the other repository's scripts ran: $(grep -c . "$SCRATCH/sentinel") time(s)"
 
+banner "R16 whether the hook's checkout has a gates policy is read at its base, whoever calls"
+fixture enforce
+rm "$FIX/scripts/gates.config.sh"
+guard_in "$OTHER" 'not json'
+expect_status 2 "a policy deleted from the working tree still refuses a caller in another repository"
+expect_count 1 gate.block "with one gate.block"
+fixture NONE
+guard_in "$SCRATCH/nowhere" 'not json'
+expect_status 2 "with no policy at the base a caller in no repository is refused, as in enforce"
+expect_err_has "root-guard-open runs enforce" "and stderr says the gate runs enforce"
+
 banner "R16 a caller in a linked worktree is judged on that worktree's branch"
 fixture observe
 git -C "$FIX" worktree add -q "$SCRATCH/linked" -b feat/wt

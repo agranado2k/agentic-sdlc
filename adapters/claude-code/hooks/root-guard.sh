@@ -88,7 +88,8 @@
 # (`unresolved`) or a hook.lib.sh it cannot load (`unloaded`). The
 # gate's mode is its line in scripts/gates.config.sh AT THE BASE BRANCH of the
 # checkout the caller stands in (this file's own, when it stands in none or in
-# another repository, whose scripts are never run):
+# another repository, whose scripts are then never run; a hook that lies in no
+# repository has none of its own and runs the caller's, whichever it is):
 # `observe`, as shipped, lets the call through with one gate.observe in the
 # trace; `enforce` refuses it, exit 2, with one gate.block, and lets the third
 # in a row on a branch through; `off`, or no line, lets it through in silence.

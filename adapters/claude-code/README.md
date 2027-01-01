@@ -437,7 +437,8 @@ Two things the post-tool hook deliberately does not do:
 - **It writes no event at `PreToolUse`.** Both post payloads carry the whole
   `tool_input` themselves, so the pre hook has nothing to add to the event;
   its marker is only the evidence that a call began. (The root guard below is
-  one more `PreToolUse` hook, and records nothing.)
+  one more `PreToolUse` hook, and records only its gate
+  `root-guard-open`'s events.)
 - **It never reads an event's fields with `hook_field` on a tool payload.**
   One best-effort use is not a field of the event: when the reader refuses a
   post payload, the call still returned, so its pending marker is dropped by
@@ -837,8 +838,9 @@ model on stderr; exit 0 lets the call through. Nothing goes to stdout.
   (`unresolved`) and a `hook.lib.sh` it cannot load (`unloaded`). The gate's
   mode is its line in `scripts/gates.config.sh`, read at the base branch of the
   checkout the session stands in, or of the hook's own when it stands in none
-  or in another repository, whose scripts the hook never runs (with no gates
-  policy in the hook's checkout either, the call goes through unrecorded). Keep
+  or in another repository, whose scripts the hook never runs (where
+  the hook's checkout has no gates policy at its base, such a session's call
+  goes through unrecorded). Keep
   the hook inside the repository it guards: one that lies in no repository
   reads the mode through the `scripts/policy.sh` of whatever repository the
   session stands in:
