@@ -19,14 +19,15 @@ Part of PRD-18 (Port the remaining kit tools to the Rust program, wave by wave):
 ## Behaviour
 
 - Each of the adapter's remaining hooks runs as a program subcommand, reading the same hook input and writing the same trace events, refusals and exits; the harness settings keep calling the same commands.
-- The adapter's hook library, whose last sh callers these are, is removed.
+- The adapter's hook library, `hook.lib.sh`, stays whole: the ported root guard still asks it for the root checkout and turns itself off without it, and the existing suites read it. A later ticket moves those to the program and removes it.
 - Each tool's sh file becomes the forward with the same command line, its sh body is removed, and the inventory lists it `rust`.
 - This moves the shared layer and lands unreleased (ADR-0053): its fragment, `.unreleased/T-128.md`, names each listed path it moves; wave B's release ticket, T-187, bumps `VERSION`, writes the `UPDATING.md` entry, carries the migration in the program, re-captures the pinned transcripts and is tagged.
 
 ## Acceptance
 
 - Every existing suite that drives these tools passes with no file under the suite directory changed in the porting diff, which the PR's check table states.
-- The agent-harness and trace-hook suites pass unchanged.
+- The agent-harness and trace-hook suites pass unchanged, but for the five trace-hook checks that read a hook's sh source, which no forward can pass: four say the guard has moved, one that there is no model filter.
+- With a program too old to know them, the observer hooks never block a tool call, and the spawn guard and the kill guard still refuse.
 - The inventory suite passes with these tools listed `rust`, and the self-host suite is green, reporting each shared-layer file it moves `unreleased:` under its fragment.
 
 Blocked by: T-127
