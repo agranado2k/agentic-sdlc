@@ -436,19 +436,7 @@ impl Sh {
     }
 
     pub fn check_subject(&self, v: &str) -> Result<(), String> {
-        let (numbered, factory) = Policy::pairs(&self.numbered, &self.factory, "").unwrap_or_default();
-        let p = Policy {
-            tables: self.tables.clone(),
-            trace_dir: None,
-            numbered,
-            factory,
-            agent_types: String::new(),
-            scripts: None,
-            session: String::new(),
-            run: String::new(),
-            parent: String::new(),
-        };
-        p.check_subject(v)
+        self.policy(&Identity::default()).check_subject(v)
     }
 
     pub fn run_id_ok(&self, v: &str) -> bool {
@@ -587,14 +575,15 @@ impl Sh {
         id
     }
 
-    /// The context an emit from here is written with.
-    pub fn policy(&self, id: &Identity, dir: Option<&str>) -> Policy {
+    /// The context an emit from here is written with: no directory until
+    /// `dir` has resolved one.
+    fn policy(&self, id: &Identity) -> Policy {
         let (numbered, factory) = Policy::pairs(&self.numbered, &self.factory, "").unwrap_or_default();
         let types = self.var("TRACE_AGENT_TYPES_DIR");
         let agent_types = if types.is_empty() || types.starts_with('/') { types } else { format!("{}/../{types}", self.here) };
         Policy {
             tables: self.tables.clone(),
-            trace_dir: dir.filter(|d| !d.is_empty()).map(PathBuf::from),
+            trace_dir: Some(&self.root).filter(|d| !d.is_empty()).map(PathBuf::from),
             numbered,
             factory,
             agent_types,
@@ -605,17 +594,34 @@ impl Sh {
         }
     }
 
-    /// One event written through the writer, exiting with its status on a
-    /// refusal: `trace_emit … || exit $?`.
-    pub fn write(&mut self, args: Vec<String>) {
-        let dir = if self.dir() { self.root.clone() } else { String::new() };
-        self.arg_session(&args);
+    /// One event written through the writer, under this session's identity:
+    /// the writer's status. The caller has resolved the directory.
+    pub fn append(&mut self, args: &[String]) -> u8 {
+        self.arg_session(args);
         let id = self.identity();
-        let policy = self.policy(&id, Some(&dir));
-        let code = super::emit_with(&args, &policy);
+        super::emit_with(args, &self.policy(&id))
+    }
+
+    /// A run's `run.end`, its parent named when it has one, exiting with the
+    /// writer's status on a refusal: `trace_emit … || exit $?`.
+    fn write_end(&mut self, run: &str, parent: &str, args: Vec<String>) {
+        let mut line = vec!["kind=run.end".to_string(), format!("run={run}")];
+        if !parent.is_empty() {
+            line.push(format!("parent={parent}"));
+        }
+        line.extend(args);
+        let code = self.append(&line);
         if code != 0 {
             leave(code);
         }
+    }
+
+    /// The `run.end` of a run closed by somebody other than its owner.
+    fn write_stopped(&mut self, run: &str, parent: &str, rest: &[String], via: &str) {
+        let mut args = vec!["outcome=stopped".to_string()];
+        args.extend_from_slice(rest);
+        args.push(format!("data.via={via}"));
+        self.write_end(run, parent, args);
     }
 
     /// `trace_push`: the stack replaced by rename.
@@ -666,9 +672,7 @@ impl Sh {
             body.push('\n');
         }
         let (stage_path, mut f) =
-            mktemp(Path::new(&tmp), "run").unwrap_or_else(|_| die(format!("cannot stage an open-run registry entry under {tmp}")));
-        stage(&stage_path);
-        set_private(&stage_path);
+            stage_in(&tmp, "run").unwrap_or_else(|_| die(format!("cannot stage an open-run registry entry under {tmp}")));
         if f.write_all(body.as_bytes()).is_err() {
             die(format!("cannot stage the registry entry for {run}"));
         }
@@ -856,28 +860,8 @@ impl Sh {
         if fs::create_dir_all(&tmp).is_err() {
             die(format!("cannot create {tmp}"));
         }
-        let (staged, mut f) = mktemp(Path::new(&tmp), "payload").unwrap_or_else(|_| die("cannot stage the payload"));
-        stage(&staged);
-        set_private(&staged);
-        if src == "-" {
-            if io::copy(&mut io::stdin().lock(), &mut f).is_err() {
-                die("cannot stage the payload arriving on standard input");
-            }
-        } else {
-            if !is_file(src) {
-                die(format!("--blob {src}: no such file"));
-            }
-            let copied = fs::File::open(src).and_then(|mut i| io::copy(&mut i, &mut f));
-            if copied.is_err() {
-                die(format!("--blob {src}: cannot be read"));
-            }
-        }
-        drop(f);
-        let bytes = fs::read(&staged).unwrap_or_default();
-        let hash = hash_bytes(&bytes);
-        if hash.is_empty() {
-            die("--blob: git could not hash the staged payload, and git's hash is the blob's name");
-        }
+        let (staged, f) = stage_in(&tmp, "payload").unwrap_or_else(|_| die("cannot stage the payload"));
+        let (hash, bytes) = super::fill_blob(src, &staged, f).unwrap_or_else(|stop| leave(super::said(stop)));
         let dest = format!("{}/blobs/{}/{hash}", self.root, &hash[..2.min(hash.len())]);
         if is_file(&dest) {
             let _ = fs::remove_file(&staged);
@@ -892,7 +876,7 @@ impl Sh {
             }
             unstage(&staged);
         }
-        outln(&format!("{hash} {}", bytes.len()));
+        outln(&format!("{hash} {bytes}"));
         0
     }
 
@@ -911,18 +895,11 @@ impl Sh {
                 _ => {}
             }
         }
-        let dir = if self.dir() {
-            self.root.clone()
-        } else if !dry {
+        if !self.dir() && !dry {
             unconfigured_note();
             return 0;
-        } else {
-            String::new()
-        };
-        self.arg_session(args);
-        let id = self.identity();
-        let policy = self.policy(&id, Some(&dir));
-        super::emit_with(args, &policy)
+        }
+        self.append(args)
     }
 
     /// `trace_reject_owned`.
@@ -1019,8 +996,7 @@ impl Sh {
             line.push(format!("parent={}", id.run));
         }
         line.extend(args);
-        let policy = self.policy(&id, Some(&self.root.clone()));
-        let code = super::emit_with(&line, &policy);
+        let code = super::emit_with(&line, &self.policy(&id));
         if code != 0 {
             leave(code);
         }
@@ -1071,12 +1047,7 @@ impl Sh {
         let entry = format!("{}/runs/{want}", self.root);
         if self.run_id_ok(&want) && reg_field(&entry, "opened") == "detached" {
             let parent = reg_field(&entry, "parent");
-            let mut line = vec!["kind=run.end".to_string(), format!("run={want}")];
-            if !parent.is_empty() {
-                line.push(format!("parent={parent}"));
-            }
-            line.extend(args);
-            self.write(line);
+            self.write_end(&want, &parent, args);
             self.unregister(&want);
             return 0;
         }
@@ -1093,50 +1064,42 @@ impl Sh {
             ));
         }
         let parent = self.stack("below");
-        let mut line = vec!["kind=run.end".to_string(), format!("run={run}")];
-        if !parent.is_empty() {
-            line.push(format!("parent={parent}"));
-        }
-        line.extend(args);
-        self.write(line);
+        self.write_end(&run, &parent, args);
         self.pop();
         self.unregister(&run);
         0
     }
 
-    /// The reason among the arguments of a closing form, refusing an outcome.
-    fn closing_reason(form: &str, args: &[String]) -> String {
-        let mut reason = String::new();
-        for a in args {
+    /// The run a closing form names and the fields after it, refusing an
+    /// outcome, no reason and what is no run id.
+    fn closing<'a>(&mut self, form: &str, args: &'a [String]) -> (String, &'a [String]) {
+        let Some((run, rest)) = args.split_first() else { usage() };
+        if run.starts_with('-') || run.chars().skip(1).any(|c| c == '=') {
+            usage();
+        }
+        let mut reason = "";
+        for a in rest {
             if a.starts_with("outcome=") {
                 die(format!("end --{form} sets outcome itself — it is always stopped — drop it"));
             }
             if let Some(r) = a.strip_prefix("reason=") {
-                reason = r.to_string();
+                reason = r;
             }
         }
-        reason
+        Sh::reject_owned("end", rest);
+        self.arg_session(rest);
+        if reason.is_empty() {
+            die(format!("end --{form} needs reason=<text> — why the run is closed by somebody other than its owner"));
+        }
+        if !self.run_id_ok(run) {
+            die(format!("'{run}' is not a run id — sh scripts/trace.sh end --{form} <run> reason=<text>"));
+        }
+        (run.clone(), rest)
     }
 
     /// `trace_end_unregistered`.
     fn end_unregistered(&mut self, args: &[String]) -> u8 {
-        if args.is_empty() {
-            usage();
-        }
-        let run = args[0].clone();
-        let rest = &args[1..];
-        if run.starts_with('-') || run.chars().skip(1).any(|c| c == '=') {
-            usage();
-        }
-        let reason = Sh::closing_reason("unregistered", rest);
-        Sh::reject_owned("end", rest);
-        self.arg_session(rest);
-        if reason.is_empty() {
-            die("end --unregistered needs reason=<text> — why the run is closed by somebody other than its owner");
-        }
-        if !self.run_id_ok(&run) {
-            die(format!("'{run}' is not a run id — sh scripts/trace.sh end --unregistered <run> reason=<text>"));
-        }
+        let (run, rest) = self.closing("unregistered", args);
         if !self.dir_or_note() {
             return 0;
         }
@@ -1145,12 +1108,7 @@ impl Sh {
                 "{run} is in the open-run registry — its owner ends it by name, sh scripts/trace.sh end {run}; --unregistered closes only a run with no entry"
             ));
         }
-        let log = self
-            .run_ends(&run)
-            .unwrap_or_else(|| die(format!("cannot read the event log under {}/events — no verdict on {run}", self.root)));
-        if log.contains("end") {
-            die(format!("{run} already has a run.end — it is closed"));
-        }
+        let log = self.unended(&run);
         if !log.starts_with("start") {
             die(format!("no run.start names {run} — no run of that id was opened in this trace"));
         }
@@ -1163,36 +1121,13 @@ impl Sh {
                 "{run} is on a run stack of {live}, a checkout that still exists — end it there by name, sh scripts/trace.sh end {run}, with the session its stack is keyed on"
             ));
         }
-        let mut line = vec!["kind=run.end".to_string(), format!("run={run}")];
-        if !parent.is_empty() {
-            line.push(format!("parent={parent}"));
-        }
-        line.push("outcome=stopped".to_string());
-        line.extend(rest.iter().cloned());
-        line.push("data.via=unregistered".to_string());
-        self.write(line);
+        self.write_stopped(&run, &parent, rest, "unregistered");
         0
     }
 
     /// `trace_end_stale`.
     fn end_stale(&mut self, args: &[String]) -> u8 {
-        if args.is_empty() {
-            usage();
-        }
-        let run = args[0].clone();
-        let rest = &args[1..];
-        if run.starts_with('-') || run.chars().skip(1).any(|c| c == '=') {
-            usage();
-        }
-        let reason = Sh::closing_reason("stale", rest);
-        Sh::reject_owned("end", rest);
-        self.arg_session(rest);
-        if reason.is_empty() {
-            die("end --stale needs reason=<text> — why the run is closed by somebody other than its owner");
-        }
-        if !self.run_id_ok(&run) {
-            die(format!("'{run}' is not a run id — sh scripts/trace.sh end --stale <run> reason=<text>"));
-        }
+        let (run, rest) = self.closing("stale", args);
         if !self.dir_or_note() {
             return 0;
         }
@@ -1217,12 +1152,7 @@ impl Sh {
                 "{run} was begun in {co}, a checkout that still exists — end it there by name, sh scripts/trace.sh end {run}, with the session its stack is keyed on"
             ));
         }
-        let log = self
-            .run_ends(&run)
-            .unwrap_or_else(|| die(format!("cannot read the event log under {}/events — no verdict on {run}", self.root)));
-        if log.contains("end") {
-            die(format!("{run} already has a run.end — it is closed"));
-        }
+        self.unended(&run);
         let key = hash_bytes(co.as_bytes());
         if key.is_empty() {
             die(format!("cannot name the run stack of {co}: git could not hash its path"));
@@ -1243,14 +1173,7 @@ impl Sh {
             }
         }
         let parent = reg_field(&f, "parent");
-        let mut line = vec!["kind=run.end".to_string(), format!("run={run}")];
-        if !parent.is_empty() {
-            line.push(format!("parent={parent}"));
-        }
-        line.push("outcome=stopped".to_string());
-        line.extend(rest.iter().cloned());
-        line.push("data.via=stale".to_string());
-        self.write(line);
+        self.write_stopped(&run, &parent, rest, "stale");
         for stk in stacks {
             let bytes = fs::read(&stk).unwrap_or_else(|_| die(format!("cannot read the run stack at {stk}")));
             let text = String::from_utf8_lossy(&bytes);
@@ -1259,6 +1182,17 @@ impl Sh {
         }
         self.unregister(&run);
         0
+    }
+
+    /// What the log says of a run, refusing one it has a `run.end` for.
+    fn unended(&self, run: &str) -> String {
+        let log = self
+            .run_ends(run)
+            .unwrap_or_else(|| die(format!("cannot read the event log under {}/events — no verdict on {run}", self.root)));
+        if log.contains("end") {
+            die(format!("{run} already has a run.end — it is closed"));
+        }
+        log
     }
 
     /// `trace_run_ends`: `start [<parent>]`, ` end`, from the log's
@@ -1513,9 +1447,7 @@ fn drop_last_line(bytes: &[u8]) -> Vec<u8> {
 fn replace(target: &str, body: &[u8]) {
     let dir = parent_of(target);
     let name = target.rsplit('/').next().unwrap_or("stack");
-    let (staged, mut f) = mktemp(Path::new(&dir), name).unwrap_or_else(|_| die(format!("cannot stage the run stack beside {target}")));
-    stage(&staged);
-    set_private(&staged);
+    let (staged, mut f) = stage_in(&dir, name).unwrap_or_else(|_| die(format!("cannot stage the run stack beside {target}")));
     if f.write_all(body).is_err() {
         die(format!("cannot stage the run stack at {}", staged.display()));
     }
@@ -1526,10 +1458,13 @@ fn replace(target: &str, body: &[u8]) {
     unstage(&staged);
 }
 
-/// mktemp's mode, 0600.
-fn set_private(p: &Path) {
+/// A new staged file in `dir`, in mktemp's mode, 0600.
+fn stage_in(dir: &str, name: &str) -> io::Result<(PathBuf, fs::File)> {
     use std::os::unix::fs::PermissionsExt;
-    let _ = fs::set_permissions(p, fs::Permissions::from_mode(0o600));
+    let (p, f) = mktemp(Path::new(dir), name)?;
+    stage(&p);
+    let _ = fs::set_permissions(&p, fs::Permissions::from_mode(0o600));
+    Ok((p, f))
 }
 
 /// `agentic-sdlc trace <subcommand> …`, reached through the forward.

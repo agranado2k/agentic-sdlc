@@ -1112,6 +1112,7 @@ mkdir -p "$UNS/events"
 printf '%s\n' '{"v":1,"ts":"'"$TODAY"'T11:00:00Z","id":"u1","kind":"session.usage","skill":"implement","subject":"session:su","session":"su","model":"m1","tok_in":1000000,"tok_out":0,"tok_cache_w":0,"tok_cache_r":0}' >"$UNS/events/$TODAY.jsonl"
 UPOL=$(policy "$UNS")
 printf "TRACE_PRICE_M1='3,15,3.75,0.30'\n" >>"$UPOL"
+# The probe is 3: schema 2 is read beside 1 (T-150, the kit's ADR-0064).
 # The two baselines first, because this section must move neither of them.
 t_exec env TRACE_CONFIG=$UPOL sh "$TRACE" verify
 [ "$T_STATUS" = 0 ] && pass "with no SCHEMA marker at all, verify is green — a trace from before the marker existed is still this reader's" || fail "verify exited $T_STATUS with no marker: $T_ERR"
@@ -1119,10 +1120,10 @@ printf '1\n' >"$UNS/SCHEMA"
 t_exec env TRACE_CONFIG=$UPOL sh "$TRACE" verify
 [ "$T_STATUS" = 0 ] && pass "and a marker naming version 1 is green too" || fail "verify exited $T_STATUS on schema 1: $T_ERR"
 
-printf '2\n' >"$UNS/SCHEMA"
+printf '3\n' >"$UNS/SCHEMA"
 t_exec env TRACE_CONFIG=$UPOL sh "$TRACE" verify
-[ "$T_STATUS" = 3 ] && pass "a SCHEMA of 2 makes verify exit 3 — no verdict is not a bad verdict (1), and the caller's command was well formed (2)" || fail "verify exited $T_STATUS on schema 2, and 3 is the code for a trace it cannot judge"
-case $T_ERR in *"schema 2"*) pass "and the refusal names the version it found" ;; *) fail "the refusal did not name version 2: $T_ERR" ;; esac
+[ "$T_STATUS" = 3 ] && pass "a SCHEMA of 3 makes verify exit 3 — no verdict is not a bad verdict (1), and the caller's command was well formed (2)" || fail "verify exited $T_STATUS on schema 3, and 3 is the code for a trace it cannot judge"
+case $T_ERR in *"schema 3"*) pass "and the refusal names the version it found" ;; *) fail "the refusal did not name version 3: $T_ERR" ;; esac
 case $T_ERR in *"reads 1"*) pass "and the version it does read, so the operator knows which end is behind" ;; *) fail "the refusal did not name the version it reads: $T_ERR" ;; esac
 [ -z "$T_OUT" ] && pass "and it judges no line" || fail "verify judged lines under a schema it cannot read: $T_OUT"
 
@@ -1140,7 +1141,7 @@ t_exec env TRACE_CONFIG=$UPOL sh "$TRACE" export --csv
 
 t_exec env TRACE_CONFIG=$UPOL sh "$TRACE" summary --by model
 [ "$T_STATUS" = 0 ] && pass "summary still exits 0 — a glance is not an import" || fail "summary exited $T_STATUS on an unsupported schema"
-case $(printf '%s\n' "$T_OUT" | sed -n 1p) in "verify: UNSUPPORTED SCHEMA 2") pass "and its FIRST line is that marker, naming the version" ;; *) fail "summary's first line was: $(printf '%s\n' "$T_OUT" | sed -n 1p)" ;; esac
+case $(printf '%s\n' "$T_OUT" | sed -n 1p) in "verify: UNSUPPORTED SCHEMA 3") pass "and its FIRST line is that marker, naming the version" ;; *) fail "summary's first line was: $(printf '%s\n' "$T_OUT" | sed -n 1p)" ;; esac
 case $T_OUT in *"bad line"*) fail "summary counted bad lines under a schema it never judged: $T_OUT" ;; *) pass "and counts no bad lines, because it judged none" ;; esac
 [ "$(summary_row "$T_OUT" m1)" = "1 1000000 0 0 0 3.000000" ] && pass "and the rows below are still the rows, priced as ever" || fail "the m1 row changed under an unsupported schema: $(summary_row "$T_OUT" m1)"
 
@@ -1153,9 +1154,9 @@ t_exec env TRACE_CONFIG=$UPOL sh "$TRACE" export
 [ "$T_STATUS" = 1 ] && pass "and export still carries that verdict out" || fail "export exited $T_STATUS on a bad line"
 t_exec env TRACE_CONFIG=$UPOL sh "$TRACE" summary --by model
 case $(printf '%s\n' "$T_OUT" | sed -n 1p) in "verify: FAILED — 1 bad line"*) pass "and summary still counts the bad line" ;; *) fail "summary's first line was: $(printf '%s\n' "$T_OUT" | sed -n 1p)" ;; esac
-printf '2\n' >"$UNS/SCHEMA"
+printf '3\n' >"$UNS/SCHEMA"
 t_exec env TRACE_CONFIG=$UPOL sh "$TRACE" verify
-[ "$T_STATUS" = 3 ] && pass "and a damaged trace under an UNKNOWN schema reports the schema, not the damage — a reader that cannot read the shape cannot call the line bad" || fail "verify exited $T_STATUS on a bad line under schema 2"
+[ "$T_STATUS" = 3 ] && pass "and a damaged trace under an UNKNOWN schema reports the schema, not the damage — a reader that cannot read the shape cannot call the line bad" || fail "verify exited $T_STATUS on a bad line under schema 3"
 : >"$UNS/SCHEMA"
 t_exec env TRACE_CONFIG=$UPOL sh "$TRACE" verify
 [ "$T_STATUS" = 1 ] && pass "while a marker that names nothing is no version at all, and the bad line is judged as ever (M-6, PR #263)" || fail "verify exited $T_STATUS on an empty marker"
@@ -4495,5 +4496,77 @@ sed -n '2,24p' "$TRACE" | grep -qF 'sh scripts/trace.sh end --stale <run> reason
 	pass "and so does the script's header" || fail "the header's command list does not name end --stale"
 grep -F 'scripts/trace.sh' "$KIT/AGENTS.md" | grep -qF '`end --stale <run> reason=<text>`' &&
 	pass "the root manual's trace row names it" || fail "AGENTS.md's trace row does not name \`end --stale <run> reason=<text>\`"
+
+banner "The forward's edges: no program on PATH, a bare name, an empty forwarded path (T-238)"
+# FE_BIN holds the few tools the forward line may run, and no agentic-sdlc.
+FE_BIN="$SCRATCH/fe-bin"
+mkdir -p "$FE_BIN"
+for _fe_t in sh grep date od tr; do
+	ln -s "$(command -v "$_fe_t")" "$FE_BIN/$_fe_t"
+done
+t_repo
+FE_REPO=$REPO
+mkdir -p "$FE_REPO/scripts"
+cp "$TRACE" "$FE_REPO/scripts/trace.sh"
+fe_policy() { printf "TRACE_DIR='%s'\n" "$1" >"$FE_REPO/scripts/trace.config.sh"; }
+# fe_bare <PATH> <args…> — trace.sh by its bare name from inside scripts/, no
+# TRACE_* set, so the policy is the one beside it.
+fe_bare() {
+	_fe_p=$1
+	shift
+	t_exec sh -c 'cd "$1" && _p=$2 && shift 2 &&
+		exec env -u TRACE_CONFIG -u TRACE_DIR -u TRACE_QUIET -u TRACE_RUN PATH="$_p" sh trace.sh "$@"' \
+		_ "$FE_REPO/scripts" "$_fe_p" "$@"
+}
+FE_NOTE='!  trace: unconfigured — set TRACE_DIR in scripts/trace.config.sh to record decisions; nothing was written.'
+
+# runtime/R9 with no program: what the sh trace printed, the note and an id.
+fe_policy ''
+fe_bare "$FE_BIN" begin --detached agent-dispatch subject=pr:#1
+FE_ONE=$T_OUT
+[ "$T_STATUS" = 0 ] && [ "$T_ERR" = "$FE_NOTE" ] && pass "unconfigured, no program: begin --detached exits 0 and says the one note" ||
+	fail "unconfigured, no program, begin --detached: exit $T_STATUS, stderr '$T_ERR'"
+expect_exit 0 "runtime/R9: and prints one run id the check accepts" -- sh "$TRACE" id --check "$FE_ONE"
+fe_bare "$FE_BIN" begin --detached agent-dispatch
+[ -n "$T_OUT" ] && [ "$T_OUT" != "$FE_ONE" ] && pass "a second call prints another id" || fail "two calls printed '$FE_ONE' and '$T_OUT'"
+t_exec env TRACE_DIR= TRACE_QUIET=1 PATH="$FE_BIN" sh "$TRACE" begin --detached agent-dispatch
+[ "$T_STATUS" = 0 ] && [ -n "$T_OUT" ] && [ -z "$T_ERR" ] && pass "TRACE_QUIET=1 drops the note and keeps the id" ||
+	fail "TRACE_QUIET=1: exit $T_STATUS, stdout '$T_OUT', stderr '$T_ERR'"
+# A call that names no skill, which the program refuses, prints no id either.
+for _fe_a in 'begin agent-dispatch' 'begin --detached' 'begin --detached subject=pr:#1' 'begin --detached -x' 'emit kind=note reason=x' 'emit --detached x'; do
+	# shellcheck disable=SC2086
+	fe_bare "$FE_BIN" $_fe_a
+	[ "$T_STATUS" = 0 ] && [ -z "$T_OUT" ] && pass "$_fe_a stays the no-op: exit 0, nothing on stdout" ||
+		fail "$_fe_a: exit $T_STATUS, stdout '$T_OUT'"
+done
+_fe_new=$(git -C "$FE_REPO" status --porcelain --ignored --untracked-files=all | grep -v -e ' scripts/trace\.sh$' -e ' scripts/trace\.config\.sh$')
+[ -z "$_fe_new" ] && pass "and nothing is written" || fail "an unconfigured call with no program wrote: $_fe_new"
+
+# The policy beside a bare name, TRACE_CONFIG unset: configured is configured.
+FE_TD="$SCRATCH/fe-trace"
+fe_policy "$FE_TD"
+for _fe_a in 'begin implement' 'begin --detached implement' 'emit kind=note reason=x'; do
+	# shellcheck disable=SC2086
+	fe_bare "$FE_BIN" $_fe_a
+	[ "$T_STATUS" = 127 ] && [ -z "$T_OUT" ] && case $T_ERR in *'not installed'*) true ;; *) false ;; esac &&
+		pass "sh trace.sh $_fe_a, configured, no program: the install line, exit 127" ||
+		fail "sh trace.sh $_fe_a, configured, no program: exit $T_STATUS, stdout '$T_OUT', stderr '$T_ERR'"
+done
+fe_bare "$PATH" emit kind=note reason=bare-name
+[ "$T_STATUS" = 0 ] && grep -q 'bare-name' "$FE_TD"/events/*.jsonl && pass "and with the program, its event is written" ||
+	fail "sh trace.sh emit with the program: exit $T_STATUS, stderr '$T_ERR'"
+
+# An empty AGENTIC_SDLC_SCRIPT names no forward, so the program answers as it
+# does with none: emit keeps the environment's context, never the policy's.
+rm -rf "$FE_TD"
+for _fe_a in 'emit kind=note reason=x' 'dir' 'begin implement'; do
+	# shellcheck disable=SC2086
+	t_exec env -u AGENTIC_SDLC_SCRIPT -u TRACE_DIR -u TRACE_QUIET TRACE_CONFIG="$FE_REPO/scripts/trace.config.sh" agentic-sdlc trace $_fe_a
+	_fe_want="$T_STATUS|$T_OUT|$T_ERR"
+	# shellcheck disable=SC2086
+	t_exec env -u TRACE_DIR -u TRACE_QUIET AGENTIC_SDLC_SCRIPT= TRACE_CONFIG="$FE_REPO/scripts/trace.config.sh" agentic-sdlc trace $_fe_a
+	[ "$T_STATUS|$T_OUT|$T_ERR" = "$_fe_want" ] && [ ! -e "$FE_TD" ] && pass "an empty AGENTIC_SDLC_SCRIPT is an unset one: trace $_fe_a" ||
+		fail "trace $_fe_a with an empty AGENTIC_SDLC_SCRIPT gave '$T_STATUS|$T_OUT|$T_ERR', unset gives '$_fe_want'"
+done
 
 t_done "trace script"

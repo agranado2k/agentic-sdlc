@@ -1166,6 +1166,8 @@ sh tests/trace-hooks.test.sh                           # the Claude Code adapter
 sh tests/failure-signature.test.sh                     # a loop stops on the third identical failure
 sh tests/root-guard.test.sh                            # the root checkout refuses an agent's edit and an agent's commit
 sh tests/trace-prices.test.sh                          # the price table's staleness advisory and its kit-only refresh
+sh tests/trace-cost-missing.test.sh                    # the trace's cost summary counts the spawns and sessions with no usage, prints the total and the count missing at 5% or fewer, cost: unknown (<n> missing) and no total above, the threshold the trace policy's at the base
+sh tests/trace-cost-missing-edges.test.sh              # the cost summary's edges: none missing, an unpriced total, a threshold or base that cannot be read allowing none missing, TRACE_CONFIG's file at the base
 sh tests/trace-skills.test.sh                          # every chain skill emits at its decision points, and none reads the trace
 sh tests/fixture-builders.test.sh                      # the test harness's fixture builders
 sh tests/harness-helpers.test.sh                       # the test harness's folded assertion helpers
@@ -1202,6 +1204,8 @@ sh tests/commit-gate.test.sh                            # the commit-msg hook re
 sh tests/commit-gate-edges.test.sh                      # the commit gate with no program or an older one, the trailers as git reads them, the base's word list, the tree a partial commit carries, the escape, the first commit
 sh tests/gate-report.test.sh                            # gate report lists a gate's gate.observe cases since its mode last changed at the base; gate rule records one gate.ruling per event and outcome; the last line says ready: enforce or not-ready
 sh tests/gate-report-edges.test.sh                      # a mode change dates from its merge into the base; a shallow clone lists every case; no case, a torn event or an unreadable policy never reads ready
+sh tests/trace-schema.test.sh                           # the trace's readers judge schema-1 and schema-2 events side by side; a schema past 2 still exits 3
+sh tests/trace-schema-edges.test.sh                     # a schema-2 line is judged, advised on and counted as a schema-1 one; the ruling recorder, the risk rule, the gate report and escape, the cost summary and end --unregistered read it
 sh tests/gate-env.test.sh                               # the mode switch reads the policy of the checkout it stands in, whatever GIT_DIR a hook hands it; no policy reader is enforce, no trace writer changes no exit
 sh tests/suite-run.test.sh                              # agentic-sdlc suite runs every tests/*.sh from the top and records one suite.run naming the tree it ran on, the working tree's content when it differs from the index
 sh tests/port-inventory.test.sh                         # the port inventory lists every shipped sh tool with its wave and state; a rust tool with an sh body, or an unlisted tool, is named
@@ -1214,6 +1218,7 @@ sh tests/port-guards.test.sh                            # agentic-sdlc acceptanc
 sh tests/port-stamp-policy.test.sh                      # agentic-sdlc stamp and policy give the sh tools' stdout, stderr, status, stand-in calls and copies byte for byte; each sh file is the forward, listed rust, and its suites and the policy reader's callers' suites pass against it
 sh tests/port-risk-ruling.test.sh                       # agentic-sdlc risk and ruling print and record what the sh risk rule and ruling recorder did, trace included; each sh file is the forward, listed rust, and its suite and the landing script's pass against it
 sh tests/port-trace.test.sh                             # every trace subcommand gives the sh trace's stdout, stderr, status and files byte for byte; trace.sh is its tables and one forward line, listed rust, and the trace suites pass against it
+sh tests/forward-version-gap.test.sh                    # a configured emit through trace.sh on a program built before the trace's port exits 2 naming the version gap and the reinstall; a current program and an unconfigured trace are untouched
 sh tests/port-forge-broker.test.sh                      # agentic-sdlc forge-broker-kit gives the sh broker's stdout, stderr, status, forge calls and trace byte for byte; its allow-list is read, never run; the file is the forward, listed rust, and the suites that drive it pass against it
 sh tests/port-agent-dispatch.test.sh                    # agentic-sdlc agent-dispatch gives the sh dispatcher's stdout, stderr, status, stand-in calls, trace and leftovers byte for byte, its budget with no budget.lib.sh beside it; the file is the forward, listed rust, the budget library stays sh, and the suites that drive them pass against it
 sh tests/port-skill-dispatch.test.sh                    # agentic-sdlc skill-dispatch-kit gives the sh skill dispatcher's stdout, stderr, status, staged hand-backs, worktree commits and trace events byte for byte, never sourcing the tier resolver; the sh file is the forward, listed rust, and the suites that drive it pass against it

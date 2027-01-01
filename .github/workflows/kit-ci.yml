@@ -933,6 +933,27 @@ jobs:
       - name: Trace prices suite
         run: sh tests/trace-prices.test.sh
 
+  trace-cost-missing:
+    name: The cost summary counts missing usage and prints unknown above the trace policy's 5%
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      # Full history: the suite runs the self-host suite, which reads the
+      # release tags, once the fragment is there.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # cargo is on the runner. The suite builds the program from this tree
+      # and FAILS, never skips, when it cannot; the release feed is off. NO
+      # NETWORK: hand-written fixture traces, priced by a fixture policy.
+      - name: Trace cost-missing suite
+        run: sh tests/trace-cost-missing.test.sh
+      - name: Trace cost-missing edges suite
+        run: sh tests/trace-cost-missing-edges.test.sh
+
   ruleset-drift:
     name: The drift check names every field the default branch's rules moved
     runs-on: ubuntu-latest
@@ -1013,6 +1034,19 @@ jobs:
       - name: Trace program suite
         run: sh tests/trace-program.test.sh
 
+  trace-schema:
+    name: The trace's readers judge schema 1 and schema 2, and a schema past 2 still exits 3
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      # cargo is on the runner. The suite builds the program from this tree and
+      # FAILS, never skips, when it cannot; fixture traces only, the release feed off.
+      - name: The trace's readers judge schema 1 and schema 2 suite
+        run: sh tests/trace-schema.test.sh
+      - name: The schema-2 readers' edges suite
+        run: sh tests/trace-schema-edges.test.sh
+
   gate-mode:
     name: A gate reads its mode from the gates policy at the base and records its verdict by mode
     runs-on: ubuntu-latest
@@ -1089,6 +1123,21 @@ jobs:
           node-version: 22
       - name: Wave 2's trace port suite
         run: sh tests/port-trace.test.sh
+
+  forward-version-gap:
+    name: The trace forward names an older program's version gap
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # Full history: the suite builds the program as it was before the trace's
+      # port from a commit, and fails naming why on a shallow clone.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # cargo is on the runner. Two release builds of one crate, under a
+      # minute together where measured; the release feed is off.
+      - name: Forward version gap suite
+        run: sh tests/forward-version-gap.test.sh
 
   port-vocab:
     name: The vocabulary checker runs in the program, byte for byte

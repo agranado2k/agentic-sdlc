@@ -12,26 +12,22 @@
 //! reads nothing from a commit message but the type token and, for a revert
 //! that removes no line, a 40-hex sha. A second run writes nothing.
 
-use super::read::{data, envelope, lossy, tr_str};
-use super::record::{fix_window, hex_value};
-use super::sh::{byte_records, die, outln, Sh};
+use super::read::{data, envelope, lossy, match_class, tr_str};
+use super::record::{commits_in, fix_window, hex_value};
+use super::sh::{byte_records, die, git_at, outln, Sh};
 use std::fs;
-use std::process::{Command, Stdio};
 
 /// How long one `data.files` list may grow before the rest is left off.
 const FILES_BYTES: usize = 2000;
 
-/// git in the caller's directory: (success, stdout with trailing newlines
-/// dropped), stderr closed.
+/// `git_at` in the caller's directory: (success, stdout), nothing on a failure.
 fn git(args: &[&str]) -> (bool, String) {
-    match Command::new("git").args(args).stdin(Stdio::null()).stderr(Stdio::null()).output() {
-        Ok(o) => (o.status.success(), String::from_utf8_lossy(&o.stdout).trim_end_matches('\n').to_string()),
-        Err(_) => (false, String::new()),
-    }
+    let said = git_at(None, args, None);
+    (said.is_some(), said.unwrap_or_default())
 }
 
 fn git_in(args: &[&str], input: &str) -> String {
-    super::record::cmd_with("git", args, input).map(|(_, o)| String::from_utf8_lossy(&o).trim_end_matches('\n').to_string()).unwrap_or_default()
+    git_at(None, args, Some(input.as_bytes())).unwrap_or_default()
 }
 
 /// The 40-hex value of a data key, or nothing.
@@ -99,17 +95,7 @@ fn read_events(sh: &Sh) -> Events {
 
 /// `"ticket":"[A-Za-z0-9._-]+"` in a data map.
 fn ticket_value(d: &[u8]) -> Option<String> {
-    let needle = b"\"ticket\":\"";
-    let mut from = 0;
-    while let Some(i) = super::sh::find(&d[from..], needle) {
-        let start = from + i + needle.len();
-        let n = d[start..].iter().take_while(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_' | b'-')).count();
-        if n > 0 && d.get(start + n) == Some(&b'"') {
-            return Some(String::from_utf8_lossy(&d[start..start + n]).into_owned());
-        }
-        from = from + i + 1;
-    }
-    None
+    match_class(d, b"\"ticket\":\"", |c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_' | b'-')).map(lossy)
 }
 
 /// The type a landing's message gives it: its first non-blank line not
@@ -189,16 +175,7 @@ pub fn outcomes(sh: &mut Sh, args: &[String]) -> u8 {
     let ev = read_events(sh);
     let input: String = ev.landed.iter().map(|(sha, _)| format!("{sha}\n")).collect();
     let input = if input.is_empty() { "\n".to_string() } else { input };
-    let have: Vec<String> = git_in(&["cat-file", "--batch-check=%(objectname) %(objecttype)"], &input)
-        .split('\n')
-        .filter_map(|l| {
-            let mut it = l.split_whitespace();
-            match (it.next(), it.next()) {
-                (Some(n), Some("commit")) => Some(n.to_string()),
-                _ => None,
-            }
-        })
-        .collect();
+    let have = commits_in(&git_in(&["cat-file", "--batch-check=%(objectname) %(objecttype)"], &input));
     let window = fix_window(sh);
     let mut typed_landings: Vec<(&'static str, String)> = Vec::new();
     if !have.is_empty() {
@@ -370,11 +347,7 @@ fn blame_header(l: &str) -> bool {
 /// One outcome written through the writer, as `( trace_emit … )` was: a
 /// refusal said, false.
 fn emit(sh: &mut Sh, line: Vec<String>) -> bool {
-    let dir = if sh.dir() { sh.root.clone() } else { String::new() };
-    sh.arg_session(&line);
-    let id = sh.identity();
-    let policy = sh.policy(&id, Some(&dir));
-    super::emit_with(&line, &policy) == 0
+    sh.append(&line) == 0
 }
 
 /// `trace_outcomes_repo`: `<owner>/<repo>` lower-cased, one `.git` dropped,
@@ -459,14 +432,7 @@ fn qa(sh: &mut Sh, ev: &Events, written: &mut usize) -> bool {
     }
     let mut bad = String::new();
     let mut odd = 0usize;
-    let origin = Command::new("git")
-        .args(["-C", &top, "remote", "get-url", "origin"])
-        .stderr(Stdio::null())
-        .output()
-        .ok()
-        .filter(|o| o.status.success())
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim_end_matches('\n').to_string())
-        .unwrap_or_default();
+    let origin = git(&["-C", &top, "remote", "get-url", "origin"]).1;
     let origin = ["git@github.com:", "ssh://git@github.com/", "https://github.com/"]
         .iter()
         .find_map(|p| origin.strip_prefix(p))

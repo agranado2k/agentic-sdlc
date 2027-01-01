@@ -188,6 +188,11 @@ on a stop priced past a half-written last transcript line, and the
   That is a finding about the policy file, and until it is fixed every total
   that includes the model reads `unpriced` too — say so in the report rather
   than quoting a partial sum.
+- A `summary` ending on `cost: unknown (<n> missing)` has no total: too many of
+  the window's spawns and sessions carry no usage, and that is a finding. Its
+  group costs, and every sum taken from the export, are then lower bounds —
+  quote none as the window's cost. `cost: <total> (<n> missing)` is a total to
+  quote with its count.
 - A priced read — `summary`, `export --csv` — that prints the stale-table
   advisory on stderr is a finding too: every cost in the window was priced
   from a table nobody re-checked inside its own window. Put the table's
