@@ -413,6 +413,13 @@ reset_sb() {
 	rm -rf "$SB/trace" "$SB/tmp" "$SB/pr-body" "$SB/gh-calls" "$SB/resolver-reads"
 	mkdir -p "$SB/trace" "$SB/tmp"
 	printf "TRACE_DIR=''\n" >"$SB/kit/scripts/trace.kit.config.sh"
+	# A sandbox serves two passes, and a pass numbers its cases from 1: the
+	# worktree and branch an earlier pass left under this number go first.
+	for _rs_w in "$SB/wt-$CASE_N"-*; do
+		[ -d "$_rs_w" ] || continue
+		git -C "$SB/proj" worktree remove --force "$_rs_w"
+		git -C "$SB/proj" branch -q -D "t$CASE_N-${_rs_w##*-}"
+	done
 }
 
 # run_case <side> <dir> <fn> — the case body on one side.
