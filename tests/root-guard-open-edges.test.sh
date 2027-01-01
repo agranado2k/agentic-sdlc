@@ -12,6 +12,8 @@
 #   in none; the count is the branch's the caller stands on, in this repository;
 # - a base with no gates policy is `enforce`, said on stderr, and a policy with
 #   no line for the gate is `off`;
+# - the guard's own suite passes with its fixture's gate at `observe`, which the
+#   acceptance case does not show: the suite's fixtures hold no gates policy;
 # - the event's subject is the branch, `HEAD` when detached, and an
 #   unconfigured trace adds no note to the call.
 #
@@ -207,6 +209,36 @@ for _n in 1 2 3; do
 	expect_status 2 "call $_n is refused, and with no trace none escapes"
 done
 expect_err_has "root-guard-open runs enforce" "and stderr says the gate runs enforce"
+
+banner "R23 the guard's own suite passes where its fixture's base sets the gate to observe"
+# The suite's fixtures hold no gates policy, so run as it stands it is no
+# evidence for the mode. This copy adds four lines to it: they put the policy,
+# its reader and a trace script that only notes its arguments into the files
+# the fixture commits first.
+OWN="$SCRATCH/own-suite"
+mkdir -p "$OWN/tests"
+for _e in "$ROOT"/* "$ROOT/.githooks" "$ROOT/.claude" "$ROOT/.github"; do
+	[ "${_e##*/}" = tests ] || ln -s "$_e" "$OWN/${_e##*/}"
+done
+cp "$ROOT/tests/lib.sh" "$OWN/tests/lib.sh"
+cat >"$OWN/added" <<EOF
+mkdir -p "\$FIX/scripts"
+cp "$ROOT/scripts/policy.sh" "\$FIX/scripts/policy.sh"
+printf 'GATE_ROOT_GUARD_OPEN=observe\\n' >"\$FIX/scripts/gates.config.sh"
+printf 'echo "\$*" >>"$OWN/events"\\n' >"\$FIX/scripts/trace.sh"
+EOF
+_l=$(grep -n "^printf 'worktree/" "$ROOT/tests/root-guard.test.sh" | head -1 | cut -d: -f1)
+sed "${_l:-1}r $OWN/added" "$ROOT/tests/root-guard.test.sh" >"$OWN/tests/root-guard.test.sh"
+diff "$ROOT/tests/root-guard.test.sh" "$OWN/tests/root-guard.test.sh" | sed -n 's/^[<>] //p' >"$OWN/diff"
+cmp -s "$OWN/added" "$OWN/diff" && pass "the copy differs from the suite by those lines alone" ||
+	fail "the copy differs by $(grep -c . "$OWN/diff") lines"
+t_exec env PATH="$PROGDIR:$PATH" sh "$OWN/tests/root-guard.test.sh"
+expect_status 0 "every case of it passes"
+printf '%s\n' "$T_OUT" | grep '^  FAIL' | sed 's/^/        > /'
+for _c in unparsed unloaded; do
+	grep -q "kind=gate.observe.*$_c" "$OWN/events" && pass "and its gate observed a call as $_c" ||
+		fail "no $_c case reached the gate's observe: $(sort -u "$OWN/events" | head -5)"
+done
 
 banner "R16 a caller in a linked worktree is judged on that worktree's branch, and runs none of its scripts"
 fixture observe
