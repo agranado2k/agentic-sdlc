@@ -124,6 +124,9 @@ cp "$SCRATCH/configured.sh" "$FX/scripts/trace.config.sh"
 run old "HOME=$SCRATCH/home" sh scripts/trace.sh emit kind=note reason=x
 names_the_gap && pass "emit (scripts/trace.config.sh names the directory): exit $RC, one line, nothing written" ||
 	fail "emit under the project's own policy file did not name the gap — $(said)"
+run old "HOME=$SCRATCH/home" sh -c 'cd scripts && sh trace.sh emit kind=note reason=x'
+names_the_gap && pass "and when called by its bare name from inside scripts/" ||
+	fail "emit called as trace.sh from inside scripts/ did not name the gap — $(said)"
 cp "$ROOT/scripts/trace.config.sh" "$FX/scripts/trace.config.sh"
 kinds=$(sed -n "s/^TRACE_KINDS='\(.*\)'\$/\1/p" "$ROOT/scripts/trace.sh")
 missed=
