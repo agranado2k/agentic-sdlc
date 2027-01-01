@@ -107,11 +107,11 @@ adapters/claude-code/hooks/subagent-stop.sh 5 rust
 adapters/claude-code/hooks/tool-post.sh 5 rust
 adapters/claude-code/hooks/tool-pre-guard.sh 5 rust
 adapters/claude-code/hooks/tool-pre.sh 5 rust
-adapters/node-ts/mutation/mutation-delta.sh 5 sh
-adapters/node-ts/mutation/mutation-delta-ci.sh 5 sh
-scripts/worktree-cleanup.sh 5 sh
-scripts/task.sh 5 sh
-scripts/catalogue.sh 5 sh
+adapters/node-ts/mutation/mutation-delta.sh 5 rust
+adapters/node-ts/mutation/mutation-delta-ci.sh 5 rust
+scripts/worktree-cleanup.sh 5 rust
+scripts/task.sh 5 rust
+scripts/catalogue.sh 5 rust
 scripts/check.sh 5 sh
 scripts/requirement.lib.sh 5 sh
 scripts/manifest.lib.sh 5 sh

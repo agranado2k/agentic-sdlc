@@ -44,7 +44,9 @@ USES="./.github/actions/program-on-path"
 # drive the stamp reader or the policy reader, forwards since T-116, and the
 # ones whose suites run the vocabulary checker, a forward since T-117; and
 # T-142's acceptance suite; and the two whose suites run the git hooks or the
-# root guard, forwards since T-127.
+# root guard, forwards since T-127; and the three whose suites run the task
+# contract, the catalogue check or a bootstrap of the whole adapters tree with
+# the node-ts mutation delta, forwards since T-129.
 EXPECTED="kit-ci.yml:acceptance-guard kit-ci.yml:budget-parity kit-ci.yml:acceptance-tripwires
 kit-ci.yml:prescreen-return kit-ci.yml:typed-return kit-ci.yml:vocab-policy
 kit-ci.yml:adopt-demo kit-ci.yml:broker-idempotency kit-ci.yml:check-table kit-ci.yml:coverage
@@ -60,7 +62,8 @@ kit-ci.yml:stamp
 kit-ci.yml:spec-skills
 kit-ci.yml:suite-budget kit-ci.yml:trace-hooks kit-ci.yml:trace-prices
 kit-ci.yml:trace-program kit-ci.yml:trace-skills kit-ci.yml:vocab kit-guards.yml:guards
-kit-ci.yml:demo kit-ci.yml:root-guard"
+kit-ci.yml:demo kit-ci.yml:root-guard
+kit-ci.yml:task-entry kit-ci.yml:catalogue kit-ci.yml:adapters"
 
 # step_findings <workflow>... — one line per pasted copy of the step, and per
 # base-judged job that calls a local action; exit 1 when any, 0 when none.

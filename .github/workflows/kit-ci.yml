@@ -78,6 +78,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - name: Task entry acceptance test
         run: sh tests/task.test.sh
 
@@ -87,6 +89,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - name: Catalogue admission acceptance test
         run: sh tests/catalogue.test.sh
 
@@ -258,6 +262,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       # Nothing under adapters/ runs in this repo, and the kit has no Node
       # project to run it against — which is exactly why the tree needs a check.
       # This asserts what CAN be asserted from here: every shell file parses,
@@ -1135,6 +1141,33 @@ jobs:
       # FAILS, never skips, when it cannot; the release feed is off.
       - name: Wave 1's first port suite
         run: sh tests/port-first-tools.test.sh
+
+  port-cleanup-task:
+    name: The worktree cleanup, the task contract, the catalogue check and the mutation-delta scripts run in the program, byte for byte
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      # Full history: the suite compares against the sh tools as a commit
+      # before the port had them, and fails naming why on a shallow clone.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # cargo, node and jq are on the runner. The suite builds the program from
+      # this tree and FAILS, never skips, when it cannot; the release feed is
+      # off, and gh and the mutation runner are stubs: no network.
+      - name: Wave 5's cleanup and task port suite
+        run: sh tests/port-cleanup-task.test.sh
+
+  cleanup-task-edges:
+    name: The lifecycle tools refuse to run with no forward, and never run a mutation policy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # cargo is on the runner. The suite builds the program from this tree and
+      # FAILS, never skips, when it cannot; the release feed is off.
+      - name: The lifecycle tools' edges suite
+        run: sh tests/cleanup-task-edges.test.sh
 
   port-trace:
     name: Every trace subcommand runs in the program, byte for byte

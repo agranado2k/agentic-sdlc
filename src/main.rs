@@ -11,7 +11,8 @@
 //! check`, `gate pass`, `gate report`, `gate rule`, `commit-msg`, `suite` and the ported tools (`failure-signature`,
 //! `coverage`, `check-table`, `stamp`, `policy`, `vocab`, the guards, `risk`,
 //! `ruling`, `forge-broker-kit`, `agent-dispatch`, `skill-dispatch-kit`, `lens-slice`,
-//! `guards-lib`, and the hooks
+//! `guards-lib`, `worktree-cleanup`, `task`, `catalogue`, `mutation-delta`,
+//! `mutation-delta-ci`, and the hooks
 //! `root-guard`, `pre-commit`, `pre-push` and the adapter's trace hooks) may
 //! print one release line on stderr (`nudge`),
 //! never touching its stdout or exit status; an emit runs from hooks many
@@ -34,6 +35,7 @@ mod agent_dispatch;
 mod archive;
 mod behavior_delta;
 mod budget;
+mod catalogue;
 mod check_table;
 mod checkout;
 mod commit_gate;
@@ -52,6 +54,7 @@ mod json;
 mod lens_slice;
 mod lookup;
 mod migrate;
+mod mutation_delta;
 mod nudge;
 mod policy;
 mod policy_reader;
@@ -66,12 +69,14 @@ mod sibling;
 mod skill_dispatch;
 mod stamp;
 mod suite;
+mod task;
 mod trace;
 mod trace_hooks;
 mod update;
 mod version;
 mod vocab;
 mod worker_prompt;
+mod worktree_cleanup;
 #[cfg(test)]
 mod tests;
 
@@ -116,6 +121,11 @@ const USAGE: &str = "usage: agentic-sdlc version
        agentic-sdlc pre-commit
        agentic-sdlc pre-push [<remote> <url>]
        agentic-sdlc session-start | session-end | subagent-stop | spawn-guard | tool-pre | tool-pre-guard | tool-post
+       agentic-sdlc worktree-cleanup [--dry-run]
+       agentic-sdlc task start <repository> <contract> | status <repository>
+       agentic-sdlc catalogue check <repository> [<declaration>]
+       agentic-sdlc mutation-delta [--list] [<base-ref>]
+       agentic-sdlc mutation-delta-ci
        agentic-sdlc lens-slice <base-ref> <out-dir> | --areas
        agentic-sdlc guards-lib <function> [<argument> …]
        agentic-sdlc update [--migrate]
@@ -172,6 +182,13 @@ fn run_bytes(name: &str, args: &[OsString]) -> Option<u8> {
         "pre-push" => pre_push::run(),
         // The adapter's trace hooks and its two trace-side guards (T-128).
         "session-start" | "session-end" | "subagent-stop" | "spawn-guard" | "tool-pre" | "tool-pre-guard" | "tool-post" => trace_hooks::run(name),
+        // The worktree cleanup, the task contract, the catalogue check and
+        // the node-ts adapter's mutation delta (T-129), wave 5.
+        "worktree-cleanup" => worktree_cleanup::run(args),
+        "task" => task::run(args),
+        "catalogue" => catalogue::run(args),
+        "mutation-delta" => mutation_delta::run(args),
+        "mutation-delta-ci" => mutation_delta::ci_run(),
         _ => return None,
     })
 }
