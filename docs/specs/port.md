@@ -152,7 +152,8 @@ not the operator's. Four proved that the check "tracing off
 spawns no trace work" can fail, by taking a guard line out of an sh body; they
 now prove it by running the same hook with tracing on. The fifth read the
 spelling of an sh pattern and is gone with the pattern; the hostile model ids
-beside it still run through the hook.
+beside it still run through the hook. `tests/port-inventory-edges.test.sh`
+gains cases for the recording hooks' forward, and no check it had is touched.
 
 ## Requirements
 
