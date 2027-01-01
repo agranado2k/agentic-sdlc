@@ -3,7 +3,7 @@ id: T-157
 type: ticket
 title: agentic-sdlc evidence crap scores each changed function and records one evidence event
 parent: PRD-20
-stage: build
+stage: review
 created: 2026-12-05
 updated: 2027-01-01
 deps: [T-156, T-112, T-119]
@@ -11,6 +11,9 @@ priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
   - {stage: build, at: 2027-01-01T17:27Z}
+  - {stage: review, at: 2027-01-01T17:49Z}
+links:
+  pr: "#1190"
 tests:
   commit: "bfe0e8f08f5a6cdd5c3cb7f59e0995af30092375"
   by: "agranado"
