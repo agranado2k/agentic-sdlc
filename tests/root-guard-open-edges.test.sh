@@ -1,0 +1,173 @@
+#!/bin/sh
+# tests/root-guard-open-edges.test.sh — the edges of the gate
+# `root-guard-open` (PRD-19 R16 and R17, factory ticket T-139) that its
+# acceptance suite, tests/root-guard-open.test.sh, leaves open:
+#
+# - which truncated payload is a call the guard cannot parse: one cut inside
+#   the path or the command it judges by is, one whose path is whole is judged;
+# - a library that loads and defines no `hook_root` is `unloaded`;
+# - a call the guard refuses by its own rule ends a run of blocks too;
+# - the gate is judged from the top of the caller's checkout, wherever below it
+#   the caller stands, and from the hook's own checkout when the caller stands
+#   in none;
+# - a base with no gates policy is `enforce`, said on stderr, and a policy with
+#   no line for the gate is `off`;
+# - the event's subject is the branch, `HEAD` when detached, and an
+#   unconfigured trace adds no note to the call.
+#
+# THE SEAM is the acceptance suite's: the adapter's hook with a payload on
+# stdin, its exit status, its streams and the trace afterwards. The program is
+# built here, from this tree; no cargo, or a failed build, FAILS.
+#
+# Kit-only: bootstrap.sh's KIT_ONLY list deletes it, like every suite.
+#
+# Usage: sh tests/root-guard-open-edges.test.sh
+
+set -u
+
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+. "$ROOT/tests/lib.sh"
+cd "$ROOT" || exit 2
+t_init
+t_as_human
+
+banner "Build the agentic-sdlc program from this tree"
+if BIN=$(t_build_program "$ROOT" "$SCRATCH/build.log"); then
+	pass "built $BIN"
+else
+	fail "$BIN"
+	BIN=/nonexistent/agentic-sdlc
+fi
+PROGDIR="$SCRATCH/prog"
+mkdir -p "$PROGDIR" "$SCRATCH/home/state" "$SCRATCH/nowhere"
+ln -s "$BIN" "$PROGDIR/agentic-sdlc"
+HOOKS=adapters/claude-code/hooks
+
+# fixture <mode|NONE|EMPTY> — a repository on feat/x, cut from a main that
+# holds the hook, the scripts the gate reaches, a trace policy pointing at the
+# repository's own trace/ and the gates policy: root-guard-open in that mode,
+# no policy file (NONE), or one naming no gate (EMPTY).
+fixture() {
+	t_repo
+	FIX=$(cd "$REPO" && pwd -P)
+	mkdir -p "$FIX/scripts" "$FIX/$HOOKS" "$FIX/sub/dir"
+	for _f in policy.sh trace.sh vocab.sh vocab.config.sh agents.lib.sh agents.config.sh; do
+		cp "$ROOT/scripts/$_f" "$FIX/scripts/$_f"
+	done
+	cp "$ROOT/$HOOKS/root-guard.sh" "$ROOT/$HOOKS/hook.lib.sh" "$FIX/$HOOKS/"
+	case $1 in
+	NONE) ;;
+	EMPTY) printf '# no gate yet\n' >"$FIX/scripts/gates.config.sh" ;;
+	*) printf 'GATE_ROOT_GUARD_OPEN=%s\n' "$1" >"$FIX/scripts/gates.config.sh" ;;
+	esac
+	printf "TRACE_DIR='trace'\n" >"$FIX/scripts/trace.fix.config.sh"
+	printf 'trace/\n' >"$FIX/.gitignore"
+	printf 'readme\n' >"$FIX/README.md"
+	t_commit "$FIX" "chore: base" >/dev/null
+	git -C "$FIX" checkout -q -b feat/x
+	TRACE_POLICY=scripts/trace.fix.config.sh
+}
+
+# guard_in <dir> <payload> — the fixture's hook, run from <dir>, under the
+# trace policy TRACE_POLICY names.
+guard_in() {
+	printf '%s' "$2" >"$SCRATCH/payload.json"
+	t_exec env -u POLICY_BASE -u TRACE_DIR -u TRACE_QUIET -u TRACE_SESSION -u TRACE_RUN -u TRACE_PARENT \
+		PATH="$PROGDIR:$PATH" HOME="$SCRATCH/home" XDG_STATE_HOME="$SCRATCH/home/state" \
+		AGENTIC_SDLC_FEED=off TRACE_CONFIG="$TRACE_POLICY" \
+		sh -c 'cd "$1" && exec sh "$2"' _ "$1" "$FIX/$HOOKS/root-guard.sh" <"$SCRATCH/payload.json"
+}
+
+events() { cat "$FIX"/trace/events/*.jsonl 2>/dev/null; }
+expect_count() { # <n> <kind> <label>
+	_n=$(events | grep -c "\"kind\":\"$2\"")
+	[ "$_n" = "$1" ] && pass "$3" || fail "$3 — expected $1 $2, found $_n: $(events)"
+}
+expect_event() { # <kind> <needle> <label>
+	_e=$(events | grep "\"kind\":\"$1\"" | tail -n 1)
+	_t_has "$_e" "$2" && pass "$3" || fail "$3 — the last $1 lacks $2: ${_e:-none recorded}"
+}
+
+write_cut_in_path() { printf '{"cwd":"%s","tool_name":"Write","tool_input":{"file_path":"%s/READ' "$FIX" "$FIX"; }
+write_cut_after_path() { printf '{"cwd":"%s","tool_name":"Write","tool_input":{"file_path":"%s/README.md"' "$FIX" "$FIX"; }
+root_write() { printf '{"cwd":"%s","tool_name":"Write","tool_input":{"file_path":"%s/README.md"}}' "$FIX" "$FIX"; }
+
+banner "R16 a payload cut inside what the guard judges by is unparsed; one whose path is whole is judged"
+fixture observe
+guard_in "$FIX" "$(write_cut_in_path)"
+expect_status 0 "a Write cut inside its path goes through in observe"
+expect_event gate.observe '"cause":"unparsed"' "and is recorded unparsed"
+guard_in "$FIX" '{"tool_name":"Bash","tool_input":{"command":"echo hi > READ'
+expect_count 2 gate.observe "a Bash call cut inside its command is a second case"
+guard_in "$FIX" "$(write_cut_after_path)"
+expect_status 2 "a Write at the root cut after its path is refused"
+expect_err_has "hard rule 1" "by the guard's own rule"
+guard_in "$FIX" '{"tool_name":"Bash","tool_input":{}}'
+expect_status 0 "JSON with no command in it goes through, as before the gate"
+expect_count 2 gate.observe "and neither is a case of the gate"
+
+banner "R16 a library that defines no hook_root is unloaded"
+fixture observe
+printf '# nothing here\n' >"$FIX/$HOOKS/hook.lib.sh"
+guard_in "$FIX" "$(root_write)"
+expect_status 0 "the call goes through in observe"
+expect_event gate.observe '"cause":"unloaded"' "and is recorded unloaded"
+
+banner "R17 a call the guard refuses by its rule ends a run of blocks, and is refused"
+fixture enforce
+guard_in "$FIX" 'not json'
+expect_status 2 "a first unparseable call is refused"
+guard_in "$FIX" "$(root_write)"
+expect_status 2 "a Write at the root is refused"
+expect_err_has "hard rule 1" "by the guard's own rule"
+expect_count 1 gate.pass "with one gate.pass: the guard read it"
+guard_in "$FIX" 'not json'
+guard_in "$FIX" 'not json'
+expect_status 2 "two more unparseable calls are both refused"
+expect_count 0 gate.escape "the count restarted, so nothing escaped"
+
+banner "R16 the gate is judged from the top of the checkout the caller stands below"
+fixture enforce
+guard_in "$FIX/sub/dir" 'not json'
+expect_status 2 "a first unparseable call from a subdirectory is refused"
+expect_err_has "scripts/gates.config.sh" "and stderr says where the mode is set"
+guard_in "$FIX/sub/dir" 'not json'
+guard_in "$FIX/sub/dir" 'not json'
+expect_status 0 "the third in a row escapes: the relative trace policy is found from the top"
+expect_count 1 gate.escape "with one gate.escape"
+
+banner "R16 a caller in no repository is judged from the checkout that holds the hook"
+fixture observe
+git -C "$SCRATCH/nowhere" rev-parse --git-dir >/dev/null 2>&1 &&
+	fail "the scratch directory lies inside a repository" || pass "the caller stands in no repository"
+guard_in "$SCRATCH/nowhere" 'not json'
+expect_status 0 "an unparseable call goes through in that checkout's observe"
+expect_err_lacks "runs enforce" "and the gates policy was read"
+expect_count 1 gate.observe "with one gate.observe in its trace"
+
+banner "R16 a base with no gates policy is enforce, and a policy with no line for the gate is off"
+fixture NONE
+guard_in "$FIX" 'not json'
+expect_status 2 "with no gates policy at the base an unparseable call is refused"
+expect_err_has "root-guard-open runs enforce" "and stderr says the gate runs enforce"
+guard_in "$FIX" '{"tool_name":"Bash","tool_input":{"command":"ls"}}'
+expect_status 0 "a call the guard reads still goes through"
+fixture EMPTY
+guard_in "$FIX" 'not json'
+expect_status 0 "with no line for the gate the call goes through"
+[ -z "$(events)" ] && pass "and nothing is recorded" || fail "recorded: $(events)"
+
+banner "R16 the event names the branch, and an unconfigured trace says nothing"
+fixture observe
+guard_in "$FIX" 'not json'
+expect_event gate.observe '"subject":"branch:feat/x"' "the subject is the caller's branch"
+git -C "$FIX" checkout -q --detach
+guard_in "$FIX" 'not json'
+expect_event gate.observe '"subject":"branch:HEAD"' "and HEAD where it is detached"
+printf "TRACE_DIR=''\n" >"$SCRATCH/off.config.sh"
+TRACE_POLICY="$SCRATCH/off.config.sh"
+guard_in "$FIX" 'not json'
+expect_status 0 "with the trace unconfigured the call goes through in observe"
+[ -z "$T_ERR" ] && pass "and stderr stays empty" || fail "stderr holds: $T_ERR"
+
+t_done "root-guard-open-edges"

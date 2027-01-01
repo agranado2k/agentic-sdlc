@@ -27,3 +27,9 @@
 # commit whose stamp is missing, holds a word outside the list, or claims
 # `suite` with no passing `agentic-sdlc suite` as the latest run on its tree.
 GATE_COMMIT_STAMP=observe
+
+# root-guard-open — the calls the root guard cannot judge (the Claude Code
+# adapter's root-guard.sh): a tool call it cannot parse, a root it cannot
+# resolve or a library it cannot load. What the guard refuses by its own rules
+# it refuses in every mode.
+GATE_ROOT_GUARD_OPEN=observe

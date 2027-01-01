@@ -909,10 +909,16 @@ jobs:
       # the program goes on PATH; no node here.
       - name: Put the agentic-sdlc program on PATH
         uses: ./.github/actions/program-on-path
+      # The guard reads its gate's mode at the base (T-139), and this shallow
+      # checkout holds no branch to be one: the commit it is on is.
       - name: Root guard suite
+        env:
+          POLICY_BASE: HEAD
         run: sh tests/root-guard.test.sh
       - name: Root guard open-cases suite
         run: sh tests/root-guard-open.test.sh
+      - name: Root guard open-cases edges suite
+        run: sh tests/root-guard-open-edges.test.sh
 
   trace-prices:
     name: The price table's staleness advisory and its refresh
@@ -1232,6 +1238,11 @@ jobs:
       # cargo is on the runner. The suite builds the program from this tree and
       # FAILS, never skips, when it cannot; every hook runs in a throwaway
       # fixture repository, never this checkout's, and the release feed is off.
+      # It runs the root guard's suite too, whose gate mode is read at the base
+      # (T-139): a pull request's checkout names no default branch, so name it
+      # as a clone does. POLICY_BASE would reach the other suites it runs.
+      - name: Name the default branch, as a clone does
+        run: git remote set-head origin main
       - name: Wave 5's hooks port suite
         run: sh tests/port-hooks.test.sh
 

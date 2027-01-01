@@ -832,12 +832,30 @@ model on stderr; exit 0 lets the call through. Nothing goes to stdout.
   refused. A program older than the hook does not know the command and exits 2,
   so every edit and Bash call is blocked until you update it from your own
   shell. Update the program before you take this file.
-- **It fails open.** A payload it cannot read, a tool it does not know or a
-  root it cannot resolve lets the call through: a guard that blocked every
-  call on a parse failure would end the session. The commit hook is no
-  fail-closed backstop for that — a cooperative agent meets it, and nothing
-  more. Unlike the trace hooks above it does exit non-zero — changing the
-  session is its whole purpose — and records nothing.
+- **A call it cannot judge is the gate `root-guard-open`.** The three cases are
+  a tool call it cannot parse (`unparsed`), a root it cannot resolve
+  (`unresolved`) and a `hook.lib.sh` it cannot load (`unloaded`). The gate's
+  mode is its line in `scripts/gates.config.sh`, read at the base branch of the
+  checkout the session stands in, or of the hook's own when it stands in no
+  repository:
+
+  | Mode | The call | The trace |
+  | --- | --- | --- |
+  | `observe`, as shipped | goes through | one `gate.observe`, its `data.cause` the case |
+  | `enforce` | refused, exit 2; the third in a row on a branch goes through | one `gate.block`, then one `gate.escape` |
+  | `off`, or no line | goes through | nothing |
+
+  A project whose base branch holds no `scripts/gates.config.sh` runs the gate
+  in `enforce`, and one stderr line says so: land that file before you take this
+  hook. With the trace unconfigured nothing is recorded and, in `enforce`,
+  nothing escapes. What the guard refuses by its own rules it refuses in every
+  mode, a tool it does not know goes through, and a call it reads ends a run of
+  refusals, recorded as one `gate.pass` when there was one. Reading the mode
+  costs a few git calls on each edit and Bash call, and in `observe` and
+  `enforce` a read of the trace's event files. The commit hook is no
+  fail-closed backstop for any of it — a cooperative agent meets it, and
+  nothing more. Unlike the trace hooks above the guard does exit non-zero:
+  changing the session is its whole purpose.
 
 ### The kill switch's trip marker
 

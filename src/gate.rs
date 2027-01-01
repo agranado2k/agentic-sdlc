@@ -151,6 +151,18 @@ fn fields(call: &Call, kind: &str, outcome: &str) -> Vec<String> {
     ]
 }
 
+/// The branch the caller stands on, for a gate's call.
+pub(crate) fn branch_here() -> String {
+    branch(trace::git(&["symbolic-ref", "--quiet", "--short", "HEAD"]))
+}
+
+/// The branch as the trace can hold it: each character outside printable
+/// ASCII a `_`, so a block on such a branch is still recorded and counted.
+/// `HEAD` where HEAD is detached.
+fn branch(name: Option<String>) -> String {
+    name.map_or_else(|| "HEAD".into(), |n| n.chars().map(|c| if c.is_ascii_graphic() { c } else { '_' }).collect())
+}
+
 /// The gate's mode at the base; a policy it cannot read is `enforce`, said.
 pub(crate) fn mode(top: Option<&Path>, call: &Call) -> Mode {
     read_mode(top, call).unwrap_or_else(|why| {
@@ -476,6 +488,12 @@ pub(crate) fn emit(top: Option<&Path>, fields: &[String]) -> bool {
 #[cfg(test)]
 mod trace_policy_tests {
     use super::*;
+
+    #[test]
+    fn a_branch_the_trace_cannot_hold_is_spelled_in_ascii() {
+        assert_eq!(branch(Some("feat/café".into())), "feat/caf_");
+        assert_eq!(branch(None), "HEAD");
+    }
 
     #[test]
     fn lexical_folds_dots_without_following_links() {
