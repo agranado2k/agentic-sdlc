@@ -1,6 +1,6 @@
 # ADR-0065: An evidence run scores a change in a throwaway worktree and records it by head and base
 
-- **Status**: Accepted
+- **Status**: Proposed
 - **Date**: 2027-01-01
 - **Deciders**: the operator for what PRD-20 (approved 2026-12-05) and T-157's acceptance test (approved at `bfe0e8f0`) ask, marked **[operator]**; the implementer session for T-157 for what is marked **[session]**, each the choice easiest to take back and open until the operator confirms it
 - **Supersedes / amends**: amends ADR-0024 clause 1, which gains the two kinds of clause 4 below; a new record because ADR-0024 takes no further in-place amendment (ADR-0021 clause 5), as ADR-0058 did. Builds on ADR-0039 (a judging policy is read at the base, failing closed) and ADR-0034 (the required keys)
@@ -78,8 +78,9 @@ nothing, writes nothing, and leaves an earlier result file where it was.
    score is still judged **[session]**. A score that is not a plain decimal
    makes the whole result unreadable **[session]**.
 6. **Coverage is Node's own where a JavaScript project names none**: a tree
-   with no `package.json` is offered one holding that `coverage` script, in the
-   throwaway worktree, as T-156 settled. **Package managers stay offline**
+   that changes JavaScript (`.js`, `.mjs`, `.cjs`) and has no `package.json` is
+   offered one holding that `coverage` script, in the throwaway worktree, as
+   T-156 settled. **Package managers stay offline**
    **[session]**: npm, pip, uv and cargo are told to stay offline, since an
    agent may make the run, and the trust boundary forbids it remote code.
 
