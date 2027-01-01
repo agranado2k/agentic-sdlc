@@ -1,10 +1,10 @@
 # ADR-0066: The root guard's gate lets a session in another repository through when the hook's checkout has no gates policy at its base
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2027-01-01
-- **Deciders**: the implementer session for factory ticket T-139, which chose the exception as built; the operator has not yet confirmed it
+- **Deciders**: the implementer session for factory ticket T-139, which chose the exception as built; **confirmed by the operator on 2027-01-01**
 - **Supersedes / amends**: amends ADR-0058 clause 3 for the gate `root-guard-open` alone, in the one case of clause 1 below, as a new record
-- **Superseded by**: —
+- **Superseded by**: — (amended 2027-01-01: the operator's confirmation, on the Deciders line)
 
 ## Context and problem statement
 
