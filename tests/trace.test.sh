@@ -4495,4 +4495,62 @@ sed -n '2,24p' "$TRACE" | grep -qF 'sh scripts/trace.sh end --stale <run> reason
 grep -F 'scripts/trace.sh' "$KIT/AGENTS.md" | grep -qF '`end --stale <run> reason=<text>`' &&
 	pass "the root manual's trace row names it" || fail "AGENTS.md's trace row does not name \`end --stale <run> reason=<text>\`"
 
+banner "The forward's edges: no program on PATH, a bare name (T-238)"
+# FE_BIN holds the few tools the forward line may run, and no agentic-sdlc.
+FE_BIN="$SCRATCH/fe-bin"
+mkdir -p "$FE_BIN"
+for _fe_t in sh grep date od tr; do
+	ln -s "$(command -v "$_fe_t")" "$FE_BIN/$_fe_t"
+done
+t_repo
+FE_REPO=$REPO
+mkdir -p "$FE_REPO/scripts"
+cp "$TRACE" "$FE_REPO/scripts/trace.sh"
+fe_policy() { printf "TRACE_DIR='%s'\n" "$1" >"$FE_REPO/scripts/trace.config.sh"; }
+# fe_bare <PATH> <args…> — trace.sh by its bare name from inside scripts/, no
+# TRACE_* set, so the policy is the one beside it.
+fe_bare() {
+	_fe_p=$1
+	shift
+	t_exec sh -c 'cd "$1" && _p=$2 && shift 2 &&
+		exec env -u TRACE_CONFIG -u TRACE_DIR -u TRACE_QUIET -u TRACE_RUN PATH="$_p" sh trace.sh "$@"' \
+		_ "$FE_REPO/scripts" "$_fe_p" "$@"
+}
+FE_NOTE='!  trace: unconfigured — set TRACE_DIR in scripts/trace.config.sh to record decisions; nothing was written.'
+
+# runtime/R9 with no program: what the sh trace printed, the note and an id.
+fe_policy ''
+fe_bare "$FE_BIN" begin --detached agent-dispatch subject=pr:#1
+FE_ONE=$T_OUT
+[ "$T_STATUS" = 0 ] && [ "$T_ERR" = "$FE_NOTE" ] && pass "unconfigured, no program: begin --detached exits 0 and says the one note" ||
+	fail "unconfigured, no program, begin --detached: exit $T_STATUS, stderr '$T_ERR'"
+expect_exit 0 "runtime/R9: and prints one run id the check accepts" -- sh "$TRACE" id --check "$FE_ONE"
+fe_bare "$FE_BIN" begin --detached agent-dispatch
+[ -n "$T_OUT" ] && [ "$T_OUT" != "$FE_ONE" ] && pass "a second call prints another id" || fail "two calls printed '$FE_ONE' and '$T_OUT'"
+t_exec env TRACE_DIR= TRACE_QUIET=1 PATH="$FE_BIN" sh "$TRACE" begin --detached agent-dispatch
+[ "$T_STATUS" = 0 ] && [ -n "$T_OUT" ] && [ -z "$T_ERR" ] && pass "TRACE_QUIET=1 drops the note and keeps the id" ||
+	fail "TRACE_QUIET=1: exit $T_STATUS, stdout '$T_OUT', stderr '$T_ERR'"
+for _fe_a in 'begin agent-dispatch' 'begin --detached' 'emit kind=note reason=x' 'emit --detached x'; do
+	# shellcheck disable=SC2086
+	fe_bare "$FE_BIN" $_fe_a
+	[ "$T_STATUS" = 0 ] && [ -z "$T_OUT" ] && pass "$_fe_a stays the no-op: exit 0, nothing on stdout" ||
+		fail "$_fe_a: exit $T_STATUS, stdout '$T_OUT'"
+done
+[ -z "$(git -C "$FE_REPO" status --porcelain --ignored | grep -v ' scripts/$')" ] && pass "and nothing is written" ||
+	fail "an unconfigured call with no program wrote: $(git -C "$FE_REPO" status --porcelain --ignored)"
+
+# The policy beside a bare name, TRACE_CONFIG unset: configured is configured.
+FE_TD="$SCRATCH/fe-trace"
+fe_policy "$FE_TD"
+for _fe_a in 'begin implement' 'begin --detached implement' 'emit kind=note reason=x'; do
+	# shellcheck disable=SC2086
+	fe_bare "$FE_BIN" $_fe_a
+	[ "$T_STATUS" = 127 ] && [ -z "$T_OUT" ] && case $T_ERR in *'not installed'*) true ;; *) false ;; esac &&
+		pass "sh trace.sh $_fe_a, configured, no program: the install line, exit 127" ||
+		fail "sh trace.sh $_fe_a, configured, no program: exit $T_STATUS, stdout '$T_OUT', stderr '$T_ERR'"
+done
+fe_bare "$PATH" emit kind=note reason=bare-name
+[ "$T_STATUS" = 0 ] && grep -q 'bare-name' "$FE_TD"/events/*.jsonl && pass "and with the program, its event is written" ||
+	fail "sh trace.sh emit with the program: exit $T_STATUS, stderr '$T_ERR'"
+
 t_done "trace script"
