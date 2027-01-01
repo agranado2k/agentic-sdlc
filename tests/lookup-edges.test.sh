@@ -107,6 +107,9 @@ banner "The marker counts on the body's first line, as /implement writes it"
 MARK=$(grep -o '<!-- idempotency: key=<run>:pr-open -->' "$ROOT/.agents/skills/implement/REPEATED-FAILURE.md" | head -1 | sed "s/<run>/$OPEN/")
 [ -n "$MARK" ]
 _t_expect $? "/implement's REPEATED-FAILURE.md spells the marker" "no '<!-- idempotency: key=<run>:pr-open -->' in it"
+awk '/^8\. \*\*Open the pull request/ { on = 1 } /^9\. / { on = 0 } on' "$ROOT/.agents/skills/implement/SKILL.md" |
+	grep -qF '`<!-- idempotency: key=<run>:pr-open -->`'
+_t_expect $? "and /implement's step 8, which opens the pull request, writes the marker itself" "step 8 does not spell it"
 printf '%s\n\nThe slice.\n' "$MARK" >"$SCRATCH/body"
 look . pr-open
 expect_status 0 "a body that opens with /implement's marker is found"
