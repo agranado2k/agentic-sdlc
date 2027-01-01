@@ -3974,7 +3974,7 @@ spawned session-start.sh "$SCRATCH/start.json" TRACE_DIR= CLAUDE_ENV_FILE="$SCRA
 # sh guard to take out).
 for leg463 in "session-end.sh|end" "subagent-stop.sh|stop-463" "session-start.sh|start" "session-start.sh|refused-463"; do
 	spawned "${leg463%|*}" "$SCRATCH/${leg463#*|}.json" TRACE_DIR="$SCRATCH/on-463"
-	if [ "$T_STATUS" = 0 ] && ! quiet463 "$KIT"; then
+	if [ "$T_STATUS" = 0 ] && [ -n "$(traced463)" ] && ! quiet463 "$KIT"; then
 		pass "tracing on: ${leg463%|*} on ${leg463#*|} spawns trace work, and the check goes red"
 	else
 		fail "tracing on: ${leg463%|*} on ${leg463#*|} exit $T_STATUS still passes the check — it holds nothing"
