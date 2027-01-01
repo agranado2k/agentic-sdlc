@@ -51,7 +51,9 @@ rm -rf .git && git init -b main
 #    unasked trace is named as off in the next-steps text.
 sh bootstrap.sh "My Project" "One line about what it does."
 
-# 3. Check the gate is green, then make the first commit yours.
+# 3. Check the gate is green, then make the first commit yours. The git hooks
+#    run the agentic-sdlc program: with none on PATH they refuse the commit, so
+#    install it first, with install.sh from the kit's repository.
 sh scripts/check.sh
 git add -A && git commit -m "chore: bootstrap from agentic-sdlc $KIT_TAG"
 
@@ -66,8 +68,8 @@ clone-at-tag ritual above is the supported way in, for humans and agents both.)
 `bootstrap.sh` stamps `constitution/AGENTS.md.template` into a root `AGENTS.md`,
 writes the two one-line shims (`CLAUDE.md`, `GEMINI.md`) that point at it, stamps
 the documentation set out of `templates/docs/`, wires the pre-push gate
-with native `git config core.hooksPath .githooks` (no hook manager, no
-dependency), prints your next steps, and removes itself. It refuses to run a
+with native `git config core.hooksPath .githooks` (no hook manager; the
+hooks run the `agentic-sdlc` program), prints your next steps, and removes itself. It refuses to run a
 second time rather than overwriting a manual you have since edited.
 
 ## What you get
@@ -1088,8 +1090,9 @@ why, and for how `bootstrap.sh` keeps a consumer's first run working anyway: it
 strips the kit's own files before stamping yours, so what you receive is exactly
 what you received before the kit had any.
 
-Wire the hook in your clone, once — hooks path is per-clone config and cannot be
-committed:
+Wire the hooks in your clone, once — hooks path is per-clone config and cannot be
+committed — and put the program on PATH (`cargo install --path .`), which the
+hooks refuse every commit and push without:
 
 ```sh
 git config core.hooksPath .githooks

@@ -132,7 +132,8 @@ git add -A
 git commit -m "chore: bootstrap from agentic-sdlc $KIT_RELEASE"
 ```
 
-The project's git hooks are forwards to the `agentic-sdlc` program. With none
+The project's `pre-commit`, `pre-push` and `commit-msg` hooks are forwards to
+the `agentic-sdlc` program. With none
 on PATH the commit stops with one line naming the installer, and so does every
 later commit and push. Installing it is your human's act, with the kit's
 `install.sh` from <https://github.com/agranado2k/agentic-sdlc> (bootstrap
@@ -325,7 +326,9 @@ manual keeps for the operator's own commits. The run wired the commit gate
 too, which reads its mode as your human's default branch has it: that branch
 holds no gates policy until the adoption merges, and a policy it cannot read
 is `enforce`. So this commit, and any later one on this branch, ends with
-a `Verified-by:` trailer saying what checked it, `none` when nothing did:
+a `Verified-by:` trailer saying what checked it, `none` when nothing did. The
+hooks run the `agentic-sdlc` program, and with none on PATH refuse this commit:
+stop there, as step 5 says:
 
 ```sh
 git add -A && COMMIT_WITHOUT_WORKTREE=1 git commit -m "chore: adopt agentic-sdlc — the finishing run" -m "Verified-by: none"

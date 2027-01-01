@@ -59,7 +59,8 @@ change one:
 
 **Per-clone setup, once, in every fresh clone:** `git config core.hooksPath .githooks`.
 Hooks path is per-clone config and cannot be committed, so a clone that skips it
-pushes straight past both gates.
+pushes straight past both gates. The hooks run the `agentic-sdlc` program, and
+refuse every commit and push with none on PATH.
 
 ## Hard rules
 

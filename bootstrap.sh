@@ -1599,7 +1599,10 @@ Next:
   6. fill in docs/diary.md        the "Current state" block at the top is what
                                   an agent reads first; README.md is stamped
                                   but thin — make it say what $name is
-  7. git add -A && git commit     bootstrap committed nothing on purpose
+  7. git add -A && git commit     bootstrap committed nothing on purpose. The
+                                  git hooks run the agentic-sdlc program: with
+                                  none on PATH they refuse the commit, so
+                                  install it first (the kit's install.sh)
   8. start your next agent session IN THIS DIRECTORY
                                   a harness discovers skills from the directory
                                   a session starts in, so the slash commands the
@@ -1621,7 +1624,8 @@ file — a provider with no secret skips itself, so one key is enough to start.
 This is the review \`/implement\` requests when it delivers a pull request.
 
 Collaborators cloning this repo run \`git config core.hooksPath .githooks\`
-once — hooks path is per-clone config and cannot be committed.
+once — hooks path is per-clone config and cannot be committed — and install
+the agentic-sdlc program the hooks run.
 
 With node on PATH the gate runs the full docs-conformance harness
 (scripts/docs-conformance); without it, a reduced POSIX fallback runs and says

@@ -2,8 +2,8 @@
 # Pre-push gate — agentic-sdlc.
 #
 # Wired by `git config core.hooksPath .githooks`, which bootstrap.sh runs. That
-# is native git: no hook manager, no package.json, no dependency a project has
-# not chosen yet.
+# is native git: no hook manager, no package.json. It needs the agentic-sdlc
+# program on PATH, and refuses the push without it.
 #
 # Three checks, each with its own logged escape hatch:
 #   0. trace run    — a claim branch needs a trace run for its ticket
