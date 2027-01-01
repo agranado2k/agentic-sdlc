@@ -933,6 +933,25 @@ jobs:
       - name: Trace prices suite
         run: sh tests/trace-prices.test.sh
 
+  trace-cost-missing:
+    name: The cost summary counts missing usage and prints unknown above the trace policy's 5%
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      # Full history: the suite runs the self-host suite, which reads the
+      # release tags, once the fragment is there.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # cargo is on the runner. The suite builds the program from this tree
+      # and FAILS, never skips, when it cannot; the release feed is off. NO
+      # NETWORK: hand-written fixture traces, priced by a fixture policy.
+      - name: Trace cost-missing suite
+        run: sh tests/trace-cost-missing.test.sh
+
   ruleset-drift:
     name: The drift check names every field the default branch's rules moved
     runs-on: ubuntu-latest
