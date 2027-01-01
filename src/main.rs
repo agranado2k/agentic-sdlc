@@ -10,7 +10,7 @@
 //! Every command but a usage error, `trace emit`, `policy-values`, `gate
 //! check`, `gate pass`, `gate report`, `gate rule`, `commit-msg`, `suite` and the ported tools (`failure-signature`,
 //! `coverage`, `check-table`, `stamp`, `policy`, `vocab`, the guards, `risk`,
-//! `ruling`, `forge-broker-kit`) may print one release line on stderr (`nudge`),
+//! `ruling`, `forge-broker-kit`, `agent-dispatch`) may print one release line on stderr (`nudge`),
 //! never touching its stdout or exit status; an emit runs from hooks many
 //! times a minute, so it asks no feed, and nor does `gate check`, the mode
 //! switch a kit gate hands a would-block case to (PRD-19, the kit's
@@ -24,8 +24,10 @@
 //! commits each release's migration on a review branch.
 
 mod acceptance;
+mod agent_dispatch;
 mod archive;
 mod behavior_delta;
+mod budget;
 mod check_table;
 mod commit_gate;
 mod coverage;
@@ -53,6 +55,7 @@ mod trace;
 mod update;
 mod version;
 mod vocab;
+mod worker_prompt;
 #[cfg(test)]
 mod tests;
 
@@ -89,6 +92,7 @@ const USAGE: &str = "usage: agentic-sdlc version
        agentic-sdlc risk <base> <head> --pr <N> [--ticket <N>|T-<n>] [--ticket-file <path>]
        agentic-sdlc ruling <PR> <A2-n> keep|change [--head <commit>] | <PR> --unruled [--head <commit>] | <PR> --defaults --base <ref> [--head <commit>]
        agentic-sdlc forge-broker-kit <PR> <report|-> [--dry-run|--validate] [--commit <sha>] [--model <id>] [--harness <name>] [--verifier --rung <rung> --provider <token> --staged <dir>]
+       agentic-sdlc agent-dispatch <tier> [domain] (--prompt-file <path> | --prompt <text>) [--set NAME=VALUE …] [--set-file NAME=path …] [--timeout <seconds>] [--budget-tasks <n>] [--budget-memory <MiB>] [--no-budget] [--dry-run]
        agentic-sdlc update [--migrate]
        agentic-sdlc bootstrap [bootstrap.sh's options] [\"My Project\" [\"One line.\"]]";
 
@@ -128,6 +132,8 @@ fn run_bytes(name: &str, args: &[OsString]) -> Option<u8> {
         "ruling" => ruling::run(args),
         // The forge broker (T-123), the first of wave 4: a kit-only tool.
         "forge-broker-kit" => forge_broker::run(args),
+        // The agent dispatcher (T-125), the worker's budget with it.
+        "agent-dispatch" => agent_dispatch::run(args),
         _ => return None,
     })
 }

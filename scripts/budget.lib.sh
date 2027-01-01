@@ -1,12 +1,12 @@
 #!/bin/sh
-# budget.lib.sh — THE worker Budget. One implementation, sourced by its callers.
+# budget.lib.sh — the worker Budget, for a caller that sources it.
 #
 # A task ceiling and a memory ceiling for a command's WHOLE process tree,
 # derived from this host now and applied down the strongest rung it offers:
 # a transient scope under the user service manager, else rlimits, else a loud
-# no-op. The kit's ADR-0006 is the decision; this file is its mechanism, moved
-# out of scripts/agent-dispatch.sh so a caller reaches it through four
-# functions instead of the dispatcher's internals (#742, #747).
+# no-op. The kit's ADR-0006 is the decision; this file is its mechanism in sh,
+# four functions. The agent dispatcher does not read it: the agentic-sdlc
+# program bounds a dispatched worker by the same rules, held in it (T-125).
 #
 #   _budget_here=<this directory>          # on its own line, BEFORE sourcing
 #   . scripts/budget.lib.sh

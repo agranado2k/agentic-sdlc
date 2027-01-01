@@ -44,7 +44,7 @@ USES="./.github/actions/program-on-path"
 # drive the stamp reader or the policy reader, forwards since T-116, and the
 # ones whose suites run the vocabulary checker, a forward since T-117; and
 # T-142's acceptance suite.
-EXPECTED="kit-ci.yml:acceptance-guard kit-ci.yml:acceptance-tripwires
+EXPECTED="kit-ci.yml:acceptance-guard kit-ci.yml:budget-parity kit-ci.yml:acceptance-tripwires
 kit-ci.yml:prescreen-return kit-ci.yml:typed-return kit-ci.yml:vocab-policy
 kit-ci.yml:adopt-demo kit-ci.yml:broker-idempotency kit-ci.yml:check-table kit-ci.yml:coverage
 kit-ci.yml:docs-gate-base kit-ci.yml:factory-config
