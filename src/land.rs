@@ -573,4 +573,41 @@ mod tests {
             assert_eq!(p(bad).err(), Some(2), "{bad:?}");
         }
     }
+
+    /// The lines of `code`, its comments and unit tests aside, naming a shared
+    /// helper that runs the trace: a read through one escapes the `Read` table
+    /// that tests/land.test.sh holds to ADR-0019.
+    fn reads_past_the_table(code: &str) -> Vec<&str> {
+        let word = |l: &str, w: &str| l.split(|c: char| !c.is_alphanumeric() && c != '_').any(|t| t == w);
+        code.lines()
+            .take_while(|l| *l != "#[cfg(test)]")
+            .filter(|l| !l.trim_start().starts_with("//"))
+            .filter(|l| {
+                ["pr_events", "sh_out", "sh_through"].iter().any(|w| word(l, w))
+                    || l.contains("sibling::sh")
+                    || l.replace("trace::now_secs", "").replace("trace::factory_digits", "").contains("trace::")
+                    || (l.starts_with("use ") && word(l, "sh"))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_trace_is_read_through_the_table_alone() {
+        let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut files = vec![src.join("land.rs")];
+        files.extend(std::fs::read_dir(src.join("land")).unwrap().map(|f| f.unwrap().path()));
+        assert!(files.len() > 1);
+        for f in files {
+            let code = std::fs::read_to_string(&f).unwrap();
+            assert_eq!(reads_past_the_table(&code), Vec::<&str>::new(), "{}", f.display());
+        }
+        for bait in [
+            "let e = crate::sibling::pr_events(pr, \"feedback\");",
+            "let r = sibling::sh(\"trace\", &[], &[], None);",
+            "use crate::sibling::{s, sh, Ran};",
+            "crate::trace::read::show(&args);",
+        ] {
+            assert_eq!(reads_past_the_table(bait), [bait]);
+        }
+    }
 }
