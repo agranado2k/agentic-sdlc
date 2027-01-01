@@ -25,7 +25,7 @@ pub fn git(args: &[&[u8]]) -> (Option<i32>, Vec<u8>) {
 }
 
 /// awk's default fields: split on blanks, none empty.
-fn fields(line: &[u8]) -> Vec<&[u8]> {
+pub fn fields(line: &[u8]) -> Vec<&[u8]> {
     line.split(|&c| c == b' ' || c == b'\t').filter(|f| !f.is_empty()).collect()
 }
 

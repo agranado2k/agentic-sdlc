@@ -10,15 +10,15 @@
 //! Patterns are matched by awk, as the sh slicer matched them, so a policy's
 //! expression means what it meant.
 
-use crate::behavior_delta::git;
+use crate::behavior_delta::{fields, git};
+use crate::forge_broker::tally::ROSTER;
 use crate::guards::{foreign_owner, git_quiet, policy_at_base, print, read_policy, say, AtBase, Load};
-use crate::requirement::{self as req, cat, chomp, env_nonempty, is_blank, is_file, os, path, physical, toplevel};
+use crate::requirement::{self as req, cat, chomp, env_nonempty, is_file, os, path, physical, toplevel};
 use std::ffi::OsString;
 use std::io::Read;
 use std::os::unix::ffi::OsStringExt;
 use std::process::{Command, Stdio};
 
-const ROSTER: [&str; 6] = ["security", "api-crud", "pattern", "simplicity", "reuse-dry", "test-hygiene"];
 const USAGE: &[u8] = b"usage: sh scripts/lens-slice.sh <base-ref> <out-dir> | --areas";
 const POLICY: &[u8] = b"scripts/lens-slice.config.sh";
 
@@ -95,19 +95,14 @@ fn load_at_base(here: &[u8], base: &[u8]) -> Result<Rules, u8> {
     }
 }
 
-/// awk's default fields of a line: split on blanks, none empty.
-fn fields(line: &[u8]) -> Vec<&[u8]> {
-    line.split(|&c| is_blank(c)).filter(|f| !f.is_empty()).collect()
-}
-
 /// Refuse a record for a lens off the roster, or one of more than three
 /// fields, before anything is written.
 fn refuse_malformed(rules: &[u8]) -> Result<(), u8> {
     let records: Vec<Vec<&[u8]>> = req::lines(rules).into_iter().map(fields).filter(|f| !f.is_empty()).collect();
     let named = |bad: &dyn Fn(&[&[u8]]) -> bool| records.iter().filter(|r| bad(r)).map(|r| r[0]).collect::<Vec<_>>().join(&b' ');
-    let unknown = named(&|r| !ROSTER.iter().any(|l| l.as_bytes() == r[0]));
+    let unknown = named(&|r| !ROSTER.iter().any(|(l, _)| l.as_bytes() == r[0]));
     if !unknown.is_empty() {
-        return Err(die(&[b"LENS_SLICE_RULES names a lens not on the roster (", ROSTER.join(" ").as_bytes(), b"): ", &unknown]));
+        return Err(die(&[b"LENS_SLICE_RULES names a lens not on the roster (", ROSTER.map(|(l, _)| l).join(" ").as_bytes(), b"): ", &unknown]));
     }
     let long = named(&|r| r.len() > 3);
     if !long.is_empty() {
@@ -140,8 +135,8 @@ fn areas(rules: &[u8]) -> u8 {
         return die(&[format!("cannot read the paths: {e}").as_bytes()]);
     }
     let paths = chomp(stdin);
-    let mut out: Vec<u8> = ROSTER.iter().flat_map(|l| format!("{l}\t\n").into_bytes()).collect();
-    for lens in ROSTER {
+    let mut out: Vec<u8> = ROSTER.iter().flat_map(|(l, _)| format!("{l}\t\n").into_bytes()).collect();
+    for (lens, _) in ROSTER {
         for p in req::lines(&lens_paths(rules, lens, &paths)) {
             out.extend_from_slice(&cat(&[lens.as_bytes(), b"\t", p, b"\n"]));
         }
@@ -190,7 +185,7 @@ fn slice(rules: &[u8], base_ref: &[u8], out: &[u8]) -> Result<(), u8> {
     if !Command::new("mkdir").arg("-p").arg(os(out)).status().is_ok_and(|s| s.success()) {
         return Err(die(&[b"cannot create ", out]));
     }
-    for lens in ROSTER {
+    for (lens, _) in ROSTER {
         write(out, lens, &base, &lens_paths(rules, lens, &changed))?;
     }
     write(out, "behavior", &base, &changed)
