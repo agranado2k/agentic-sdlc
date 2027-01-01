@@ -32,6 +32,28 @@ const NODE_CHECK: &str = r#"
 
 const DATA: &[u8] = b",\"data\":{";
 
+/// The schemas the readers judge (the kit's ADR-0064): a line says its own in
+/// `v`, and the directory's SCHEMA names the newest it holds. The writer's is
+/// the `TRACE_SCHEMA` table.
+const SCHEMAS: [&str; 2] = ["1", "2"];
+
+/// Why this trace is not these readers' to judge: its SCHEMA names a version
+/// they do not read. None when it names one they do, or nothing.
+pub(super) fn foreign_schema(sh: &Sh) -> Option<String> {
+    let file = format!("{}/SCHEMA", sh.root);
+    let schema = first_line(&file);
+    (!schema.is_empty() && !SCHEMAS.contains(&schema.as_str())).then(|| {
+        format!("{file} says schema {schema} and this script reads {} — a trace it does not know is not its to judge", SCHEMAS.join(" and "))
+    })
+}
+
+/// Whether a line opens as the writer opens one, under a schema read here.
+fn opens(line: &[u8]) -> bool {
+    line.strip_prefix(b"{\"v\":").is_some_and(|l| {
+        SCHEMAS.iter().any(|s| l.strip_prefix(s.as_bytes()).is_some_and(|l| l.starts_with(b",\"ts\":\"")))
+    })
+}
+
 // ---- the event reader --------------------------------------------------------
 
 /// `tr_env`: the line up to its open data map, or all of it.
@@ -607,7 +629,7 @@ fn scan_for(sh: &Sh, say_models: bool) -> Scan {
 
 /// The structural fault of a line, or None.
 fn fault(line: &[u8], kinds: &str) -> Option<String> {
-    if !line.starts_with(b"{\"v\":1,\"ts\":\"") {
+    if !opens(line) {
         return Some("does not open with the schema version and a timestamp".into());
     }
     if line.last() != Some(&b'}') {
@@ -645,13 +667,8 @@ fn ts_ok(line: &[u8]) -> bool {
 /// `trace_verify`: the lines it prints on stdout, and its status. `list`
 /// prints each advisory; otherwise they are counted elsewhere.
 pub fn verify(sh: &mut Sh, since: &str, list: bool) -> (Vec<u8>, u8) {
-    let schema_file = format!("{}/SCHEMA", sh.root);
-    let schema = first_line(&schema_file);
-    if !schema.is_empty() && schema != sh.tables.schema {
-        eprintln!(
-            "x  trace: {schema_file} says schema {schema} and this script reads {} — a trace it does not know is not its to judge; update the shared layer before reading this one.",
-            sh.tables.schema
-        );
+    if let Some(why) = foreign_schema(sh) {
+        eprintln!("x  trace: {why}; update the shared layer before reading this one.");
         return (Vec::new(), 3);
     }
     let node = Command::new("sh").args(["-c", "command -v node"]).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
@@ -734,7 +751,7 @@ fn spelling_note(sh: &mut Sh, since: &str) {
     let (mut n, mut o, mut r, mut m, mut l, mut k) = (0, 0, 0, 0, 0, 0);
     for f in sh.files(since) {
         for line in lines_of(&f) {
-            if !line.starts_with(b"{\"v\":1,\"ts\":\"") {
+            if !opens(&line) {
                 continue;
             }
             for finding in scan.line(&line) {
