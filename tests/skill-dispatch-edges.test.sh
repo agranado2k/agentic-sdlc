@@ -13,7 +13,8 @@
 # - a TERM while the worker runs is passed on to it; the dispatch then ends on
 #   the signal's status with its staged contract and the worker's own scratch
 #   gone. The sh tool left that to the shell it ran on. One that comes while
-#   the dispatch is still working towards a worker starts none.
+#   the dispatch is still working towards a worker starts none, and one during
+#   the verifier's walk records no verifier as unavailable.
 #
 # HERMETIC. The program is built from this tree, and FAILS naming why where it
 # cannot be. The kit is a scratch copy on a stand-in policy, the agent harness
@@ -149,5 +150,39 @@ s_status=$?
 [ "$s_status" = 143 ] && pass "it ends on the signal's status, 143" || fail "it exited $s_status, not 143"
 [ ! -e "$SCRATCH/ran" ] && pass "and no worker was started" || fail "a worker was started after the TERM"
 [ -z "$(ls "$S_TMP")" ] && pass "and its scratch is gone" || fail "left in scratch: $(ls "$S_TMP" | tr '\n' ' ')"
+
+banner "A TERM during the verifier's walk records no verdict"
+# The walk's stand-in holds, then ends as one a signal to the whole process
+# group ended: nothing printed, not 0.
+mv "$TREE/scripts/agents.kit.sh" "$TREE/scripts/agents.kit.real.sh"
+cat >"$TREE/scripts/agents.kit.sh" <<'EOF'
+if [ "${1:-}" = --rung ]; then
+	: >"$EDGE_STEP"
+	n=0
+	while [ ! -e "$EDGE_STEP.go" ] && [ "$n" -lt 150 ]; do sleep 0.2; n=$((n + 1)); done
+	exit 143
+fi
+. "${0%/*}/agents.kit.real.sh"
+EOF
+printf "TRACE_DIR='%s'\n" "$SCRATCH/trace" >"$TREE/scripts/trace.kit.config.sh"
+VERIFY='sh scripts/skill-dispatch.kit.sh review-pr --tier reviewer --domain cross-provider --pr 7 --set BRANCH=feat/under-review --set BASE=main --prompt spec'
+unavailable() { cat "$SCRATCH"/trace/events/*.jsonl 2>/dev/null | grep -c '"kind":"verify.verdict"'; }
+# shellcheck disable=SC2086
+edge EDGE_STEP="$SCRATCH/walk" $VERIFY >/dev/null 2>"$SCRATCH/walk.err" &
+w_pid=$!
+w_wait=0
+while [ ! -e "$SCRATCH/walk" ] && [ "$w_wait" -lt 150 ]; do sleep 0.2; w_wait=$((w_wait + 1)); done
+[ -e "$SCRATCH/walk" ] && pass "the verifier is at its walk" || fail "the verifier never reached its walk: $(cat "$SCRATCH/walk.err")"
+kill -TERM "$w_pid"
+: >"$SCRATCH/walk.go"
+wait "$w_pid"
+w_status=$?
+[ "$w_status" = 143 ] && pass "it ends on the signal's status, 143" || fail "it exited $w_status, not 143"
+[ "$(unavailable)" = 0 ] && pass "and records no verify.verdict" || fail "an interrupted walk recorded a verifier as unavailable"
+# The control: the same walk, not interrupted, is the recorded absence.
+# shellcheck disable=SC2086
+t_exec edge_out EDGE_STEP="$SCRATCH/walk" $VERIFY
+[ "$T_STATUS" = 6 ] && [ "$(unavailable)" = 1 ] && pass "the control: a walk that names none exits 6 and is recorded once" ||
+	fail "the control exited $T_STATUS with $(unavailable) verdicts: $T_ERR"
 
 t_done "skill dispatcher edges"

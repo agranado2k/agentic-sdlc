@@ -13,7 +13,7 @@
 //! outcome=unavailable` is recorded, nothing stays staged, and the exit is 6.
 
 use super::{
-    die, git, has_trace, hold_signals, kit_resolver, remove, review, say, staged, tier_policy, tier_policy_text, wait, write, Dispatch, Step,
+    die, git, has_trace, hold_signals, kit_resolver, remove, review, say, signalled, staged, tier_policy, tier_policy_text, wait, write, Dispatch, Step,
     EX_CONFIG, EX_USAGE, IN_SESSION, TRACE,
 };
 use crate::budget::policy_value;
@@ -146,6 +146,11 @@ impl Verifier<'_> {
     /// so one the trace refused is said, never reported as made.
     fn unavailable(&self, why: &str) -> u8 {
         remove(&self.state);
+        // A signal that ended the walk's child ended this dispatch too: no
+        // verifier was looked for to its end, so none is recorded absent.
+        if let Some(sig) = signalled() {
+            return 128 + sig;
+        }
         let pr = s(&self.d.o.pr);
         let event = ["emit", "kind=verify.verdict", &format!("subject=pr:#{pr}"), "outcome=unavailable", "data.via=dispatcher", &format!("reason={why}")];
         let recorded = sibling::sh(TRACE, &event.map(str::as_bytes), &[], None);
