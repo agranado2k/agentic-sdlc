@@ -255,6 +255,19 @@ blob=$(printf '%s\n' "$ev" | sed -n 's/.*"blob":"\([0-9a-f]*\)".*/\1/p')
 [ -n "$blob" ] && [ "$(grep -c '^m#function_number_[0-9]*=2.5$' "$TDIR/blobs/$(printf '%s' "$blob" | cut -c1-2)/$blob")" = 400 ] &&
 	pass "and every score in its blob" || fail "the blob '$blob' does not hold the 400 scores"
 
+banner "evidence/R1: a value out of shape in the base's policy fails closed, exit 3"
+for bad in EVIDENCE_CRAPPER_PIN=main EVIDENCE_CRAPPER_PIN= EVIDENCE_CRAP_THRESHOLD=nan; do
+	fixture
+	git -C "$FIX" checkout -q main
+	sed "s/^${bad%%=*}=.*/$bad/" "$ROOT/$POLICY" >"$FIX/$POLICY"
+	t_commit "$FIX" "chore: a policy with $bad" >/dev/null
+	git -C "$FIX" checkout -q feat/x
+	crap
+	expect_status 3 "$bad: exit 3"
+	_t_has "$T_ERR" "fail-closed invalid $POLICY (${bad%%=*})" && [ -z "$T_OUT$(event)" ] &&
+		pass "$bad: the line that names it, no score and no event" || fail "$bad: stderr: $T_ERR, stdout: $T_OUT, event: $(event)"
+done
+
 banner "A caller error is exit 2, and records nothing"
 fixture
 refused() { # <label> — the last run was a caller error
