@@ -2,9 +2,9 @@
 
 - **Status**: Accepted
 - **Date**: 2027-01-01
-- **Deciders**: the operator (PRD-22, approved 2026-12-05, D-05's decisions of 2026-12-02 to 2026-12-05, and T-150's acceptance test, approved 2026-12-31, save what it states as an assumption) for what is marked **[operator]**; the implementer session for T-150 for what is marked **[session]**, each the choice easiest to take back and **not yet confirmed by the operator**, who is asked to confirm or change them before T-151 writes the first schema-2 event
+- **Deciders**: the operator (PRD-22, approved 2026-12-05, D-05's decisions of 2026-12-02 to 2026-12-05, and T-150's acceptance test, approved 2026-12-31, save what it states as an assumption) for what is marked **[operator]**; the implementer session for T-150 for what is marked **[session]**, each the choice easiest to take back, and **all of them confirmed by the operator on 2027-01-01**, with the rest of this record: the marks say who made a choice, not that one is open
 - **Supersedes / amends**: amends ADR-0024 clauses 1, 3 and 4 as a new record (ADR-0024 is at its amendment cap, ADR-0021); ADR-0024's "Private data stays local" stands until PRD-23's record reverses it
-- **Superseded by**: — (amended 2027-01-01 from T-150's gate review: what the approved test states as an assumption, and the line's own `v` deciding in clause 2, are marked **[session]**, no longer **[operator]**; clause 2 says what changes in ADR-0024 clause 4; no clause decides anything new)
+- **Superseded by**: — (amended 2027-01-01 from T-150's gate review: what the approved test states as an assumption, and the line's own `v` deciding in clause 2, are marked **[session]**, no longer **[operator]**; clause 2 says what changes in ADR-0024 clause 4; no clause decides anything new; and again 2027-01-01, the operator's confirmation of every **[session]** choice, on the Deciders line)
 
 ## Context and problem statement
 
