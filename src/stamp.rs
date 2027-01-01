@@ -60,7 +60,7 @@ fn child(program: impl AsRef<OsStr>) -> Command {
 }
 
 /// A child's exit as sh reports it: its code, or 128 and the signal.
-fn code(s: std::process::ExitStatus) -> i32 {
+pub fn code(s: std::process::ExitStatus) -> i32 {
     use std::os::unix::process::ExitStatusExt;
     s.code().unwrap_or_else(|| 128 + s.signal().unwrap_or(0))
 }
@@ -122,7 +122,7 @@ use crate::requirement::{signal, unlink};
 /// Only async-signal-safe calls: unlink, rmdir, signal and raise.
 extern "C" fn on_signal(sig: std::ffi::c_int) {
     // SAFETY: the paths are NUL-terminated and live for the program's life;
-    // each call is async-signal-safe, and SIG_DFL (None) then raise ends the
+    // each call is async-signal-safe, and SIG_DFL then raise ends the
     // process by the signal itself.
     unsafe {
         if let Some([dir, fields, lifted]) = SCRATCH_PATHS.get() {
@@ -130,7 +130,7 @@ extern "C" fn on_signal(sig: std::ffi::c_int) {
             unlink(lifted.as_ptr());
             rmdir(dir.as_ptr());
         }
-        signal(sig, None);
+        signal(sig, req::SIG_DFL);
         raise(sig);
     }
 }

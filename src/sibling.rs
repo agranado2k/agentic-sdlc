@@ -138,6 +138,14 @@ pub fn sh(name: &str, args: &[&[u8]], env: &[(&str, &OsStr)], input: Option<&[u8
     run(beside(name, args, env), input)
 }
 
+/// A tool beside the forward, its stdout kept and its stderr the caller's own.
+pub fn sh_out(name: &str, args: &[&[u8]], env: &[(&str, &OsStr)]) -> Ran {
+    match beside(name, args, env).stdin(Stdio::null()).stderr(Stdio::inherit()).output() {
+        Ok(o) => Ran { code: o.status.code(), out: o.stdout, err: Vec::new() },
+        Err(_) => Ran { code: None, out: Vec::new(), err: Vec::new() },
+    }
+}
+
 /// A tool beside the forward, its stdout and stderr the caller's own.
 pub fn sh_through(name: &str, args: &[&[u8]], env: &[(&str, &OsStr)]) {
     let _ = beside(name, args, env).stdin(Stdio::null()).status();

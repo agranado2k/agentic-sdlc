@@ -89,7 +89,7 @@ second time rather than overwriting a manual you have since edited.
 | `scripts/docs-conformance/config.mjs` | Everything the gate enforces, as data. **Yours** — the engine is shared, the rules are not. |
 | `scripts/guards.config.sh` | **Yours.** The one place the guards learn your repo's shape — source globs, test globs, contract artifacts. |
 | `scripts/agents.lib.sh` | The capability-tier resolver: `sh scripts/agents.lib.sh implementer` prints the model that tier maps to. Shared layer; holds the four tier names and no model. |
-| `scripts/budget.lib.sh` | The worker Budget: a task and a memory ceiling on a command's whole process tree, derived from the host and applied down the strongest rung it offers. Four sourced functions: the dispatcher calls `budget_derive`, `budget_run` and `budget_verdict`; the test harness confines every suite through the same three and asks `budget_inherited_bounds` first, so a suite and a worker share one ladder (#748). Shared layer. |
+| `scripts/budget.lib.sh` | The worker Budget: a task and a memory ceiling on a command's whole process tree, derived from the host and applied down the strongest rung it offers. Four sourced functions, which the test harness confines every suite through; the dispatcher runs the same ladder inside the `agentic-sdlc` program (T-125). Shared layer. |
 | `scripts/agents.config.sh` | **Yours.** Tier → model id, for your provider. Ships empty on purpose — the kit names no model, because model ids rot faster than anything else it could carry. |
 | `scripts/tdd-pairing-guard.sh` | The TDD pairing rule: source changes must carry test changes. One implementation, called by the hook and by CI. |
 | `scripts/tdd-pairing-guard-ci.sh` | The CI caller of that rule — merge-base range, `tdd-exempt` label hatch. |
@@ -974,6 +974,12 @@ skeleton (K0).
   verdict a scope's counters can leave, and the enclosing cgroup that already
   bounds its caller.
 
+- `sh tests/budget-parity.test.sh` holds the worker Budget's two homes to one
+  answer: today's `scripts/budget.lib.sh`, which confines the suites, and the
+  `agentic-sdlc` program, which confines a dispatched worker, derive the same
+  numbers, sources and rung on the same fake hosts and policies and read a
+  scope's counters the same way, and a library whose default moved is caught.
+
 - `sh tests/suite-budget.test.sh` proves every suite runs inside the worker
   budget (ADR-0006, #209) that `tests/lib.sh` applies the moment a suite sources
   it, confining the suite through `scripts/budget.lib.sh`'s four functions and
@@ -1178,6 +1184,7 @@ sh tests/gate-path-roots.test.sh                       # the gate's two engines 
 sh tests/mutation-kit.test.sh                          # the kit's own mutation wrapper, through a stub
 sh tests/suite-budget.test.sh                          # every suite runs inside the worker budget
 sh tests/budget-lib.test.sh                            # the worker Budget, through its four functions
+sh tests/budget-parity.test.sh                         # the budget library and the program derive one budget and read one verdict
 sh tests/ci-timeouts.test.sh                           # every kit CI job and package install carries a timeout
 sh tests/ci-program-step.test.sh                       # one shared step puts the program on PATH in every kit CI job that needs it
 sh tests/ruleset-drift.test.sh                         # the default branch's rules drift from their snapshot, named by field, through a stub forge CLI
@@ -1208,6 +1215,7 @@ sh tests/port-stamp-policy.test.sh                      # agentic-sdlc stamp and
 sh tests/port-risk-ruling.test.sh                       # agentic-sdlc risk and ruling print and record what the sh risk rule and ruling recorder did, trace included; each sh file is the forward, listed rust, and its suite and the landing script's pass against it
 sh tests/port-trace.test.sh                             # every trace subcommand gives the sh trace's stdout, stderr, status and files byte for byte; trace.sh is its tables and one forward line, listed rust, and the trace suites pass against it
 sh tests/port-forge-broker.test.sh                      # agentic-sdlc forge-broker-kit gives the sh broker's stdout, stderr, status, forge calls and trace byte for byte; its allow-list is read, never run; the file is the forward, listed rust, and the suites that drive it pass against it
+sh tests/port-agent-dispatch.test.sh                    # agentic-sdlc agent-dispatch gives the sh dispatcher's stdout, stderr, status, stand-in calls, trace and leftovers byte for byte, its budget with no budget.lib.sh beside it; the file is the forward, listed rust, the budget library stays sh, and the suites that drive them pass against it
 sh tests/update.test.sh                                 # agentic-sdlc update lists the releases and their migrations, changes nothing before a yes, and replaces itself only on a matching checksum
 sh tests/update-migrate.test.sh                         # once update has replaced the program, it commits each release's migration in order on kit-update/v<new>, and stops at an edited shared-layer file
 sh tests/tag-history.test.sh                           # a program cargo install builds at one tag, asked to migrate from a release it does not carry, names the missing tag and install.sh, and changes nothing
