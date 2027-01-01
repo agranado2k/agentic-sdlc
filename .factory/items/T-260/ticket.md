@@ -32,7 +32,7 @@ T-157's acceptance tests are approved. IF one of them cannot pass with this rule
 ## Acceptance
 
 - In a suite with a stub `crapper`: a file holding an untouched function at 50 and a changed one at 10 ends `pass` and prints the changed one alone.
-- A function at 50 that the run can tell is unchanged never makes it `over`, though the change touches its file and whatever it scored at the merge base. A new one at 50 does, and so does one the run cannot tell about.
+- A function at 50 whose text is the same at the merge base never makes the run `over`, though the change touches its file and whatever it scored there. A new one at 50 does, and so does one in that file whose name crapper gives as two words, which the run shows as `?` and can match with nothing.
 - A function whose text changed and whose score stayed at 50 makes the run `over`.
 - A change that leaves no function to judge, whether crapper selects no file or none of a selected file's functions changed, ends `pass` with a last line and a recorded reason that a run with low scores does not have.
 
