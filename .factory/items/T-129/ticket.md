@@ -5,15 +5,15 @@ title: Port worktree-cleanup.sh, task.sh, catalogue.sh, mutation-delta.sh and mu
 parent: PRD-18
 stage: ready
 created: 2026-12-05
-updated: 2026-12-31
+updated: 2027-01-01
 deps: [T-115]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
 tests:
-  commit: "268eb098222561940f79f44f8ac2a12bc85df49d"
+  commit: "79807e725e58d78068bff1e318e31dd546778255"
   by: "agranado"
-  at: 2026-12-31T20:30Z
+  at: 2027-01-01T13:41Z
 ---
 
 # T-129 · Port worktree-cleanup.sh, task.sh, catalogue.sh, mutation-delta.sh and mutation-delta-ci.sh to the program

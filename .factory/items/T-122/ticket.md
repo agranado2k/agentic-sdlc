@@ -5,16 +5,16 @@ title: Port lens-slice.sh and guards.lib.sh to the program
 parent: PRD-18
 stage: build
 created: 2026-12-05
-updated: 2026-12-31
+updated: 2027-01-01
 deps: [T-117, T-118]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
   - {stage: build, at: 2026-12-31T23:11Z}
 tests:
-  commit: "577b0db9eb8dea5f82b58be7d6eadb531da49275"
+  commit: "86a1a7fd978eb60b46551fd2815d39e0acbc03c3"
   by: "agranado"
-  at: 2026-12-31T20:30Z
+  at: 2027-01-01T13:41Z
 ---
 
 # T-122 · Port lens-slice.sh and guards.lib.sh to the program

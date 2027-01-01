@@ -4,13 +4,16 @@ type: ticket
 title: The agent dispatcher gives the worker no copy of its prompt values
 parent: agentic-sdlc
 class: toil
-stage: proposed
+stage: ready
 created: 2027-01-01
 updated: 2027-01-01
 deps: []
 priority: 3
 stages:
   - {stage: proposed, at: 2027-01-01T02:16Z}
+  - {stage: ready, at: 2027-01-01T13:42Z}
+approved_by: "agranado"
+approved_at: 2027-01-01T13:42Z
 ---
 
 # T-249 · The agent dispatcher gives the worker no copy of its prompt values
