@@ -1231,6 +1231,23 @@ jobs:
       - name: Wave 5's hooks port suite
         run: sh tests/port-hooks.test.sh
 
+  port-trace-hooks:
+    name: The trace hooks run in the program, byte for byte
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      # Full history: the suite compares against the sh hooks as a commit
+      # before the port had them, and fails naming why on a shallow clone.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # cargo and node are on the runner. The suite builds the program from this
+      # tree and FAILS, never skips, when it cannot; every hook runs in a
+      # throwaway repository with a trace of its own, every agent CLI is a
+      # stand-in, and the release feed is off.
+      - name: Wave 5's trace hooks port suite
+        run: sh tests/port-trace-hooks.test.sh
+
   port-agent-dispatch:
     name: The agent dispatcher runs in the program, byte for byte
     runs-on: ubuntu-latest

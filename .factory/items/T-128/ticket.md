@@ -34,6 +34,21 @@ Covers: R1, R2, R3
 Test-tier: R1 suite
 Test-tier: R2 suite
 Test-tier: R3 suite
+Accept-test: R1 tests/port-trace-hooks.test.sh::R1 each-other-suite-that-drives-or-reads-the-hooks-passes-against-the-forward
+Accept-test: R1 tests/port-trace-hooks.test.sh::R1 the-trace-hook-and-agent-harness-suites-pass-against-the-forward
+Accept-test: R2 tests/port-trace-hooks.test.sh::R2 each-hooks-file-is-the-forward-and-with-no-program-names-the-install
+Accept-test: R2 tests/port-trace-hooks.test.sh::R2 the-inventory-lists-each-hook-rust-and-holds-the-tree
+Accept-test: R2 tests/port-trace-hooks.test.sh::R2 the-settings-call-each-hook-with-the-same-command-and-the-fragment-names-each
+Accept-test: R3 tests/port-trace-hooks.test.sh::R3 a-program-too-old-to-know-an-observer-never-blocks-the-session
+Accept-test: R3 tests/port-trace-hooks.test.sh::R3 each-hooks-forward-gives-what-the-program-gives
+Accept-test: R3 tests/port-trace-hooks.test.sh::R3 the-programs-hooks-together-trace-one-session-as-the-sh-hooks-did
+Accept-test: R3 tests/port-trace-hooks.test.sh::R3 the-programs-session-end-does-what-the-sh-hook-did
+Accept-test: R3 tests/port-trace-hooks.test.sh::R3 the-programs-session-start-does-what-the-sh-hook-did
+Accept-test: R3 tests/port-trace-hooks.test.sh::R3 the-programs-spawn-guard-refuses-what-the-sh-hook-refused
+Accept-test: R3 tests/port-trace-hooks.test.sh::R3 the-programs-subagent-stop-does-what-the-sh-hook-did
+Accept-test: R3 tests/port-trace-hooks.test.sh::R3 the-programs-tool-post-does-what-the-sh-hook-did
+Accept-test: R3 tests/port-trace-hooks.test.sh::R3 the-programs-tool-pre-does-what-the-sh-hook-did
+Accept-test: R3 tests/port-trace-hooks.test.sh::R3 the-programs-tool-pre-guard-refuses-what-the-sh-hook-refused
 Tier: implementer
 Confidence: low
 Label: none
