@@ -17,7 +17,7 @@ stages:
 
 ## Behaviour
 
-Found by T-125's review (PR 1173). Each value handed to the dispatcher with `--set` is exported to the worker as an environment variable named `PD_*`, ticket text included. The program reads none of them; the sh tool did the same and the port kept it. Untrusted text in an environment reaches every command the worker starts.
+Found by T-125's review (PR 1173). Each value handed to the dispatcher with `--set` is exported to the worker in an environment variable named `PD_*`, and so is the path, not the text, of each `--set-file`. The kit's skill dispatcher passes a review's spec text with `--set` when it is given inline. The sh tool filled the prompt from these variables; the port kept the export, and the program reads none of them. Untrusted text in an environment reaches every command the worker starts.
 
 - The worker's environment holds no `PD_*` variable, whatever `--set` and `--set-file` were given.
 - The prompt the worker receives does not change.

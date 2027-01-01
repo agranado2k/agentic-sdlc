@@ -17,10 +17,10 @@ stages:
 
 ## Behaviour
 
-Found after T-125 landed (PR 1173). The trace suite checks that every outcome word a tool records is one the trace knows, by reading the tool's source. For the agent dispatcher it still reads the sh file, which is now a forward holding only comments, so a wrong word in the program would pass it. One unit test of the program is all that covers this today.
+Found after T-125 landed (PR 1173). The trace suite checks that every outcome word a tool records is one the trace knows, by reading the tool's source. For the agent dispatcher it still reads the sh file, which is now a forward: the only outcome words in it are in its comments, so a wrong word in the program would pass that check. Today a unit test of the program holds every word it can write to the trace's own list, and the dispatcher's suite sees the words in the cases it runs.
 
 - The trace suite's outcome-word check covers the words the dispatcher's program records.
-- The comment lines kept in the forward only for that check are removed.
+- The comment lines kept in the forward only for that check are removed. The forward, `scripts/agent-dispatch.sh`, is a shared-layer file, so the change lands with a fragment under `.unreleased/`.
 
 ## Acceptance
 
@@ -29,6 +29,6 @@ Found after T-125 landed (PR 1173). The trace suite checks that every outcome wo
 Tier: implementer
 Confidence: high
 Class: toil
-Label: ready-for-agent
-Risk: low
+Label: none
+Risk: high shared-layer
 Risk-confidence: medium
