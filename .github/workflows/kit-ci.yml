@@ -1262,6 +1262,8 @@ jobs:
       # PATH, every fetching tool and agent CLI a failing one, the feed is off.
       - name: The CRAP evidence run's suite
         run: sh tests/evidence-crap.test.sh
+      - name: The CRAP evidence run's edges suite
+        run: sh tests/evidence-crap-edges.test.sh
 
   port-agent-dispatch:
     name: The agent dispatcher runs in the program, byte for byte

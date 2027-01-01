@@ -1413,6 +1413,8 @@ gate.escape escaped
 gate.ruling right wrong
 commit.stamp stamped missing unknown
 suite.run pass fail
+evidence.crap pass over unavailable
+evidence.mutation pass survived unavailable capped
 note *
 '
 OV="$SCRATCH/outcome-vocab"; OVON=$(policy "$OV")
@@ -1465,6 +1467,7 @@ ov_held() {
 		item) echo data.item=A2-1 ;;
 		surface) echo data.surface=other ;;
 		head) echo data.head=0123456789abcdef0123456789abcdef01234567 ;;
+		base) echo data.base=0123456789abcdef0123456789abcdef01234567 ;;
 		by) echo data.by=operator ;;
 		gate) echo data.gate=fixture-gate ;;
 		cause) echo data.cause=missing ;;

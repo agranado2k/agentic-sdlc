@@ -189,6 +189,22 @@ Grouped by the seam each term belongs to. Entry shape:
 - **Suite runner** — `agentic-sdlc suite`, which runs every script in
   `tests/` and records one `suite.run`, `pass` or `fail`, naming the tree it
   ran on: the evidence a `suite` stamp is checked against (PRD-19).
+- **Evidence run** — one scoring of the code a change touches by an outside
+  tool, recorded as one trace event naming the head and the base. The CRAP
+  run, `agentic-sdlc evidence crap`, records `evidence.crap`; the mutation
+  run records `evidence.mutation`. Its outcome is one of five: `pass`; `over`,
+  a CRAP score above the threshold; `survived`, a mutant no test killed;
+  `unavailable`, the tool is missing or gave no result that can be read; and
+  `capped`, a mutation run stopped at a limit. Only `pass` is a pass
+  (ADR-0065, PRD-20).
+  - _Avoid_: "evidence" alone for it — the **check table**'s evidence cell is a
+    pin or a URL.
+- **Evidence policy** — `scripts/evidence.config.sh`, the limits an **evidence
+  run** judges by and the commit each tool is installed at, read at the base
+  through the policy reader. Ships filled, no kit twin (ADR-0065).
+- **CRAP score** — crapper's number for one function: its complexity weighed
+  against how much of it the tests cover. Higher is riskier; 30 is the shipped
+  threshold, and a score must be above it to be `over`.
 - **Guard** — a rule about a *diff* rather than about the tree: the pairing
   guard, the behavior-delta guard. Guards read git history and produce a
   verdict about a range. The **root guard** is the one about *where* a change

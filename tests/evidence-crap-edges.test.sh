@@ -1,0 +1,235 @@
+#!/bin/sh
+# tests/evidence-crap-edges.test.sh — the edges of `agentic-sdlc evidence crap
+# --base <ref>` its acceptance suite (tests/evidence-crap.test.sh) leaves open
+# (PRD-20, T-157; evidence/R1, evidence/R3, evidence/R7; the kit's ADR-0065).
+#
+# WHAT IT HOLDS.
+#
+# - The change is the one since the MERGE BASE: a base that moved on adds
+#   nothing of its own to it, while the policy is read at the base's tip.
+# - Every file the change added or modified is before crapper, a renamed one
+#   and one git ignores among them.
+# - A crapper that fails, writes no result, or writes one that cannot be read
+#   is `unavailable`, exit 69: never a pass.
+# - Nothing is left behind — no worktree, no scratch — a signal included; and
+#   the index a hook names in the environment is not written.
+# - A list of scores too long for an event's line is the event's blob.
+# - The trace holds the event to its shapes: full commit ids, no sentence.
+#
+# THE SEAM is the acceptance suite's: a stand-in `crapper` on PATH. This one
+# reads each file `git status` lists as added or modified and scores what the
+# file says of itself, a `// crap <name> <score>` line per function; CRAPPER_IS
+# makes it fail in one named way.
+#
+# HERMETIC. `env -i`, a scratch HOME, TMPDIR and trace, the release feed off.
+# The program is built from this tree; no cargo, or a failed build, FAILS
+# every case naming why — never a skip.
+#
+# Kit-only: bootstrap.sh's KIT_ONLY list deletes it, like every suite.
+#
+# Usage: sh tests/evidence-crap-edges.test.sh
+
+set -u
+
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+. "$ROOT/tests/lib.sh"
+cd "$ROOT" || exit 2
+t_init
+SCRATCH=$(cd "$SCRATCH" && pwd -P)
+POLICY=scripts/evidence.config.sh
+
+banner "Build the agentic-sdlc program from this tree"
+if BIN=$(t_build_program "$ROOT" "$SCRATCH/build.log"); then
+	pass "built $BIN"
+else
+	fail "$BIN"
+	BIN=/nonexistent/agentic-sdlc
+fi
+mkdir -p "$SCRATCH/bin" "$SCRATCH/home" "$SCRATCH/tmp"
+ln -s "$BIN" "$SCRATCH/bin/agentic-sdlc"
+cat >"$SCRATCH/bin/crapper" <<END
+#!/bin/sh
+case \${CRAPPER_IS-} in
+exit*) exit "\${CRAPPER_IS#exit}" ;;
+silent) exit 0 ;;
+slow) : >"$SCRATCH/started"; exec sleep 60 ;;
+esac
+git status --porcelain --untracked-files=all | sed -n '/^D/d; /^.D/d; s/^...//p' >"$SCRATCH/selected"
+while read -r f; do sed -n 's|^// crap ||p' "\$f"; done <"$SCRATCH/selected" >"$SCRATCH/found"
+[ -s "$SCRATCH/found" ] || { echo 'No source files to analyze.'; exit 0; }
+mkdir -p .metrics
+{
+	echo '{:entries ['
+	[ "\${CRAPPER_IS-}" = garbled ] && echo '{:name "cut'
+	sed 's|^\([^ ]*\) \(.*\)|{:name "\1" :namespace "m" :complexity 1 :coverage 0.0 :crap \2}|' "$SCRATCH/found"
+	echo ']}'
+} >.metrics/crap.edn
+END
+chmod +x "$SCRATCH/bin/crapper"
+
+# fixture — a project on main carrying the kit's shipped scripts, with a
+# branch checked out. Sets FIX, FORK and a fresh trace, TDIR.
+FIX_N=0
+fixture() {
+	t_repo
+	FIX=$REPO
+	FIX_N=$((FIX_N + 1))
+	mkdir -p "$FIX/scripts"
+	for _f in "$ROOT"/scripts/*.sh; do
+		case $_f in *.kit.*) ;; *) cp "$_f" "$FIX/scripts/" ;; esac
+	done
+	t_write "$FIX" old.js '// crap old 99
+'
+	t_write "$FIX" .gitignore 'dist/
+'
+	t_commit "$FIX" "chore: base" >/dev/null
+	FORK=$(git -C "$FIX" rev-parse HEAD)
+	git -C "$FIX" checkout -q -b feat/x
+	TDIR="$SCRATCH/trace-$FIX_N"
+	printf "TRACE_DIR='%s'\n" "$TDIR" >"$SCRATCH/trace.config.sh"
+}
+# crap [<NAME=value>…] — the run against main, those in its environment.
+crap() {
+	t_exec env -i PATH="$SCRATCH/bin:$PATH" HOME="$SCRATCH/home" TMPDIR="$SCRATCH/tmp" AGENTIC_SDLC_FEED=off \
+		GIT_CONFIG_NOSYSTEM=1 TRACE_CONFIG="$SCRATCH/trace.config.sh" "$@" \
+		sh -c 'cd "$1" && exec agentic-sdlc evidence crap --base "${BASE-main}"' _ "$FIX"
+}
+event() { cat "$TDIR"/events/*.jsonl 2>/dev/null | grep '"kind":"evidence.crap"' || :; }
+nothing_left() { # <label>
+	if [ -z "$(ls -A "$SCRATCH/tmp")" ] && [ "$(git -C "$FIX" worktree list | wc -l | tr -d ' ')" = 1 ]; then
+		pass "$1"
+	else
+		fail "$1 — left: $(ls -A "$SCRATCH/tmp" | head -3) $(git -C "$FIX" worktree list | tail -n +2)"
+	fi
+}
+
+banner "evidence/R1: the change is the one since the merge base"
+fixture
+t_write "$FIX" mine.js '// crap mine 4
+'
+HEAD_SHA=$(t_commit "$FIX" "feat: mine")
+git -C "$FIX" checkout -q main
+t_write "$FIX" theirs.js '// crap theirs 50
+'
+sed 's/^EVIDENCE_CRAP_THRESHOLD=.*/EVIDENCE_CRAP_THRESHOLD=3/' "$ROOT/$POLICY" >"$FIX/$POLICY"
+t_commit "$FIX" "feat: theirs, and a lower threshold" >/dev/null
+git -C "$FIX" checkout -q feat/x
+crap
+_t_has "$T_OUT" 'm#mine 4' && ! _t_has "$T_OUT" theirs && ! _t_has "$T_OUT" old && pass "what the base gained since is not scored" ||
+	fail "want mine alone: $T_OUT (stderr: $T_ERR)"
+_t_has "$(event)" "\"base\":\"$FORK\"" && _t_has "$(event)" "\"head\":\"$HEAD_SHA\"" && _t_has "$(event)" "\"subject\":\"commit:$HEAD_SHA\"" &&
+	pass "evidence/R3: the event names the merge base, and the head as its subject" || fail "the event's ids: $(event)"
+expect_status 1 "the policy is the base's tip's: 4 is over its threshold of 3, exit 1"
+_t_has "$T_OUT" 'm#mine 4 over' && pass "and the line says so" || fail "no 'over' on the line: $T_OUT"
+
+banner "evidence/R1: every added or modified file is before crapper"
+fixture
+git -C "$FIX" mv old.js renamed.js
+t_write "$FIX" dist/out.js '// crap ignored 5
+'
+git -C "$FIX" add -f dist/out.js
+t_commit "$FIX" "feat: a rename, a new file and an ignored one" >/dev/null
+mkdir -p "$FIX/.git/live-hooks"
+printf '#!/bin/sh\n: >%s\n' "'$SCRATCH/hooked'" >"$FIX/.git/live-hooks/post-checkout"
+chmod +x "$FIX/.git/live-hooks/post-checkout"
+git -C "$FIX" config core.hooksPath "$FIX/.git/live-hooks"
+crap
+for w in 'old 99' 'ignored 5'; do
+	_t_has "$T_OUT" "m#$w" && pass "scored: $w" || fail "not scored: $w — $T_OUT (stderr: $T_ERR)"
+done
+[ ! -e "$SCRATCH/hooked" ] && pass "no hook of the project's is run for the throwaway worktree" || fail "the project's post-checkout hook ran"
+nothing_left "and nothing is left behind"
+
+banner "evidence/R7: a crapper that gives no result is unavailable, never a pass"
+fixture
+t_write "$FIX" mine.js '// crap mine 4
+'
+t_commit "$FIX" "feat: mine" >/dev/null
+for how in 'exit1:crapper exited 1' 'exit2:crapper exited 2' 'silent:crapper left no result' "garbled:crapper's result could not be read"; do
+	rm -rf "$TDIR"
+	crap "CRAPPER_IS=${how%%:*}"
+	expect_status 69 "${how%%:*}: exit 69"
+	[ "$(event | grep -c '"outcome":"unavailable"')" = 1 ] && _t_has "$(event)" "\"reason\":\"${how#*:}\"" &&
+		pass "${how%%:*}: one event, unavailable, and why" || fail "${how%%:*}: $(event)"
+done
+nothing_left "and nothing is left behind"
+
+banner "A signal ends the run with nothing left behind and nothing recorded"
+rm -rf "$TDIR" "$SCRATCH/started"
+env -i PATH="$SCRATCH/bin:$PATH" HOME="$SCRATCH/home" TMPDIR="$SCRATCH/tmp" AGENTIC_SDLC_FEED=off CRAPPER_IS=slow \
+	TRACE_CONFIG="$SCRATCH/trace.config.sh" sh -c 'cd "$1" && exec agentic-sdlc evidence crap --base main' _ "$FIX" >/dev/null 2>&1 &
+run=$!
+n=0
+while [ ! -e "$SCRATCH/started" ] && [ "$n" -lt 100 ]; do
+	sleep 0.2
+	n=$((n + 1))
+done
+kill -TERM "$run"
+wait "$run"
+_sig=$?
+[ "$_sig" = 143 ] && pass "TERM: exit 143" || fail "TERM: exit $_sig, not 143"
+[ -z "$(event)" ] && pass "no event" || fail "an event was recorded: $(event)"
+nothing_left "no worktree and no scratch"
+
+banner "evidence/R1: the index a hook names is not written"
+cp "$FIX/.git/index" "$SCRATCH/index"
+before=$(cksum <"$SCRATCH/index")
+crap GIT_INDEX_FILE="$SCRATCH/index" GIT_DIR="$FIX/.git"
+expect_status 0 "the run scores as it does outside a hook"
+[ "$(cksum <"$SCRATCH/index")" = "$before" ] && pass "the named index is as it was" || fail "the named index was written"
+
+banner "evidence/R3: a list of scores past the event's line is its blob"
+fixture
+i=0
+while [ "$i" -lt 400 ]; do
+	echo "// crap function_number_$i 2.5"
+	i=$((i + 1))
+done >"$FIX/many.js"
+t_commit "$FIX" "feat: many functions" >/dev/null
+crap
+expect_status 0 "400 functions: a pass"
+ev=$(event)
+blob=$(printf '%s\n' "$ev" | sed -n 's/.*"blob":"\([0-9a-f]*\)".*/\1/p')
+[ "$(printf '%s\n' "$ev" | grep -c .)" = 1 ] && _t_has "$ev" '"functions":"400"' && pass "one event, its count on the line" || fail "the event: $(printf '%s' "$ev" | cut -c1-300)"
+[ -n "$blob" ] && [ "$(grep -c '^m#function_number_[0-9]*=2.5$' "$TDIR/blobs/$(printf '%s' "$blob" | cut -c1-2)/$blob")" = 400 ] &&
+	pass "and every score in its blob" || fail "the blob '$blob' does not hold the 400 scores"
+
+banner "A caller error is exit 2, and records nothing"
+fixture
+refused() { # <label> — the last run was a caller error
+	[ "$T_STATUS" = 2 ] && [ -n "$T_ERR" ] && [ -z "$(event)" ] && pass "$1" || fail "$1 — exit $T_STATUS, stderr: $T_ERR, event: $(event)"
+}
+crap BASE=no-such-ref
+refused "a base that names no commit"
+crap BASE=
+refused "an empty base"
+git -C "$FIX" checkout -q --orphan alone && t_commit "$FIX" "chore: another root" >/dev/null
+crap
+refused "a base that shares no commit with HEAD"
+for args in '' 'crap' 'crap --base' 'crap main --base' 'crap --base main more' 'score --base main'; do
+	# shellcheck disable=SC2086 # the words are the arguments
+	PATH="$SCRATCH/bin:$PATH" t_exec env AGENTIC_SDLC_FEED=off sh -c 'cd "$1" && shift && exec agentic-sdlc evidence "$@"' _ "$FIX" $args
+	_t_has "$T_ERR" 'usage: agentic-sdlc evidence' && refused "the usage line for: evidence $args" || fail "evidence $args: exit $T_STATUS, $T_ERR"
+done
+
+banner "evidence/R3: the trace holds an evidence event to its shapes"
+SHA=0123456789abcdef0123456789abcdef01234567
+emit() {
+	t_exec env PATH="$SCRATCH/bin:$PATH" AGENTIC_SDLC_FEED=off TRACE_CONFIG="$SCRATCH/trace.config.sh" sh "$ROOT/scripts/trace.sh" emit --dry-run "$@"
+}
+for kind in evidence.crap evidence.mutation; do
+	emit kind=$kind outcome=pass data.head=$SHA data.base=$SHA
+	expect_status 0 "$kind: two full commit ids are taken"
+	emit kind=$kind outcome=pass data.head=$SHA
+	expect_status 2 "$kind: no base is refused"
+	emit kind=$kind outcome=pass data.base=$SHA
+	expect_status 2 "$kind: no head is refused"
+	emit kind=$kind data.head=$SHA data.base=$SHA
+	expect_status 2 "$kind: no outcome is refused"
+	emit kind=$kind outcome=pass data.head=HEAD data.base=$SHA
+	expect_status 2 "$kind: a ref in place of a commit id is refused"
+done
+emit kind=evidence.crap outcome=pass data.head=$SHA data.base=$SHA data.scores='a sentence=1'
+expect_status 2 "evidence.crap: scores holding a space are refused"
+
+t_done "evidence-crap-edges"
