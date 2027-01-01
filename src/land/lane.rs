@@ -492,7 +492,7 @@ impl Land {
 /// Whether a ref holds exactly `sources` as the program's sources and build.
 fn holds_sources(root: &Path, at: &str, sources: &str) -> bool {
     let mut c = command("git");
-    c.arg("-C").arg(root).args(["ls-tree", "-r", "-z", at, "--", "src", ".cargo", "build.rs", "Cargo.toml", "Cargo.lock", "rust-toolchain", "rust-toolchain.toml"]);
+    c.arg("-C").arg(root).args(["ls-tree", "-r", "-z", at, "--", "src", ".cargo", "scripts/trace.sh", "build.rs", "Cargo.toml", "Cargo.lock", "rust-toolchain", "rust-toolchain.toml"]);
     let r = ran(c, None);
     let mut held: Vec<String> = s(&r.out)
         .split('\0')
@@ -590,6 +590,8 @@ mod tests {
         git(&["checkout", "-q", "main"]);
         std::fs::write(tmp.0.join("src/land/lane.rs"), "changed").unwrap();
         assert!(!holds_sources(&tmp.0, "main", &listing(&all)));
+        // `src/trace.rs` compiles the trace's tables in from its sh file.
+        assert!(SOURCES.contains("\tscripts/trace.sh\n"));
         assert!(SOURCES.lines().any(|l| l.ends_with("\tsrc/land/lane.rs")) && !SOURCES.contains("README.md"));
     }
 }
