@@ -42,8 +42,8 @@ Chosen: **option 1.**
    steps `push` and `pr-open`, looked up by `agentic-sdlc lookup <step>`, which
    reads and never acts. A pull request's body opens with the key in a marker
    of its own; a push has no body, so the commit at the remote answers for it.
-   With no run the lookup goes by the commit alone, and by the branch alone,
-   and its line says so. It reads no trace (clause 3). Held by
+   With no run the lookup goes by the commit alone for a push and by the
+   branch alone for an opening, and its line says so. It reads no trace (clause 3). Held by
    `tests/lookup-idempotency.test.sh`.*
 2. **The broker's steps are `review-post` and `comment-post`**, written in the
    marker beside the hash with the commit reviewed. A body with this run's key
