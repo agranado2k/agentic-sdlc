@@ -43,7 +43,7 @@ const DEFAULTS: &[(&str, &str)] = &[
     ("VOCAB_PIN", "accept-test"),
     ("VOCAB_NAMED", "edits"),
     ("VOCAB_RUNID", "runs"),
-    ("VOCAB_TIER", "planner implementer mechanical reviewer"),
+    ("VOCAB_TIER", crate::agents::TIERS),
     ("VOCAB_LABEL", "ready-for-agent none"),
     ("VOCAB_DOMAIN", "content code tests html-report self-implemented"),
     ("VOCAB_SEVERITY", "critical high medium low"),

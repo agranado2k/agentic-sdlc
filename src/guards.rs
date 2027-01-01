@@ -130,6 +130,10 @@ impl Policy {
     pub fn assigned(&self, name: &str) -> Option<&[u8]> {
         self.0.get(name)
     }
+    /// Each name the file assigns and its value, in first-assignment order.
+    pub fn pairs(&self) -> &[(String, Vec<u8>)] {
+        self.0.pairs()
+    }
 }
 
 /// What loading the guards policy gives.

@@ -199,6 +199,8 @@ jobs:
         with:
           fetch-depth: 0
           fetch-tags: true
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -1368,6 +1370,17 @@ jobs:
       - name: Wave 4's tier resolver port suite
         run: sh tests/port-agents.test.sh
 
+  port-agents-edges:
+    name: The inventory names every loosening of the tier resolver's file, and the program with no forward refuses
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # cargo is on the runner. The suite builds the program from this tree and
+      # FAILS, never skips, when it cannot.
+      - name: Tier resolver port edges suite
+        run: sh tests/port-agents-edges.test.sh
+
   port-skill-dispatch:
     name: The skill dispatcher runs in the program, byte for byte
     runs-on: ubuntu-latest
@@ -1390,6 +1403,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       # cargo is on the runner. The suite builds the program from this tree and
       # FAILS, never skips, when it cannot; the agent harness is a stand-in.
       - name: Skill dispatcher edges suite

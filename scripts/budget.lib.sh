@@ -46,8 +46,8 @@
 # names below stay private. A caller that wants a field reads the record.
 #
 # INPUTS, unchanged from the kit's ADR-0006: the AGENT_BUDGET_* policy in the tier
-# policy file (scripts/agents.config.sh, read through scripts/agents.lib.sh
-# beside this file; empty there is the defaults below), the outer dispatch's
+# policy file (scripts/agents.config.sh, found by the order
+# _budget_policy_file gives; empty there is the defaults below), the outer dispatch's
 # AGENT_DISPATCH_BUDGET_TASKS / AGENT_DISPATCH_BUDGET_MEMORY_MIB, and the
 # host's /proc and /sys. AGENT_DISPATCH_HOST_ROOT is TEST-ONLY: prefixed to
 # those host paths so a suite can hand the derivation a fake host.
@@ -69,8 +69,8 @@ BUDGET_DEFAULT_TASKS_CEILING=4096
 BUDGET_DEFAULT_MEMORY_PERCENT=50
 BUDGET_DEFAULT_MEMORY_FLOOR_MIB=512
 BUDGET_DEFAULT_MEMORY_CEILING_MIB=8192
-# Where this library lives, for the tier resolver beside it — taken at source
-# time, as scripts/agents.lib.sh takes its _agents_here.
+# Where this library lives, which anchors the tier policy — taken at source
+# time.
 _budget_lib_dir=${_budget_here:-}
 
 _budget_who() { printf '%s' "${BUDGET_WHO:-budget}"; }
@@ -95,21 +95,39 @@ _budget_whole_number() {
 	esac
 }
 
+# _budget_policy_file — the tier policy file, in the resolver's order, first
+# hit wins: the one $AGENTS_CONFIG names, else scripts/agents.config.sh of the
+# repository holding this library, else agents.config.sh beside it. Nothing when
+# there is none, a named file that is missing included: the resolver refuses
+# that one, and a budget takes its defaults. Anchored on this library, never on
+# the caller's directory, since the file is sourced.
+_budget_policy_file() {
+	if [ -n "${AGENTS_CONFIG:-}" ]; then
+		[ ! -f "$AGENTS_CONFIG" ] || printf '%s' "$AGENTS_CONFIG"
+		return 0
+	fi
+	_bpf_root=$(git -C "$_budget_lib_dir" rev-parse --show-toplevel 2>/dev/null) || _bpf_root=
+	for _bpf in "${_bpf_root:+$_bpf_root/scripts/agents.config.sh}" "$_budget_lib_dir/agents.config.sh"; do
+		[ -f "$_bpf" ] || continue
+		printf '%s' "$_bpf"
+		return 0
+	done
+}
+
 # _budget_policy_numbers NAME=default ... — the policy values in ONE sourcing
 # of the tier policy file, each the default when unset or empty and refused
 # when not a whole number. Prints them space-separated, in argument order.
-# The policy file is sourced in a subshell of its own: nothing it defines
-# reaches the derivation. The assignments sit on their own lines because
-# bash and zsh drop a prefix assignment on `.`.
+# This library reads the file itself and sources it, with an agentic-sdlc
+# program on PATH or none: a suite's harness runs it either way. In a subshell
+# of its own: nothing the file defines reaches the derivation.
 _budget_policy_numbers() {
 	(
-		[ -n "$_budget_lib_dir" ] && [ -f "$_budget_lib_dir/agents.lib.sh" ] ||
-			_budget_die "cannot find agents.lib.sh — a sourcing caller sets _budget_here to this library's directory first"
-		AGENTS_CONFIG=${AGENTS_CONFIG:-}
-		export AGENTS_CONFIG
-		_agents_here="$_budget_lib_dir"
-		. "$_budget_lib_dir/agents.lib.sh"
-		agents_load_config >/dev/null 2>&1 || true
+		[ -n "$_budget_lib_dir" ] ||
+			_budget_die "cannot find the tier policy — a sourcing caller sets _budget_here to this library's directory first"
+		_bpn_file=$(_budget_policy_file)
+		# A bare name would be looked up on PATH.
+		case $_bpn_file in '' | */*) ;; *) _bpn_file=./$_bpn_file ;; esac
+		[ -z "$_bpn_file" ] || . "$_bpn_file" >/dev/null 2>&1 || true
 		for _bpn in "$@"; do
 			_bpn_name=${_bpn%%=*} _bpn_default=${_bpn#*=}
 			eval "_bpn_v=\"\${$_bpn_name:-}\""
