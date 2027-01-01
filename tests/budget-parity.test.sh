@@ -7,8 +7,8 @@
 # compares the program with the dispatcher at a frozen commit, so it cannot
 # see today's library move. This one runs TODAY's library and the program on
 # the same fake hosts, policies and counters, and compares the numbers, the
-# refusals, the verdicts, the scope properties and the rlimits: one of those changed in one
-# home alone is red.
+# refusals, the verdicts, the scope properties, the counters the scope's
+# wrapper reads and the rlimits: one of those changed in one home alone is red.
 #
 # The program is the agentic-sdlc on PATH, as for every suite whose tool is a
 # forward. No leg opens a real scope or starts an agent CLI.
@@ -30,7 +30,7 @@ t_no_user_manager "$NOSD"
 SD="$SCRATCH/sd-yes"
 mkdir -p "$SD"
 printf '#!/bin/sh\nexit 0\n' >"$SD/systemctl"
-# The scope's wrapper, cut short: log the properties the scope was asked for,
+# The scope's wrapper, cut short unless OWN_CGROUP names a fake one: log the properties the scope was asked for,
 # run the command, then leave FAKE_VERDICT as
 # the counters it read. Its last three arguments are the marker, the verdict
 # file and the command; the pre-flight's last is `true`.
@@ -39,6 +39,15 @@ cat >"$SD/systemd-run" <<'EOF'
 for _a; do _started=${_verdict:-}; _verdict=${_cmd:-}; _cmd=$_a; done
 _p=; for _a; do [ "$_p" != -p ] || printf '%s\n' "$_a"; _p=$_a; done >"$SCOPE_LOG"
 [ "$_cmd" = true ] && exit 0
+if [ -n "${OWN_CGROUP:-}" ]; then
+	# The wrapper itself, its cgroup files the fixture's.
+	while [ "$1" != --quiet ]; do shift; done
+	_w=$(printf '%s\n' "$4" | sed -e "s|/proc/self/cgroup|$OWN_CGROUP/self|" -e "s|/sys/fs/cgroup|$OWN_CGROUP|")
+	sh -c "$_w" budget-run "$_started" "$_verdict" "$_cmd"
+	_st=$?
+	{ [ -e "$_started" ] && echo started; cat "$_verdict"; } >"$OWN_CGROUP/left"
+	exit "$_st"
+fi
 : >"$_started"
 eval "$_cmd"
 _st=$?
@@ -227,6 +236,31 @@ same_verdict '3 2 5' tasks
 same_verdict '- 0 5' unreadable
 same_verdict '0 - 5' unreadable
 same_verdict 'garbage' unreadable
+# What each home's wrapper leaves, run on a fake cgroup of its own: the marker,
+# then the task refusals, the memory kills and the worker's status.
+# same_left <label> <the line both leave>
+OWN_CGROUP="$SCRATCH/own"
+export OWN_CGROUP
+mkdir -p "$OWN_CGROUP/u"
+echo '0::/u' >"$OWN_CGROUP/self"
+same_left() {
+	lib budget_derive >"$SCRATCH/record"
+	rm -f "$SCRATCH/verdict"* "$OWN_CGROUP/left"
+	lib budget_run "$SCRATCH/record" "$SCRATCH/verdict" -- "$WORKER" </dev/null >/dev/null
+	_sl_lib=$(cat "$OWN_CGROUP/left" 2>/dev/null)
+	rm -f "$OWN_CGROUP/left"
+	dispatch >/dev/null
+	_sl_prog=$(cat "$OWN_CGROUP/left" 2>/dev/null)
+	[ "$_sl_lib" = "started
+$2" ] && [ "$_sl_prog" = "$_sl_lib" ] && pass "$1: both wrappers leave '$2'" ||
+		fail "$1: the library's wrapper left '$_sl_lib', the program's '$_sl_prog', expected '$2'"
+}
+printf 'max 3\n' >"$OWN_CGROUP/u/pids.events"
+printf 'low 0\nhigh 9\nmax 8\noom 7\noom_kill 2\noom_group_kill 6\n' >"$OWN_CGROUP/u/memory.events"
+same_left "a scope with refusals and kills" '3 2 5'
+rm -f "$OWN_CGROUP/u/memory.events"
+same_left "a scope with no memory controller" '3 - 5'
+unset OWN_CGROUP
 
 banner "3. What each home confines the command with"
 # confined <label> <the library's file> <the program's file>
