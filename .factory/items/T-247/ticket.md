@@ -20,11 +20,13 @@ stages:
 Found by T-140's review (PR 1171). Ruling on a gate's cases is the operator's act, and `gate report` ends `ready: enforce` on those rulings. Nothing but the written rule keeps an agent from running `gate rule`, and the event does not say who ruled.
 
 - `gate rule` records who ruled, `operator` or `session`, decided as the ruling recorder decides it and never from an argument.
-- `gate report` shows it for each case and says `ready: enforce` only when every case is ruled `right` by the operator.
+- `gate report` shows it for each case and says `ready: enforce` only when every case is ruled `right` by the operator. A case only a session ruled `right` counts as `unruled`.
+- The operator's ruling after a session's ruling with the same outcome is recorded, not dropped as a repeat.
 
 ## Acceptance
 
 - The gate report's suites hold a ruling under an agent-harness marker to `session`, and a report whose cases are all ruled `right` by a session to a not-ready last line.
+- They hold the operator's `right` after a session's `right` on every case to `ready: enforce`.
 
 Tier: implementer
 Confidence: medium

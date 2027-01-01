@@ -24,7 +24,7 @@ Found by T-142's review (PR 1169). Within one run, the broker posts one report p
 
 ## Acceptance
 
-- The dispatched-review suite holds those steps to both statements.
+- `tests/implement-deliver.test.sh` holds those steps to both statements.
 
 Tier: implementer
 Confidence: medium

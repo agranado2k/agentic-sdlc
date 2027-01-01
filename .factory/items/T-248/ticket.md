@@ -26,7 +26,7 @@ It follows T-124, which moves the dispatcher to the program.
 
 ## Acceptance
 
-- The verifier's suite holds a ticket covering a plain id to a non-empty requirement file, and an id with no text to the line that says so.
+- `tests/skill-phase.test.sh` holds a ticket covering a plain id to a non-empty requirement file, and an id with no text to the line that says so.
 
 Blocked by: T-124
 Tier: implementer
