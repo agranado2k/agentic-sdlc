@@ -1300,3 +1300,27 @@ fn the_guards_library_reads_the_policy_at_the_base() {
     }
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// The guards library's functions are child processes: one sees `POLICY_BASE`
+/// when its caller exported it and not when it was only assigned, as the
+/// library's header tells a script that sources it (T-122).
+#[test]
+fn the_guards_library_sees_only_what_its_caller_exports() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = scratch();
+    let stub = dir.join("agentic-sdlc");
+    std::fs::write(&stub, "#!/bin/sh\necho \"$* base=${POLICY_BASE-unset}\"\n").unwrap();
+    std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let lib = concat!(env!("CARGO_MANIFEST_DIR"), "/scripts/guards.lib.sh");
+    for (set, said) in [("POLICY_BASE=HEAD", "unset"), ("export POLICY_BASE=HEAD", "HEAD")] {
+        let o = std::process::Command::new("sh")
+            .args(["-c", &format!(". \"$1\"; {set}; guards_load_policy here"), "sh", lib])
+            .env("PATH", format!("{}:{}", dir.display(), std::env::var("PATH").unwrap()))
+            .env_remove("POLICY_BASE")
+            .output()
+            .unwrap();
+        let out = String::from_utf8_lossy(&o.stdout);
+        assert_eq!(out, format!("guards-lib guards_load_policy here base={said}\n"), "{set}: {}", String::from_utf8_lossy(&o.stderr));
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}

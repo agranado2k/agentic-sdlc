@@ -9,8 +9,10 @@
 #
 # A forward is a child process, so it SETS NO VARIABLE in the caller. What the
 # sh function left in one is on stdout instead, and the return status is the
-# sh function's. With no program on PATH each prints one line naming the
-# install command and returns 127.
+# sh function's. It also SEES ONLY WHAT THE CALLER EXPORTS: `export`
+# POLICY_BASE and GUARDS_CONFIG before a call, or the working tree's policy
+# answers in place of the base's. With no program on PATH each prints one line
+# naming the install command and returns 127.
 #
 # Every policy file is read through the policy-file parser, never sourced: a
 # line that is not a comment, a blank or an assignment is refused with one
