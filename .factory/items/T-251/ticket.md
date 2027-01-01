@@ -17,7 +17,7 @@ stages:
 
 ## Behaviour
 
-Found by T-147's review (PR 1176). The cost summary counts a spawn or session as missing only when its closing event holds no usage. One that wrote no closing event at all is not counted, so the missing count understates the gap. A group row whose usage is missing still prints its partial cost, and the CSV export prints 0 for an event that holds no usage, with nothing that says so.
+Found by T-147's review (PR 1176). The cost summary counts a spawn or session as missing only when its closing event holds no usage. One that wrote no closing event at all is not counted, so the missing count understates the gap. A group row whose usage is missing still prints its partial cost, and the CSV export prints a cost of 0 for an event that holds no usage, with nothing that says so.
 
 - A spawn or session in the window with no closing event counts as missing, unless its run is still open.
 - A group row whose cost is partial says so, and the CSV export marks a spawn or session event whose usage is missing.

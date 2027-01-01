@@ -17,7 +17,7 @@ stages:
 
 ## Behaviour
 
-Found by T-239's review (PR 1178). When the program on PATH is older than the commit hook, the hook's message says to run `agentic-sdlc update`. With no newer release published, that command leaves the same program in place. The trace's forward names `install.sh` instead.
+Found by T-239's review (PR 1178). When the program on PATH is older than the commit hook, the hook's message says to run `agentic-sdlc update`. When no release is newer than the project's shared layer, that command leaves the same program in place. The trace's forward names `install.sh` instead.
 
 - The hook's message names a command that replaces the program, as the trace's forward does.
 
