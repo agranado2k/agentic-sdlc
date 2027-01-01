@@ -34,6 +34,15 @@ Covers: R16, R17, R23
 Test-tier: R16 suite
 Test-tier: R17 suite
 Test-tier: R23 suite
+Accept-test: R16 tests/root-guard-open.test.sh::R16 a-call-it-cannot-parse-is-let-through-and-recorded-unparsed-in-observe-refused-with-exit-2-in-enforce-and-silent-in-off
+Accept-test: R16 tests/root-guard-open.test.sh::R16 a-library-it-cannot-load-is-let-through-and-recorded-unloaded-in-observe-refused-with-exit-2-in-enforce-and-silent-in-off
+Accept-test: R16 tests/root-guard-open.test.sh::R16 a-root-it-cannot-resolve-is-let-through-and-recorded-unresolved-in-observe-refused-with-exit-2-in-enforce-and-silent-in-off
+Accept-test: R16 tests/root-guard-open.test.sh::R16 a-call-it-reads-and-lets-through-is-no-case-of-the-gate-in-observe-or-enforce
+Accept-test: R16 tests/root-guard-open.test.sh::R16 the-mode-is-the-base-s-and-a-branch-cannot-loosen-it
+Accept-test: R16 tests/root-guard-open.test.sh::R16 in-enforce-two-blocks-in-a-row-then-an-escape-and-a-call-it-reads-between-them-restarts-the-count
+Accept-test: R16 tests/root-guard-open.test.sh::R16 the-shipped-gates-policy-sets-root-guard-open-to-observe
+Accept-test: R17 tests/root-guard-open.test.sh::R17 a-call-the-guard-refuses-by-its-rules-is-refused-in-every-mode-and-is-no-case-of-the-gate
+Accept-test: R23 tests/root-guard-open.test.sh::R23 the-root-guard-s-own-suite-passes-with-root-guard-open-in-observe
 Tier: implementer
 Confidence: medium
 Label: none

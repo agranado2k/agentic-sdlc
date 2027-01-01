@@ -1165,6 +1165,7 @@ sh tests/prescreen-return.test.sh                      # /to-tickets and /dogfoo
 sh tests/trace-hooks.test.sh                           # the Claude Code adapter's session hooks and usage extractor
 sh tests/failure-signature.test.sh                     # a loop stops on the third identical failure
 sh tests/root-guard.test.sh                            # the root checkout refuses an agent's edit and an agent's commit
+sh tests/root-guard-open.test.sh                        # a tool call the root guard cannot parse, a root it cannot resolve or a library it cannot load is the gate root-guard-open: recorded in observe, refused with exit 2 in enforce, silent in off; its own rules refuse in every mode
 sh tests/trace-prices.test.sh                          # the price table's staleness advisory and its kit-only refresh
 sh tests/trace-cost-missing.test.sh                    # the trace's cost summary counts the spawns and sessions with no usage, prints the total and the count missing at 5% or fewer, cost: unknown (<n> missing) and no total above, the threshold the trace policy's at the base
 sh tests/trace-cost-missing-edges.test.sh              # the cost summary's edges: none missing, an unpriced total, a threshold or base that cannot be read allowing none missing, TRACE_CONFIG's file at the base
