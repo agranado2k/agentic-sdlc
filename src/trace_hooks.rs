@@ -177,15 +177,11 @@ impl Hook {
         let mut all = vec![("kind", &b"note"[..]), HARNESS, ("outcome", b"denied"), ("data.rule", rule.as_bytes())];
         all.extend_from_slice(more);
         let (sid, call) = (self.field("session_id"), self.field("tool_use_id"));
-        let subject = cat(&[b"session:", &sid]);
-        if id_ok(&sid) {
-            all.extend([("subject", &subject[..]), ("session", &sid)]);
-        }
         if id_ok(&call) {
             all.push(("data.tool_use_id", &call));
         }
         all.push(("reason", why));
-        self.emit(&all, &[]);
+        self.emit(&all, &usage::of_session(&sid));
     }
 }
 
