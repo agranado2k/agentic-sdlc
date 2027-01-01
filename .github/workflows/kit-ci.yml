@@ -573,6 +573,17 @@ jobs:
       - name: Budget-library suite
         run: sh tests/budget-lib.test.sh
 
+  budget-parity:
+    name: The budget library and the program derive one budget
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
+      - name: Budget-parity suite
+        run: sh tests/budget-parity.test.sh
+
   gate-path-roots:
     name: The gate's two engines agree on their path roots
     runs-on: ubuntu-latest

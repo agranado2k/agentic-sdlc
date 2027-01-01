@@ -1,0 +1,174 @@
+#!/bin/sh
+# tests/budget-parity.test.sh — the worker Budget's two homes say the same.
+#
+# The program derives and judges a dispatch's budget (src/budget.rs, T-125),
+# and scripts/budget.lib.sh does both for the test harness, which confines
+# every suite with it (docs/specs/port.md, ruling 11). T-125's own suite
+# compares the program with the dispatcher at a frozen commit, so it cannot
+# see today's library move. This one runs TODAY's library and the program on
+# the same fake hosts, policies and counters: one home changed alone is red.
+#
+# The program is the agentic-sdlc on PATH, as for every suite whose tool is a
+# forward. No leg opens a real scope or starts an agent CLI.
+#
+# Usage: sh tests/budget-parity.test.sh
+
+set -u
+
+KIT=$(cd "$(dirname "$0")/.." && pwd)
+# shellcheck source=./lib.sh
+. "$KIT/tests/lib.sh"
+t_init
+unset AGENT_DISPATCH_BUDGET_TASKS AGENT_DISPATCH_BUDGET_MEMORY_MIB
+
+WORKER="$SCRATCH/worker"
+printf '#!/bin/sh\ncat >/dev/null\nexit 5\n' >"$WORKER"
+NOSD="$SCRATCH/sd-no"
+t_no_user_manager "$NOSD"
+SD="$SCRATCH/sd-yes"
+mkdir -p "$SD"
+printf '#!/bin/sh\nexit 0\n' >"$SD/systemctl"
+# The scope's wrapper in one line: run the command, then leave FAKE_VERDICT as
+# the counters it read. Its last three arguments are the marker, the verdict
+# file and the command; the pre-flight's last is `true`.
+cat >"$SD/systemd-run" <<'EOF'
+#!/bin/sh
+for _a; do _started=${_verdict:-}; _verdict=${_cmd:-}; _cmd=$_a; done
+[ "$_cmd" = true ] && exit 0
+: >"$_started"
+eval "$_cmd"
+_st=$?
+printf '%s\n' "$FAKE_VERDICT" >"$_verdict"
+exit "$_st"
+EOF
+chmod +x "$WORKER" "$SD/systemctl" "$SD/systemd-run"
+
+# policy <line…> — a policy file mapping the implementer tier to the stub.
+CFG="$SCRATCH/agents.config.sh"
+policy() {
+	{
+		printf '%s\n' "AGENT_HARNESSES='stub'" "AGENT_TIER_IMPLEMENTER='stub:m'" \
+			"AGENT_HARNESS_STUB_CMD='$WORKER {model_flag} < {prompt_file}'" "AGENT_HARNESS_STUB_MODEL_FLAG='--model {model}'"
+		[ $# -eq 0 ] || printf '%s\n' "$@"
+	} >"$CFG"
+}
+# lib <function> [args…] — one function of today's library, as a caller runs it.
+LIBDIR="$KIT/scripts"
+lib() {
+	AGENTS_CONFIG=$CFG AGENT_DISPATCH_HOST_ROOT=$HOST PATH=$BIN:$PATH \
+		sh -c '_budget_here="$1"; . "$1/budget.lib.sh"; shift; "$@"' lib "$LIBDIR" "$@" 2>/dev/null
+}
+# dispatch [args…] — one dispatch by the program, through the forward.
+dispatch() {
+	AGENTS_CONFIG=$CFG AGENT_DISPATCH_HOST_ROOT=$HOST PATH=$BIN:$PATH TRACE_CONFIG="$SCRATCH/none" \
+		sh "$KIT/scripts/agent-dispatch.sh" implementer --prompt x "$@" 2>&1
+}
+
+# by_library / by_program <derive flags…> — the derived budget in one shape.
+by_library() {
+	lib budget_derive "$@" | awk '
+		{ k = $0; sub(/=.*/, "", k); v[k] = substr($0, length(k) + 2) }
+		END { if (v["mode"] != "derived") exit
+			print "tasks " v["tasks"] " — " v["tasks_from"] " (floor " v["tasks_floor"] ", ceiling " v["tasks_ceiling"] ")"
+			print "memory " v["memory_mib"] " MiB — " v["memory_from"] " (floor " v["memory_floor_mib"] ", ceiling " v["memory_ceiling_mib"] ")"
+			print "rung " v["rung"] }'
+}
+by_program() {
+	_bp_t= _bp_m=
+	while [ $# -gt 0 ]; do
+		case $1 in --tasks) _bp_t=$2 ;; --memory) _bp_m=$2 ;; esac
+		shift 2
+	done
+	dispatch --dry-run ${_bp_t:+--budget-tasks "$_bp_t"} ${_bp_m:+--budget-memory "$_bp_m"} | sed -n \
+		-e 's/^budget:  *tasks /tasks /p' -e 's/^  *\(memory [0-9]* MiB —\)/\1/p' \
+		-e 's/^  *rung: a transient scope under the user service manager (.*/rung scope/p' \
+		-e 's/^  *rung: a transient scope under the user service manager for the task ceiling.*/rung scope-tasks/p' \
+		-e 's/^  *rung: rlimits in .*/rung rlimit/p' -e 's/^  *rung: NONE.*/rung none/p'
+}
+# same_budget <label> [derive flags…]
+same_budget() {
+	_sb_label=$1
+	shift
+	_sb_lib=$(by_library "$@")
+	_sb_prog=$(by_program "$@")
+	if [ "$(printf '%s\n' "$_sb_lib" | wc -l | tr -d ' ')" = 3 ] && [ "$_sb_lib" = "$_sb_prog" ]; then
+		pass "$_sb_label: the library and the program derive one budget"
+	else
+		fail "$_sb_label: the two homes of the budget rule differ"
+		printf '%s\n' "$_sb_lib" | sed 's/^/        the library: /'
+		printf '%s\n' "$_sb_prog" | sed 's/^/        the program: /'
+	fi
+}
+
+banner "1. The derivation: defaults, clamps, overrides and the rung"
+policy
+BIN=$SD
+t_fake_host "$SCRATCH/mid" 10008 8141820
+same_budget "a mid-size host on the defaults"
+same_budget "explicit ceilings below the floor" --tasks 9 --memory 8
+t_fake_host "$SCRATCH/small" 400 300000
+same_budget "a host under both floors"
+t_fake_host "$SCRATCH/big" 900000 99141820
+same_budget "a host over both ceilings"
+echo max >"$SLICE/pids.max"
+printf 'Max processes             7000                 9000                 processes \n' >"$HOST/proc/self/limits"
+same_budget "no cgroup task ceiling, a per-user process limit"
+rm -f "$HOST/proc/self/limits" "$HOST/proc/meminfo"
+same_budget "no host fact at all"
+t_fake_host "$SCRATCH/nomem" 10008 8141820
+echo 'cpu pids' >"$SLICE/session-1.scope/cgroup.controllers"
+same_budget "no memory controller delegated"
+BIN=$NOSD
+same_budget "no user service manager"
+policy "AGENT_BUDGET_TASKS_PERCENT='7'" "AGENT_BUDGET_TASKS_FLOOR='11'" "AGENT_BUDGET_TASKS_CEILING='600'" \
+	"AGENT_BUDGET_MEMORY_PERCENT='13'" "AGENT_BUDGET_MEMORY_FLOOR_MIB='17'" "AGENT_BUDGET_MEMORY_CEILING_MIB='900'"
+same_budget "a policy of its own"
+
+banner "2. The verdict a scope's counters leave"
+policy
+BIN=$SD
+t_fake_host "$SCRATCH/scope" 10008 8141820
+# same_verdict <counters> — budget_verdict's answer against the dispatch's:
+# 71 naming the ceiling, the worker's own 5, or 5 with the verdict unreadable.
+same_verdict() {
+	lib budget_derive >"$SCRATCH/record"
+	rm -f "$SCRATCH/verdict"*
+	FAKE_VERDICT=$1 lib budget_run "$SCRATCH/record" "$SCRATCH/verdict" -- "$WORKER" </dev/null >/dev/null
+	_sv_lib=$(lib budget_verdict "$SCRATCH/verdict") || _sv_lib=unreadable
+	_sv_out=$(FAKE_VERDICT=$1 dispatch)
+	_sv_rc=$?
+	case $_sv_rc:$_sv_out in
+	71:*'TASK ceiling'*) _sv_prog=tasks ;;
+	71:*'MEMORY ceiling'*) _sv_prog=memory ;;
+	5:*'cannot be read'*) _sv_prog=unreadable ;;
+	5:*) _sv_prog= ;;
+	*) _sv_prog="exit $_sv_rc" ;;
+	esac
+	[ "$_sv_lib" = "$2" ] && [ "$_sv_prog" = "$2" ] &&
+		pass "counters '$1' read as '${2:-no ceiling hit}' by both" ||
+		fail "counters '$1': the library reads '$_sv_lib', the program '$_sv_prog', expected '$2'"
+}
+same_verdict '0 0 5' ''
+same_verdict '3 0 5' tasks
+same_verdict '0 2 5' memory
+same_verdict '3 2 5' tasks
+same_verdict '- 0 5' unreadable
+same_verdict '0 - 5' unreadable
+same_verdict 'garbage' unreadable
+
+banner "3. One home changed alone is caught"
+# The same comparison, against a library whose default task share has moved.
+LIBDIR="$SCRATCH/drift"
+mkdir -p "$LIBDIR"
+cp "$KIT/scripts/agents.lib.sh" "$LIBDIR/"
+sed 's/^BUDGET_DEFAULT_TASKS_PERCENT=25$/BUDGET_DEFAULT_TASKS_PERCENT=26/' "$KIT/scripts/budget.lib.sh" >"$LIBDIR/budget.lib.sh"
+_drift=$(by_library)
+case $_drift in
+"tasks "*"26% of "*)
+	[ "$_drift" != "$(by_program)" ] && pass "a library whose default task share moved no longer agrees with the program" ||
+		fail "a library whose default task share moved still agrees with the program"
+	;;
+*) fail "the drift was not planted — the library spells its default task share another way" ;;
+esac
+
+t_done

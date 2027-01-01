@@ -972,6 +972,12 @@ skeleton (K0).
   verdict a scope's counters can leave, and the enclosing cgroup that already
   bounds its caller.
 
+- `sh tests/budget-parity.test.sh` holds the worker Budget's two homes to one
+  answer: today's `scripts/budget.lib.sh`, which confines the suites, and the
+  `agentic-sdlc` program, which confines a dispatched worker, derive the same
+  numbers, sources and rung on the same fake hosts and policies and read a
+  scope's counters the same way, and a library whose default moved is caught.
+
 - `sh tests/suite-budget.test.sh` proves every suite runs inside the worker
   budget (ADR-0006, #209) that `tests/lib.sh` applies the moment a suite sources
   it, confining the suite through `scripts/budget.lib.sh`'s four functions and
@@ -1175,6 +1181,7 @@ sh tests/gate-path-roots.test.sh                       # the gate's two engines 
 sh tests/mutation-kit.test.sh                          # the kit's own mutation wrapper, through a stub
 sh tests/suite-budget.test.sh                          # every suite runs inside the worker budget
 sh tests/budget-lib.test.sh                            # the worker Budget, through its four functions
+sh tests/budget-parity.test.sh                         # the budget library and the program derive one budget and read one verdict
 sh tests/ci-timeouts.test.sh                           # every kit CI job and package install carries a timeout
 sh tests/ci-program-step.test.sh                       # one shared step puts the program on PATH in every kit CI job that needs it
 sh tests/ruleset-drift.test.sh                         # the default branch's rules drift from their snapshot, named by field, through a stub forge CLI

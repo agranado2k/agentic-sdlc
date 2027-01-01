@@ -362,6 +362,36 @@ fn field(key: &str, value: impl AsRef<[u8]>) -> Vec<u8> {
     cat(&[key.as_bytes(), b"=", value.as_ref()])
 }
 
+/// How a spawn, or its end, is recorded: the trace's own words.
+#[derive(Clone, Copy)]
+enum Outcome {
+    Dispatched,
+    Refused,
+    Ok,
+    Fail,
+    Timeout,
+    Budget,
+    Unreachable,
+}
+
+impl Outcome {
+    /// The event kind this outcome is a verdict on, and its word there.
+    fn event(self) -> (&'static str, &'static str) {
+        match self {
+            Outcome::Dispatched => ("spawn", "dispatched"),
+            Outcome::Refused => ("spawn", "refused"),
+            Outcome::Ok => ("spawn.end", "ok"),
+            Outcome::Fail => ("spawn.end", "fail"),
+            Outcome::Timeout => ("spawn.end", "timeout"),
+            Outcome::Budget => ("spawn.end", "budget"),
+            Outcome::Unreachable => ("spawn.end", "unreachable"),
+        }
+    }
+    fn field(self) -> Vec<u8> {
+        field("outcome", self.event().1)
+    }
+}
+
 /// How a run under the watchdog ended.
 enum Ended {
     Worker(u8),
@@ -438,7 +468,7 @@ impl Dispatch {
         if !can_run(program) {
             self.say_unreachable(&c, program);
             self.record_spawn(spawn)?;
-            self.close(UNREACHABLE, Some("unreachable"));
+            self.close(UNREACHABLE, Some(Outcome::Unreachable));
             return Ok(UNREACHABLE);
         }
         let b = derive(&self.o.budget, &policy)?;
@@ -509,7 +539,7 @@ impl Dispatch {
             field("kind", "spawn"),
             field("tier", &self.o.tier),
             field("domain", &self.o.domain),
-            field("outcome", "refused"),
+            Outcome::Refused.field(),
             field("reason", format!("this dispatch would run at depth {depth} and the maximum is {max}")),
             field("data.depth", &depth),
             field("data.max_depth", &max),
@@ -673,7 +703,7 @@ impl Dispatch {
             field("domain", &self.o.domain),
             field("harness", &c.harness),
             field("model", &c.model),
-            field("outcome", "dispatched"),
+            Outcome::Dispatched.field(),
             field("data.depth", depth),
             field("data.prompt_bytes", bytes.to_string()),
         ];
@@ -699,12 +729,12 @@ impl Dispatch {
     /// The spawn.end that pairs with the spawn. An outcome with a name of its
     /// own comes from the place that observed it; a worker's own status is
     /// `ok` or `fail`, never read as a verdict of this dispatcher's.
-    fn close(&mut self, status: u8, outcome: Option<&str>) {
-        let outcome = outcome.unwrap_or(if status == 0 { "ok" } else { "fail" });
+    fn close(&mut self, status: u8, outcome: Option<Outcome>) {
+        let outcome = outcome.unwrap_or(if status == 0 { Outcome::Ok } else { Outcome::Fail });
         let mut event = vec![
             field("kind", "spawn.end"),
             field("subject", cat(&[b"run:", &self.trace.run])),
-            field("outcome", outcome),
+            outcome.field(),
             field("data.exit", status.to_string()),
         ];
         if let Some(rung) = self.ran_under {
@@ -887,7 +917,7 @@ eval "$CMD""#;
                 b.memory_mib
             )),
         }
-        self.close(OVER_BUDGET, Some("budget"));
+        self.close(OVER_BUDGET, Some(Outcome::Budget));
         OVER_BUDGET
     }
 
@@ -896,14 +926,14 @@ eval "$CMD""#;
     /// here; the timeout is what was observed.
     fn judge_timeout(&mut self, cell: &Cell) -> u8 {
         let Ok(Some(hit)) = cell.verdict() else {
-            self.close(TIMED_OUT, Some("timeout"));
+            self.close(TIMED_OUT, Some(Outcome::Timeout));
             return TIMED_OUT;
         };
         let which = if hit == Hit::Tasks { "TASK" } else { "MEMORY" };
         note(&format!(
             "x  dispatch: the worker hit its {which} ceiling before it timed out — the ceiling fired first. Exit 71 (EX_OSERR)."
         ));
-        self.close(OVER_BUDGET, Some("budget"));
+        self.close(OVER_BUDGET, Some(Outcome::Budget));
         OVER_BUDGET
     }
 
@@ -1108,6 +1138,19 @@ mod tests {
     fn a_tree_is_signalled_leaves_first() {
         assert_eq!(descend(1, &[(1, 0), (2, 1), (3, 2), (4, 1), (9, 8)]), vec![3, 2, 4, 1]);
         assert_eq!(descend(7, &[]), vec![7]);
+    }
+
+    /// The trace refuses a word its kind does not declare, and a refused emit
+    /// is a spawn nobody can read: every word here is one scripts/trace.sh has.
+    #[test]
+    fn every_outcome_is_the_traces_own_word() {
+        let trace = include_str!("../scripts/trace.sh");
+        let table = trace.lines().find_map(|l| l.strip_prefix("TRACE_OUTCOMES='")).unwrap();
+        for o in [Outcome::Dispatched, Outcome::Refused, Outcome::Ok, Outcome::Fail, Outcome::Timeout, Outcome::Budget, Outcome::Unreachable] {
+            let (kind, word) = o.event();
+            let row = table.split([' ', '\'']).find_map(|r| r.strip_prefix(kind)?.strip_prefix('=')).unwrap();
+            assert!(row.split('|').any(|w| w == word), "{kind} has no outcome {word}");
+        }
     }
 
     #[test]

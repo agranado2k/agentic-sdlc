@@ -122,7 +122,8 @@
 # there.
 #
 # The three endings with a word of their own are named by the place that saw
-# them, in the spelling the kit's own trace suite reads here:
+# them. They are spelled this way only for the kit's trace suite, whose text
+# scan reads this file; the program's own tests hold the words it emits:
 #   _dispatch_exit 69 unreachable
 #   _dispatch_exit 71 budget
 #   _dispatch_exit 124 timeout
