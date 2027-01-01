@@ -91,7 +91,7 @@ pub fn match_quoted<'a>(s: &'a [u8], prefix: &[u8]) -> Option<&'a [u8]> {
 
 /// awk's `match(s, /<prefix>[a-z.]+"/)` and its kin: the first occurrence of
 /// the prefix followed by one or more bytes of the class, then a quote.
-fn match_class<'a>(s: &'a [u8], prefix: &[u8], class: impl Fn(u8) -> bool) -> Option<&'a [u8]> {
+pub(super) fn match_class<'a>(s: &'a [u8], prefix: &[u8], class: impl Fn(u8) -> bool) -> Option<&'a [u8]> {
     let mut from = 0;
     while let Some(i) = find(&s[from..], prefix) {
         let start = from + i + prefix.len();
@@ -230,6 +230,10 @@ fn tokens(env: &[u8]) -> (f64, f64, f64, f64) {
     (num(&tr_num(env, "tok_in")), num(&tr_num(env, "tok_out")), num(&tr_num(env, "tok_cache_w")), num(&tr_num(env, "tok_cache_r")))
 }
 
+fn model_of(env: &[u8]) -> String {
+    lossy(&tr_unesc(&tr_str(env, "model")))
+}
+
 pub(super) fn lossy(b: &[u8]) -> String {
     String::from_utf8_lossy(b).into_owned()
 }
@@ -239,13 +243,23 @@ fn lines_of(file: &str) -> Vec<Vec<u8>> {
     byte_records(&bytes).into_iter().map(<[u8]>::to_vec).collect()
 }
 
-fn check_date(d: &str) {
-    let b = d.as_bytes();
-    let ok = b.len() == 10
-        && b.iter().enumerate().all(|(i, c)| if i == 4 || i == 7 { *c == b'-' } else { c.is_ascii_digit() });
-    if !ok {
+/// `DDDD-DD-DD`, whole.
+fn is_date(d: &str) -> bool {
+    d.len() == 10 && d.bytes().enumerate().all(|(i, c)| if i == 4 || i == 7 { c == b'-' } else { c.is_ascii_digit() })
+}
+
+/// The value of the flag at `i`, or the usage line.
+fn value_at(args: &[String], i: usize) -> &str {
+    args.get(i + 1).unwrap_or_else(|| super::sh::usage())
+}
+
+/// The value of the `--since` at `i`, refused when it is no date.
+fn since_at(args: &[String], i: usize) -> String {
+    let d = value_at(args, i);
+    if !is_date(d) {
         die(format!("'{d}' is not a YYYY-MM-DD date"));
     }
+    d.to_string()
 }
 
 // ---- show --------------------------------------------------------------------
@@ -273,17 +287,15 @@ pub fn show(sh: &mut Sh, args: &[String]) -> u8 {
     while i < args.len() {
         match args[i].as_str() {
             "--since" => {
-                let Some(v) = args.get(i + 1) else { super::sh::usage() };
-                check_date(v);
-                since = v.clone();
+                since = since_at(&args, i);
                 i += 2;
             }
             "--kind" => {
-                let Some(v) = args.get(i + 1) else { super::sh::usage() };
+                let v = value_at(&args, i);
                 if !super::is_kind(v, &sh.tables.kinds) {
                     die(format!("unknown kind '{v}'"));
                 }
-                kind = v.clone();
+                kind = v.to_string();
                 i += 2;
             }
             _ => super::sh::usage(),
@@ -381,15 +393,14 @@ impl Scan {
         }
         let r = v.get(t.len() + 1..).unwrap_or("");
         if let Some(d) = r.strip_prefix('#') {
-            if d == "0" || (!d.is_empty() && d.as_bytes()[0] != b'0' && d.bytes().all(|b| b.is_ascii_digit())) {
+            if super::plain_digits(d) {
                 return true;
             }
         }
         for w in self.factory.split_ascii_whitespace() {
             let Some(p) = w.strip_prefix(&format!("{t}=")) else { continue };
             let Some(d) = r.strip_prefix(&format!("{p}-")) else { continue };
-            let digits = !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit());
-            if (d.len() == 2 && digits) || (digits && d.len() >= 2 && d.len() <= 6 && !d.starts_with('0')) {
+            if super::factory_digits(d) {
                 return true;
             }
         }
@@ -421,8 +432,7 @@ impl Scan {
         }
         let v = self.outcome_words(k);
         if v == "*" {
-            let b = o.as_bytes();
-            return !b.is_empty() && b[0].is_ascii_lowercase() && b.iter().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'-');
+            return super::is_agent_type(o);
         }
         if v.is_empty() {
             return false;
@@ -733,15 +743,27 @@ fn since_only(args: &[String]) -> String {
     while i < args.len() {
         match args[i].as_str() {
             "--since" => {
-                let Some(v) = args.get(i + 1) else { super::sh::usage() };
-                check_date(v);
-                since = v.clone();
+                since = since_at(args, i);
                 i += 2;
             }
             _ => super::sh::usage(),
         }
     }
     since
+}
+
+/// The verdict `summary` and `export` read behind: `verify`'s bad lines, said
+/// on stderr, and its status, the spelling note between the two.
+fn judge(sh: &mut Sh, since: &str) -> (String, u8) {
+    let (bad, vst) = verify(sh, since, false);
+    if vst != 3 {
+        spelling_note(sh, since);
+    }
+    let bad = lossy(&bad).trim_end_matches('\n').to_string();
+    if vst != 0 && !bad.is_empty() {
+        eprintln!("{bad}");
+    }
+    (bad, vst)
 }
 
 /// `trace_spelling_note`: one stderr line per kind of history a younger
@@ -797,8 +819,15 @@ struct Prices {
 }
 
 impl Prices {
-    fn get(&self, model: &str) -> Option<&str> {
-        self.table.iter().find(|(m, _)| m == model).map(|(_, p)| p.as_str())
+    /// What an event's tokens cost in USD: 0 with no tokens, None when its
+    /// model has no price.
+    fn cost(&self, env: &[u8]) -> Option<f64> {
+        let (a, b, c, d) = tokens(env);
+        if a + b + c + d == 0.0 {
+            return Some(0.0);
+        }
+        let model = model_of(env);
+        self.table.iter().find(|(m, _)| *m == model).map(|(_, p)| tr_cost(p, a, b, c, d))
     }
 }
 
@@ -839,7 +868,7 @@ fn load_prices(sh: &Sh, since: &str) -> Prices {
             let env = envelope(&line);
             let (a, b, c, d) = tokens(env);
             if a + b + c + d > 0.0 {
-                let m = lossy(&tr_unesc(&tr_str(env, "model")));
+                let m = model_of(env);
                 if !m.is_empty() && !m.contains('\n') {
                     models.push(m);
                 }
@@ -897,9 +926,7 @@ fn note_stale_prices(sh: &Sh) {
     let date = text.split('\n').find_map(|l| {
         let i = l.rfind("Last checked:")?;
         let v = l[i + "Last checked:".len()..].trim_start_matches(' ');
-        let b = v.as_bytes();
-        let ok = b.len() >= 10 && b[..10].iter().enumerate().all(|(i, c)| if i == 4 || i == 7 { *c == b'-' } else { c.is_ascii_digit() });
-        ok.then(|| v[..10].to_string())
+        v.get(..10).filter(|d| is_date(d)).map(str::to_string)
     });
     let Some(date) = date else { return };
     let mon = &date[5..7];
@@ -984,17 +1011,15 @@ pub fn summary(sh: &mut Sh, args: &[String]) -> u8 {
     while i < args.len() {
         match args[i].as_str() {
             "--since" => {
-                let Some(v) = args.get(i + 1) else { super::sh::usage() };
-                check_date(v);
-                since = v.clone();
+                since = since_at(args, i);
                 i += 2;
             }
             "--by" => {
-                let Some(v) = args.get(i + 1) else { super::sh::usage() };
-                if !matches!(v.as_str(), "kind" | "skill" | "model" | "session" | "tier" | "domain") {
+                let v = value_at(args, i);
+                if !matches!(v, "kind" | "skill" | "model" | "session" | "tier" | "domain") {
                     die(format!("--by '{v}' is not an axis — the axes are kind, skill, model, session, tier, domain"));
                 }
-                by = v.clone();
+                by = v.to_string();
                 i += 2;
             }
             _ => super::sh::usage(),
@@ -1003,19 +1028,11 @@ pub fn summary(sh: &mut Sh, args: &[String]) -> u8 {
     if !sh.dir_or_note() {
         return 0;
     }
-    let (bad, vst) = verify(sh, &since, false);
-    if vst != 3 {
-        spelling_note(sh, &since);
-    }
+    let (bad, vst) = judge(sh, &since);
     let mut head = String::new();
     if vst == 3 {
         head = format!("verify: UNSUPPORTED SCHEMA {}\n", first_line(&format!("{}/SCHEMA", sh.root)));
     } else if vst != 0 {
-        let bad = lossy(&bad);
-        let bad = bad.trim_end_matches('\n');
-        if !bad.is_empty() {
-            eprintln!("{bad}");
-        }
         let mut pairs: Vec<String> = bad
             .split('\n')
             .map(|l| {
@@ -1076,12 +1093,9 @@ pub fn summary(sh: &mut Sh, args: &[String]) -> u8 {
             g.s[1] += b;
             g.s[2] += c;
             g.s[3] += dd;
-            if a + b + c + dd > 0.0 {
-                let m = lossy(&tr_unesc(&tr_str(env, "model")));
-                match prices.get(&m).filter(|_| !m.is_empty()) {
-                    Some(p) => g.cost += tr_cost(p, a, b, c, dd),
-                    None => g.miss = true,
-                }
+            match prices.cost(env) {
+                Some(usd) => g.cost += usd,
+                None => g.miss = true,
             }
         }
     }
@@ -1128,9 +1142,7 @@ pub fn export(sh: &mut Sh, args: &[String]) -> u8 {
     while i < args.len() {
         match args[i].as_str() {
             "--since" => {
-                let Some(v) = args.get(i + 1) else { super::sh::usage() };
-                check_date(v);
-                since = v.clone();
+                since = since_at(args, i);
                 i += 2;
             }
             "--csv" => {
@@ -1143,20 +1155,12 @@ pub fn export(sh: &mut Sh, args: &[String]) -> u8 {
     if !sh.dir_or_note() {
         return 0;
     }
-    let (bad, vst) = verify(sh, &since, false);
-    if vst != 3 {
-        spelling_note(sh, &since);
-    }
+    let (_, vst) = judge(sh, &since);
     if vst == 3 {
         eprintln!("x trace: export refused — the schema of this trace is not this reader's, so nothing here can honestly be exported. Nothing was printed; verify's own line above names both versions.");
         return 3;
     }
     if vst != 0 {
-        let bad = lossy(&bad);
-        let bad = bad.trim_end_matches('\n');
-        if !bad.is_empty() {
-            eprintln!("{bad}");
-        }
         eprintln!("x trace: export refused — verify fails on this selection. Nothing was printed; a correction is a new event, never an edit to a file.");
         return vst;
     }
@@ -1193,16 +1197,7 @@ pub fn export(sh: &mut Sh, args: &[String]) -> u8 {
                 continue;
             }
             let env = envelope(&line);
-            let (a, b, c, dd) = tokens(env);
-            let m = lossy(&tr_unesc(&tr_str(env, "model")));
-            let cost = if a + b + c + dd == 0.0 {
-                format!("{:.6}", 0.0)
-            } else {
-                match prices.get(&m).filter(|_| !m.is_empty()) {
-                    Some(p) => format!("{:.6}", tr_cost(p, a, b, c, dd)),
-                    None => "unpriced".to_string(),
-                }
-            };
+            let cost = prices.cost(env).map_or_else(|| "unpriced".to_string(), |usd| format!("{usd:.6}"));
             let mut fields: Vec<Vec<u8>> = Vec::new();
             for k in &cols {
                 let v: Vec<u8> = match *k {
