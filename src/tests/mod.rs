@@ -1213,6 +1213,7 @@ fn the_guards_library_prints_the_values_its_functions_set() {
     if let Some(which) = std::env::var_os("GUARDS_LIB_CHILD") {
         let args: &[&str] = match which.to_str() {
             Some("load") => &["guards_load_config"],
+            Some("no-base") => &["guards_load_policy", "."],
             Some("value") => &["policy_value", "guards.sh", "GUARD_TEST_RE"],
             Some("refused") => &["policy_value", "runs.sh", "GUARD_TEST_RE"],
             Some("outside") => &["policy_at_base", ".", "/nowhere", "guards.sh", "scripts/guards.config.sh"],
@@ -1232,6 +1233,7 @@ fn the_guards_library_prints_the_values_its_functions_set() {
         ("refused", 78, ""),
         ("outside", 1, ""),
         ("closed", 3, ""),
+        ("no-base", 3, ""),
         ("usage", 2, ""),
     ] {
         let o = std::process::Command::new(std::env::current_exe().unwrap())
@@ -1244,6 +1246,50 @@ fn the_guards_library_prints_the_values_its_functions_set() {
             .unwrap();
         let out = String::from_utf8_lossy(&o.stdout);
         assert_eq!(o.status.code(), Some(code), "{which}: {}", String::from_utf8_lossy(&o.stderr));
+        assert!(out.ends_with(said), "{which} stdout: {out:?}");
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// With `POLICY_BASE` set the guards library's base reads answer from the
+/// ref, never from the working tree's edited policy (ADR-0039, T-122).
+#[test]
+fn the_guards_library_reads_the_policy_at_the_base() {
+    if let Some(which) = std::env::var_os("GUARDS_BASE_CHILD") {
+        let args: &[&str] = match which.to_str() {
+            Some("policy") => &["guards_load_policy", "scripts"],
+            _ => &["policy_at_base", "scripts", ".", "", "scripts/guards.config.sh"],
+        };
+        let args: Vec<std::ffi::OsString> = args.iter().map(std::ffi::OsString::from).collect();
+        std::process::exit(i32::from(crate::guards::lib_run(&args)));
+    }
+    let dir = std::env::temp_dir().join(format!("guards-base.{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("scripts")).unwrap();
+    let policy = dir.join("scripts/guards.config.sh");
+    std::fs::write(&policy, "GUARD_TEST_RE='^base/'\n").unwrap();
+    // A stand-in reader: the real one is a forward to an installed program.
+    std::fs::write(dir.join("scripts/policy.sh"), "git show \"$4:$2\" >copy && echo \"$PWD/copy\"\n").unwrap();
+    for args in [&["init", "-q"][..], &["add", "-A"], &["commit", "-q", "-m", "chore: base"]] {
+        let git = std::process::Command::new("git")
+            .args(["-c", "user.name=x", "-c", "user.email=x@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"])
+            .args(args)
+            .current_dir(&dir)
+            .status();
+        assert!(git.unwrap().success(), "git {args:?}");
+    }
+    std::fs::write(&policy, "GUARD_TEST_RE='^edited/'\n").unwrap();
+    let copy = format!("{}\n", dir.canonicalize().unwrap().join("copy").display());
+    for (which, said) in [("policy", "GUARD_TEST_RE=^base/\0"), ("copy", copy.as_str())] {
+        let o = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["tests::the_guards_library_reads_the_policy_at_the_base", "--exact", "--nocapture"])
+            .current_dir(&dir)
+            .env("GUARDS_BASE_CHILD", which)
+            .env("POLICY_BASE", "HEAD")
+            .env_remove("GUARDS_CONFIG")
+            .output()
+            .unwrap();
+        let out = String::from_utf8_lossy(&o.stdout);
+        assert_eq!(o.status.code(), Some(0), "{which}: {}", String::from_utf8_lossy(&o.stderr));
         assert!(out.ends_with(said), "{which} stdout: {out:?}");
     }
     std::fs::remove_dir_all(&dir).unwrap();
