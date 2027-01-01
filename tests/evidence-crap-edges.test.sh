@@ -178,7 +178,9 @@ while kill -0 "$grandchild" 2>/dev/null && [ "$n" -lt 50 ]; do
 	sleep 0.2
 	n=$((n + 1))
 done
-if kill -0 "$grandchild" 2>/dev/null; then
+if [ -z "$grandchild" ]; then
+	fail "crapper never started its child"
+elif kill -0 "$grandchild" 2>/dev/null; then
 	fail "the process crapper started still runs"
 	kill "$grandchild"
 else
