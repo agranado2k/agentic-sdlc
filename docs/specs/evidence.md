@@ -32,12 +32,17 @@ R7. IF a tool is not installed, THEN the wrapper SHALL record the outcome `unava
    whose index and `HEAD` are the merge base. The caller's working tree, index
    and `HEAD` are only read, no hook of the project's runs for the worktree,
    and it is removed when the run ends, by a signal too.
-4. crapper's `.metrics/crap.edn` is read into three closed fields: namespace,
+4. Coverage is crapper's to run. For JavaScript it runs the project's own
+   `coverage` script; a tree that changes JavaScript and has no `package.json`
+   is offered one in the throwaway worktree, holding Node's built-in coverage
+   written as LCOV and no dependency. npm, pip, uv and cargo are told to stay
+   offline, so a tool nobody set up is a failed run, never a download.
+5. crapper's `.metrics/crap.edn` is read into three closed fields: namespace,
    function and score. Any `.metrics` the commit carries is removed first, so
    a result is this run's own. crapper's other text is neither printed nor
    recorded, and a name that is not one printable word is shown as `?`, its
    score still judged.
-5. One line per function, `<namespace>#<function> <score>`, ` over` after a
+6. One line per function, `<namespace>#<function> <score>`, ` over` after a
    score above the threshold; then `crap: <outcome>`.
 
 | Outcome | When | Exit |
@@ -61,8 +66,8 @@ list too long for the event's line is its blob, one entry a line. An
   change did not touch is scored when its file changed. No gate may block on
   `over` until that is settled (T-159).
 - The throwaway worktree holds what git tracks, so a project whose coverage
-  needs an untracked install, such as `node_modules`, gives crapper no
-  coverage there, and the run is `unavailable`.
+  needs an untracked install, such as `node_modules`, has none there. What
+  crapper then does, fail or score the code as uncovered, is not yet seen.
 
 ## Not built yet
 

@@ -25,6 +25,13 @@
 //! printable word is shown as `?`, its score still judged. Its stdout is read
 //! for one fixed line and its stderr is dropped; neither is shown.
 //!
+//! COVERAGE is crapper's to run, by the project's own `coverage` script for
+//! JavaScript. A tree that changes JavaScript and has no `package.json` is
+//! offered one in the throwaway worktree, holding that script alone: Node's
+//! built-in coverage, written as LCOV (T-156). A run fetches nothing: each
+//! package manager it may start is told to stay offline, so a tool not yet
+//! set up is a failed run, never a download.
+//!
 //! It scores WHOLE FILES, so a function the change did not touch is listed
 //! when its file changed: crapper's result names no line to narrow it by.
 //!
@@ -35,6 +42,8 @@
 mod edn;
 
 use std::fs;
+use std::io::Write;
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicI32, Ordering};
@@ -54,6 +63,12 @@ const RESULT: &str = ".metrics/crap.edn";
 /// The one line of crapper's stdout that is read: it selected no file, so it
 /// wrote no result.
 const NOTHING_SELECTED: &[u8] = b"No source files to analyze.";
+/// What a tree with no `package.json` is offered, no dependency in it.
+const COVERAGE_PACKAGE: &str = r#"{"private":true,"scripts":{"coverage":"mkdir -p coverage && node --test --experimental-test-coverage --test-reporter=lcov --test-reporter-destination=coverage/lcov.info"}}
+"#;
+/// What keeps the package managers crapper may start off the network.
+const OFFLINE: [(&str, &str); 4] =
+    [("npm_config_offline", "true"), ("PIP_NO_INDEX", "1"), ("UV_OFFLINE", "1"), ("CARGO_NET_OFFLINE", "true")];
 /// The longest name shown or recorded as the tool gave it.
 const NAME_MAX: usize = 120;
 /// The longest list of scores kept on the event's line; a longer one is its
@@ -177,26 +192,30 @@ fn crap(change: &Change) -> u8 {
 /// The run that gave scores: its lines, its event and its exit status.
 fn judged(change: &Change, limits: &Limits, functions: &[Function]) -> u8 {
     let over = functions.iter().filter(|f| f.is_over(&limits.threshold)).count();
-    for f in functions {
-        println!("{} {}{}", f.label(), f.score, if f.is_over(&limits.threshold) { " over" } else { "" });
-    }
     let (outcome, status) = if over == 0 { ("pass", 0) } else { ("over", OVER) };
-    println!("crap: {outcome}");
     let scores: Vec<String> = functions.iter().map(|f| format!("{}={}", f.label(), f.score)).collect();
     let mut fields = event(change, limits, outcome);
     fields.push(format!("data.functions={}", functions.len()));
     fields.push(format!("data.over={over}"));
     record(change, fields, &scores.join(","));
+    let line = |f: &Function| format!("{} {}{}\n", f.label(), f.score, if f.is_over(&limits.threshold) { " over" } else { "" });
+    say(&format!("{}crap: {outcome}\n", functions.iter().map(line).collect::<String>()));
     status
+}
+
+/// Text on stdout, after the event is recorded: a reader that closed the pipe
+/// early loses lines, never the record or the exit status.
+fn say(text: &str) {
+    let _ = std::io::stdout().lock().write_all(text.as_bytes());
 }
 
 /// No score was had, so the run is never a pass.
 fn unavailable(change: &Change, limits: &Limits, why: &str) -> u8 {
-    eprintln!("evidence: no CRAP scores: {why}");
-    println!("crap: unavailable");
     let mut fields = event(change, limits, "unavailable");
     fields.push(format!("reason={why}"));
     record(change, fields, "");
+    eprintln!("evidence: no CRAP scores: {why}");
+    say("crap: unavailable\n");
     UNAVAILABLE
 }
 
@@ -235,7 +254,7 @@ fn record(change: &Change, mut fields: Vec<String>, scores: &str) {
 /// program never runs it.
 fn install_hint(pin: &str) -> String {
     format!(
-        "evidence: crapper is not on PATH. A person installs it at the version the evidence policy pins, then puts the directory on PATH:\n  \
+        "evidence: crapper is not on PATH. A person installs it at the version the evidence policy pins, then puts the directory on PATH and runs it there once, since its first run fetches its own dependencies:\n  \
          git clone {CRAPPER} ~/.local/share/crapper && git -C ~/.local/share/crapper checkout --detach {pin}"
     )
 }
@@ -292,6 +311,7 @@ fn scores_of(change: &Change) -> Result<Vec<Function>, String> {
     if fs::symlink_metadata(&result).is_ok() {
         return Err("an earlier result could not be removed".into());
     }
+    offer_coverage(&tree.path, change).map_err(|_| "the coverage script could not be written")?;
     let ran = crapper(&tree.path)?;
     if !ran.ok() {
         return Err(ran.code.map_or("crapper was killed".into(), |c| format!("crapper exited {c}")));
@@ -303,14 +323,29 @@ fn scores_of(change: &Change) -> Result<Vec<Function>, String> {
     }
 }
 
+/// Node's built-in coverage offered to a tree that changes JavaScript and has
+/// no `package.json` of its own: crapper would fetch a coverage tool instead.
+fn offer_coverage(tree: &Path, change: &Change) -> std::io::Result<()> {
+    let package = tree.join("package.json");
+    let changed = sibling::changed_paths(change.base.as_bytes(), change.head.as_bytes());
+    let script = |p: &Vec<u8>| [&b".js"[..], b".mjs", b".cjs"].iter().any(|end| p.ends_with(end));
+    if fs::symlink_metadata(&package).is_ok() || !changed.iter().any(script) {
+        return Ok(());
+    }
+    fs::write(package, COVERAGE_PACKAGE)
+}
+
 /// crapper over the files `git status` lists at `root`, its stderr dropped.
 /// No `--threshold`: the score is judged here, so a non-zero exit is a run
 /// that failed.
 fn crapper(root: &Path) -> Result<Ran, String> {
     let cannot = |_| "crapper could not be started".to_string();
-    let mut child = Command::new("crapper")
+    let child = Command::new("crapper")
         .arg("--changed")
+        .envs(OFFLINE)
         .current_dir(root)
+        // A group of its own: a signal ends the coverage run it started too.
+        .process_group(0)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -319,7 +354,7 @@ fn crapper(root: &Path) -> Result<Ran, String> {
     CHILD.store(child.id() as i32, Ordering::SeqCst);
     // A signal that came before the id was kept found no child to end.
     if signalled().is_some() {
-        let _ = child.kill();
+        end_group(child.id() as i32, 9);
     }
     let done = child.wait_with_output().map_err(cannot);
     CHILD.store(0, Ordering::SeqCst);
@@ -367,7 +402,7 @@ fn git_in(dir: &Path, args: &[&[u8]]) -> Ran {
 }
 
 /// The signal received, and the crapper running: the handler records the one
-/// and ends the other, and the way out removes the worktree.
+/// and ends the other's group, and the way out removes the worktree.
 static RECEIVED: AtomicI32 = AtomicI32::new(0);
 static CHILD: AtomicI32 = AtomicI32::new(0);
 
@@ -375,10 +410,15 @@ extern "C" fn on_signal(sig: std::ffi::c_int) {
     RECEIVED.store(sig, Ordering::SeqCst);
     let child = CHILD.load(Ordering::SeqCst);
     if child > 0 {
-        // SAFETY: kill(2) is async-signal-safe, and the id is this process's
-        // own child, not yet waited for.
-        unsafe { req::kill(child, sig) };
+        end_group(child, sig);
     }
+}
+
+/// Signal the process group a child of this process leads.
+fn end_group(leader: i32, sig: std::ffi::c_int) {
+    // SAFETY: kill(2) is async-signal-safe and takes any id; this one is this
+    // process's own child's, not yet waited for.
+    unsafe { req::kill(-leader, sig) };
 }
 
 fn signalled() -> Option<u8> {

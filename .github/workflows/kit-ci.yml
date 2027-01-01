@@ -1253,7 +1253,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      # Full history and tags: the nested port and self-host suites read them.
+      # Full history and tags: the nested trace and self-host suites read them.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0

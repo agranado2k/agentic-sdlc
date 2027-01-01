@@ -77,6 +77,11 @@ nothing, writes nothing, and leaves an earlier result file where it was.
    at most 120 characters, with none of the separators, is written `?` and its
    score is still judged **[session]**. A score that is not a plain decimal
    makes the whole result unreadable **[session]**.
+6. **Coverage is Node's own where a JavaScript project names none**: a tree
+   with no `package.json` is offered one holding that `coverage` script, in the
+   throwaway worktree, as T-156 settled. **A run fetches nothing**
+   **[session]**: npm, pip, uv and cargo are told to stay offline, since an
+   agent may make the run, and the trust boundary forbids it remote code.
 
 ## Consequences
 
@@ -84,13 +89,16 @@ nothing, writes nothing, and leaves an earlier result file where it was.
   commits, and none is changed by it.
 - **Bad / trade-off**: a run checks the whole tree out once, and the throwaway
   worktree holds only what git tracks. A project whose coverage needs an
-  untracked install (`node_modules`) is `unavailable`, never a pass.
+  untracked install (`node_modules`) has none there, and what crapper then
+  does, fail or score the code as uncovered, is not yet seen.
 - **Honest limitation**: crapper scores whole files and names no line, so an
   untouched function in a changed file is scored too. `over` can be about code
   the change did not touch, so no gate may block on it until T-159 settles
   that.
 - **Honest limitation**: the program cannot tell which commit the crapper on
   `PATH` was built from, since it reports none. T-162's install checks the pin.
+- **Honest limitation**: the offline settings are the package managers' own. A
+  test or a tool that reaches the network itself is not stopped by them.
 - Scores taken at different pins are not compared; a pin moves by a reviewed
   change to the policy.
 

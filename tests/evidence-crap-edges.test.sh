@@ -13,6 +13,9 @@
 #   is `unavailable`, exit 69: never a pass.
 # - Nothing is left behind — no worktree, no scratch — a signal included; and
 #   the index a hook names in the environment is not written.
+# - A signal ends what crapper started, and a closed stdout loses no event.
+# - Coverage is offered to a JavaScript change whose tree names none, and the
+#   package managers crapper may start are told to stay offline.
 # - A list of scores too long for an event's line is the event's blob.
 # - The trace holds the event to its shapes: full commit ids, no sentence.
 #
@@ -52,8 +55,10 @@ cat >"$SCRATCH/bin/crapper" <<END
 case \${CRAPPER_IS-} in
 exit*) exit "\${CRAPPER_IS#exit}" ;;
 silent) exit 0 ;;
-slow) : >"$SCRATCH/started"; exec sleep 60 ;;
+slow) sleep 60 & echo \$! >"$SCRATCH/started"; wait ;;
 esac
+cp package.json "$SCRATCH/offered" 2>/dev/null
+env >"$SCRATCH/env"
 git status --porcelain --untracked-files=all | sed -n '/^D/d; /^.D/d; s/^...//p' >"$SCRATCH/selected"
 while read -r f; do sed -n 's|^// crap ||p' "\$f"; done <"$SCRATCH/selected" >"$SCRATCH/found"
 [ -s "$SCRATCH/found" ] || { echo 'No source files to analyze.'; exit 0; }
@@ -160,16 +165,72 @@ env -i PATH="$SCRATCH/bin:$PATH" HOME="$SCRATCH/home" TMPDIR="$SCRATCH/tmp" AGEN
 	TRACE_CONFIG="$SCRATCH/trace.config.sh" sh -c 'cd "$1" && exec agentic-sdlc evidence crap --base main' _ "$FIX" >/dev/null 2>&1 &
 run=$!
 n=0
-while [ ! -e "$SCRATCH/started" ] && [ "$n" -lt 100 ]; do
+while [ ! -s "$SCRATCH/started" ] && [ "$n" -lt 100 ]; do
 	sleep 0.2
 	n=$((n + 1))
 done
+grandchild=$(cat "$SCRATCH/started")
 kill -TERM "$run"
+# Looked for before the run is waited for: a run that does not end it waits
+# out its whole sleep, and would find it gone.
+n=0
+while kill -0 "$grandchild" 2>/dev/null && [ "$n" -lt 50 ]; do
+	sleep 0.2
+	n=$((n + 1))
+done
+if kill -0 "$grandchild" 2>/dev/null; then
+	fail "the process crapper started still runs"
+	kill "$grandchild"
+else
+	pass "what crapper started is ended with it"
+fi
 wait "$run"
 _sig=$?
 [ "$_sig" = 143 ] && pass "TERM: exit 143" || fail "TERM: exit $_sig, not 143"
 [ -z "$(event)" ] && pass "no event" || fail "an event was recorded: $(event)"
 nothing_left "no worktree and no scratch"
+
+banner "evidence/R3: a reader that closes the pipe early loses lines, never the event"
+rm -rf "$TDIR"
+env -i PATH="$SCRATCH/bin:$PATH" HOME="$SCRATCH/home" TMPDIR="$SCRATCH/tmp" AGENTIC_SDLC_FEED=off \
+	TRACE_CONFIG="$SCRATCH/trace.config.sh" sh -c 'cd "$1" && { agentic-sdlc evidence crap --base main 2>"$2/err"; echo $? >"$2/status"; } | :' _ "$FIX" "$SCRATCH"
+[ "$(event | grep -c '"outcome":"pass"')" = 1 ] && [ "$(cat "$SCRATCH/status")" = 0 ] && [ ! -s "$SCRATCH/err" ] &&
+	pass "one event, exit 0, nothing on stderr" || fail "event: $(event), exit $(cat "$SCRATCH/status"), stderr: $(head -2 "$SCRATCH/err")"
+
+banner "evidence/R1: coverage is Node's own where the project names none, and nothing is fetched"
+offered() { # — the last run's package.json, as crapper saw it
+	cat "$SCRATCH/offered" 2>/dev/null
+}
+rm -f "$SCRATCH/offered"
+crap
+_t_has "$(offered)" '"coverage":"' && _t_has "$(offered)" 'node --test --experimental-test-coverage --test-reporter=lcov' &&
+	! _t_has "$(offered)" ependencies && pass "no package.json: a coverage script, and no dependency" || fail "offered: $(offered)"
+[ ! -e "$FIX/package.json" ] && pass "and none in the caller's checkout" || fail "a package.json was written in the caller's checkout"
+if command -v node >/dev/null 2>&1; then
+	mkdir -p "$SCRATCH/node/test"
+	cp "$SCRATCH/offered" "$SCRATCH/node/package.json"
+	echo 'export const f = (n) => n;' >"$SCRATCH/node/f.mjs"
+	echo "import test from 'node:test'; import { f } from '../f.mjs'; test('f', () => f(1));" >"$SCRATCH/node/test/f.test.mjs"
+	(cd "$SCRATCH/node" && sh -c "$(sed 's/.*"coverage":"\([^"]*\)".*/\1/' package.json)") >/dev/null 2>&1
+	grep -q '^SF:.*f.mjs' "$SCRATCH/node/coverage/lcov.info" 2>/dev/null && pass "and the script writes coverage/lcov.info" || fail "the offered script wrote no LCOV for f.mjs"
+else
+	pass "no node here: the offered script is not run"
+fi
+for v in npm_config_offline=true PIP_NO_INDEX=1 UV_OFFLINE=1 CARGO_NET_OFFLINE=true; do
+	grep -qx "$v" "$SCRATCH/env" && pass "crapper runs with $v" || fail "crapper runs without $v"
+done
+t_write "$FIX" package.json '{"name":"its-own"}
+'
+t_commit "$FIX" "chore: a package of its own" >/dev/null
+crap
+[ "$(offered)" = '{"name":"its-own"}' ] && pass "a project's own package.json is left as it is" || fail "its package.json became: $(offered)"
+fixture
+t_write "$FIX" lib.py '# crap py 2
+'
+t_commit "$FIX" "feat: python alone" >/dev/null
+rm -f "$SCRATCH/offered"
+crap
+[ -z "$(offered)" ] && pass "a change with no JavaScript is offered none" || fail "offered: $(offered)"
 
 banner "evidence/R1: the index a hook names is not written"
 cp "$FIX/.git/index" "$SCRATCH/index"
