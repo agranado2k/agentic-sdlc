@@ -35,6 +35,12 @@ Test-tier: R1 suite
 Test-tier: R2 suite
 Test-tier: R3 suite
 Test-tier: R4 suite
+Accept-test: R2 tests/lookup-idempotency.test.sh::R2 a-retried-opening-after-one-the-forge-took-finds-it-and-opens-no-second
+Accept-test: R2 tests/lookup-idempotency.test.sh::R2 a-retried-push-after-one-the-remote-took-finds-it-and-pushes-no-second
+Accept-test: R1 tests/lookup-idempotency.test.sh::R1 each-push-and-each-opening-carries-its-idempotency-key-the-run-id-and-the-step
+Accept-test: R3 tests/lookup-idempotency.test.sh::R3 a-key-that-is-not-found-is-acted-on-once
+Accept-test: R4 tests/lookup-idempotency.test.sh::R4 an-unreachable-lookup-acts-on-nothing-and-fails-unknown-outcome
+Accept-test: R2 tests/lookup-idempotency.test.sh::R2 the-two-skills-run-the-lookup-before-a-retried-push-or-opening
 Tier: implementer
 Confidence: medium
 Label: none
