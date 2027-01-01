@@ -129,6 +129,8 @@ rm "$SCRATCH/git-down"
 banner "A branch is asked for by its whole name"
 grep -qF 'head={owner}%3Afix/t-900-a%23b%26c' "$SCRATCH/asked"
 _t_expect $? "the # and the & in the branch's name reach the forge encoded" "it was asked: $(cat "$SCRATCH/asked")"
+grep -qF 'state=open&' "$SCRATCH/asked"
+_t_expect $? "and only an open pull request is asked for, never a closed one" "it was asked: $(cat "$SCRATCH/asked")"
 
 banner "The run on the caller's stack names the key, from any directory"
 OPEN=$(trace begin implement subject=ticket:#1 2>/dev/null)
