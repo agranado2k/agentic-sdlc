@@ -79,7 +79,7 @@ nothing, writes nothing, and leaves an earlier result file where it was.
    makes the whole result unreadable **[session]**.
 6. **Coverage is Node's own where a JavaScript project names none**: a tree
    with no `package.json` is offered one holding that `coverage` script, in the
-   throwaway worktree, as T-156 settled. **A run fetches nothing**
+   throwaway worktree, as T-156 settled. **Package managers stay offline**
    **[session]**: npm, pip, uv and cargo are told to stay offline, since an
    agent may make the run, and the trust boundary forbids it remote code.
 

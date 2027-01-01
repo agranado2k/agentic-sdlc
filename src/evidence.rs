@@ -28,9 +28,8 @@
 //! COVERAGE is crapper's to run, by the project's own `coverage` script for
 //! JavaScript. A tree that changes JavaScript and has no `package.json` is
 //! offered one in the throwaway worktree, holding that script alone: Node's
-//! built-in coverage, written as LCOV (T-156). A run fetches nothing: each
-//! package manager it may start is told to stay offline, so a tool not yet
-//! set up is a failed run, never a download.
+//! built-in coverage, written as LCOV (T-156). npm, pip, uv and cargo are
+//! told to stay offline, so a tool not yet set up fails the run.
 //!
 //! It scores WHOLE FILES, so a function the change did not touch is listed
 //! when its file changed: crapper's result names no line to narrow it by.
@@ -42,7 +41,6 @@
 mod edn;
 
 use std::fs;
-use std::io::Write;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -199,14 +197,10 @@ fn judged(change: &Change, limits: &Limits, functions: &[Function]) -> u8 {
     fields.push(format!("data.over={over}"));
     record(change, fields, &scores.join(","));
     let line = |f: &Function| format!("{} {}{}\n", f.label(), f.score, if f.is_over(&limits.threshold) { " over" } else { "" });
-    say(&format!("{}crap: {outcome}\n", functions.iter().map(line).collect::<String>()));
+    // After the event: a reader that closed the pipe early loses lines, never
+    // the record or the exit status.
+    sibling::say_out(format!("{}crap: {outcome}", functions.iter().map(line).collect::<String>()).as_bytes());
     status
-}
-
-/// Text on stdout, after the event is recorded: a reader that closed the pipe
-/// early loses lines, never the record or the exit status.
-fn say(text: &str) {
-    let _ = std::io::stdout().lock().write_all(text.as_bytes());
 }
 
 /// No score was had, so the run is never a pass.
@@ -215,7 +209,7 @@ fn unavailable(change: &Change, limits: &Limits, why: &str) -> u8 {
     fields.push(format!("reason={why}"));
     record(change, fields, "");
     eprintln!("evidence: no CRAP scores: {why}");
-    say("crap: unavailable\n");
+    sibling::say_out(b"crap: unavailable");
     UNAVAILABLE
 }
 
