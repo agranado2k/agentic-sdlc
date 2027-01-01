@@ -4495,7 +4495,7 @@ sed -n '2,24p' "$TRACE" | grep -qF 'sh scripts/trace.sh end --stale <run> reason
 grep -F 'scripts/trace.sh' "$KIT/AGENTS.md" | grep -qF '`end --stale <run> reason=<text>`' &&
 	pass "the root manual's trace row names it" || fail "AGENTS.md's trace row does not name \`end --stale <run> reason=<text>\`"
 
-banner "The forward's edges: no program on PATH, a bare name (T-238)"
+banner "The forward's edges: no program on PATH, a bare name, an empty forwarded path (T-238)"
 # FE_BIN holds the few tools the forward line may run, and no agentic-sdlc.
 FE_BIN="$SCRATCH/fe-bin"
 mkdir -p "$FE_BIN"
@@ -4552,5 +4552,18 @@ done
 fe_bare "$PATH" emit kind=note reason=bare-name
 [ "$T_STATUS" = 0 ] && grep -q 'bare-name' "$FE_TD"/events/*.jsonl && pass "and with the program, its event is written" ||
 	fail "sh trace.sh emit with the program: exit $T_STATUS, stderr '$T_ERR'"
+
+# An empty AGENTIC_SDLC_SCRIPT names no forward, so the program answers as it
+# does with none: emit keeps the environment's context, never the policy's.
+rm -rf "$FE_TD"
+for _fe_a in 'emit kind=note reason=x' 'dir' 'begin implement'; do
+	# shellcheck disable=SC2086
+	t_exec env -u AGENTIC_SDLC_SCRIPT -u TRACE_DIR -u TRACE_QUIET TRACE_CONFIG="$FE_REPO/scripts/trace.config.sh" agentic-sdlc trace $_fe_a
+	_fe_want="$T_STATUS|$T_OUT|$T_ERR"
+	# shellcheck disable=SC2086
+	t_exec env -u TRACE_DIR -u TRACE_QUIET AGENTIC_SDLC_SCRIPT= TRACE_CONFIG="$FE_REPO/scripts/trace.config.sh" agentic-sdlc trace $_fe_a
+	[ "$T_STATUS|$T_OUT|$T_ERR" = "$_fe_want" ] && [ ! -e "$FE_TD" ] && pass "an empty AGENTIC_SDLC_SCRIPT is an unset one: trace $_fe_a" ||
+		fail "trace $_fe_a with an empty AGENTIC_SDLC_SCRIPT gave '$T_STATUS|$T_OUT|$T_ERR', unset gives '$_fe_want'"
+done
 
 t_done "trace script"
