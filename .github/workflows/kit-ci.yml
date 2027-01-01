@@ -1333,6 +1333,22 @@ jobs:
       - name: Wave 4's lens slicer port suite
         run: sh tests/port-lens-slice.test.sh
 
+  port-agents:
+    name: The tier resolver and the kit's wrapper run in the program, byte for byte, and no caller loses the policy
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      # Full history: the suite compares against the sh tools as a commit
+      # before the port had them, and fails naming why on a shallow clone.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # cargo and git are on the runner. The suite builds the program from this
+      # tree and FAILS, never skips, when it cannot; the release feed is off and
+      # every agent CLI is a stand-in: no network, no model.
+      - name: Wave 4's tier resolver port suite
+        run: sh tests/port-agents.test.sh
+
   port-skill-dispatch:
     name: The skill dispatcher runs in the program, byte for byte
     runs-on: ubuntu-latest
