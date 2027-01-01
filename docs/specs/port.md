@@ -128,6 +128,28 @@ ports whole: with no program on PATH each exits 127, which git reads as a
 refused commit or push, and the agent harness as a hook error that lets the
 call through.
 
+The adapter's five trace hooks that only record (session-start, session-end,
+subagent-stop, tool-pre and tool-post; T-128) take a forward of their own. The
+agent harness reads a hook's exit 2 as a refusal, and 2 is also what an older
+program answers a command it does not know, so ruling 5's line would block
+every tool call behind a hook whose whole promise is to change nothing. Theirs
+opens with ruling 5's guard, runs the program, and passes its status on, save
+that a 2 is said on stderr, naming the reinstall, and turned into 1. The
+inventory holds it byte for byte for those five names. The spawn guard and the
+kill guard keep ruling 5's line: on an older program they refuse.
+
+`hook.lib.sh` stays `5 sh` past those hooks: the root guard, in the program
+since T-127, asks it for the root checkout, and existing suites read it. T-253
+removes it. The hooks' two Node readers stay beside them, run by the program.
+Their three policy values (`TRACE_TOOLS`, `TRACE_AGENT_WAIT_MS`,
+`TRACE_BEHIND_WARN`) are read through the parser (R5, R6), so a policy file
+that holds a command sets none of them.
+
+`tests/trace-hooks.test.sh` holds five checks that read a hook's sh source,
+which no forward can pass (T-128's Acceptance). They still fail when the suite
+runs alone. The port's suite accepts it with those five and no other, and its
+own CI job reads the same list.
+
 ## Requirements
 
 R1. WHEN a tool is ported, its existing suites SHALL pass with no file under `tests/` changed in the porting diff. [UC1 4]

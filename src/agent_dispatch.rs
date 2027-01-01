@@ -361,7 +361,7 @@ impl Trace {
 }
 
 /// `key=value`, for the trace.
-fn field(key: &str, value: impl AsRef<[u8]>) -> Vec<u8> {
+pub fn field(key: &str, value: impl AsRef<[u8]>) -> Vec<u8> {
     cat(&[key.as_bytes(), b"=", value.as_ref()])
 }
 

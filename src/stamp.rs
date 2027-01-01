@@ -97,9 +97,14 @@ impl Scratch {
     /// One named `<name>.<unique>`.
     pub(crate) fn make(name: &str) -> Option<Scratch> {
         let base = std::env::var_os("TMPDIR").filter(|t| !t.is_empty()).unwrap_or_else(|| "/tmp".into());
+        Scratch::under(std::path::Path::new(&base), name)
+    }
+
+    /// The same under `base`.
+    pub(crate) fn under(base: &std::path::Path, name: &str) -> Option<Scratch> {
         let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.subsec_nanos());
         for n in 0..100u32 {
-            let dir = std::path::Path::new(&base).join(format!("{name}.{}{seed:x}{n}", std::process::id()));
+            let dir = base.join(format!("{name}.{}{seed:x}{n}", std::process::id()));
             use std::os::unix::fs::DirBuilderExt;
             if std::fs::DirBuilder::new().mode(0o700).create(&dir).is_ok() {
                 return Some(Scratch(dir));

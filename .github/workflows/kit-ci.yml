@@ -911,8 +911,19 @@ jobs:
       # anything on a runner where node was there to begin with.
       # Not in kit-guards.yml beside tests/trace.test.sh: that workflow's jobs
       # are deliberately node-free.
+      # Five of its checks edit or grep a hook's sh source, which the forwards
+      # no longer hold (T-128's Acceptance). The job passes on exactly those
+      # five, read from the approved port suite, or on no failure at all; any
+      # other failure, or a run cut short, fails it.
       - name: Trace hooks suite
-        run: sh tests/trace-hooks.test.sh
+        run: sh tests/trace-hooks.test.sh >"$RUNNER_TEMP/suite.log" 2>&1 || echo "$?" >"$RUNNER_TEMP/suite.rc"
+      - name: Its failures are none, or exactly the five
+        run: |
+          cat "$RUNNER_TEMP/suite.log"
+          [ -e "$RUNNER_TEMP/suite.rc" ] || exit 0
+          want=$(sed -n '/^SOURCE_FAILS="/,/"$/p' tests/port-trace-hooks.test.sh | sed 's/^SOURCE_FAILS="//; s/"$//')
+          got=$(sed -n 's/^  FAIL  //p' "$RUNNER_TEMP/suite.log")
+          grep -qxF '  5 assertion(s) failed — trace hooks' "$RUNNER_TEMP/suite.log" && [ "$got" = "$want" ]
 
   root-guard:
     name: The root checkout refuses an agent's edit and an agent's commit

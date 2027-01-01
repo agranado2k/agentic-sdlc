@@ -144,6 +144,26 @@ done
 hook_fixture scripts/h.sh "$MARKER_LINE" "$(printf '%s' "$COMMIT_LINE" | sed 's/pre-commit/h/g')"
 expect_out_is "sh-body: scripts/h.sh" "the list in a tool outside a hooks directory is an sh body"
 
+banner "port/R8 a hook that only records has a forward of its own, and a guard keeps the tool's"
+# The five end on the program's status with a 2 turned into 1 (T-128): an older
+# program's usage status would otherwise block the session.
+HD=adapters/claude-code/hooks
+for h in session-start session-end subagent-stop tool-pre tool-post; do
+	OBS_LINE=$(tail -1 "$ROOT/$HD/$h.sh")
+	hook_fixture $HD/$h.sh "$OBS_LINE"
+	expect_resolved '' "$h.sh: the kit's own forward is accepted"
+	hook_fixture $HD/$h.sh "$(printf '%s' "$GUARD_LINE" | sed "s/root-guard/$h/g")"
+	expect_out_is "sh-body: $HD/$h.sh" "$h.sh: a guard's forward, whose 2 would block, is not the hook's"
+	hook_fixture $HD/$h.sh "$(printf '%s' "$OBS_LINE" | sed 's/exit 1; }/exit 2; }/')"
+	expect_out_is "sh-body: $HD/$h.sh" "$h.sh: nor is a line that passes the 2 on"
+done
+hook_fixture $HD/tool-pre.sh "$MARKER_LINE" "$(tail -1 "$ROOT/$HD/tool-pre.sh")"
+expect_out_is "sh-body: $HD/tool-pre.sh" "a line above it is an sh body"
+for h in spawn-guard tool-pre-guard; do
+	hook_fixture $HD/$h.sh "$(printf '%s' "$(tail -1 "$ROOT/$HD/tool-pre.sh")" | sed "s/tool-pre/$h/g")"
+	expect_out_is "sh-body: $HD/$h.sh" "$h.sh: a recording hook's forward is not a guard's"
+done
+
 banner "a bad inventory line is named once, as bad-row only"
 FX=$(mktemp -d "$SCRATCH/fx.XXXXXX")
 git -C "$FX" init -q -b main
