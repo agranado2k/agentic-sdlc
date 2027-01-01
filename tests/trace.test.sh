@@ -4538,8 +4538,8 @@ for _fe_a in 'begin agent-dispatch' 'begin --detached' 'begin --detached subject
 	[ "$T_STATUS" = 0 ] && [ -z "$T_OUT" ] && pass "$_fe_a stays the no-op: exit 0, nothing on stdout" ||
 		fail "$_fe_a: exit $T_STATUS, stdout '$T_OUT'"
 done
-[ -z "$(git -C "$FE_REPO" status --porcelain --ignored | grep -v ' scripts/$')" ] && pass "and nothing is written" ||
-	fail "an unconfigured call with no program wrote: $(git -C "$FE_REPO" status --porcelain --ignored)"
+_fe_new=$(git -C "$FE_REPO" status --porcelain --ignored --untracked-files=all | grep -v -e ' scripts/trace\.sh$' -e ' scripts/trace\.config\.sh$')
+[ -z "$_fe_new" ] && pass "and nothing is written" || fail "an unconfigured call with no program wrote: $_fe_new"
 
 # The policy beside a bare name, TRACE_CONFIG unset: configured is configured.
 FE_TD="$SCRATCH/fe-trace"
