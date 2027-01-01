@@ -80,7 +80,7 @@ scripts/land.kit.sh 3 sh
 # Wave 4 — the resolver, the dispatchers, the broker, and their libraries
 scripts/agent-dispatch.sh 4 rust
 scripts/budget.lib.sh 4 sh
-scripts/skill-dispatch.kit.sh 4 sh
+scripts/skill-dispatch.kit.sh 4 rust
 scripts/forge-broker.kit.sh 4 rust
 scripts/lens-slice.sh 4 rust
 scripts/guards.lib.sh 4 rust
