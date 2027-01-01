@@ -3,7 +3,7 @@ id: T-127
 type: ticket
 title: Port root-guard.sh and the pre-commit and pre-push git hooks to the program
 parent: PRD-18
-stage: build
+stage: review
 created: 2026-12-05
 updated: 2027-01-01
 deps: [T-115]
@@ -11,6 +11,9 @@ priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
   - {stage: build, at: 2027-01-01T00:35Z}
+  - {stage: review, at: 2027-01-01T00:39Z}
+links:
+  pr: "#1174"
 tests:
   commit: "54856347694e80501eb85b1582b042faa27e7041"
   by: "agranado"
