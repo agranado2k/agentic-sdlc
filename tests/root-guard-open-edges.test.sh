@@ -188,6 +188,13 @@ guard_in "$SCRATCH/nowhere" 'not json'
 expect_status 2 "with no policy at the base a caller in no repository is refused, as in enforce"
 expect_err_has "root-guard-open runs enforce" "and stderr says the gate runs enforce"
 
+banner "R16 a hook's checkout with no base to read is enforce for a caller in another repository too"
+fixture enforce
+git -C "$FIX" branch -q -D main
+guard_in "$OTHER" 'not json'
+expect_status 2 "an unparseable call is refused"
+expect_err_has "root-guard-open runs enforce: no base" "and stderr says why"
+
 banner "R16 a caller in a linked worktree is judged on that worktree's branch, and runs none of its scripts"
 fixture observe
 git -C "$FIX" worktree add -q "$SCRATCH/linked" -b feat/wt

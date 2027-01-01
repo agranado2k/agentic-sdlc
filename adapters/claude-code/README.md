@@ -850,8 +850,8 @@ model on stderr; exit 0 lets the call through. Nothing goes to stdout.
   | `off`, or no line | goes through | nothing |
 
   A project whose base branch holds no `scripts/gates.config.sh` runs the gate
-  in `enforce`, and one stderr line says so: land that file before you take this
-  hook. Only a session standing in another repository then has its call let
+  in `enforce`, and one stderr line says so: land that file before you update the program
+  to a release that has this gate. Only a session standing in another repository then has its call let
   through, unrecorded. With the trace unconfigured nothing is recorded and, in `enforce`,
   nothing escapes. What the guard refuses by its own rules it refuses in every
   mode, a tool it does not know goes through, and a call it reads ends a run of
