@@ -836,14 +836,12 @@ model on stderr; exit 0 lets the call through. Nothing goes to stdout.
 - **A call it cannot judge is the gate `root-guard-open`.** The three cases are
   a tool call it cannot parse (`unparsed`), a root it cannot resolve
   (`unresolved`) and a `hook.lib.sh` it cannot load (`unloaded`). The gate's
-  mode is its line in `scripts/gates.config.sh`, read at the base branch of the
-  checkout the session stands in, or of the hook's own when it stands in none
-  or in another repository, whose scripts the hook never runs (where
-  the hook's checkout has no gates policy at its base, such a session's call
-  goes through unrecorded). Keep
-  the hook inside the repository it guards: one that lies in no repository
-  reads the mode through the `scripts/policy.sh` of whatever repository the
-  session stands in:
+  mode is its line in `scripts/gates.config.sh`, read at the base branch through
+  the `scripts/policy.sh` of the checkout that holds the hook, never through the
+  one of the worktree or the repository the session stands in. Keep the hook
+  inside the repository it guards: one that lies in no repository has only the
+  session's checkout to read the mode from, whichever repository that is. The
+  modes:
 
   | Mode | The call | The trace |
   | --- | --- | --- |
@@ -853,7 +851,8 @@ model on stderr; exit 0 lets the call through. Nothing goes to stdout.
 
   A project whose base branch holds no `scripts/gates.config.sh` runs the gate
   in `enforce`, and one stderr line says so: land that file before you take this
-  hook. With the trace unconfigured nothing is recorded and, in `enforce`,
+  hook. Only a session standing in another repository then has its call let
+  through, unrecorded. With the trace unconfigured nothing is recorded and, in `enforce`,
   nothing escapes. What the guard refuses by its own rules it refuses in every
   mode, a tool it does not know goes through, and a call it reads ends a run of
   refusals, recorded as one `gate.pass` when there was one. Reading the mode

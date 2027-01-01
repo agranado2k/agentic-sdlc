@@ -110,16 +110,18 @@ shipped), and exits 2, the agent harness's refusal, where the switch blocks:
 **A call it read is a pass**, a refusal by its own rules included: it ends a
 run of blocks, and is no case of the gate.
 
-**The checkout judged from** is the one the caller stands in, at its top
-(ADR-0058 clause 2), so a linked worktree's calls count on its own branch. A
-caller in no repository, or in a repository other than the hook's, is judged
-from the checkout that holds the hook: judging runs the checkout's policy
-reader and trace script, and a hook never runs another repository's. Where the
-hook's checkout has no gates policy at its base, a caller in no repository
-meets R3's `enforce`, while one in another repository has nothing to be judged
-by: its call goes through unrecorded. A hook that lies in no
-repository has no checkout of its own, and is judged from the caller's,
-whichever repository that is.
+**The checkout judged from** is the one that holds the hook, whose policy
+reader and trace script it runs (ADR-0058 clause 2). The hook runs on every
+guarded call, so it never runs the scripts of the linked worktree or the
+repository the caller stands in. The branch is the caller's, so a linked
+worktree's calls count on its own, and the hook's checkout's for a caller
+outside the repository. Two callers stand apart:
+
+- One in another repository, where the hook's checkout has no gates policy at
+  its base, has nothing to be judged by: its call goes through unrecorded. Any
+  other caller meets R3's `enforce` there.
+- One whose hook lies in no repository is judged from the checkout the caller
+  stands in, whichever repository that is.
 
 **The subject** is `branch:<name>`, the branch spelled as the commit gate
 spells it: a call the guard could not read names nothing else.

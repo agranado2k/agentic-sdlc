@@ -10,23 +10,30 @@ use std::path::{Path, PathBuf};
 
 pub struct Gate {
     top: Option<PathBuf>,
+    branch: String,
 }
 
 impl Gate {
-    /// The gate judged from the checkout the caller stands in (ADR-0058 clause
-    /// 2), or from the hook's own where the caller stands in none or in
-    /// another repository: judging runs the checkout's scripts, and a hook
-    /// never runs another repository's. None for a caller in another
-    /// repository whose hook's own has no gates policy at its base: nothing
+    /// The gate, judged with the scripts of the hook's own checkout: a hook
+    /// runs on every call, so it never runs those of the worktree or the
+    /// repository the caller stands in. The branch is the caller's where it
+    /// stands in this repository. A hook that lies in no repository has only
+    /// the caller's checkout to judge from. None for a caller in another
+    /// repository where the hook's has no gates policy at its base: nothing
     /// says how to judge.
     pub fn from(hooks: &[u8]) -> Option<Gate> {
-        let own = toplevel(Some(hooks)).map(|t| path(&t).to_path_buf());
         let caller = trace::toplevel();
-        let common = |dir: &[u8]| git_path(dir, b"--git-common-dir");
-        let Some(own) = own.filter(|_| caller.is_none() || common(b".") != common(hooks)) else {
-            return Some(Gate { top: caller });
+        let here = Path::new(".");
+        let Some(own) = toplevel(Some(hooks)).map(|t| path(&t).to_path_buf()) else {
+            return Some(Gate { top: caller, branch: gate::branch_at(here) });
         };
-        (caller.is_none() || adopted(&own)).then_some(Gate { top: Some(own) })
+        let common = |dir: &[u8]| git_path(dir, b"--git-common-dir");
+        let ours = caller.is_some() && common(b".") == common(hooks);
+        if caller.is_some() && !ours && !adopted(&own) {
+            return None;
+        }
+        let branch = gate::branch_at(if ours { here } else { &own });
+        Some(Gate { top: Some(own), branch })
     }
 
     /// A call the guard cannot judge, the exit status: 0 through, 2 refused.
@@ -58,15 +65,15 @@ impl Gate {
     }
 
     /// The gate's call, made from the top of the checkout it judges from: a
-    /// relative trace policy is named from there, and a hook's caller may
-    /// stand below it or outside it.
+    /// relative trace policy is named from there, and the caller may stand
+    /// anywhere.
     fn call(&self, cause: &str) -> gate::Call {
         if let Some(top) = self.top() {
             let _ = std::env::set_current_dir(top);
         }
         // An unconfigured trace is no news on a hook that runs on every call.
         std::env::set_var("TRACE_QUIET", "1");
-        let branch = gate::branch_here();
+        let branch = self.branch.clone();
         gate::Call { gate: "root-guard-open".into(), subject: format!("branch:{branch}"), branch, cause: cause.into(), base: None }
     }
 }

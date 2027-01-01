@@ -7,10 +7,9 @@
 #   the path or the command it judges by is, one whose path is whole is judged;
 # - a library that loads and defines no `hook_root` is `unloaded`;
 # - a call the guard refuses by its own rule ends a run of blocks too;
-# - the gate is judged from the top of the caller's checkout, wherever below it
-#   the caller stands, a linked worktree's included, and from the hook's own
-#   checkout when the caller stands in none or in another repository, whose
-#   scripts never run, whether or not the hook's checkout holds a gates policy;
+# - the gate is judged with the scripts of the hook's own checkout, wherever the
+#   caller stands: below its top, in a linked worktree, in another repository or
+#   in none; the count is the branch's the caller stands on, in this repository;
 # - a base with no gates policy is `enforce`, said on stderr, and a policy with
 #   no line for the gate is `off`;
 # - the event's subject is the branch, `HEAD` when detached, and an
@@ -127,7 +126,7 @@ guard_in "$FIX" 'not json'
 expect_status 2 "two more unparseable calls are both refused"
 expect_count 0 gate.escape "the count restarted, so nothing escaped"
 
-banner "R16 the gate is judged from the top of the checkout the caller stands below"
+banner "R16 the gate is judged from the top of the checkout, wherever below it the caller stands"
 fixture enforce
 guard_in "$FIX/sub/dir" 'not json'
 expect_status 2 "a first unparseable call from a subdirectory is refused"
@@ -189,10 +188,17 @@ guard_in "$SCRATCH/nowhere" 'not json'
 expect_status 2 "with no policy at the base a caller in no repository is refused, as in enforce"
 expect_err_has "root-guard-open runs enforce" "and stderr says the gate runs enforce"
 
-banner "R16 a caller in a linked worktree is judged on that worktree's branch"
+banner "R16 a caller in a linked worktree is judged on that worktree's branch, and runs none of its scripts"
 fixture observe
 git -C "$FIX" worktree add -q "$SCRATCH/linked" -b feat/wt
+rm -f "$SCRATCH/sentinel"
+cp "$OTHER/scripts/policy.sh" "$OTHER/scripts/trace.sh" "$SCRATCH/linked/scripts/"
+echo "echo ran >>\"$SCRATCH/sentinel\"" >>"$SCRATCH/linked/scripts/trace.fix.config.sh"
+guard_in "$SCRATCH/linked" '{"tool_name":"Bash","tool_input":{"command":"ls"}}'
 guard_in "$SCRATCH/linked" 'not json'
+expect_status 0 "an unparseable call goes through in observe"
+[ ! -e "$SCRATCH/sentinel" ] && pass "and no script of the worktree ran" ||
+	fail "the worktree's scripts ran: $(grep -c . "$SCRATCH/sentinel") time(s)"
 expect_event gate.observe '"subject":"branch:feat/wt"' "the subject is the worktree's branch"
 
 banner "R16 a base with no gates policy is enforce, and a policy with no line for the gate is off"

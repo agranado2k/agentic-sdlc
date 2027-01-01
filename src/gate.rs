@@ -151,9 +151,9 @@ fn fields(call: &Call, kind: &str, outcome: &str) -> Vec<String> {
     ]
 }
 
-/// The branch the caller stands on, for a gate's call.
-pub(crate) fn branch_here() -> String {
-    branch(trace::git(&["symbolic-ref", "--quiet", "--short", "HEAD"]))
+/// The branch the checkout at `dir` is on, for a gate's call.
+pub(crate) fn branch_at(dir: &Path) -> String {
+    branch(trace::git(&["-C", &dir.to_string_lossy(), "symbolic-ref", "--quiet", "--short", "HEAD"]))
 }
 
 /// The branch as the trace can hold it: each character outside printable

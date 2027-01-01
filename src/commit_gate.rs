@@ -47,7 +47,7 @@ pub fn run(args: &[String]) -> u8 {
     let mut call = gate::Call {
         gate: GATE.into(),
         subject: String::new(),
-        branch: gate::branch_here(),
+        branch: gate::branch_at(Path::new(".")),
         cause: String::new(),
         base: None,
     };
