@@ -203,11 +203,11 @@ impl Hook {
     }
 }
 
-/// Whether a payload's value is an identifier a hook may use: letters, digits,
-/// dot, dash and underscore. It is queryable, since the trace matches a subject
+/// Whether a payload's value is an identifier a hook may use, by the trace's
+/// own rule for a session. It is queryable, since the trace matches a subject
 /// exactly, and it is safe in a path and in the file the agent harness sources.
 fn id_ok(v: &[u8]) -> bool {
-    !v.is_empty() && v.iter().all(|&c| c.is_ascii_alphanumeric() || b"._-".contains(&c))
+    std::str::from_utf8(v).is_ok_and(crate::trace::sh::session_ok)
 }
 
 /// A path whose leading `~` is the home directory.
