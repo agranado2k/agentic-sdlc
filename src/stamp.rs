@@ -91,14 +91,15 @@ pub fn on_path(name: &str) -> bool {
 }
 
 /// A scratch directory under `${TMPDIR:-/tmp}`, removed when dropped.
-struct Scratch(std::path::PathBuf);
+pub struct Scratch(pub std::path::PathBuf);
 
 impl Scratch {
-    fn make() -> Option<Scratch> {
+    /// One named `<name>.<unique>`.
+    pub fn make(name: &str) -> Option<Scratch> {
         let base = std::env::var_os("TMPDIR").filter(|t| !t.is_empty()).unwrap_or_else(|| "/tmp".into());
         let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.subsec_nanos());
         for n in 0..100u32 {
-            let dir = std::path::Path::new(&base).join(format!("stamp.{}{seed:x}{n}", std::process::id()));
+            let dir = std::path::Path::new(&base).join(format!("{name}.{}{seed:x}{n}", std::process::id()));
             use std::os::unix::fs::DirBuilderExt;
             if std::fs::DirBuilder::new().mode(0o700).create(&dir).is_ok() {
                 return Some(Scratch(dir));
@@ -324,7 +325,7 @@ pub fn run(args: &[OsString]) -> u8 {
         }
     }
 
-    let Some(scratch) = Scratch::make() else {
+    let Some(scratch) = Scratch::make("stamp") else {
         say("no scratch directory — nothing read".as_bytes());
         return if with_label { 3 } else { 4 };
     };

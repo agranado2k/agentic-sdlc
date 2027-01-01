@@ -71,7 +71,8 @@ pub fn paths_listing(paths: &[Vec<u8>]) -> Vec<u8> {
     v
 }
 
-fn base(program: &str) -> Command {
+/// A command in the C locale, the forward's name taken out of its environment.
+pub fn base(program: &str) -> Command {
     let mut c = Command::new(program);
     c.env("LC_ALL", "C").env_remove("AGENTIC_SDLC_SCRIPT");
     c
@@ -102,7 +103,13 @@ pub fn gh(args: &[&[u8]], input: Option<&[u8]>) -> Ran {
 /// The committer date of a commit, in UTC ISO seconds; empty when git gives
 /// none.
 pub fn committed_at(commit: &[u8]) -> Vec<u8> {
+    committed_in(b".", commit)
+}
+
+/// The same, asked of the checkout at `dir`.
+pub fn committed_in(dir: &[u8], commit: &[u8]) -> Vec<u8> {
     let mut c = base("git");
+    c.arg("-C").arg(OsStr::from_bytes(dir));
     c.env("TZ", "UTC").args(["show", "-s", "--date=format-local:%Y-%m-%dT%H:%M:%SZ", "--format=%cd"]);
     c.arg(OsStr::from_bytes(commit));
     run(c, None).text()
@@ -144,7 +151,9 @@ pub fn changed_paths(from: &[u8], to: &[u8]) -> Vec<Vec<u8>> {
     r.out.split(|&c| c == 0 || c == b'\n').filter(|l| !l.is_empty()).map(<[u8]>::to_vec).collect()
 }
 
-fn run(mut c: Command, input: Option<&[u8]>) -> Ran {
+/// Run a command to its end, its stdout and stderr kept, `input` on its stdin
+/// when given.
+pub fn run(mut c: Command, input: Option<&[u8]>) -> Ran {
     let none = || Ran { code: None, out: Vec::new(), err: Vec::new() };
     c.stdout(Stdio::piped()).stderr(Stdio::piped());
     c.stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() });
@@ -183,6 +192,15 @@ pub fn envelope(line: &[u8]) -> (&[u8], &[u8]) {
         Some(d) => (&line[..d], &line[d..]),
         None => (line, b""),
     }
+}
+
+/// The trace's events of one kind on a pull request, each line's subject
+/// matched on its envelope; `None` when the trace cannot be read.
+pub fn pr_events(pr: &str, kind: &str) -> Option<Vec<Vec<u8>>> {
+    let subject = format!("pr:#{pr}");
+    let r = sh("trace.sh", &[b"show", subject.as_bytes(), b"--kind", kind.as_bytes()], &[], None);
+    let want = format!("\"subject\":\"{subject}\"");
+    r.ok().then(|| lines(&r.out).into_iter().filter(|l| find(envelope(l).0, want.as_bytes()).is_some()).map(<[u8]>::to_vec).collect())
 }
 
 /// The review areas a diff touched: each `(area, path)`.

@@ -213,13 +213,7 @@ pub fn judge(vocab: &[u8], pr: &[u8], tk: &[u8], paths: Option<&[u8]>) -> Result
 
     // --- the table: outside every fence, above the appendix marker
     let clean: Vec<u8> = pr.iter().copied().filter(|&c| c != b'\r').collect();
-    let mut above: Vec<Vec<u8>> = Vec::new();
-    for line in req::fence_strip(&req::lines(&chomp(clean))) {
-        if is_marker(&line, b"<!-- explain-diff-appendix -->", blank) {
-            break;
-        }
-        above.push(line);
-    }
+    let above = above_appendix(&chomp(clean));
     // The sh tool counted the markers with grep, whose `[ \t]` is a space, a
     // backslash or a `t`, and parsed the table with awk, whose `[ \t]` is a
     // space or a tab: both readings are kept as they were.
@@ -290,6 +284,49 @@ pub fn judge(vocab: &[u8], pr: &[u8], tk: &[u8], paths: Option<&[u8]>) -> Result
         }
     }
     Ok(out)
+}
+
+/// A body's lines outside every fence, down to the appendix marker.
+fn above_appendix(body: &[u8]) -> Vec<Vec<u8>> {
+    let own = req::fence_strip(&req::lines(body)).into_iter();
+    own.take_while(|l| !is_marker(l, b"<!-- explain-diff-appendix -->", blank)).collect()
+}
+
+/// A `pass` row, and the test its evidence pins: each of the three is `-`
+/// when the evidence is a URL.
+#[derive(Debug, PartialEq)]
+pub struct Pin {
+    pub id: Vec<u8>,
+    pub path: Vec<u8>,
+    pub test: Vec<u8>,
+    pub commit: Vec<u8>,
+}
+
+/// The `pass` rows of a body's check table, one per id, for a caller that had
+/// the table held to its grammar first.
+pub fn pins(body: &[u8]) -> Vec<Pin> {
+    let clean: Vec<u8> = body.iter().copied().filter(|&c| c != b'\r').collect();
+    let above = above_appendix(&clean);
+    let table = above.iter().skip_while(|l| !is_marker(l, b"<!-- check-table -->", blank));
+    let mut found: Vec<Pin> = Vec::new();
+    // The marker, the header and the separator, then the rows.
+    for row in table.skip(3).take_while(|l| l.starts_with(b"|")) {
+        let cells: Vec<&[u8]> = trim(row).split(|&c| c == b'|').map(trim).collect();
+        let [_, id, _, result, evidence, ..] = cells[..] else { continue };
+        if result != b"pass" || !req::is_bounded_id(id) || found.iter().any(|p| p.id == id) {
+            continue;
+        }
+        let none = || b"-".to_vec();
+        let (path, test, commit) = match pin_parts(evidence) {
+            Some(at) => {
+                let colons = evidence.iter().position(|&c| c == b':').unwrap_or(at);
+                (evidence[..colons].to_vec(), evidence[colons + 2..at].to_vec(), evidence[at + 1..].to_vec())
+            }
+            None => (none(), none(), none()),
+        };
+        found.push(Pin { id: id.to_vec(), path, test, commit });
+    }
+    found
 }
 
 /// An `Accept-test:` value, as `<id>` and its `<path>::<test>`: the first

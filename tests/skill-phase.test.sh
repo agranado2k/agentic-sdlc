@@ -1013,6 +1013,55 @@ v_dispatch vstub --pr 85
 	fail "runtime/R218: an Axis-2-only head exited $T_STATUS: $T_ERR"
 
 # ---------------------------------------------------------------------------
+banner "4i. A reviewing worker holds no forge credential, and a stopped dispatch leaves no scratch (T-124)"
+# ---------------------------------------------------------------------------
+# A /review-pr worker on another agent harness reads an untrusted diff as the
+# verifier does, so none of the forge's four token variables reaches it
+# (ADR-0009). Any other skill's worker is a session of its own and keeps them.
+RSTUB="$SCRATCH/review-harness"
+cat >"$RSTUB" <<'RSTUB_EOF'
+#!/bin/sh
+echo "TOKENS: ${GH_TOKEN:-unset} ${GITHUB_TOKEN:-unset} ${GH_ENTERPRISE_TOKEN:-unset} ${GITHUB_ENTERPRISE_TOKEN:-unset}"
+[ -z "${RSTUB_HOLD:-}" ] || { : >"$RSTUB_HOLD"; sleep 30; }
+RSTUB_EOF
+chmod +x "$RSTUB"
+sed -e "s#^AGENT_HARNESS_STUB_CMD=.*#AGENT_HARNESS_STUB_CMD='$RSTUB < {prompt_file}'#" \
+	-e "s/^AGENT_TIER_REVIEWER=.*/AGENT_TIER_REVIEWER='stub:model-r'/" \
+	"$VTREE/scripts/agents.kit.vstub.config.sh" >"$VTREE/scripts/agents.kit.rstub.config.sh"
+# r_dispatch [exec] — `exec` lets a backgrounded call BE the dispatch, so its
+# pid is the one a signal is sent to.
+r_dispatch() {
+	_rd_how=''
+	[ "$1" != exec ] || { _rd_how=exec; shift; }
+	$_rd_how env -u TRACE_RUN -u TRACE_PARENT -C "$VTREE" AGENT_HARNESS_SELF=rstub GH_TOKEN=forge-secret \
+		GITHUB_TOKEN=forge-secret GH_ENTERPRISE_TOKEN=forge-secret GITHUB_ENTERPRISE_TOKEN=forge-secret "$@"
+}
+t_exec r_dispatch sh scripts/skill-dispatch.kit.sh review-pr --set BRANCH=feat/under-review --set BASE=main --prompt spec
+case "$T_STATUS $T_OUT" in
+'0 '*'TOKENS: unset unset unset unset'*) pass "a dispatched /review-pr worker is handed none of the four forge tokens" ;;
+*) fail "a dispatched /review-pr worker (exit $T_STATUS) saw: $(printf '%s\n' "$T_OUT" | grep TOKENS) $T_ERR" ;;
+esac
+# A TERM while the worker runs ends the dispatch with the signal's status and
+# takes the staged contract copy with it.
+R_TMP="$SCRATCH/r-tmp"
+mkdir -p "$R_TMP"
+r_dispatch exec TMPDIR="$R_TMP" RSTUB_HOLD="$SCRATCH/r-held" TRACE_RUN=20260101T000000Z-1-0a1b2c3d TRACE_SESSION=t-124-hold \
+	sh scripts/skill-dispatch.kit.sh review-pr --set BRANCH=feat/under-review --set BASE=main --prompt spec >/dev/null 2>&1 &
+r_pid=$!
+r_wait=0
+while [ ! -e "$SCRATCH/r-held" ] && [ "$r_wait" -lt 100 ]; do sleep 0.2; r_wait=$((r_wait + 1)); done
+[ -e "$SCRATCH/r-held" ] || fail "the held worker never started — the leg below is blind"
+ls -d "$R_TMP"/skill-dispatch.* >/dev/null 2>&1 && r_staged=1 || r_staged=0
+kill -TERM "$r_pid"
+wait "$r_pid"
+r_status=$?
+if [ "$r_staged" = 1 ] && [ "$r_status" = 143 ] && [ -z "$(ls "$R_TMP")" ]; then
+	pass "a TERM ends the dispatch and its worker, exit 143, with every scratch removed"
+else
+	fail "a TERM: staged=$r_staged, exit $r_status, left: $(ls "$R_TMP" | tr '\n' ' ')"
+fi
+
+# ---------------------------------------------------------------------------
 banner "5. EVERY skill, in BOTH policies, resolves to a model something can run"
 # ---------------------------------------------------------------------------
 # The declaration is only worth having if it ends in an executable spawn. For
