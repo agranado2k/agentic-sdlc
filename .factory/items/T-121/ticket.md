@@ -5,15 +5,15 @@ title: Port land.kit.sh to the program, with the lane's policy reading
 parent: PRD-18
 stage: ready
 created: 2026-12-05
-updated: 2026-12-31
+updated: 2027-01-01
 deps: [T-115]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
 tests:
-  commit: "de25eb7da673a236df943a006694ef6a9afce16b"
+  commit: "d5abd961c83e25210da6eb8f10b59db97507ab00"
   by: "agranado"
-  at: 2026-12-31T20:30Z
+  at: 2027-01-01T13:41Z
 ---
 
 # T-121 · Port land.kit.sh to the program, with the lane's policy reading
