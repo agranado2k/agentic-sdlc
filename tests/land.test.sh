@@ -2706,6 +2706,15 @@ land STUB_LANE=kit STUB_EFFECTIVE=low STUB_PR_FILES='docs/a.md Cargo.lock' 9166 
 lane_held 9166 path "T-120: the program's lock file, beside a file no pattern holds"
 land STUB_LANE=kit STUB_EFFECTIVE=low STUB_PR_FILES='Cargo.toml build.rs' 9167 --lane
 lane_held 9167 path "T-120: the program's manifest and build script"
+# What else decides the binary: cargo's configuration and the pinned toolchain.
+iterated 9640 9641 9642
+for _lv in 9640 9641 9642; do vverdict "$_lv" pass; done
+land STUB_LANE=kit STUB_EFFECTIVE=low STUB_PR_FILES=.cargo/config.toml 9640 --lane
+lane_held 9640 path "T-121: cargo's configuration for the program's build"
+land STUB_LANE=kit STUB_EFFECTIVE=low STUB_PR_FILES='docs/a.md rust-toolchain' 9641 --lane
+lane_held 9641 path "T-121: the toolchain file, beside a file no pattern holds"
+land STUB_LANE=kit STUB_EFFECTIVE=low STUB_PR_FILES=rust-toolchain.toml 9642 --lane
+lane_held 9642 path "T-121: the toolchain file's TOML form"
 grep -q 'ADR-0048' "$KIT/scripts/lane.kit.config.sh" &&
 	pass "process/R146: the kit's lane policy cites the record its lens hold rests on" ||
 	fail "process/R146: scripts/lane.kit.config.sh does not cite ADR-0048 for the lens hold"
