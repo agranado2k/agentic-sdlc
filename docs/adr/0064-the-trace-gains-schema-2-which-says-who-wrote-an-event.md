@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2027-01-01
-- **Deciders**: the operator (PRD-22, approved 2026-12-05, D-05's decisions of 2026-12-02 to 2026-12-05, and T-150's acceptance test, approved 2026-12-31) for what is marked **[operator]**; the implementer session for T-150 for what is marked **[session]**, each the choice easiest to take back; the merge of this record's pull request is the operator's yes
+- **Deciders**: the operator (PRD-22, approved 2026-12-05, D-05's decisions of 2026-12-02 to 2026-12-05, and T-150's acceptance test, approved 2026-12-31) for what is marked **[operator]**; the implementer session for T-150 for what is marked **[session]**, each the choice easiest to take back and **not yet confirmed by the operator**, who is asked to confirm or change them before T-151 writes the first schema-2 event
 - **Supersedes / amends**: amends ADR-0024 clauses 1, 3 and 4 as a new record (ADR-0024 is at its amendment cap, ADR-0021); ADR-0024's "Private data stays local" stands until PRD-23's record reverses it
 - **Superseded by**: —
 
@@ -71,7 +71,8 @@ Chosen: **option 1.**
    `verify` therefore names no fault in a schema-2 line that lacks one. T-151,
    which writes them, may add an advisory.
 5. **An emit is the factory's when it says so**: the argument `stream=factory`
-   on the emit itself; an emit without it is `kit`, and any other value is a
+   on the emit itself; an emit without it is `kit`, an explicit `stream=kit`
+   is accepted and means the same as leaving it out, and any other value is a
    caller error, exit 2 **[session]**. It is never read from the environment,
    which a kit tool the factory runs would inherit, and never inferred from
    the project being a factory project, where kit tools write too.
