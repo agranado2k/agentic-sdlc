@@ -4,13 +4,16 @@ type: ticket
 title: The landing wait keeps reading the run when the forge refuses a stuck job's re-run
 parent: agentic-sdlc
 class: toil
-stage: proposed
+stage: ready
 created: 2027-01-01
 updated: 2027-01-01
 deps: [T-121]
 priority: 3
 stages:
   - {stage: proposed, at: 2027-01-01T13:43Z}
+  - {stage: ready, at: 2027-01-01T20:51Z}
+approved_by: "agranado"
+approved_at: 2027-01-01T20:51Z
 ---
 
 # T-254 · The landing wait keeps reading the run when the forge refuses a stuck job's re-run
