@@ -57,12 +57,12 @@ type Step<T> = Result<T, u8>;
 /// writes the trace and removes the scratch, which no handler may do.
 static RECEIVED: AtomicU32 = AtomicU32::new(0);
 
-extern "C" fn on_signal(sig: std::ffi::c_int) {
+pub extern "C" fn on_signal(sig: std::ffi::c_int) {
     RECEIVED.fetch_or(1 << sig, Ordering::SeqCst);
 }
 
 /// The signal that ends this dispatch, when one came.
-fn signalled() -> Option<u8> {
+pub fn signalled() -> Option<u8> {
     let bits = RECEIVED.load(Ordering::SeqCst);
     (bits != 0).then(|| bits.trailing_zeros() as u8)
 }
@@ -210,7 +210,7 @@ impl Options {
 }
 
 /// `NAME=value` at its first `=`.
-fn split_pair(pair: &[u8]) -> Option<(&[u8], &[u8])> {
+pub fn split_pair(pair: &[u8]) -> Option<(&[u8], &[u8])> {
     let at = pair.iter().position(|&c| c == b'=')?;
     Some((&pair[..at], &pair[at + 1..]))
 }
@@ -229,7 +229,7 @@ fn readable_value(file: &[u8]) -> Step<()> {
 /// The tier policy where the resolver finds it — `AGENTS_CONFIG`, else the
 /// kit's own beside or above the forward — read, never run. None there is no
 /// refusal here: the resolver says so when it is asked.
-fn tier_policy(here: &[u8]) -> Step<Policy> {
+pub fn tier_policy(here: &[u8]) -> Step<Policy> {
     let file = match env_nonempty("AGENTS_CONFIG") {
         Some(named) => Some(named).filter(|f| is_file(f)),
         None => toplevel(Some(here))

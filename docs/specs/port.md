@@ -83,6 +83,19 @@ The operator ruled on T-114's decision brief (operator, 2026-12-15):
     the harness has another way to confine a suite, the rule has two homes:
     `tests/budget-parity.test.sh` holds today's library and the program to the
     same derivation and the same verdicts.
+12. **The tier resolver is asked, never read in** (T-124's reading, not an
+    operator ruling; its approved test requires it). The skill dispatcher
+    sourced `scripts/agents.lib.sh` for its tier names. The resolver stays sh,
+    so the program runs it and reads the names off its usage line, `tier is
+    one of:`; a resolver that prints none stops the dispatch, exit 2. The
+    verifier's role, once a heredoc in the dispatcher's sh body, is
+    `src/skill_dispatch/verifier-role.txt`, which the program carries and
+    `scripts/replay.kit.sh` reads, so both stage one text.
+    Two things the port does and the sh tool did not, kept on
+    purpose: a `/review-pr` worker dispatched on the contract is
+    handed none of the forge's four token variables, as the verifier already
+    was not, and a HUP, INT or TERM is passed on to the worker, its scratch
+    removed. `tests/skill-dispatch-edges.test.sh` holds both.
 
 One forward is written, not ported: `.githooks/commit-msg`, the commit gate
 (PRD-19, T-134), is `rust` from its first landing. Its one line differs from

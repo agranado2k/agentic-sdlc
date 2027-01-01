@@ -339,19 +339,11 @@ fn planner_risk(tmp: &Scratch, ticket: &[u8], ticket_file: &[u8]) -> String {
         return UNCLEAR.into();
     }
     let r = if !ticket_file.is_empty() && !ticket.starts_with(b"T-") {
-        // The body is read THROUGH the stamp reader: a stand-in tracker hands
-        // it the file as the issue's body, so its lift, bound and checker apply.
-        let gh = tmp.0.join("gh");
-        if std::fs::write(&gh, "#!/bin/sh\nexec cat \"$RISK_TICKET_FILE\"\n").is_err() {
-            return UNCLEAR.into();
-        }
-        use std::os::unix::fs::PermissionsExt;
-        let _ = std::fs::set_permissions(&gh, std::fs::Permissions::from_mode(0o755));
-        let mut path = tmp.0.clone().into_os_string();
-        path.push(":");
-        path.push(std::env::var_os("PATH").unwrap_or_default());
         let n: &[u8] = if ticket.is_empty() { b"1" } else { ticket };
-        sh("stamp.sh", &[n], &[("PATH", &path), ("RISK_TICKET_FILE", OsStr::from_bytes(ticket_file))], None)
+        match sibling::stamp_of_file(&tmp.0, n, ticket_file) {
+            Ok(r) => r,
+            Err(_) => return UNCLEAR.into(),
+        }
     } else {
         sh("stamp.sh", &[ticket], &[], None)
     };

@@ -10,7 +10,7 @@
 //! Every command but a usage error, `trace emit`, `policy-values`, `gate
 //! check`, `gate pass`, `gate report`, `gate rule`, `commit-msg`, `suite` and the ported tools (`failure-signature`,
 //! `coverage`, `check-table`, `stamp`, `policy`, `vocab`, the guards, `risk`,
-//! `ruling`, `forge-broker-kit`, `agent-dispatch`, `lens-slice`,
+//! `ruling`, `forge-broker-kit`, `agent-dispatch`, `skill-dispatch-kit`, `lens-slice`,
 //! `guards-lib`, and the hooks
 //! `root-guard`, `pre-commit` and `pre-push`) may print one release line on
 //! stderr (`nudge`),
@@ -63,6 +63,7 @@ mod root_guard;
 mod ruling;
 mod sha256;
 mod sibling;
+mod skill_dispatch;
 mod stamp;
 mod suite;
 mod trace;
@@ -109,6 +110,7 @@ const USAGE: &str = "usage: agentic-sdlc version
        agentic-sdlc ruling <PR> <A2-n> keep|change [--head <commit>] | <PR> --unruled [--head <commit>] | <PR> --defaults --base <ref> [--head <commit>]
        agentic-sdlc forge-broker-kit <PR> <report|-> [--dry-run|--validate] [--commit <sha>] [--model <id>] [--harness <name>] [--verifier --rung <rung> --provider <token> --staged <dir>]
        agentic-sdlc agent-dispatch <tier> [domain] (--prompt-file <path> | --prompt <text>) [--set NAME=VALUE …] [--set-file NAME=path …] [--timeout <seconds>] [--budget-tasks <n>] [--budget-memory <MiB>] [--no-budget] [--dry-run]
+       agentic-sdlc skill-dispatch-kit <skill> [--tier <tier> [--domain <token>]] [--ticket <N>|T-<n>] [--prompt <text> | --prompt-file <path>] [--set NAME=VALUE …] [--set-file NAME=path …] [--ticket-file <path> [--worktree <dir> --base <ref> [--rung-done|--deliver|--restart]]] [--pr <N> [--pr-body <file>] [--spawn-failed <model>]] [--dry-run] | --tier-of <skill> | --phase-tier <phase>
        agentic-sdlc root-guard
        agentic-sdlc pre-commit
        agentic-sdlc pre-push [<remote> <url>]
@@ -159,6 +161,8 @@ fn run_bytes(name: &str, args: &[OsString]) -> Option<u8> {
         "guards-lib" => guards::lib_run(args),
         // The agent dispatcher (T-125), the worker's budget with it.
         "agent-dispatch" => agent_dispatch::run(args),
+        // The skill dispatcher (T-124): a kit-only tool.
+        "skill-dispatch-kit" => skill_dispatch::run(args),
         // The root guard and the git hooks (T-127), opening wave 5: they run
         // on every tool call, commit and push.
         "root-guard" => root_guard::run(),

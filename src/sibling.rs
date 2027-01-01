@@ -71,7 +71,8 @@ pub fn paths_listing(paths: &[Vec<u8>]) -> Vec<u8> {
     v
 }
 
-fn base(program: &str) -> Command {
+/// A command in the C locale, the forward's name taken out of its environment.
+pub fn base(program: &str) -> Command {
     let mut c = Command::new(program);
     c.env("LC_ALL", "C").env_remove("AGENTIC_SDLC_SCRIPT");
     c
@@ -116,7 +117,13 @@ pub fn sh_file(file: &std::path::Path, args: &[&[u8]]) -> Ran {
 /// The committer date of a commit, in UTC ISO seconds; empty when git gives
 /// none.
 pub fn committed_at(commit: &[u8]) -> Vec<u8> {
+    committed_in(b".", commit)
+}
+
+/// The same, asked of the checkout at `dir`.
+pub fn committed_in(dir: &[u8], commit: &[u8]) -> Vec<u8> {
     let mut c = base("git");
+    c.arg("-C").arg(OsStr::from_bytes(dir));
     c.env("TZ", "UTC").args(["show", "-s", "--date=format-local:%Y-%m-%dT%H:%M:%SZ", "--format=%cd"]);
     c.arg(OsStr::from_bytes(commit));
     run(c, None).text()
@@ -158,7 +165,9 @@ pub fn changed_paths(from: &[u8], to: &[u8]) -> Vec<Vec<u8>> {
     r.out.split(|&c| c == 0 || c == b'\n').filter(|l| !l.is_empty()).map(<[u8]>::to_vec).collect()
 }
 
-fn run(mut c: Command, input: Option<&[u8]>) -> Ran {
+/// Run a command to its end, its stdout and stderr kept, `input` on its stdin
+/// when given.
+pub fn run(mut c: Command, input: Option<&[u8]>) -> Ran {
     let none = || Ran { code: None, out: Vec::new(), err: Vec::new() };
     c.stdout(Stdio::piped()).stderr(Stdio::piped());
     c.stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() });
@@ -190,6 +199,20 @@ pub fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
     hay.windows(needle.len()).position(|w| w == needle)
 }
 
+/// A ticket file's stamp, read THROUGH the stamp reader, so its lift, bound
+/// and checker apply. The reader fetches an issue by number: a stand-in `gh`
+/// in the caller's scratch hands it the file as the tracker's answer.
+pub fn stamp_of_file(scratch: &std::path::Path, issue: &[u8], file: &[u8]) -> std::io::Result<Ran> {
+    use std::os::unix::fs::PermissionsExt;
+    let gh = scratch.join("gh");
+    std::fs::write(&gh, "#!/bin/sh\nexec cat \"$STAMP_TICKET_FILE\"\n")?;
+    std::fs::set_permissions(&gh, std::fs::Permissions::from_mode(0o700))?;
+    let mut path = scratch.as_os_str().to_os_string();
+    path.push(":");
+    path.push(std::env::var_os("PATH").unwrap_or_default());
+    Ok(sh("stamp.sh", &[issue], &[("PATH", &path), ("STAMP_TICKET_FILE", OsStr::from_bytes(file))], None))
+}
+
 /// An event line split at its data map: the envelope before `,"data":{`,
 /// and the map from there on (empty when it carries none).
 pub fn envelope(line: &[u8]) -> (&[u8], &[u8]) {
@@ -197,6 +220,15 @@ pub fn envelope(line: &[u8]) -> (&[u8], &[u8]) {
         Some(d) => (&line[..d], &line[d..]),
         None => (line, b""),
     }
+}
+
+/// The trace's events of one kind on a pull request, each line's subject
+/// matched on its envelope; `None` when the trace cannot be read.
+pub fn pr_events(pr: &str, kind: &str) -> Option<Vec<Vec<u8>>> {
+    let subject = format!("pr:#{pr}");
+    let r = sh("trace.sh", &[b"show", subject.as_bytes(), b"--kind", kind.as_bytes()], &[], None);
+    let want = format!("\"subject\":\"{subject}\"");
+    r.ok().then(|| lines(&r.out).into_iter().filter(|l| find(envelope(l).0, want.as_bytes()).is_some()).map(<[u8]>::to_vec).collect())
 }
 
 /// The review areas a diff touched: each `(area, path)`.
