@@ -3,7 +3,7 @@ id: T-128
 type: ticket
 title: Port hook.lib.sh, session-start.sh, session-end.sh, subagent-stop.sh, spawn-guard.sh, tool-pre.sh, tool-pre-guard.sh and tool-post.sh to the program
 parent: PRD-18
-stage: build
+stage: review
 created: 2026-12-05
 updated: 2027-01-01
 deps: [T-127]
@@ -11,6 +11,9 @@ priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
   - {stage: build, at: 2027-01-01T19:04Z}
+  - {stage: review, at: 2027-01-01T19:43Z}
+links:
+  pr: "#1193"
 tests:
   commit: "b3fe1f33d560aa3c98552553008470d5818d13a6"
   by: "agranado"
