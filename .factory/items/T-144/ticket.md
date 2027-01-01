@@ -5,11 +5,15 @@ title: A push and a pull request opening are checked before they are retried
 parent: PRD-21
 stage: ready
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2027-01-01
 deps: [T-142]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+tests:
+  commit: "a38a553f27cfb4abe5fa74e050b13913bbc574df"
+  by: "agranado"
+  at: 2027-01-01T13:41Z
 ---
 
 # T-144 · A push and a pull request opening are checked before they are retried
@@ -35,6 +39,12 @@ Test-tier: R1 suite
 Test-tier: R2 suite
 Test-tier: R3 suite
 Test-tier: R4 suite
+Accept-test: R2 tests/lookup-idempotency.test.sh::R2 a-retried-opening-after-one-the-forge-took-finds-it-and-opens-no-second
+Accept-test: R2 tests/lookup-idempotency.test.sh::R2 a-retried-push-after-one-the-remote-took-finds-it-and-pushes-no-second
+Accept-test: R1 tests/lookup-idempotency.test.sh::R1 each-push-and-each-opening-carries-its-idempotency-key-the-run-id-and-the-step
+Accept-test: R3 tests/lookup-idempotency.test.sh::R3 a-key-that-is-not-found-is-acted-on-once
+Accept-test: R4 tests/lookup-idempotency.test.sh::R4 an-unreachable-lookup-acts-on-nothing-and-fails-unknown-outcome
+Accept-test: R2 tests/lookup-idempotency.test.sh::R2 the-two-skills-run-the-lookup-before-a-retried-push-or-opening
 Tier: implementer
 Confidence: medium
 Label: none
