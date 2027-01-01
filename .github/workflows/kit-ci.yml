@@ -352,6 +352,9 @@ jobs:
       - name: Lookup idempotency suite
         run: sh tests/lookup-idempotency.test.sh
 
+      - name: Lookup edges suite
+        run: sh tests/lookup-edges.test.sh
+
   forge-broker:
     name: The broker lands a dispatched review
     runs-on: ubuntu-latest

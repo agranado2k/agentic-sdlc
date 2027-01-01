@@ -10,8 +10,8 @@ Seeded by T-142 from PRD-21's Requirements (factory item, D-05), keeping its
 numbers R1 to R21; each requirement joins this file with the ticket that
 delivers it. R1 to R4 name every outward action and join here with the first
 tool to hold them, the broker (T-142); the landing script follows with T-143,
-a push and a pull request opening with T-144. R21 holds for each port-first
-tool as its ticket lands, the broker's first (T-123, T-142), then the trace's
+a push and a pull request opening joined with T-144. R21 holds for each
+port-first tool as its ticket lands, the broker's first (T-123, T-142), then the trace's
 (T-119, T-147), whose cost summary R12 to R14 hold. Outside this file
 a requirement is cited as `reliability/R<n>`, and the docs gate fails one that
 no suite under `tests/` names. The kit's own: bootstrap strips it, so no
@@ -56,6 +56,29 @@ before the key.
 - **`unknown-outcome`.** A forge that does not answer before the posts, at the
   head, the diff or a listing, stops both, exit 69; one `note` with that
   outcome and `data.key` is what the caller counts as a retry.
+
+## A skill's push and pull request opening
+
+`/implement` pushes and opens a pull request, `/pr-iterate` pushes a fix. Each
+acts for itself, so each asks one command before it retries: `agentic-sdlc
+lookup push` or `agentic-sdlc lookup pr-open`, which names the key, reads and
+never acts. The checkout it runs in gives the branch, the commit and the
+remote, `origin`; the run is the one the broker's steps take.
+
+- **What counts as found.** A push: the remote branch holds HEAD's commit, at
+  its tip or below it, so a later commit of the same run is a new push. An
+  opening: a pull request open from the branch in the forge's own repository,
+  whose body's first line opens with `<!-- idempotency: key=<run>:pr-open -->`.
+  A pull request from a fork is not looked for.
+- **Who is asked.** The remote and the forge alone. Not the clone's tracking
+  ref, nor the trace: a push or an opening that reported a failure was recorded
+  in neither.
+- **The answer.** Exit 0 and a `found:` line ending with the commit's place or
+  the pull request's URL, 1 and `not-found:`, 69 and `unknown-outcome` when the
+  remote or the forge does not answer, 2 a caller error. An `unknown-outcome`
+  under a run records one `note`, its subject the branch, with `data.key`.
+- **With no run** there is no key and no marker. The commit alone answers for a
+  push and the branch alone for an opening, and the line says so.
 
 ## The cost summary's missing usage
 
