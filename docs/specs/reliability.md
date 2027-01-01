@@ -69,7 +69,8 @@ remote, `origin`; the run is the one the broker's steps take.
   its tip or below it, so a later commit of the same run is a new push. An
   opening: a pull request open from the branch in the forge's own repository,
   whose body's first line opens with `<!-- idempotency: key=<run>:pr-open -->`.
-  A pull request from a fork is not looked for.
+  A pull request from a fork is not looked for, and one whose author is no
+  owner, member or collaborator is not read, under a run or not.
 - **Who is asked.** The remote and the forge alone. Not the clone's tracking
   ref, nor the trace: a push or an opening that reported a failure was recorded
   in neither.

@@ -136,14 +136,14 @@ fn tip_of<'a>(listing: &'a [u8], name: &[u8]) -> Option<&'a [u8]> {
 }
 
 /// The pull request open from the branch under the key, or the first open
-/// there with no key. Only the forge's own repository's branch is asked for,
-/// so nobody without write access to it answers for this run; and of each body
-/// only the first line, where the marker stands.
+/// there with no key. Anyone may open one from a public repository's branch,
+/// so only an owner's, a member's or a collaborator's is read (ADR-0063
+/// clause 6); and of each body only the first line, where the marker stands.
 fn opened(branch: &[u8], key: Option<&[u8]>) -> Answer {
     // %3A, not a colon: the forge's CLI reads `:owner`, `:repo` and `:branch`
     // in an endpoint as placeholders.
     let endpoint = cat(&[b"repos/{owner}/{repo}/pulls?state=open&head={owner}%3A", &in_query(branch)]);
-    let read = br#".[] | "\(.html_url)\t\((.body // "") | split("\n")[0])""#;
+    let read = br#".[] | select(.author_association | IN("OWNER","MEMBER","COLLABORATOR")) | "\(.html_url)\t\((.body // "") | split("\n")[0])""#;
     let listing = gh(&[b"api", &endpoint, b"--jq", read], None);
     if !listing.ok() {
         return Answer::Unanswered;
