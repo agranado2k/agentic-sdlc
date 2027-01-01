@@ -10,7 +10,7 @@
 # - the gate is judged from the top of the caller's checkout, wherever below it
 #   the caller stands, a linked worktree's included, and from the hook's own
 #   checkout when the caller stands in none or in another repository, whose
-#   scripts never run;
+#   scripts never run, whether or not the hook's checkout holds a gates policy;
 # - a base with no gates policy is `enforce`, said on stderr, and a policy with
 #   no line for the gate is `off`;
 # - the event's subject is the branch, `HEAD` when detached, and an
@@ -163,6 +163,18 @@ expect_status 0 "a call the guard reads goes through"
 guard_in "$OTHER" 'not json'
 expect_status 0 "an unparseable call goes through in the hook's observe"
 expect_count 1 gate.observe "with one gate.observe in the hook's own trace"
+[ ! -e "$SCRATCH/sentinel" ] && pass "and nothing of the other repository ran" ||
+	fail "the other repository's scripts ran: $(grep -c . "$SCRATCH/sentinel") time(s)"
+
+banner "R16 a hook whose own checkout holds no gates policy runs none of another repository's scripts either"
+fixture NONE
+rm -f "$SCRATCH/sentinel"
+guard_in "$OTHER" '{"tool_name":"Bash","tool_input":{"command":"ls"}}'
+expect_status 0 "a call the guard reads goes through"
+guard_in "$OTHER" 'not json'
+expect_status 0 "an unparseable call goes through: neither repository gives a mode to judge by"
+guard_in "$OTHER" "$(root_write)"
+expect_status 2 "a Write at the guarded root is still refused"
 [ ! -e "$SCRATCH/sentinel" ] && pass "and nothing of the other repository ran" ||
 	fail "the other repository's scripts ran: $(grep -c . "$SCRATCH/sentinel") time(s)"
 

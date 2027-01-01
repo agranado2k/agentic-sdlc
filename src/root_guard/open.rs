@@ -14,14 +14,18 @@ pub struct Gate {
 
 impl Gate {
     /// The gate judged from the checkout the caller stands in (ADR-0058 clause
-    /// 2), or from the hook's own where the caller stands in none. Judging runs
-    /// that checkout's scripts, so a caller in another repository is judged
-    /// from the hook's too, unless the hook's holds no gates policy to judge by.
-    pub fn from(hooks: &[u8]) -> Gate {
+    /// 2), or from the hook's own where the caller stands in none or in
+    /// another repository: judging runs the checkout's scripts, and a hook
+    /// never runs another repository's. None where that caller's hook lies in
+    /// a repository with no gates policy: nothing says how to judge.
+    pub fn from(hooks: &[u8]) -> Option<Gate> {
         let own = toplevel(Some(hooks)).map(|t| path(&t).to_path_buf());
-        let adopted = own.as_ref().is_some_and(|t| t.join(gate::POLICY).is_file());
-        let caller = trace::toplevel().filter(|_| !adopted || git_path(b".", b"--git-common-dir") == git_path(hooks, b"--git-common-dir"));
-        Gate { top: caller.or(own) }
+        let caller = trace::toplevel();
+        let common = |dir: &[u8]| git_path(dir, b"--git-common-dir");
+        let Some(own) = own.filter(|_| caller.is_none() || common(b".") != common(hooks)) else {
+            return Some(Gate { top: caller });
+        };
+        (caller.is_none() || own.join(gate::POLICY).is_file()).then_some(Gate { top: Some(own) })
     }
 
     /// A call the guard cannot judge, the exit status: 0 through, 2 refused.

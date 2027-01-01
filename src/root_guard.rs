@@ -45,16 +45,18 @@ pub fn run() -> u8 {
     let gate = open::Gate::from(&here);
     let root = match hook_root(&here) {
         Ok(r) => r,
-        Err(cause) => return gate.case(cause),
+        Err(cause) => return gate.map_or(0, |g| g.case(cause)),
     };
     let marker = git_path(&root, b"--git-common-dir").map(|d| join(&d, "risk-switch-tripped"));
     let mut payload = Vec::new();
     if std::io::stdin().read_to_end(&mut payload).is_err() || unparsed(&payload) {
-        return gate.case("unparsed");
+        return gate.map_or(0, |g| g.case("unparsed"));
     }
     let verdict = Judge { root, marker }.judge(&payload);
     // A call the guard read is no case of the gate, its own refusals included.
-    gate.pass();
+    if let Some(g) = gate {
+        g.pass();
+    }
     match verdict {
         Ok(()) => 0,
         Err(why) => {

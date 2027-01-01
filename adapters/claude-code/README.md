@@ -837,10 +837,11 @@ model on stderr; exit 0 lets the call through. Nothing goes to stdout.
   (`unresolved`) and a `hook.lib.sh` it cannot load (`unloaded`). The gate's
   mode is its line in `scripts/gates.config.sh`, read at the base branch of the
   checkout the session stands in, or of the hook's own when it stands in none
-  or in another repository. Reading it runs that checkout's `scripts/policy.sh`,
-  so a hook whose own checkout holds no gates policy, or that lies in no
-  repository, runs the one of whatever repository the session stands in: add
-  the policy before you wire the hook.
+  or in another repository, whose scripts the hook never runs (with no gates
+  policy in the hook's checkout either, the call goes through unrecorded). Keep
+  the hook inside the repository it guards: one that lies in no repository
+  reads the mode through the `scripts/policy.sh` of whatever repository the
+  session stands in:
 
   | Mode | The call | The trace |
   | --- | --- | --- |
