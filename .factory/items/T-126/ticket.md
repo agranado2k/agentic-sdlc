@@ -3,13 +3,14 @@ id: T-126
 type: ticket
 title: Port agents.lib.sh and agents.kit.sh to the program
 parent: PRD-18
-stage: ready
+stage: build
 created: 2026-12-05
 updated: 2027-01-01
 deps: [T-124, T-125]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+  - {stage: build, at: 2027-01-01T22:17Z}
 tests:
   commit: "9da3514e2be9fce3973fd74aa5d4c8f98909e18a"
   by: "agranado"
