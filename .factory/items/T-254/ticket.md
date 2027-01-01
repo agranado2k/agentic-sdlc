@@ -1,7 +1,7 @@
 ---
 id: T-254
 type: ticket
-title: The landing wait reads a finished job's own verdict when the forge refuses its re-run
+title: The landing wait keeps reading the run when the forge refuses a stuck job's re-run
 parent: agentic-sdlc
 class: toil
 stage: proposed
@@ -13,7 +13,7 @@ stages:
   - {stage: proposed, at: 2027-01-01T13:43Z}
 ---
 
-# T-254 · The landing wait reads a finished job's own verdict when the forge refuses its re-run
+# T-254 · The landing wait keeps reading the run when the forge refuses a stuck job's re-run
 
 ## Behaviour
 
