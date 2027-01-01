@@ -951,6 +951,8 @@ jobs:
       # NETWORK: hand-written fixture traces, priced by a fixture policy.
       - name: Trace cost-missing suite
         run: sh tests/trace-cost-missing.test.sh
+      - name: Trace cost-missing edges suite
+        run: sh tests/trace-cost-missing-edges.test.sh
 
   ruleset-drift:
     name: The drift check names every field the default branch's rules moved

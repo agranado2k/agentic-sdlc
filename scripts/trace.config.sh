@@ -264,6 +264,25 @@ TRACE_PRICES_STALE_DAYS=''
 # contract. Read two, believe the vendor, and write the date.
 
 # ---------------------------------------------------------------------------
+# TRACE_USAGE_MISSING_PCT — the share of a window's spawns and sessions, in
+# whole percent, that may carry no usage before `summary` stops totalling the
+# cost. A spawn or session whose tokens were never read costs something, so a
+# total that skips it is too low:
+#
+#   at or under it   the total, and `cost: <total> (<n> missing)`
+#   above it         `cost: unknown (<n> missing)` and no total
+#
+#   '5'     five percent (the shipped default, and what a file with no such
+#           line means)
+#   '0'     any missing usage makes the cost unknown
+#
+# A whole number from 0 to 100. With any other value, or a policy that cannot
+# be read, no usage may be missing, and the reader says why on stderr. With
+# POLICY_BASE naming a ref, the value is read as that ref has it. Only this
+# file sets it: an environment value is ignored.
+TRACE_USAGE_MISSING_PCT='5'
+
+# ---------------------------------------------------------------------------
 # TRACE_FIX_WINDOW_DAYS — how many days after a PR lands a later `fix` landing
 # still counts against it. The outcome recorder (`sh scripts/trace.sh
 # outcomes`) writes `merge.outcome outcome=fixed` only inside this window, and

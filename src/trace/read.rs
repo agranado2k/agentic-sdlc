@@ -13,7 +13,11 @@
 //! million tokens, read from the policy when the read is made.
 
 use super::sh::{byte_records, contains, die, find, first_line, out, outln, quiet, today, Sh};
+use crate::gate::{self, TracePolicy};
+use crate::{policy, policy_reader};
+use std::collections::HashMap;
 use std::fs;
+use std::path::Path;
 use std::process::{Command, Stdio};
 
 /// The JSON check `verify` runs when node is on PATH, as `trace.sh` ran it.
@@ -913,6 +917,47 @@ fn row(key: &str, n: &str, a: &str, b: &str, c: &str, dd: &str, cost: &str) -> S
     format!("{key} {n:>8} {a:>13} {b:>13} {c:>13} {dd:>13} {cost:>13}\n")
 }
 
+/// The share of a window's spawns and sessions, in percent, that may carry no
+/// usage before its cost is unknown, when the trace policy names none.
+const USAGE_MISSING_PCT_DEFAULT: u64 = 5;
+
+/// The trace policy's TRACE_USAGE_MISSING_PCT: at `POLICY_BASE` through the
+/// policy reader when that is set, else as this process read the policy. Only
+/// the policy sets it, never the environment.
+fn usage_missing_pct(sh: &Sh) -> Result<u64, String> {
+    let base = std::env::var("POLICY_BASE").unwrap_or_default();
+    let mut at_base = None;
+    if !base.is_empty() {
+        let top = sh.git(&["rev-parse", "--show-toplevel"]).ok_or("not inside a git repository")?;
+        let top = Path::new(&top);
+        if let TracePolicy::InTree(rel) = gate::trace_policy(top).ok_or("TRACE_CONFIG names no file")? {
+            let text = fs::read(gate::policy_copy(top, &base, &rel)?).map_err(|e| format!("{rel}: {e}"))?;
+            at_base = Some(policy::parse(&text).map_err(|line| format!("{rel}:{line} at {base} is not an assignment"))?);
+        }
+    }
+    if at_base.is_none() && sh.config_path.is_empty() {
+        return Err("there is no trace policy file".into());
+    }
+    match at_base.as_ref().unwrap_or(&sh.values).get("TRACE_USAGE_MISSING_PCT") {
+        None => Ok(USAGE_MISSING_PCT_DEFAULT),
+        Some(v) if policy_reader::percent(v) => Ok(num(&lossy(v)) as u64),
+        Some(v) => Err(format!("TRACE_USAGE_MISSING_PCT='{}' is not a whole percentage from 0 to 100", lossy(v))),
+    }
+}
+
+/// Whether `missing` of `units` is too many to total the cost. A threshold
+/// that cannot be read allows none.
+fn cost_unknown(sh: &Sh, missing: usize, units: usize) -> bool {
+    if missing == 0 {
+        return false;
+    }
+    let pct = usage_missing_pct(sh).unwrap_or_else(|why| {
+        eprintln!("x trace: the missing-usage threshold cannot be read ({why}) — with usage missing, the cost reads unknown.");
+        0
+    });
+    missing as u64 * 100 > pct * units as u64
+}
+
 /// `trace_summary`.
 pub fn summary(sh: &mut Sh, args: &[String]) -> u8 {
     let mut since = String::new();
@@ -985,6 +1030,10 @@ pub fn summary(sh: &mut Sh, args: &[String]) -> u8 {
         miss: bool,
     }
     let mut groups: Vec<(Vec<u8>, G)> = Vec::new();
+    // Each spawn (an `agent.stop` subject) and session (a `session.usage`
+    // subject), and whether any of its events carries a token count. An event
+    // with no subject is a unit of its own.
+    let mut units: HashMap<Vec<u8>, bool> = HashMap::new();
     for f in &files {
         for line in lines_of(f) {
             let env = envelope(&line);
@@ -999,6 +1048,10 @@ pub fn summary(sh: &mut Sh, args: &[String]) -> u8 {
             let g = &mut groups[idx].1;
             g.n += 1.0;
             let (a, b, c, dd) = tokens(env);
+            if matches!(tr_str(env, "kind").as_slice(), b"agent.stop" | b"session.usage") {
+                let unit = Some(tr_str(env, "subject")).filter(|u| !u.is_empty()).unwrap_or_else(|| tr_str(env, "id"));
+                *units.entry(unit).or_default() |= sh.tables.tokens.split(' ').any(|t| !tr_num(env, t).is_empty());
+            }
             g.s[0] += a;
             g.s[1] += b;
             g.s[2] += c;
@@ -1029,8 +1082,18 @@ pub fn summary(sh: &mut Sh, args: &[String]) -> u8 {
             None => miss = true,
         }
     }
-    let cost = if miss { "unpriced".to_string() } else { format!("{total:.6}") };
+    let missing = units.values().filter(|has| !**has).count();
+    let cost = if cost_unknown(sh, missing, units.len()) {
+        "unknown".to_string()
+    } else if miss {
+        "unpriced".to_string()
+    } else {
+        format!("{total:.6}")
+    };
     text.push_str(&row("TOTAL", &d(n), &d(s[0]), &d(s[1]), &d(s[2]), &d(s[3]), &cost));
+    if missing > 0 {
+        text.push_str(&format!("cost: {cost} ({missing} missing)\n"));
+    }
     out(text.as_bytes());
     0
 }
