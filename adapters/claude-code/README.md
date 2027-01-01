@@ -437,7 +437,8 @@ Two things the post-tool hook deliberately does not do:
 - **It writes no event at `PreToolUse`.** Both post payloads carry the whole
   `tool_input` themselves, so the pre hook has nothing to add to the event;
   its marker is only the evidence that a call began. (The root guard below is
-  one more `PreToolUse` hook, and records nothing.)
+  one more `PreToolUse` hook, and records only its gate
+  `root-guard-open`'s events.)
 - **It never reads an event's fields with `hook_field` on a tool payload.**
   One best-effort use is not a field of the event: when the reader refuses a
   post payload, the call still returned, so its pending marker is dropped by
@@ -832,12 +833,36 @@ model on stderr; exit 0 lets the call through. Nothing goes to stdout.
   refused. A program older than the hook does not know the command and exits 2,
   so every edit and Bash call is blocked until you update it from your own
   shell. Update the program before you take this file.
-- **It fails open.** A payload it cannot read, a tool it does not know or a
-  root it cannot resolve lets the call through: a guard that blocked every
-  call on a parse failure would end the session. The commit hook is no
-  fail-closed backstop for that — a cooperative agent meets it, and nothing
-  more. Unlike the trace hooks above it does exit non-zero — changing the
-  session is its whole purpose — and records nothing.
+- **A call it cannot judge is the gate `root-guard-open`.** The three cases are
+  a tool call it cannot parse (`unparsed`), a root it cannot resolve
+  (`unresolved`) and a `hook.lib.sh` it cannot load (`unloaded`). The gate's
+  mode is its line in `scripts/gates.config.sh`, read at the base branch through
+  the `scripts/policy.sh` of the checkout that holds the hook, never through
+  the one of the worktree or the repository the session stands in. (A session
+  started inside a worktree runs that worktree's copy of the hook, and so its
+  scripts.) Keep the hook inside the repository it guards: one that lies in no
+  repository has only the session's checkout to read the mode from, whichever
+  repository that is, and where the session stands in none either it refuses
+  every edit and Bash call. The modes:
+
+  | Mode | The call | The trace |
+  | --- | --- | --- |
+  | `observe`, as shipped | goes through | one `gate.observe`, its `data.cause` the case |
+  | `enforce` | refused, exit 2; the third in a row on a branch goes through | one `gate.block`, then one `gate.escape` |
+  | `off`, or no line | goes through | nothing |
+
+  A project whose base branch holds no `scripts/gates.config.sh` runs the gate
+  in `enforce`, and one stderr line says so: land that file before you update
+  the program to a release that has this gate. Only a session standing in
+  another repository then has its call let through, unrecorded. With the trace
+  unconfigured nothing is recorded and, in `enforce`, nothing escapes. What the
+  guard refuses by its own rules it refuses in every mode, a tool it does not
+  know goes through, and a call it reads ends a run of refusals, recorded as
+  one `gate.pass` when there was one. Reading the mode costs a few git calls on
+  each edit and Bash call, and in `observe` and `enforce` a read of the trace's
+  event files. The commit hook is no fail-closed backstop for any of it — a
+  cooperative agent meets it, and nothing more. Unlike the trace hooks above the
+  guard does exit non-zero: changing the session is its whole purpose.
 
 ### The kill switch's trip marker
 

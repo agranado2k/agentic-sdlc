@@ -29,7 +29,8 @@
 #      refuses a spawned sub-agent's call (#414). Every other path in it is
 #      exit 0 like everything else here. root-guard.sh sources this file for
 #      hook_root alone, and keeps a rule of its own: it exits 2 to refuse an
-#      edit at the root checkout (#392), and 0 on every path it cannot read.
+#      edit at the root checkout (#392), and hands a call it cannot judge to
+#      the gate root-guard-open, whose mode lets it through or refuses it.
 #      spawn-guard.sh is the third guard: it exits 2 to refuse a spawn whose
 #      prompt carries no well-formed Trace-Spawn line while tracing is on
 #      (#627), and 0 on every other path.

@@ -5,17 +5,20 @@
 //! block and 0 to pass, nothing ever on stdout — is written in that file's
 //! header.
 //!
-//! It FAILS OPEN: a payload it cannot read, a tool it does not know or a root
-//! it cannot resolve is exit 0. The root is the adapter library's `hook_root`,
-//! asked of the library itself, so a library that is missing or does not parse
-//! is exit 0 too.
+//! A call it cannot judge, for a payload it cannot parse, a root it cannot
+//! resolve or a library it cannot load, goes to the gate `root-guard-open`
+//! (open.rs; PRD-19 R16): let through or refused as its mode says. A tool it
+//! does not know is exit 0. The root is the adapter library's `hook_root`,
+//! asked of the library itself.
 
 mod command;
+mod open;
 mod record;
 
 use crate::checkout::{default_base, git_path, Checkout};
 use crate::guards::say;
 use crate::held::Guard;
+use crate::json;
 use crate::requirement::{cat, chomp, env_nonempty, forward_dir_of, is_space, join, lines, os, path, physical, toplevel, trim_start};
 use crate::ruling::agent_marker;
 use crate::sibling::{git, s};
@@ -39,13 +42,22 @@ pub fn run() -> u8 {
     // environment selects.
     std::env::remove_var("GIT_DIR");
     std::env::remove_var("GIT_WORK_TREE");
-    let Some(root) = hook_root(&here) else { return 0 };
+    let gate = open::Gate::from(&here);
+    let root = match hook_root(&here) {
+        Ok(r) => r,
+        Err(cause) => return gate.map_or(0, |g| g.case(cause)),
+    };
     let marker = git_path(&root, b"--git-common-dir").map(|d| join(&d, "risk-switch-tripped"));
     let mut payload = Vec::new();
-    if std::io::stdin().read_to_end(&mut payload).is_err() {
-        return 0;
+    if std::io::stdin().read_to_end(&mut payload).is_err() || unparsed(&payload) {
+        return gate.map_or(0, |g| g.case("unparsed"));
     }
-    match (Judge { root, marker }).judge(&payload) {
+    let verdict = Judge { root, marker }.judge(&payload);
+    // A call the guard read is no case of the gate, its own refusals included.
+    if let Some(g) = gate {
+        g.pass();
+    }
+    match verdict {
         Ok(()) => 0,
         Err(why) => {
             say(&[&why]);
@@ -56,21 +68,44 @@ pub fn run() -> u8 {
 
 /// The root checkout, as `hook.lib.sh`'s `hook_root` beside the forward gives
 /// it: the one derivation the adapter's hooks share until the library ports.
-fn hook_root(here: &[u8]) -> Option<Vec<u8>> {
+/// Else the gate's cause: `unloaded`, a library that is missing, does not
+/// parse or defines no `hook_root`; `unresolved`, a root it cannot name.
+fn hook_root(here: &[u8]) -> Result<Vec<u8>, &'static str> {
+    let script = b". \"$1\" >/dev/null 2>&1 && command -v hook_root >/dev/null 2>&1 || exit 1; hook_root || exit 3";
     let out = Command::new("sh")
-        .args([os(b"-c"), os(b". \"$1\" >/dev/null 2>&1 || exit 1; hook_root")])
         // $0 is the hook's own file, which the library finds its repository from.
-        .args([os(&join(here, "root-guard.sh")), os(&join(here, "hook.lib.sh"))])
+        .args([os(b"-c"), os(script), os(&join(here, "root-guard.sh")), os(&join(here, "hook.lib.sh"))])
         .env_remove("AGENTIC_SDLC_SCRIPT")
         .stdin(Stdio::null())
         .stderr(Stdio::null())
         .output()
-        .ok()?;
+        .map_err(|_| "unloaded")?;
     let root = chomp(out.stdout);
-    if !out.status.success() || root.is_empty() {
-        return None;
+    match out.status.code() {
+        Some(0) if !root.is_empty() => physical(&root).ok_or("unresolved"),
+        Some(0 | 3) => Err("unresolved"),
+        _ => Err("unloaded"),
     }
-    physical(&root)
+}
+
+/// The payload's keys a call to one of the guard's tools is judged by, the
+/// first that holds a value; none for a tool it does not judge.
+fn judged_by(tool: &[u8]) -> &'static [&'static str] {
+    match tool {
+        b"Edit" | b"Write" | b"MultiEdit" | b"NotebookEdit" => &["file_path", "notebook_path"],
+        b"Bash" => &["command"],
+        _ => &[],
+    }
+}
+
+/// Whether the payload is a call the guard cannot parse: it is no JSON value,
+/// and what the guard judges by cannot be read from it either. A truncated
+/// payload whose tool and target are whole is still judged.
+fn unparsed(payload: &[u8]) -> bool {
+    let tool = field(payload, "tool_name");
+    let keys = judged_by(&tool);
+    let read = !tool.is_empty() && (keys.is_empty() || keys.iter().any(|k| !field(payload, k).is_empty()));
+    !read && json::parse(&s(payload)).is_none()
 }
 
 /// The payload's string value for `key`, its JSON escapes undone: the last
@@ -199,7 +234,7 @@ impl Judge {
     }
 
     fn edit(&self, tool: &str, payload: &[u8], cwd: &[u8]) -> Result<(), Refusal> {
-        let target = ["file_path", "notebook_path"].iter().map(|k| field(payload, k)).find(|t| !t.is_empty());
+        let target = judged_by(tool.as_bytes()).iter().map(|k| field(payload, k)).find(|t| !t.is_empty());
         let Some(target) = target else { return Ok(()) };
         self.keep_marker(tool, &target, cwd, false)?;
         let at = resolve(&target, cwd);
@@ -369,6 +404,18 @@ mod tests {
         assert_eq!(field(p, "cwd"), b"/w");
         assert_eq!(field(p, "file_path"), b"");
         assert_eq!(field(b"{\"cwd\":\"/open", "cwd"), b"");
+    }
+
+    #[test]
+    fn a_payload_is_unparsed_only_when_it_is_no_json_and_the_guard_cannot_judge_it() {
+        let cut = |p: &str| unparsed(p.as_bytes());
+        assert!(cut("") && cut("not json") && cut(r#"{"tool_name":"Wri"#));
+        assert!(cut(r#"{"tool_name":"Write","tool_input":{"file_path":"/r/REA"#));
+        assert!(cut(r#"{"tool_name":"Bash","tool_input":{"command":"rm"#));
+        assert!(!cut(r#"{"tool_name":"Write","tool_input":{"file_path":"/r/README.md""#));
+        assert!(!cut(r#"{"tool_name":"Read","tool_input":{"file_pa"#));
+        assert!(!cut(r#"{"tool_name":"Bash","tool_input":{}}"#));
+        assert!(!cut("{}"));
     }
 
     #[test]

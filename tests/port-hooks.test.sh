@@ -226,6 +226,13 @@ fwrite scripts/guards.kit.sh '#!/bin/sh
 echo "stub kit pairing guard: status ${STUB_PAIR_STATUS:-0}" >&2
 exit "${STUB_PAIR_STATUS:-0}"
 '
+# The root guard reads its gate's mode at main (T-139). The sh hook it is
+# compared to had no gate, so the gate is off: a call it cannot judge goes
+# through silently, as it did there.
+fwrite scripts/gates.config.sh 'GATE_ROOT_GUARD_OPEN=off
+'
+fwrite scripts/policy.sh "$(cat "$ROOT/scripts/policy.sh")
+"
 fwrite README.md 'readme
 '
 fwrite AGENTS.md 'manual
