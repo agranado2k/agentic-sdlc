@@ -201,17 +201,7 @@ fn head_of(pr: &str, head_arg: &[u8]) -> Result<(Vec<u8>, Vec<u8>), Stop> {
 /// The PR's events of one kind, subject matched on the envelope; a trace it
 /// cannot read is a stop.
 fn show(pr: &str, kind: &str) -> Result<Vec<Vec<u8>>, Stop> {
-    let subject = format!("pr:#{pr}");
-    let r = sh("trace.sh", &[b"show", subject.as_bytes(), b"--kind", kind.as_bytes()], &[], None);
-    if !r.ok() {
-        return Err(die("the trace could not be read — nothing recorded"));
-    }
-    let want = format!("\"subject\":\"pr:#{pr}\"");
-    Ok(lines(&r.out)
-        .into_iter()
-        .filter(|l| sibling::find(envelope(l).0, want.as_bytes()).is_some())
-        .map(<[u8]>::to_vec)
-        .collect())
+    sibling::pr_events(pr, kind).ok_or_else(|| die("the trace could not be read — nothing recorded"))
 }
 
 /// `<word>` when the vocabulary's surface field holds it, `other` otherwise.

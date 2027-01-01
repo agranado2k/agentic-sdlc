@@ -3,17 +3,21 @@ id: T-124
 type: ticket
 title: Port skill-dispatch.kit.sh to the program
 parent: PRD-18
-stage: ready
+stage: review
 created: 2026-12-05
 updated: 2027-01-01
 deps: [T-115, T-105]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+  - {stage: build, at: 2027-01-01T01:57Z}
+  - {stage: review, at: 2027-01-01T15:16Z}
 tests:
   commit: "7e7547cf4e6373e6aaef4721f59e580d5cf411ed"
   by: "agranado"
   at: 2027-01-01T13:41Z
+links:
+  pr: "#1186"
 ---
 
 # T-124 · Port skill-dispatch.kit.sh to the program

@@ -41,15 +41,28 @@ pub enum Header {
     Stripped(Vec<u8>),
 }
 
-/// The editor's header at the very top, through the first line that IS
-/// `-->`. A comment further down is content.
+/// What follows the editor's header at the very top, through the first line
+/// that IS `-->`; `None` with no header, or one never closed.
+pub fn past_header(prompt: &[u8]) -> Option<&[u8]> {
+    let mut rest = prompt.strip_prefix(b"<!--\n")?;
+    while !rest.is_empty() {
+        let end = rest.iter().position(|&c| c == b'\n').unwrap_or(rest.len());
+        let line = &rest[..end];
+        rest = rest.get(end + 1..).unwrap_or_default();
+        if line == b"-->" {
+            return Some(rest);
+        }
+    }
+    None
+}
+
+/// The editor's header, judged. A comment further down is content.
 pub fn header(prompt: &[u8]) -> Header {
-    let all = lines(prompt);
-    if all.first() != Some(&&b"<!--"[..]) {
+    if lines(prompt).first() != Some(&&b"<!--"[..]) {
         return Header::Absent;
     }
-    let Some(end) = all.iter().position(|l| *l == b"-->") else { return Header::Unclosed };
-    let body = all[end + 1..].iter().skip_while(|l| l.is_empty());
+    let Some(body) = past_header(prompt) else { return Header::Unclosed };
+    let body = lines(body).into_iter().skip_while(|l| l.is_empty());
     Header::Stripped(body.flat_map(|l| [l, &b"\n"[..]]).flatten().copied().collect())
 }
 
@@ -132,6 +145,9 @@ mod tests {
         assert!(matches!(header(b"x\n<!--\n-->\n"), Header::Absent));
         assert!(matches!(header(b"<!-- one line -->\n"), Header::Absent));
         assert!(matches!(header(b"<!--\n-->\n\n"), Header::Stripped(p) if p.is_empty()));
+        assert!(matches!(header(b"<!--\n-->"), Header::Stripped(p) if p.is_empty()));
+        assert!(matches!(header(b"<!--"), Header::Unclosed));
+        assert_eq!(past_header(b"<!--\na\n-->\n\nReal\n"), Some(&b"\nReal\n"[..]));
     }
 
     #[test]
