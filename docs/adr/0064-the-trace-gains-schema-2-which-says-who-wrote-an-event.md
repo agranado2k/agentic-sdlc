@@ -57,9 +57,12 @@ Chosen: **option 1.**
    shorter ids with a prefix (`p-7f3a…`); they are examples, and the approved
    test fixes the shape.
 2. **A reader judges each line by its own `v`**, 1 or 2, in one directory,
-   whichever of the two `SCHEMA` names **[operator]**. A line of any other `v`
-   is a malformed line, and a `SCHEMA` past 2 is exit 3 wherever it was for a
-   schema past 1, ADR-0024 clause 4 unchanged.
+   whichever of the two `SCHEMA` names, and a `SCHEMA` past 2 is exit 3
+   wherever it was for a schema past 1, ADR-0024 clause 4 unchanged
+   **[operator]**. A line of any other `v` in a directory that is judged is a
+   malformed line, `verify`'s exit 1, as it was before this record
+   **[session]**: a later schema's writer would raise `SCHEMA` first, as
+   clause 3 does, so a lone line of one is damage, not a newer trace.
 3. **The first schema-2 emit raises `SCHEMA` from 1 to 2**, by rename, before
    it appends its line; no emit lowers it and no event file is touched
    **[session]**. An older program then says it cannot judge the trace.
@@ -83,7 +86,9 @@ Chosen: **option 1.**
    hashed is `<type>:<value>`, the subject as written, and for a value in a
    field the type a subject of it would carry (`run`, `session`, `branch`)
    **[session]**: a pull request and a ticket of one number then get two ids,
-   and a run named by a subject and by a field gets one.
+   and a run named by a subject and by a field gets one. The types of the
+   values no subject names (a path, the repository's owner and name, the git
+   user's name and email) are T-154's to fix.
 8. **The project key is 32 random bytes**, written as 64 lowercase hex digits,
    read from the system's random source; when that source cannot be read no
    key is minted **[session]**. The project id and the instance id are random
@@ -91,8 +96,10 @@ Chosen: **option 1.**
 9. **The instance id, the project key and the id map live in `identity/`
    under the trace directory**, mode 0700: `identity/instance`,
    `identity/project.key` and `identity/ids`, the last two mode 0600
-   **[session]**; that they are local, never committed and never sent is
-   **[operator]**. The map's line form is T-152's to choose: no other tool
+   **[session]**. That all three are local and never committed, and that the
+   key and the map are never sent, is **[operator]**; the instance id is sent,
+   in the field clause 1 gives it. "Installation" is read as one trace
+   directory: a clone, its worktrees included **[session]**. The map's line form is T-152's to choose: no other tool
    reads the file.
 10. **The CSV export keeps its columns**; the five fields are read from the
     JSONL export **[session]**. A `data.*` key of the same name is another

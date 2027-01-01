@@ -629,9 +629,11 @@ replay() {
 			RUN_IN=$_rp_in "$_rp_run" "$_rp_p" "$_rp_cwd" "$_rp_env" "$@"
 			# An export's priced_at is the moment it was read: written out.
 			sed "s#,$TS_RE,/#,PRICED_AT,/#" "$_rp_p.out" >"$_rp_p.out.n" && mv "$_rp_p.out.n" "$_rp_p.out"
-			# The program reads schema 2 too (T-150): its refusal says so, the
-			# reference's names 1 alone.
-			sed 's/ and this script reads 1 and 2 — / and this script reads 1 — /' "$_rp_p.err" >"$_rp_p.err.n" && mv "$_rp_p.err.n" "$_rp_p.err"
+			# The program reads schema 2 too (T-150) and its refusal must say so:
+			# the reference's, which names 1 alone, is rewritten to that.
+			if [ "$_rp_run" = ref ]; then
+				sed 's/ and this script reads 1 — / and this script reads 1 and 2 — /' "$_rp_p.err" >"$_rp_p.err.n" && mv "$_rp_p.err.n" "$_rp_p.err"
+			fi
 			if [ "$_rp_mask" = ev ]; then snap "$TD" | blank_events >"$_rp_p.tree"; else snap "$TD" >"$_rp_p.tree"; fi
 		done
 		if same_run "$SCRATCH/case$_rp_n.a" "$SCRATCH/case$_rp_n.b"; then

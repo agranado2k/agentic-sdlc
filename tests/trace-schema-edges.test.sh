@@ -164,11 +164,13 @@ for _v in 1 2; do
 	trace one "$_v" <"$SCRATCH/v$_v.jsonl"
 	run agentic-sdlc gate check fixture-gate --subject tree:3 --branch feat/x --reason missing --base main
 	expect_status 0 "R2: after two schema-$_v blocks in a row the third attempt escapes"
+	[ "$(cat "$TD"/events/*.jsonl | grep -c '"kind":"gate.escape"')" = 1 ]
+	_t_expect $? "R2: and records one gate.escape" "the trace holds: $(cat "$TD"/events/*.jsonl | tail -1)"
 	trace one "$_v" <"$SCRATCH/v$_v.jsonl"
 	run sh scripts/trace.sh end --unregistered "$RUN" reason=fixture
 	expect_status 0 "R2: end --unregistered finds a schema-$_v run.start and closes the run"
-	[ "$(grep -l "\"kind\":\"run.end\".*$RUN\|$RUN.*\"kind\":\"run.end\"" "$TD"/events/*.jsonl | grep -c .)" = 1 ]
-	_t_expect $? "R2: and writes its run.end" "the trace holds: $(cat "$TD"/events/*.jsonl | grep run.end)"
+	[ "$(cat "$TD"/events/*.jsonl | grep '"kind":"run.end"' | grep -c "$RUN")" = 1 ]
+	_t_expect $? "R2: and writes one run.end for it" "the trace holds: $(cat "$TD"/events/*.jsonl | grep run.end)"
 done
 
 [ ! -s "$SCRATCH/cli-calls" ]
