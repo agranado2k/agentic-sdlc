@@ -78,7 +78,7 @@ The operator ruled on T-114's decision brief (operator, 2026-12-15):
     sent it with the agent dispatcher as its last sh sourcer, and the
     dispatcher was not: the test harness, `tests/lib.sh`, sources
     `scripts/budget.lib.sh` for every suite, with or without a program on
-    PATH. So the file is unchanged, listed `4 sh`, while the program carries
+    PATH. So the file keeps its sh body, listed `4 sh`, while the program carries
     the dispatcher's budget itself and runs with no library beside it. Until
     the harness has another way to confine a suite, the rule has two homes:
     `tests/budget-parity.test.sh` holds today's library and the program to the

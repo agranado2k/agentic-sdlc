@@ -426,3 +426,24 @@ pub fn grep_q(re: &[u8], text: &[u8]) -> bool {
 pub fn sort_u(text: &[u8]) -> Vec<u8> {
     chomp(filter("sort", &[b"-u"], &cat(&[text, b"\n"]), &[]).1)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    extern "C" fn nothing(_: std::ffi::c_int) {}
+
+    /// A caller's `nohup` or `&` outlives the program's own handlers.
+    #[test]
+    fn a_signal_ignored_at_entry_stays_ignored() {
+        // SAFETY: both values are ones signal(2) documents.
+        unsafe {
+            signal(1, SIG_IGN);
+            signal(15, SIG_DFL);
+            on_terminating_signals(nothing);
+            assert_eq!(signal(1, SIG_DFL), SIG_IGN);
+            assert_eq!(signal(15, SIG_DFL), nothing as *const () as usize);
+            signal(2, SIG_DFL);
+        }
+    }
+}

@@ -409,8 +409,8 @@ exit "$_st""#;
 /// command still runs; `exec`, so the limits die with it.
 ///
 /// The shell's own refusal names a script and a line. Both stay what the sh
-/// dispatcher's stderr had — `RLIMITS_LINE` of the budget library, which
-/// still holds this same rule there — so nothing that reads it moves.
+/// dispatcher's stderr had, `RLIMITS_LINE` of the budget library it sourced,
+/// since T-125's approved suite compares that text.
 const RLIMITS: &str = r#"ulimit "$1" "$2" ||
 echo "!  dispatch: ulimit refused the task ceiling $2 — the rlimit rung applies no task bound" >&2
 ulimit -d "$3" ||
@@ -418,6 +418,8 @@ echo "!  dispatch: ulimit -d refused the memory ceiling $4 MiB — the rlimit ru
 shift 4
 exec "$@""#;
 
+/// The line of the dispatcher's last sh release, a constant of this output and
+/// not a fact about today's library.
 const RLIMITS_LINE: usize = 549;
 
 /// The name a shell's refusal carries: the sourced library's under bash, the
@@ -613,15 +615,6 @@ mod tests {
         assert_eq!(read_verdict(b"garbage\n", Rung::Scope), Err("the scope's verdict file is malformed ('garbage  ').".into()));
         assert_eq!(read_verdict(b"0 x 1  2 \n", Rung::Scope), Err("the scope's verdict file is malformed ('0 x 1  2').".into()));
         assert!(read_verdict(b"", Rung::Scope).is_err());
-    }
-
-    /// The line an rlimit refusal names is the budget library's own rule.
-    #[test]
-    fn a_refused_ulimit_names_the_librarys_line() {
-        let lib = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/scripts/budget.lib.sh")).unwrap();
-        let line = |n: usize| lib.lines().nth(n - 1).unwrap().trim().to_string();
-        assert!(line(RLIMITS_LINE).starts_with("ulimit \"$_brun_nf\""), "{}", line(RLIMITS_LINE));
-        assert!(line(RLIMITS_LINE + 2).starts_with("ulimit -d "), "{}", line(RLIMITS_LINE + 2));
     }
 
     #[test]

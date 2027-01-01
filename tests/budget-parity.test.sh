@@ -7,7 +7,7 @@
 # compares the program with the dispatcher at a frozen commit, so it cannot
 # see today's library move. This one runs TODAY's library and the program on
 # the same fake hosts, policies and counters, and compares the numbers, the
-# verdicts and the scope properties and rlimits: one of those changed in one
+# refusals, the verdicts, the scope properties and the rlimits: one of those changed in one
 # home alone is red.
 #
 # The program is the agentic-sdlc on PATH, as for every suite whose tool is a
@@ -58,11 +58,13 @@ policy() {
 		[ $# -eq 0 ] || printf '%s\n' "$@"
 	} >"$CFG"
 }
-# lib <function> [args…] — one function of today's library, as a caller runs it.
+# lib <function> [args…] — one function of today's library, as a caller runs
+# it; lib_err keeps its stderr.
 LIBDIR="$KIT/scripts"
-lib() {
+lib() { lib_err "$@" 2>/dev/null; }
+lib_err() {
 	AGENTS_CONFIG=$CFG AGENT_DISPATCH_HOST_ROOT=$HOST PATH=$BIN:$PATH \
-		sh -c '_budget_here="$1"; . "$1/budget.lib.sh"; shift; "$@"' lib "$LIBDIR" "$@" 2>/dev/null
+		sh -c '_budget_here="$1"; . "$1/budget.lib.sh"; shift; "$@"' lib "$LIBDIR" "$@"
 }
 # dispatch [args…] — one dispatch by the program, through the forward.
 dispatch() {
@@ -129,6 +131,39 @@ same_budget "no user service manager"
 policy "AGENT_BUDGET_TASKS_PERCENT='7'" "AGENT_BUDGET_TASKS_FLOOR='11'" "AGENT_BUDGET_TASKS_CEILING='600'" \
 	"AGENT_BUDGET_MEMORY_PERCENT='13'" "AGENT_BUDGET_MEMORY_FLOOR_MIB='17'" "AGENT_BUDGET_MEMORY_CEILING_MIB='900'"
 same_budget "a policy of its own"
+
+# same_answer <label> <status> [derive flags…] — a refusal, or a budget that
+# is not derived: the status, and the reason or the numbers, as both say them.
+same_answer() {
+	_sa_label=$1 _sa_want=$2
+	shift 2
+	_sa_lib=$(lib_err budget_derive "$@" 2>&1)
+	_sa_lib_rc=$?
+	_sa_lib=$(printf '%s\n' "$_sa_lib" | sed -n -e 's/^x budget: //p' -e 's/^mode=//p' -e 's/^tasks=//p' -e 's/^memory_mib=//p' | tr '\n' ' ')
+	case " $* " in *' --off '*) set -- --no-budget ;; esac
+	_sa_prog=$(dispatch --dry-run "$@")
+	_sa_prog_rc=$?
+	_sa_prog=$(printf '%s\n' "$_sa_prog" | sed -n -e 's/^x dispatch: //p' \
+		-e 's/^budget:  *inherited from the outer dispatch — tasks \([0-9]*\), memory \([0-9]*\) MiB.*/inherited \1 \2/p' \
+		-e 's/^budget:  *DISABLED.*/disabled  /p' | tr '\n' ' ')
+	[ "$_sa_lib_rc" = "$_sa_want" ] && [ "$_sa_prog_rc" = "$_sa_want" ] && [ -n "$_sa_lib" ] && [ "$_sa_lib" = "$_sa_prog" ] &&
+		pass "$_sa_label: both say '$_sa_lib', status $_sa_want" ||
+		fail "$_sa_label: the library says '$_sa_lib' ($_sa_lib_rc), the program '$_sa_prog' ($_sa_prog_rc)"
+}
+for _bad in "TASKS_PERCENT='100'" "MEMORY_PERCENT='100'" "TASKS_FLOOR='5000'" "MEMORY_FLOOR_MIB='9000'" \
+	"TASKS_PERCENT='x'" "MEMORY_CEILING_MIB='0'" "TASKS_CEILING='07'"; do
+	policy "AGENT_BUDGET_$_bad"
+	same_answer "a policy with $_bad" 2
+done
+policy
+same_answer "the off switch" 0 --off
+AGENT_DISPATCH_BUDGET_TASKS=41 AGENT_DISPATCH_BUDGET_MEMORY_MIB=43
+export AGENT_DISPATCH_BUDGET_TASKS AGENT_DISPATCH_BUDGET_MEMORY_MIB
+same_answer "an inherited pair" 0
+same_answer "an inherited pair under the off switch" 0 --off
+unset AGENT_DISPATCH_BUDGET_MEMORY_MIB
+same_answer "half an inherited pair" 2
+unset AGENT_DISPATCH_BUDGET_TASKS
 
 banner "2. The verdict a scope's counters leave"
 policy
