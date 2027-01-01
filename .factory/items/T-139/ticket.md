@@ -3,7 +3,7 @@ id: T-139
 type: ticket
 title: The root guard's fail-open cases become the root-guard-open gate, recorded in observe
 parent: PRD-19
-stage: review
+stage: done
 created: 2026-12-05
 updated: 2027-01-01
 deps: [T-133, T-127]
@@ -12,12 +12,23 @@ stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
   - {stage: build, at: 2027-01-01T15:54Z}
   - {stage: review, at: 2027-01-01T16:24Z}
+  - {stage: qa, at: 2027-01-01T19:21Z}
+  - {stage: done, at: 2027-01-01T19:21Z}
 tests:
   commit: "e79358ee776f193af22bd1316d1e03ddfe5eb75b"
   by: "agranado"
   at: 2027-01-01T13:41Z
 links:
   pr: "#1188"
+review:
+  outcome: approved
+  commit: "96182cfdeed82b557072933668b20a3c4c98d77a"
+  by: "claude-agent (delegated by operator, 2026-12-30): review-pr did not block and the verifier, on the author's own provider, passed at the final head (#1188)"
+  at: 2027-01-01T19:21Z
+qa:
+  outcome: pass
+  by: "claude-agent (delegated by operator, 2026-12-30): #1188 landed, QA suites green on main"
+  at: 2027-01-01T19:21Z
 ---
 
 # T-139 · The root guard's fail-open cases become the root-guard-open gate, recorded in observe
