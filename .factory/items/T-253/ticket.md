@@ -19,10 +19,14 @@ stages:
 
 Found while drafting T-128's tests. Once the adapter's hooks are ported, the hook library has one reader in the program, the root guard, which asks it for the root checkout. With the library gone the guard lets every edit through and says nothing, so it cannot simply be deleted. Several suites also read the library's sh rules, which the program then holds as well.
 
+T-128 as filed removes the library. This ticket assumes the amendment that waits for the operator's approval with T-128's tests, under which T-128 keeps it.
+
 - The root guard finds the root checkout in the program, giving the same answer the library gave.
-- The suites that read or copy the library drive the program instead, each keeping what it checks.
-- PRD-19's R16 names a library the guard cannot load as a fail-open case. With no library there is no such case, so the requirement and the root guard's gate drop it, recorded as a change to the spec.
+- The suites that read or copy the library drive the program instead, each keeping what it checks. The checks of a library that is missing or does not parse go with the library.
+- The acceptance tests of T-128 and T-139 may name the library too. Once approved they are held, so the operator approves any change to them before the build.
+- PRD-19's R16 names a library the guard cannot load as a fail-open case. With no library there is no such case, so the requirement and the root guard's gate, `root-guard-open`, drop it with its reason `unloaded`, which T-139 adds, recorded as a change to the spec.
 - The library is removed from the kit and from the shared-layer list.
+- This moves the shared layer and lands unreleased (ADR-0053): its fragment, `.unreleased/T-253.md`, names each listed path it moves.
 
 ## Acceptance
 
