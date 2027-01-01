@@ -185,3 +185,41 @@ fn is_ticket(v: &[u8]) -> bool {
     }
     v == b"none" || v.strip_prefix(b"T-").and_then(|d| std::str::from_utf8(d).ok()).is_some_and(factory_digits)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn read(line: &str) -> Option<Served> {
+        let hook = Hook { here: Vec::new(), repo: env!("CARGO_MANIFEST_DIR").into(), json: Vec::new(), run: None, parent: None };
+        hook.served(format!("Trace-Run: 20261007T104205Z-4242-0a1b2c3d\\n{line}\\nGo.\"").as_bytes())
+    }
+
+    // The suite's own check of the skills asks the sh library, which no hook
+    // runs now: every line a skill spells is one the program reads.
+    #[test]
+    fn every_trace_spawn_line_a_skill_spells_is_read() {
+        let skills = concat!(env!("CARGO_MANIFEST_DIR"), "/.agents/skills");
+        let mut read_lines = 0;
+        for skill in std::fs::read_dir(skills).unwrap().filter_map(|e| Some(e.ok()?.path())) {
+            let text = std::fs::read_to_string(skill.join("SKILL.md")).unwrap_or_default();
+            for rest in text.split("`Trace-Spawn: tier=").skip(1) {
+                let line = format!("Trace-Spawn: tier={}", rest.split('`').next().unwrap());
+                let filled = [("<tier>", "implementer"), ("<domain|none>", "none"), ("<#N|none>", "#587"), ("#<N>", "#587")];
+                let filled = filled.iter().fold(line.clone(), |l, (mark, value)| l.replace(mark, value));
+                let served = read(&filled).unwrap_or_else(|| panic!("not read: {line}"));
+                assert_eq!(served.skill, skill.file_name().unwrap().as_encoded_bytes());
+                read_lines += 1;
+            }
+        }
+        assert!(read_lines >= 6, "{read_lines} lines found");
+    }
+
+    #[test]
+    fn a_spawn_line_out_of_grammar_is_none() {
+        assert!(read("Trace-Spawn: tier=implementer domain=none skill=implement ticket=T-128").is_some());
+        for bad in ["tier=implementer skill=implement ticket=#587", "domain=none tier=implementer skill=implement ticket=#587", "tier=boss domain=none skill=implement ticket=#587", "tier=implementer domain=none skill=implement ticket=#0587"] {
+            assert!(read(&format!("Trace-Spawn: {bad}")).is_none(), "{bad}");
+        }
+    }
+}

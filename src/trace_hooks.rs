@@ -316,29 +316,35 @@ mod tests {
     }
 
     // The suite's own scan of what the hooks write reads their sh files, which
-    // are forwards: the words the modules write are held to the trace's table here.
+    // are forwards: each word a module writes as an outcome is held here, for
+    // every kind that module writes one on, to the trace's own table.
     #[test]
     fn every_outcome_the_hooks_write_is_declared_for_its_kind() {
-        const WRITTEN: [(&str, &str); 7] = [
-            ("session.start", "fail"),
-            ("session.usage", "fail"),
-            ("agent.stop", "fail"),
-            ("tool.use", "ok"),
-            ("tool.use", "fail"),
-            ("tool.use", "denied"),
-            ("note", "denied"),
+        let modules: [(&str, &[&str], usize); 5] = [
+            (include_str!("trace_hooks.rs"), &["note"], 1),
+            (include_str!("trace_hooks/session.rs"), &["session.start"], 1),
+            (include_str!("trace_hooks/stop.rs"), &["agent.stop"], 2),
+            (include_str!("trace_hooks/usage.rs"), &["agent.stop", "session.usage"], 3),
+            (include_str!("trace_hooks/tool.rs"), &["tool.use"], 4),
         ];
         let declared = crate::trace::Tables::from_text(include_str!("../scripts/trace.sh")).outcomes;
-        for (kind, word) in WRITTEN {
-            assert_eq!(crate::trace::check_outcome(kind, word, &declared), Ok(()));
+        for (text, kinds, count) in modules {
+            let code = text.split("#[cfg(test)]").next().unwrap();
+            let words: Vec<&str> = code.lines().filter(|l| !l.trim_start().starts_with("//")).flat_map(outcomes_on).collect();
+            assert_eq!(words.len(), count, "{kinds:?}: {words:?}");
+            for (kind, word) in kinds.iter().flat_map(|k| words.iter().map(move |w| (k, w))) {
+                assert_eq!(crate::trace::check_outcome(kind, word, &declared), Ok(()));
+            }
         }
-        let modules = [include_str!("trace_hooks.rs"), include_str!("trace_hooks/session.rs"), include_str!("trace_hooks/stop.rs"), include_str!("trace_hooks/tool.rs"), include_str!("trace_hooks/usage.rs")];
-        let lead = concat!("(\"out", "come\", b\"");
-        let words: Vec<&str> = modules.iter().flat_map(|m| m.split(lead).skip(1)).filter_map(|rest| rest.split('"').next()).collect();
-        assert!(words.len() > 8, "the scan reads the modules: {words:?}");
-        for word in words {
-            assert!(WRITTEN.iter().any(|(_, w)| *w == word), "'{word}' is written and not in WRITTEN");
-        }
+    }
+
+    /// The one-word byte strings a line of code writes as its `outcome`, the
+    /// field after it left out.
+    fn outcomes_on(line: &str) -> Vec<&str> {
+        let after = line.split_once("outcome").map_or("", |(_, rest)| rest);
+        let after = after.split("(\"").next().unwrap_or_default();
+        let literals = after.split("b\"").skip(1).filter_map(|r| r.split('"').next());
+        literals.filter(|w| !w.is_empty() && w.bytes().all(|c| c.is_ascii_lowercase())).collect()
     }
 
     #[test]
