@@ -3,7 +3,7 @@ id: T-127
 type: ticket
 title: Port root-guard.sh and the pre-commit and pre-push git hooks to the program
 parent: PRD-18
-stage: review
+stage: done
 created: 2026-12-05
 updated: 2027-01-01
 deps: [T-115]
@@ -12,12 +12,23 @@ stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
   - {stage: build, at: 2027-01-01T00:35Z}
   - {stage: review, at: 2027-01-01T00:39Z}
+  - {stage: qa, at: 2027-01-01T02:16Z}
+  - {stage: done, at: 2027-01-01T02:16Z}
 links:
   pr: "#1174"
 tests:
   commit: "54856347694e80501eb85b1582b042faa27e7041"
   by: "agranado"
   at: 2026-12-31T20:30Z
+review:
+  outcome: approved
+  commit: "72824c1959e5247797edd8bf97a44bc4a45eadff"
+  by: "claude-agent (delegated by operator, 2026-12-30): review-pr passed and the verifier, on the author's own provider, passed at the final head (#1174)"
+  at: 2027-01-01T02:16Z
+qa:
+  outcome: pass
+  by: "claude-agent (delegated by operator, 2026-12-30): #1174 landed, QA suites green on main"
+  at: 2027-01-01T02:16Z
 ---
 
 # T-127 · Port root-guard.sh and the pre-commit and pre-push git hooks to the program
