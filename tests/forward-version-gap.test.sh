@@ -120,8 +120,10 @@ for env in "$CONF" "$CONF TRACE_QUIET=1" "TRACE_DIR=$TD" "$CONF TRACE_KINDS=note
 	names_the_gap && pass "emit ($label): exit $RC, one line, nothing written" ||
 		fail "emit ($label) did not name the gap — $(said)"
 done
+kinds=$(sed -n "s/^TRACE_KINDS='\(.*\)'\$/\1/p" "$ROOT/scripts/trace.sh")
 missed=
-for kind in $(sed -n "s/^TRACE_KINDS='\(.*\)'\$/\1/p" "$ROOT/scripts/trace.sh"); do
+[ -n "$kinds" ] || missed=' (no TRACE_KINDS line read)'
+for kind in $kinds; do
 	run old "$CONF" sh scripts/trace.sh emit "kind=$kind" reason=x
 	names_the_gap || missed="$missed $kind"
 done
