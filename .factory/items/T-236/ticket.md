@@ -4,13 +4,16 @@ type: ticket
 title: Every git call the program makes scrubs the inherited repository environment
 parent: agentic-sdlc
 class: toil
-stage: proposed
+stage: ready
 created: 2026-12-27
-updated: 2026-12-27
+updated: 2027-01-01
 deps: []
 priority: 3
 stages:
   - {stage: proposed, at: 2026-12-27T15:11Z}
+  - {stage: ready, at: 2027-01-01T13:42Z}
+approved_by: "agranado"
+approved_at: 2027-01-01T13:42Z
 ---
 
 # T-236 · Every git call the program makes scrubs the inherited repository environment
