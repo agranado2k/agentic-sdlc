@@ -1,0 +1,36 @@
+---
+id: T-261
+type: ticket
+title: The skill dispatcher's leftover duplicates go
+parent: agentic-sdlc
+class: toil
+stage: proposed
+created: 2027-01-01
+updated: 2027-01-01
+deps: []
+priority: 3
+stages:
+  - {stage: proposed, at: 2027-01-01T19:21Z}
+---
+
+# T-261 · The skill dispatcher's leftover duplicates go
+
+## Behaviour
+
+Left by T-124's review and verifier, which found each and blocked on none. No behaviour changes.
+
+- The checks of a contract's markers are written twice in the program, in the skill dispatcher and in the agent dispatcher. They become one.
+- The opening words of a ticket's oracle line are declared twice in the cascade. They become one.
+- The dispatcher's forward lists in its header the cascade and verifier flags it lost in the port.
+
+## Acceptance
+
+- The dispatchers' suites, the cascade's and the port's approved one pass unchanged.
+- Each of the two strings has one declaration in the program's sources.
+
+Tier: implementer
+Confidence: high
+Class: toil
+Label: ready-for-agent
+Risk: low
+Risk-confidence: high
