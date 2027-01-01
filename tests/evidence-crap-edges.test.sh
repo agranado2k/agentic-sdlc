@@ -284,7 +284,7 @@ crap
 refused "a base that shares no commit with HEAD"
 for args in '' 'crap' 'crap --base' 'crap main --base' 'crap --base main more' 'score --base main'; do
 	# shellcheck disable=SC2086 # the words are the arguments
-	PATH="$SCRATCH/bin:$PATH" t_exec env AGENTIC_SDLC_FEED=off sh -c 'cd "$1" && shift && exec agentic-sdlc evidence "$@"' _ "$FIX" $args
+	PATH="$SCRATCH/bin:$PATH" t_exec env AGENTIC_SDLC_FEED=off TRACE_CONFIG="$SCRATCH/trace.config.sh" sh -c 'cd "$1" && shift && exec agentic-sdlc evidence "$@"' _ "$FIX" $args
 	_t_has "$T_ERR" 'usage: agentic-sdlc evidence' && refused "the usage line for: evidence $args" || fail "evidence $args: exit $T_STATUS, $T_ERR"
 done
 

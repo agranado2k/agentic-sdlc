@@ -10,7 +10,7 @@
 # reader (scripts/policy.sh), so a branch cannot loosen the limit that judges
 # it — change one by a reviewed pull request here. It is read, never run:
 # comments, blank lines and assignments only. A copy the reader cannot give, or
-# a value out of shape, FAILS CLOSED (`fail-closed <reason>
+# a value the run uses out of shape, FAILS CLOSED (`fail-closed <reason>
 # scripts/evidence.config.sh`, exit 3) — never a quiet default.
 #
 # Ships FILLED with the kit's defaults, and has no kit twin: the same file here
