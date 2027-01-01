@@ -56,16 +56,17 @@ R24. The commit gate SHALL judge every commit, whether or not an agent-harness m
    `stamped` or `unknown` with the words, or `missing`. A commit `enforce`
    refuses is judged too, so its `commit.stamp` stands beside its
    `gate.block`.
-5. A stamp that claims `suite`, alone or beside other words, is held to the
-   trace: the latest `suite.run` on that `tree:<id>` must be a `pass`. A fail,
+5. A stamp that claims `suite`, alone or beside other listed words, is held to
+   the trace: the latest `suite.run` on that `tree:<id>` must be a `pass`. A fail,
    a run on another tree, or no run leaves the claim unbacked; its
    `commit.stamp` is still `stamped`. No other word is checked.
 6. A missing stamp, an unknown word or an unbacked claim goes to the mode
    switch as `missing`, `unknown` or `unbacked`; any other commit is a pass,
    which ends a run of blocks.
 
-**The trace a claim is held to** is the one the base's trace policy names, as
-the gate escape's is, so a branch cannot point its own policy at a forged run.
+**The trace a claim is held to** is found as the gate escape's is: an
+environment `TRACE_DIR` first, else the one the base's trace policy names, so a
+branch cannot point its own policy at a forged run.
 A trace that is unconfigured or cannot be read holds no run: in `enforce` a
 `suite` claim is refused there, and `none` still passes. The suite runner
 records under the trace policy its caller names, so a run made under another
