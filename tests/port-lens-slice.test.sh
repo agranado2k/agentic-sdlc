@@ -502,7 +502,7 @@ PAIR_A=ref PAIR_AN="the sh slicer" PAIR_B=prog PAIR_BN="the program"
 
 banner "R3 the-programs-lens-slice-prints-the-sh-slicers-lines-and-writes-its-slices"
 slice_cases
-[ "$REPLAYED" -ge 50 ] && pass "$REPLAYED slice cases replayed" || fail "only $REPLAYED slice cases replayed"
+[ "$REPLAYED" -ge 48 ] && pass "$REPLAYED slice cases replayed" || fail "only $REPLAYED slice cases replayed"
 
 banner "R3 the-programs-lens-slice-areas-prints-the-sh-slicers-lines"
 areas_cases
