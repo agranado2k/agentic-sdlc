@@ -640,7 +640,7 @@ banner "R2 the-landing-script-is-kit-only-so-any-fragment-names-only-listed-path
 # The landing script is no VERSION files: entry, and bootstrap strips it: the
 # port moves no listed path of its own, so it owes no Moves: line — but a
 # fragment the diff carries names listed paths only, and self-host is green.
-awk '/^files:/ { f = 1; next } f && /^[a-z]/ { f = 0 } f { print $1 }' "$ROOT/VERSION" | grep -qx "scripts/$TOOL.sh" &&
+manifest_section files <"$ROOT/VERSION" | grep -qx "scripts/$TOOL.sh" &&
 	fail "scripts/$TOOL.sh is VERSION-listed: the port moves the shared layer and owes a Moves: line" ||
 	pass "scripts/$TOOL.sh is not VERSION-listed"
 grep -q "scripts/$TOOL\.sh" "$ROOT/bootstrap.sh" && sed -n '/^KIT_ONLY="/p' "$ROOT/bootstrap.sh" | grep -q "scripts/$TOOL\.sh" &&
@@ -649,7 +649,7 @@ grep -q "scripts/$TOOL\.sh" "$ROOT/bootstrap.sh" && sed -n '/^KIT_ONLY="/p' "$RO
 FRAG="$ROOT/.unreleased/T-121.md"
 if [ -f "$FRAG" ]; then
 	bad=$(sed -n 's/^Moves: //p' "$FRAG" | while IFS= read -r m; do
-		awk '/^files:/ { f = 1; next } f && /^[a-z]/ { f = 0 } f { print $1 }' "$ROOT/VERSION" | grep -qxF "$m" || echo "$m"
+		manifest_section files <"$ROOT/VERSION" | grep -qxF "$m" || echo "$m"
 	done)
 	[ -z "$bad" ] && pass ".unreleased/T-121.md names only VERSION-listed paths" ||
 		fail ".unreleased/T-121.md names a path VERSION does not list: $bad"
@@ -694,7 +694,7 @@ if suite_log tests/land.test.sh; then
 	other=$(printf '%s\n' "$fails" | grep . | while IFS= read -r f; do
 		hit=
 		while IFS= read -r c; do
-			case $f in "$c"*) hit=1 && break ;; esac
+			case $f in ("$c"*) hit=1 && break ;; esac
 		done <<EOF
 $TEXT_CHECKS
 EOF
