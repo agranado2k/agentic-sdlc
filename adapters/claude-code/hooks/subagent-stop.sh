@@ -54,4 +54,6 @@
 # PATH it prints the install line and exits 127; with one older than this file
 # it names the installer and exits 1. Neither is 2, the agent harness's block
 # status, so neither holds a session up: nothing is recorded, and that is all.
+# The rules it keeps are still written in hook.lib.sh, whose functions it no
+# longer runs.
 command -v agentic-sdlc >/dev/null 2>&1 || { echo "x subagent-stop: the agentic-sdlc program is not installed — install it with the kit's install.sh (UPDATING.md)" >&2; exit 127; }; AGENTIC_SDLC_SCRIPT=$0 agentic-sdlc subagent-stop "$@"; rc=$?; [ "$rc" != 2 ] || { echo "x subagent-stop: the agentic-sdlc program on PATH is older than this hook, so nothing was recorded — reinstall it with the kit's install.sh (UPDATING.md)" >&2; exit 1; }; exit "$rc"
