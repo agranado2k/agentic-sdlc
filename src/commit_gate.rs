@@ -47,7 +47,7 @@ pub fn run(args: &[String]) -> u8 {
     let mut call = gate::Call {
         gate: GATE.into(),
         subject: String::new(),
-        branch: branch(trace::git(&["symbolic-ref", "--quiet", "--short", "HEAD"])),
+        branch: gate::branch_at(Path::new(".")),
         cause: String::new(),
         base: None,
     };
@@ -101,13 +101,6 @@ fn above_scissors(text: &[u8]) -> &[u8] {
         at += line.len();
     }
     text
-}
-
-/// The branch as the trace can hold it: each character outside printable
-/// ASCII a `_`, so a block on such a branch is still recorded and counted.
-/// `HEAD` where HEAD is detached.
-fn branch(name: Option<String>) -> String {
-    name.map_or_else(|| "HEAD".into(), |n| n.chars().map(|c| if c.is_ascii_graphic() { c } else { '_' }).collect())
 }
 
 /// Why the stamp would be blocked: no word at all, or the checker's refusal
@@ -189,12 +182,6 @@ mod tests {
         let text = b"\n# note\n# ------------------------ >8 ------------------------\n# below\ndiff --git a b\n";
         assert_eq!(above_scissors(text), b"\n# note\n");
         assert_eq!(above_scissors(b"feat: x\n"), b"feat: x\n");
-    }
-
-    #[test]
-    fn a_branch_the_trace_cannot_hold_is_spelled_in_ascii() {
-        assert_eq!(branch(Some("feat/café".into())), "feat/caf_");
-        assert_eq!(branch(None), "HEAD");
     }
 
     #[test]
