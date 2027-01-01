@@ -1086,6 +1086,39 @@ weakened "runtime/R212: the broker call passes no staged directory" 's/--staged 
 weakened "process/R200: the verifier counted as the review" 's/never the review/the review/g' "$VERIFY_FLAT" "$VERIFY_WORDS"
 
 # ---------------------------------------------------------------------------
+banner "4j-2. A second review of one commit needs a new run (T-246)"
+# ---------------------------------------------------------------------------
+# Under one run the broker posts one report per pull request and commit
+# (reliability/R2); a second, different one is skipped with exit 0 and the
+# earlier bodies' URLs, so neither tells it from a posted one. Each step that
+# calls the broker says so: the dispatched review's, the verifier's, and the
+# root manual's broker row. tests/forge-broker.test.sh holds the skip itself.
+SECOND_WORDS='a second review of the same commit needs a new run
+sh scripts/trace.sh begin --detached review-pr subject=pr:#<PR>
+Put `TRACE_RUN=<that id>` before the dispatcher'"'"'s command and the broker'"'"'s
+still exits 0
+never by its exit status or its URLs
+of another report under this run'"'"'s key already landed: <url>
+for this report already landed: <url>
+One step can be skipped and the other posted
+no such line for a step means the broker posted it now'
+SECOND_FLAT=$(sed -n "1,${_vsec:-1}p" "$DISPATCH_ABS" | tr '\n' ' ')
+every_word "$SECOND_WORDS" "$SECOND_FLAT" >/dev/null &&
+	pass "the dispatched review says a second review needs a new run, and how a skipped report shows" ||
+	fail "the dispatched review's section lacks '$(every_word "$SECOND_WORDS" "$SECOND_FLAT")'"
+weakened "the same run will do" 's/needs a new run/needs no new run/g' "$SECOND_FLAT" "$SECOND_WORDS"
+weakened "the exit status tells" 's/never by its exit status/by its exit status/g' "$SECOND_FLAT" "$SECOND_WORDS"
+t_text_has "$VERIFY_FLAT" "a second verifier report on the same commit needs a new run" "the verifier's section says the same of its report" "the verifier section"
+t_text_has "$VERIFY_FLAT" "a skipped one shows on the broker's stderr" "the verifier's section says how a skipped report shows" "the verifier section"
+# The broker's own words, so a reworded line turns the step red.
+for _w in "of another report under this run's key" "for this report" " already landed: "; do
+	grep -qF -- "\"$_w\"" src/forge_broker.rs && pass "the broker prints '$_w'" || fail "the broker no longer prints '$_w' — the step tells a reader to look for it"
+done
+_brow=$(grep -F "| Land a dispatched reviewer's report on the PR |" AGENTS.md)
+t_text_has "$_brow" "a second review of the same commit needs a new run" "the manual's broker row says it too" "the broker row"
+t_text_has "$_brow" "of another report under this run's key already landed" "the manual's broker row says how a skipped report shows" "the broker row"
+
+# ---------------------------------------------------------------------------
 banner "4k. Tests-first mode: a ticket with approved tests (acceptance/R24 to R31)"
 # ---------------------------------------------------------------------------
 # PRD-14 slice 3 (#971, factory T-93). In a factory project the session asks
