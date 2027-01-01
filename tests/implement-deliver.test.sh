@@ -1100,7 +1100,8 @@ still exits 0
 never by its exit status or its URLs
 of another report under this run'"'"'s key already landed: <url>
 for this report already landed: <url>
-One step can be skipped and the other posted'
+One step can be skipped and the other posted
+no such line for a step means the broker posted it now'
 SECOND_FLAT=$(sed -n "1,${_vsec:-1}p" "$DISPATCH_ABS" | tr '\n' ' ')
 every_word "$SECOND_WORDS" "$SECOND_FLAT" >/dev/null &&
 	pass "the dispatched review says a second review needs a new run, and how a skipped report shows" ||
