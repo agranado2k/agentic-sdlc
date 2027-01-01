@@ -53,13 +53,14 @@ Chosen: **option 1.**
    | `instance` | the installation | 32 lowercase hex digits |
    | `project` | the project | 32 lowercase hex digits |
 
-   Every other field keeps its name, order and shape. PRD-22's scenarios print
-   shorter ids with a prefix (`p-7f3a…`); they are examples, and the approved
-   test fixes the shape.
+   Every other field keeps its name, order and shape. The length of the
+   `instance` and `project` ids is **[session]**: PRD-22's scenarios print
+   shorter ids with a prefix (`p-7f3a…`), and the 32 digits come from the
+   approved test, which took them as an assumption.
 2. **A reader judges each line by its own `v`**, 1 or 2, in one directory,
    whichever of the two `SCHEMA` names, and a `SCHEMA` past 2 is exit 3
-   wherever it was for a schema past 1, ADR-0024 clause 4 unchanged
-   **[operator]**. A line of any other `v` in a directory that is judged is a
+   wherever it was for a schema past 1: of ADR-0024 clause 4 only the versions
+   read change **[operator]**. A line of any other `v` in a directory that is judged is a
    malformed line, `verify`'s exit 1, as it was before this record
    **[session]**: a later schema's writer would raise `SCHEMA` first, as
    clause 3 does, so a lone line of one is damage, not a newer trace.
