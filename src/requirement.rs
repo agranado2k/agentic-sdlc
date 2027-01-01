@@ -394,11 +394,11 @@ pub fn forward_dir_of(stem: &str, file: &str) -> Result<Vec<u8>, u8> {
 /// `printf '%s' "$input" | <program> <args…>`: its exit status (None when it
 /// could not run) and its stdout, its stderr the caller's. The input is
 /// written from a thread, so a long list cannot fill both pipes at once.
-pub fn filter(program: &str, args: &[&[u8]], input: &[u8], env: &[(&str, &str)]) -> (Option<i32>, Vec<u8>) {
+pub fn filter(program: &str, args: &[&[u8]], input: &[u8], env: &[(&str, &[u8])]) -> (Option<i32>, Vec<u8>) {
     let mut cmd = Command::new(program);
     cmd.args(args.iter().map(|a| OsStr::from_bytes(a))).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit());
     for (k, v) in env {
-        cmd.env(k, v);
+        cmd.env(k, OsStr::from_bytes(v));
     }
     let Ok(mut child) = cmd.spawn() else { return (None, Vec::new()) };
     let mut stdin = child.stdin.take();

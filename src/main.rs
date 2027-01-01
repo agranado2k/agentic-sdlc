@@ -10,7 +10,8 @@
 //! Every command but a usage error, `trace emit`, `policy-values`, `gate
 //! check`, `gate pass`, `gate report`, `gate rule`, `commit-msg`, `suite` and the ported tools (`failure-signature`,
 //! `coverage`, `check-table`, `stamp`, `policy`, `vocab`, the guards, `risk`,
-//! `ruling`, `forge-broker-kit`, `agent-dispatch`, and the hooks
+//! `ruling`, `forge-broker-kit`, `agent-dispatch`, `lens-slice`,
+//! `guards-lib`, and the hooks
 //! `root-guard`, `pre-commit` and `pre-push`) may print one release line on
 //! stderr (`nudge`),
 //! never touching its stdout or exit status; an emit runs from hooks many
@@ -44,6 +45,7 @@ mod held;
 mod history;
 mod idempotency;
 mod json;
+mod lens_slice;
 mod migrate;
 mod nudge;
 mod policy;
@@ -103,6 +105,8 @@ const USAGE: &str = "usage: agentic-sdlc version
        agentic-sdlc root-guard
        agentic-sdlc pre-commit
        agentic-sdlc pre-push [<remote> <url>]
+       agentic-sdlc lens-slice <base-ref> <out-dir> | --areas
+       agentic-sdlc guards-lib <function> [<argument> …]
        agentic-sdlc update [--migrate]
        agentic-sdlc bootstrap [bootstrap.sh's options] [\"My Project\" [\"One line.\"]]";
 
@@ -142,6 +146,10 @@ fn run_bytes(name: &str, args: &[OsString]) -> Option<u8> {
         "ruling" => ruling::run(args),
         // The forge broker (T-123), the first of wave 4: a kit-only tool.
         "forge-broker-kit" => forge_broker::run(args),
+        // The lens slicer and the guards library, whose last sh sourcer it
+        // was (T-122): wave 4.
+        "lens-slice" => lens_slice::run(args),
+        "guards-lib" => guards::lib_run(args),
         // The agent dispatcher (T-125), the worker's budget with it.
         "agent-dispatch" => agent_dispatch::run(args),
         // The root guard and the git hooks (T-127), opening wave 5: they run
