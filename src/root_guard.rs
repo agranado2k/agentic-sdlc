@@ -26,8 +26,8 @@ use std::process::{Command, Stdio};
 /// The links a path is followed through before it is taken as written.
 const MAX_LINKS: usize = 8;
 
-/// A refusal: the lines on stderr.
-type Refusal = String;
+/// A refusal: the lines on stderr, a path in them byte for byte.
+type Refusal = Vec<u8>;
 
 /// `agentic-sdlc root-guard`, its exit status.
 pub fn run() -> u8 {
@@ -48,7 +48,7 @@ pub fn run() -> u8 {
     match (Judge { root, marker }).judge(&payload) {
         Ok(()) => 0,
         Err(why) => {
-            say(&[format!("{why}").as_bytes()]);
+            say(&[&why]);
             2
         }
     }
@@ -207,9 +207,11 @@ impl Judge {
             return Err(self.refusal(tool, &at));
         }
         match self.held(&at) {
-            Some(line) => Err(format!(
-                "x root-guard: {tool} refused \u{2014} held: {line}\n  An approved acceptance test is the ticket's done, never edited while it is built. One that cannot pass unchanged is a stop: leave it, and report the change it would need for the operator to approve again."
-            )),
+            Some(line) => Err(cat(&[
+                format!("x root-guard: {tool} refused \u{2014} held: ").as_bytes(),
+                &line,
+                "\n  An approved acceptance test is the ticket's done, never edited while it is built. One that cannot pass unchanged is a stop: leave it, and report the change it would need for the operator to approve again.".as_bytes(),
+            ])),
             None => Ok(()),
         }
     }
@@ -250,10 +252,11 @@ impl Judge {
                 Step::Discard(dir) => self.git_at("Bash (a discard of working changes)", &dir, &cwd)?,
                 Step::Around(dir) => self.git_at("Bash (a way around the commit guard)", &dir, &cwd)?,
                 Step::Rules(text) if agent_marker().is_some() => {
-                    return Err(format!(
-                        "x root-guard: Bash refused \u{2014} `{}` would change the forge's branch rules (a ruleset or branch protection). Changing the rules is the operator's act, never an agent's.\n  Leave the rules as they are, and report the change you would make for the operator to apply from their own shell.",
-                        s(&text)
-                    ));
+                    return Err(cat(&[
+                        "x root-guard: Bash refused \u{2014} `".as_bytes(),
+                        &text,
+                        "` would change the forge's branch rules (a ruleset or branch protection). Changing the rules is the operator's act, never an agent's.\n  Leave the rules as they are, and report the change you would make for the operator to apply from their own shell.".as_bytes(),
+                    ]));
                 }
                 Step::Rules(_) => {}
                 Step::Ruling => recorder = true,
@@ -275,10 +278,11 @@ impl Judge {
     }
 
     fn refusal(&self, what: &str, at: &[u8]) -> Refusal {
-        format!(
-            "x root-guard: {what} on {} \u{2014} the root checkout is not for in-progress work (hard rule 1, \"Worktree, always\").\n  Open a worktree and work there: git worktree add worktree/<slug> -b <type>/<slug>",
-            s(self.relative(at))
-        )
+        cat(&[
+            format!("x root-guard: {what} on ").as_bytes(),
+            self.relative(at),
+            " \u{2014} the root checkout is not for in-progress work (hard rule 1, \"Worktree, always\").\n  Open a worktree and work there: git worktree add worktree/<slug> -b <type>/<slug>".as_bytes(),
+        ])
     }
 
     /// The path under the root, or the path itself.
@@ -299,10 +303,11 @@ impl Judge {
         if at != *marker && !(holding && marker.starts_with(&cat(&[&at, b"/"]))) {
             return Ok(());
         }
-        Err(format!(
-            "x root-guard: {what} on the kill switch's trip marker ({}) \u{2014} the switch is tripped, and resetting it is the operator's, never an agent's.\n  Leave the marker in place; the operator deletes it from their own shell when the switch may reset.",
-            s(self.relative(marker))
-        ))
+        Err(cat(&[
+            format!("x root-guard: {what} on the kill switch's trip marker (").as_bytes(),
+            self.relative(marker),
+            ") \u{2014} the switch is tripped, and resetting it is the operator's, never an agent's.\n  Leave the marker in place; the operator deletes it from their own shell when the switch may reset.".as_bytes(),
+        ]))
     }
 
     /// Whether the path is the root's own, the place the rule forbids an
@@ -340,7 +345,7 @@ impl Judge {
     /// `<ticket> <path>` when the acceptance guard at the default branch lists
     /// the path as held, in any checkout of this repository; none whenever it
     /// cannot answer.
-    fn held(&self, at: &[u8]) -> Option<String> {
+    fn held(&self, at: &[u8]) -> Option<Vec<u8>> {
         let dir = nearest_dir(at);
         if parent(&git_path(dir, b"--git-common-dir")?) != self.root {
             return None;
@@ -349,7 +354,7 @@ impl Judge {
         let rel = at.strip_prefix(&top[..])?.strip_prefix(b"/")?;
         std::env::set_current_dir(path(&top)).ok()?;
         let held = Guard::for_paths(default_base()?, &[rel])?.held();
-        held.into_iter().find(|(_, file)| file == rel).map(|(ticket, file)| format!("{} {}", s(&ticket), s(&file)))
+        held.into_iter().find(|(_, file)| file == rel).map(|(ticket, file)| cat(&[&ticket, b" ", &file]))
     }
 }
 

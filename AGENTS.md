@@ -32,9 +32,9 @@ never edit a shim.
 
 The product is the kit itself, so almost none of it is application code:
 
-- **POSIX sh** — `bootstrap.sh`, the gates and guards under `scripts/`, and the
-  hook in `.githooks/pre-push`. A consumer still runs it on `sh` and `git`
-  alone, but sh is no longer the rule: ADR-0050 retired it.
+- **POSIX sh** — `bootstrap.sh`, and the gates and guards under `scripts/` not yet
+  ported. A consumer's ported tools and git hooks are forwards to the installed
+  `agentic-sdlc` program: sh is no longer the rule, ADR-0050 retired it.
 - **One Rust program** — `agentic-sdlc`, built by cargo from the root
   `Cargo.toml` (`build.rs`, `src/`). It carries the kit's files for VERSION's
   shared-layer version; the kit's code moves into it one tool at a time behind
@@ -319,7 +319,7 @@ answers produce a clean project.
 | Run the kit's own CI locally        | every job in `.github/workflows/kit-ci.yml` runs one of four things — a suite under `tests/`, the docs harness's fixture tests, the gate, or the portability run (`node scripts/docs-conformance/index.mjs .`); `self-host` runs the last two — and `.github/workflows/kit-guards.yml` holds the guards' |
 | Understand `CLAUDE.md` / `GEMINI.md` | shims — one import line each, pointing here. Never edit them; the gate rejects a shim that grows content |
 | Bypass the gate once, loudly        | `PUSH_WITHOUT_DOCS=1 git push` — logged, and it only defers the failure. The bypass reaches the gate, never a missing program: `.githooks/pre-push` is a forward, and with no program on PATH every push stops with its install line, exit 127 (T-127). The hook's trace-run guard — a claim branch `<type>/t-<digits>-<slug>` refused while the trace is configured and holds no `ticket.start` for `ticket:T-<digits>` inside a run (ADR-0054) — has its own, `PUSH_WITHOUT_TRACE=1`, taken on the operator's say-so only |
-| Keep work out of the root checkout  | hard rule 1, held twice: `.githooks/pre-commit` refuses an agent's commit (an agent-harness marker set) from the main working copy or on the default branch, and the Claude Code adapter's `root-guard.sh` pre-tool hook, wired in `.claude/settings.json` (kit-only), refuses an agent's edit there (both forwards to the program since T-127: with none on PATH every commit is refused, exit 127, and no edit is; with one older than the hook, both refuse), the discards of working changes and the ways around the commit hook — a tripwire for Bash; its README names the markers and says where it stops. The loud bypass, `COMMIT_WITHOUT_WORKTREE=1 git commit`, is for the operator's own commits only — one an operator-run document makes included — and an agent takes it on the operator's say-so, never its own |
+| Keep work out of the root checkout  | hard rule 1, held twice: `.githooks/pre-commit` refuses an agent's commit (an agent-harness marker set) from the main working copy or on the default branch, and the Claude Code adapter's `root-guard.sh` pre-tool hook, wired in `.claude/settings.json` (kit-only), refuses an agent's edit there, the discards of working changes and the ways around the commit hook — a tripwire for Bash; its README names the markers and says where it stops. Both are forwards to the program since T-127: with none on PATH every commit is refused, exit 127, and no edit is; with one older than the hook, both refuse. The loud bypass, `COMMIT_WITHOUT_WORKTREE=1 git commit`, is for the operator's own commits only — one an operator-run document makes included — and an agent takes it on the operator's say-so, never its own |
 
 Add a row per skill, script and gate this repo gains, and delete the row when
 you delete the thing. The gate enforces one half of that already: every slash

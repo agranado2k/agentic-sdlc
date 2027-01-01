@@ -9,7 +9,7 @@ use crate::guards::say;
 use crate::held::Guard;
 use crate::requirement::{cat, env_nonempty, path, toplevel};
 use crate::ruling::agent_marker;
-use crate::sibling::{git, lines, s};
+use crate::sibling::{git, lines};
 
 /// `agentic-sdlc pre-commit`, its exit status.
 pub fn run() -> u8 {
@@ -18,14 +18,14 @@ pub fn run() -> u8 {
         let held = held_staged();
         if !held.is_empty() {
             for (ticket, file) in held {
-                say(&[format!("x pre-commit: refused \u{2014} held: {} {}", s(&ticket), s(&file)).as_bytes()]);
+                say(&["x pre-commit: refused \u{2014} held: ".as_bytes(), &ticket, b" ", &file]);
             }
-            say(&[format!("  An approved acceptance test is the ticket's done: commit it only at its approved content. One that cannot pass unchanged is a stop \u{2014} leave it, and report the change it would need for the operator to approve again.").as_bytes()]);
+            say(&["  An approved acceptance test is the ticket's done: commit it only at its approved content. One that cannot pass unchanged is a stop \u{2014} leave it, and report the change it would need for the operator to approve again.".as_bytes()]);
             return 1;
         }
     }
     if env_nonempty("COMMIT_WITHOUT_WORKTREE").is_some_and(|v| v == b"1") {
-        say(&[format!("WARNING  COMMIT_WITHOUT_WORKTREE=1 \u{2014} worktree rule BYPASSED for this commit.").as_bytes()]);
+        say(&["WARNING  COMMIT_WITHOUT_WORKTREE=1 \u{2014} worktree rule BYPASSED for this commit.".as_bytes()]);
         return 0;
     }
     // No marker: a human, let through.
@@ -36,13 +36,13 @@ pub fn run() -> u8 {
     }
     let Some(here) = Checkout::at(b".") else { return 1 };
     let why = if here.main {
-        "this is the main working copy, not a worktree".to_string()
+        b"this is the main working copy, not a worktree".to_vec()
     } else if let Some(default) = here.on_default() {
-        format!("the branch is {}, the default branch", s(default))
+        cat(&[b"the branch is ", default, b", the default branch"])
     } else {
         return 0;
     };
-    say(&[format!("x pre-commit: refused \u{2014} {why}, and {marker} says an agent is committing (hard rule 1, \"Worktree, always\").").as_bytes()]);
+    say(&["x pre-commit: refused \u{2014} ".as_bytes(), &why, format!(", and {marker} says an agent is committing (hard rule 1, \"Worktree, always\").").as_bytes()]);
     say(&["  Commit from a worktree on a feature branch: git worktree add worktree/<slug> -b <type>/<slug>".as_bytes()]);
     say(&["  A commit from here is your operator's call: AGENTS.md, hard rule 1 and the row \"Keep work out of the root checkout\".".as_bytes()]);
     1

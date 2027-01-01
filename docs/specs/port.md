@@ -83,8 +83,8 @@ so and exits 0. The inventory holds that line byte for byte.
 The pre-commit hook and the adapter's root guard keep one line above their
 ruling 5 forward, the agent-harness marker list: `agent_markers='…'`, a literal
 that runs nothing, which `tests/root-guard.test.sh` and `tests/ruling.test.sh`
-read there (T-127; the operator approved it with the ticket's acceptance test,
-2026-12-31). The inventory lets a file under `.githooks/` or an adapter's
+read there (T-127; the acceptance test the operator approved on 2026-12-31
+requires it). The inventory lets a file under `.githooks/` or an adapter's
 `hooks/` keep that line and no other. Ruling 5 holds for the three hooks T-127
 ports whole: with no program on PATH each exits 127, which git reads as a
 refused commit or push, and the agent harness as a hook error that lets the

@@ -48,8 +48,8 @@
 # The pre-commit hook and the adapter's root guard are `rust` from T-127, their
 # forwards keeping one line above the exec line, the agent-harness marker list
 # other suites read there: `agent_markers='…'`, a literal that runs nothing. A
-# hook may keep that line and no other (the operator approved it with T-127's
-# acceptance test, 2026-12-31).
+# hook may keep that line and no other (T-127's acceptance test, approved
+# by the operator on 2026-12-31, requires it).
 
 # Wave 1 — guards and gates
 scripts/tdd-pairing-guard.sh 1 rust
