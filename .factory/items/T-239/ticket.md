@@ -4,7 +4,7 @@ type: ticket
 title: A forward on an older program names the version gap instead of writing nothing
 parent: agentic-sdlc
 class: toil
-stage: review
+stage: done
 created: 2026-12-30
 updated: 2027-01-01
 deps: []
@@ -14,10 +14,21 @@ stages:
   - {stage: ready, at: 2026-12-31T20:57Z}
   - {stage: build, at: 2027-01-01T03:22Z}
   - {stage: review, at: 2027-01-01T03:36Z}
+  - {stage: qa, at: 2027-01-01T04:30Z}
+  - {stage: done, at: 2027-01-01T04:30Z}
 approved_by: "agranado"
 approved_at: 2026-12-31T20:57Z
 links:
   pr: "#1178"
+review:
+  outcome: approved
+  commit: "f2e76a6552a195b8a8d9d75485aefed37340a008"
+  by: "claude-agent (delegated by operator, 2026-12-30): review-pr did not block and the verifier, on the author's own provider, passed at the final head (#1178)"
+  at: 2027-01-01T04:30Z
+qa:
+  outcome: pass
+  by: "claude-agent (delegated by operator, 2026-12-30): #1178 landed, QA suites green on main"
+  at: 2027-01-01T04:30Z
 ---
 
 # T-239 · A forward on an older program names the version gap instead of writing nothing
