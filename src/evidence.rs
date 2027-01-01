@@ -76,6 +76,7 @@ const INLINE_MAX: usize = 2800;
 const OVER: u8 = 1;
 const CALLER: u8 = 2;
 const CLOSED: u8 = 3;
+const SIGKILL: std::ffi::c_int = 9;
 /// EX_UNAVAILABLE.
 const UNAVAILABLE: u8 = 69;
 
@@ -348,7 +349,7 @@ fn crapper(root: &Path) -> Result<Ran, String> {
     CHILD.store(child.id() as i32, Ordering::SeqCst);
     // A signal that came before the id was kept found no child to end.
     if signalled().is_some() {
-        end_group(child.id() as i32, 9);
+        end_group(child.id() as i32, SIGKILL);
     }
     let done = child.wait_with_output().map_err(cannot);
     CHILD.store(0, Ordering::SeqCst);
