@@ -3,7 +3,7 @@ id: T-136
 type: ticket
 title: The commit gate refuses a suite claim with no passing suite run for the commit's tree
 parent: PRD-19
-stage: review
+stage: done
 created: 2026-12-05
 updated: 2027-01-01
 deps: [T-134, T-135]
@@ -12,12 +12,23 @@ stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
   - {stage: build, at: 2027-01-01T14:57Z}
   - {stage: review, at: 2027-01-01T15:22Z}
+  - {stage: qa, at: 2027-01-01T17:12Z}
+  - {stage: done, at: 2027-01-01T17:12Z}
 tests:
   commit: "71b0a908000336b495e8702bb7d9dbb409c5f9c8"
   by: "agranado"
   at: 2027-01-01T13:41Z
 links:
   pr: "#1187"
+review:
+  outcome: approved
+  commit: "6a96522fa0ea44854e725eb5cf7eb80759571be2"
+  by: "claude-agent (delegated by operator, 2026-12-30): review-pr did not block and the verifier, on the author's own provider, passed at the final head (#1187)"
+  at: 2027-01-01T17:12Z
+qa:
+  outcome: pass
+  by: "claude-agent (delegated by operator, 2026-12-30): #1187 landed, QA suites green on main"
+  at: 2027-01-01T17:12Z
 ---
 
 # T-136 · The commit gate refuses a suite claim with no passing suite run for the commit's tree
