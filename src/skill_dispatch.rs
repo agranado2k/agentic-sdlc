@@ -416,7 +416,7 @@ fn name_policies(root: &[u8]) -> Step<()> {
 
 /// The kit's resolver wrapper, which runs from the kit's root.
 fn kit_resolver(root: &[u8], args: &[&[u8]], env: &[(&str, &OsStr)]) -> Ran {
-    let mut c = sibling::base("sh");
+    let mut c = sibling::command("sh");
     c.current_dir(path(root)).arg("scripts/agents.kit.sh").args(args.iter().map(|a| os(a))).envs(env.iter().copied());
     sibling::run(c, None)
 }

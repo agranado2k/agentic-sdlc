@@ -174,7 +174,7 @@ fn crap(change: &Change) -> u8 {
             return CLOSED;
         }
     };
-    if !on_path("crapper") {
+    if on_path("crapper").is_none() {
         eprintln!("{}", install_hint(&limits.crapper_pin));
         return unavailable(change, &limits, "crapper is not on PATH");
     }

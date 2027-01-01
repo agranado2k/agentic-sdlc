@@ -197,7 +197,7 @@ fn quiet(program: &str, args: &[&str]) -> Command {
 /// manager that answers is reachable, not necessarily able to bound, so the
 /// controllers delegated to this process's cgroup are read too.
 fn probe_rung(nproc_flag: &str) -> Rung {
-    if on_path("systemd-run") && answers("systemctl", &["--user", "show", "--property=Version"]) {
+    if on_path("systemd-run").is_some() && answers("systemctl", &["--user", "show", "--property=Version"]) {
         let listed = host_file(&cat(&[b"/sys/fs/cgroup", &own_cgroup(), b"/cgroup.controllers"]));
         let has = |w: &[u8]| listed.split(|&c| c == b' ' || c == b'\n').any(|l| l == w);
         if has(b"pids") {

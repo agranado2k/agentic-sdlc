@@ -12,7 +12,7 @@
 //! `coverage`, `check-table`, `stamp`, `policy`, `vocab`, the guards, `risk`,
 //! `ruling`, `forge-broker-kit`, `agent-dispatch`, `skill-dispatch-kit`, `lens-slice`,
 //! `guards-lib`, `worktree-cleanup`, `task`, `catalogue`, `mutation-delta`,
-//! `mutation-delta-ci`, and the hooks
+//! `mutation-delta-ci`, `land-kit` save after a landing off the lane, and the hooks
 //! `root-guard`, `pre-commit` and `pre-push`) may print one release line on
 //! stderr (`nudge`),
 //! never touching its stdout or exit status; an emit runs from hooks many
@@ -51,6 +51,7 @@ mod held;
 mod history;
 mod idempotency;
 mod json;
+mod land;
 mod lens_slice;
 mod lookup;
 mod migrate;
@@ -113,6 +114,7 @@ const USAGE: &str = "usage: agentic-sdlc version
        agentic-sdlc behavior-delta [<base-ref>]
        agentic-sdlc risk <base> <head> --pr <N> [--ticket <N>|T-<n>] [--ticket-file <path>]
        agentic-sdlc ruling <PR> <A2-n> keep|change [--head <commit>] | <PR> --unruled [--head <commit>] | <PR> --defaults --base <ref> [--head <commit>]
+       agentic-sdlc land-kit <PR#> [the landing script's options] | --escapes
        agentic-sdlc forge-broker-kit <PR> <report|-> [--dry-run|--validate] [--commit <sha>] [--model <id>] [--harness <name>] [--verifier --rung <rung> --provider <token> --staged <dir>]
        agentic-sdlc agent-dispatch <tier> [domain] (--prompt-file <path> | --prompt <text>) [--set NAME=VALUE …] [--set-file NAME=path …] [--timeout <seconds>] [--budget-tasks <n>] [--budget-memory <MiB>] [--no-budget] [--dry-run]
        agentic-sdlc skill-dispatch-kit <skill> [--tier <tier> [--domain <token>]] [--ticket <N>|T-<n>] [--prompt <text> | --prompt-file <path>] [--set NAME=VALUE …] [--set-file NAME=path …] [--ticket-file <path> [--worktree <dir> --base <ref> [--rung-done|--deliver|--restart]]] [--pr <N> [--pr-body <file>] [--spawn-failed <model>]] [--dry-run] | --tier-of <skill> | --phase-tier <phase>
@@ -163,6 +165,9 @@ fn run_bytes(name: &str, args: &[OsString]) -> Option<u8> {
         // The risk rule and the ruling recorder (T-120), opening wave 3.
         "risk" => risk::run(args),
         "ruling" => ruling::run(args),
+        // The landing script (T-121), closing wave 3: `land-kit` is its
+        // forward's name, `land` the ticket's.
+        "land-kit" | "land" => land::run(args),
         // The forge broker (T-123), the first of wave 4: a kit-only tool.
         "forge-broker-kit" => forge_broker::run(args),
         // The lens slicer and the guards library, whose last sh sourcer it

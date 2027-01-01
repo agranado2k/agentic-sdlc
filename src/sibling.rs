@@ -71,8 +71,9 @@ pub fn paths_listing(paths: &[Vec<u8>]) -> Vec<u8> {
     v
 }
 
-/// A command in the C locale, the forward's name taken out of its environment.
-pub fn base(program: &str) -> Command {
+/// A command as a ported tool runs it: in the C locale, the forward's own
+/// `AGENTIC_SDLC_SCRIPT` taken out.
+pub fn command(program: &str) -> Command {
     let mut c = Command::new(program);
     c.env("LC_ALL", "C").env_remove("AGENTIC_SDLC_SCRIPT");
     c
@@ -80,7 +81,7 @@ pub fn base(program: &str) -> Command {
 
 /// A git command, its stderr kept from the caller's.
 pub fn git(args: &[&[u8]]) -> Ran {
-    let mut c = base("git");
+    let mut c = command("git");
     c.args(args.iter().map(|a| OsStr::from_bytes(a)));
     run(c, None)
 }
@@ -88,28 +89,28 @@ pub fn git(args: &[&[u8]]) -> Ran {
 /// A git command in the checkout the caller stands in, the
 /// repository-selection variables a hook inherits scrubbed.
 pub fn git_here(args: &[&[u8]]) -> Ran {
-    let mut c = base("git");
+    let mut c = command("git");
     c.args(args.iter().map(|a| OsStr::from_bytes(a))).env_remove("GIT_DIR").env_remove("GIT_WORK_TREE");
     run(c, None)
 }
 
 /// A call of the forge's CLI, `input` on its stdin when given.
 pub fn gh(args: &[&[u8]], input: Option<&[u8]>) -> Ran {
-    let mut c = base("gh");
+    let mut c = command("gh");
     c.args(args.iter().map(|a| OsStr::from_bytes(a)));
     run(c, input)
 }
 
 /// A program with `input` on its stdin, in the caller's checkout.
 pub fn fed(program: &str, args: &[&[u8]], input: &[u8]) -> Ran {
-    let mut c = base(program);
+    let mut c = command(program);
     c.args(args.iter().map(|a| OsStr::from_bytes(a)));
     run(c, Some(input))
 }
 
 /// `sh <file> <args…>`, a script named by its path.
 pub fn sh_file(file: &std::path::Path, args: &[&[u8]]) -> Ran {
-    let mut c = base("sh");
+    let mut c = command("sh");
     c.arg(file).args(args.iter().map(|a| OsStr::from_bytes(a)));
     run(c, None)
 }
@@ -122,7 +123,7 @@ pub fn committed_at(commit: &[u8]) -> Vec<u8> {
 
 /// The same, asked of the checkout at `dir`.
 pub fn committed_in(dir: &[u8], commit: &[u8]) -> Vec<u8> {
-    let mut c = base("git");
+    let mut c = command("git");
     c.arg("-C").arg(OsStr::from_bytes(dir));
     c.env("TZ", "UTC").args(["show", "-s", "--date=format-local:%Y-%m-%dT%H:%M:%SZ", "--format=%cd"]);
     c.arg(OsStr::from_bytes(commit));
@@ -131,7 +132,7 @@ pub fn committed_in(dir: &[u8], commit: &[u8]) -> Vec<u8> {
 
 /// `sh <tool beside the forward> <args…>`, `env` set for it.
 fn beside(name: &str, args: &[&[u8]], env: &[(&str, &OsStr)]) -> Command {
-    let mut c = base("sh");
+    let mut c = command("sh");
     c.arg(tool(name)).args(args.iter().map(|a| OsStr::from_bytes(a)));
     for (k, v) in env {
         c.env(k, v);
@@ -179,6 +180,22 @@ pub fn run(mut c: Command, input: Option<&[u8]>) -> Ran {
         Ok(o) => Ran { code: o.status.code(), out: o.stdout, err: o.stderr },
         Err(_) => none(),
     }
+}
+
+/// The forge's answer for a PR's head commit, a `name=value` line per field:
+/// `oid` and `committedDate`; empty when it gave none.
+pub fn forge_head(pr: &str) -> Vec<u8> {
+    const JQ: &str = ".headRefOid as $h\n\t\t| {oid: $h, committedDate: ((.commits // []) | map(select(.oid == $h)) | last | .committedDate // \"\")}\n\t\t| to_entries[] | \"\\(.key)=\\(.value | tostring | gsub(\"[\\r\\n]\"; \" \"))\"";
+    let args = ["pr", "view", pr, "--json", "headRefOid,commits", "--jq", JQ];
+    let r = gh(&args.map(str::as_bytes), None);
+    if r.ok() { r.out } else { Vec::new() }
+}
+
+/// The value of the first `<name>=<value>` line of an answer; empty when it
+/// holds none.
+pub fn named(answer: &[u8], name: &str) -> Vec<u8> {
+    let key = format!("{name}=");
+    lines(answer).into_iter().find_map(|l| l.strip_prefix(key.as_bytes())).unwrap_or_default().to_vec()
 }
 
 /// `"<key>":"<value>"`'s value at its first occurrence in `line`, as awk's

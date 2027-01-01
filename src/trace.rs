@@ -772,7 +772,7 @@ fn plain_digits(d: &str) -> bool {
 
 /// A canonical factory id's number: 2 to 6 digits, a leading zero only in
 /// the two-digit form.
-fn factory_digits(d: &str) -> bool {
+pub(crate) fn factory_digits(d: &str) -> bool {
     let digits = d.bytes().all(|b| b.is_ascii_digit());
     match d.len() {
         2 => digits,

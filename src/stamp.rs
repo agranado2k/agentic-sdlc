@@ -80,13 +80,13 @@ fn target(a: &[u8]) -> Option<Target> {
     }
 }
 
-/// `command -v <name>` for an executable on PATH.
-pub fn on_path(name: &str) -> bool {
-    let Some(p) = std::env::var_os("PATH") else { return false };
-    p.as_bytes().split(|&c| c == b':').any(|d| {
+/// `command -v <name>` for an executable on PATH: its file.
+pub fn on_path(name: &str) -> Option<Vec<u8>> {
+    let p = std::env::var_os("PATH")?;
+    p.as_bytes().split(|&c| c == b':').find_map(|d| {
         let dir: &[u8] = if d.is_empty() { b"." } else { d };
         let f = cat(&[dir, b"/", name.as_bytes()]);
-        std::fs::metadata(path(&f)).is_ok_and(|m| m.is_file()) && req::can(&f, 1)
+        (std::fs::metadata(path(&f)).is_ok_and(|m| m.is_file()) && req::can(&f, 1)).then_some(f)
     })
 }
 
@@ -97,9 +97,14 @@ impl Scratch {
     /// One named `<name>.<unique>`.
     pub(crate) fn make(name: &str) -> Option<Scratch> {
         let base = std::env::var_os("TMPDIR").filter(|t| !t.is_empty()).unwrap_or_else(|| "/tmp".into());
+        Scratch::make_in(std::path::Path::new(&base), name)
+    }
+
+    /// The same under a directory the caller names.
+    pub(crate) fn make_in(base: &std::path::Path, name: &str) -> Option<Scratch> {
         let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.subsec_nanos());
         for n in 0..100u32 {
-            let dir = std::path::Path::new(&base).join(format!("{name}.{}{seed:x}{n}", std::process::id()));
+            let dir = base.join(format!("{name}.{}{seed:x}{n}", std::process::id()));
             use std::os::unix::fs::DirBuilderExt;
             if std::fs::DirBuilder::new().mode(0o700).create(&dir).is_ok() {
                 return Some(Scratch(dir));
@@ -319,7 +324,7 @@ pub fn run(args: &[OsString]) -> u8 {
             say(&cat(&[t, b": this checkout is no factory project \xe2\x80\x94 no .factory/project.yaml at its git top level, ", &root, b"; nothing read"]));
             return 2;
         }
-        if !on_path("factory") {
+        if on_path("factory").is_none() {
             say(&cat(&[t, ": no `factory` binary on PATH, so no factory stamp read — read the ticket's forge issue instead: sh scripts/stamp.sh <issue-number>".as_bytes()]));
             return 3;
         }

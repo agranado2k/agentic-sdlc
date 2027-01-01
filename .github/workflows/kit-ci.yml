@@ -384,7 +384,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Put the agentic-sdlc program on PATH
         uses: ./.github/actions/program-on-path
-      # No node: the landing script is POSIX sh and gh, and the suite's forge
+      # No node: the landing script is the program and gh, and the suite's forge
       # is a stub `gh` first on PATH. What this job holds is that a PR not
       # green and mergeable is refused with nothing merged or recorded, and a
       # landed one leaves one merge.land and one feedback.
@@ -1252,6 +1252,25 @@ jobs:
       # FAILS, never skips, when it cannot; the release feed is off.
       - name: Wave 3's first port suite
         run: sh tests/port-risk-ruling.test.sh
+
+  port-land:
+    name: The landing script and its lane run in the program, byte for byte, against a stub forge
+    runs-on: ubuntu-latest
+    # The replay is three runs of ~110 cases against a stub forge, then
+    # tests/land.test.sh (about 300 s) and the risk rule's and self-host's
+    # suites against the forward: headroom over a ~15-minute run.
+    timeout-minutes: 60
+    steps:
+      # Full history: the suite compares against the sh tool as a commit
+      # before the port had it, and fails naming why on a shallow clone.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # cargo, jq and node are on the runner. The suite builds the program from
+      # this tree and FAILS, never skips, when it cannot; the forge is a stub,
+      # and the release feed is off.
+      - name: Wave 3's landing script port suite
+        run: sh tests/port-land.test.sh
 
   port-forge-broker:
     name: The forge broker runs in the program, byte for byte
