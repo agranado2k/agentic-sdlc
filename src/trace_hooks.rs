@@ -23,7 +23,7 @@ mod usage;
 mod wait;
 
 use crate::policy;
-use crate::requirement::{cat, chomp, env_nonempty, forward_dir_of, is_file, is_space, join, lines, os, path, physical, trim_start};
+use crate::requirement::{cat, chomp, env_nonempty, forward_dir_of, is_file, is_space, join, keyed_string, lines, os, path, physical, trim_start};
 use crate::sibling::{base, digits, find, run as ran, Ran};
 use std::io::Read;
 use std::os::unix::ffi::OsStringExt;
@@ -91,24 +91,10 @@ impl Hook {
         self
     }
 
-    /// The payload's top-level string value for `key`, its escapes kept, or
-    /// empty: the last one on the first line that holds one. The key is
-    /// matched with its quotes and after a `{`, a `,` or a blank, so
-    /// `transcript_path` never reads `agent_transcript_path`, and a key quoted
-    /// inside a string value, escaped, never answers.
+    /// The payload's string value for `key`, its escapes kept and cut at its
+    /// first quote, or empty.
     fn field(&self, key: &str) -> Vec<u8> {
-        let quoted = format!("\"{key}\"");
-        let on_line = |l: &[u8]| {
-            (1..l.len()).rev().find_map(|i| {
-                if !(matches!(l[i - 1], b'{' | b',') || is_space(l[i - 1])) {
-                    return None;
-                }
-                let rest = trim_start(l[i..].strip_prefix(quoted.as_bytes())?, is_space).strip_prefix(b":")?;
-                let value = trim_start(rest, is_space).strip_prefix(b"\"")?;
-                value.iter().position(|&c| c == b'"').map(|end| value[..end].to_vec())
-            })
-        };
-        lines(&self.json).into_iter().find_map(on_line).unwrap_or_default()
+        keyed_string(&self.json, key, |v| v.split(|&c| c == b'"').next().filter(|cut| cut.len() < v.len())).unwrap_or_default().to_vec()
     }
 
     /// `sh scripts/trace.sh <args…>` from the repository, so a relative

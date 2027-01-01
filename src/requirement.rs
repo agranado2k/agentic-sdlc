@@ -157,6 +157,25 @@ pub fn trim_start(s: &[u8], blank: impl Fn(u8) -> bool) -> &[u8] {
     &s[s.iter().position(|&c| !blank(c)).unwrap_or(s.len())..]
 }
 
+/// The string value a hook payload holds for `key`, as `cut` ends it: the last
+/// `"key": "…"` on the first line that holds one. The key is matched with its
+/// quotes and after a `{`, a `,` or a blank, so `transcript_path` never reads
+/// `agent_transcript_path`, and a key quoted inside a string value, escaped,
+/// never answers. `cut` takes what follows the opening quote.
+pub fn keyed_string<'a>(text: &'a [u8], key: &str, cut: impl Fn(&'a [u8]) -> Option<&'a [u8]>) -> Option<&'a [u8]> {
+    let quoted = format!("\"{key}\"");
+    let on_line = |l: &'a [u8]| {
+        (1..l.len()).rev().find_map(|i| {
+            if !(matches!(l[i - 1], b'{' | b',') || is_space(l[i - 1])) {
+                return None;
+            }
+            let rest = trim_start(l[i..].strip_prefix(quoted.as_bytes())?, is_space).strip_prefix(b":")?;
+            cut(trim_start(rest, is_space).strip_prefix(b"\"")?)
+        })
+    };
+    lines(text).into_iter().find_map(on_line)
+}
+
 pub fn trim_end(s: &[u8], blank: impl Fn(u8) -> bool) -> &[u8] {
     &s[..s.iter().rposition(|&c| !blank(c)).map_or(0, |i| i + 1)]
 }
