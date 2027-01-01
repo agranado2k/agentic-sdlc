@@ -14,24 +14,20 @@
 
 use super::read::{data, envelope, lossy, tr_str};
 use super::record::{fix_window, hex_value};
-use super::sh::{byte_records, die, outln, Sh};
+use super::sh::{byte_records, die, git_at, outln, Sh};
 use std::fs;
-use std::process::{Command, Stdio};
 
 /// How long one `data.files` list may grow before the rest is left off.
 const FILES_BYTES: usize = 2000;
 
-/// git in the caller's directory: (success, stdout with trailing newlines
-/// dropped), stderr closed.
+/// `git_at` in the caller's directory: (success, stdout), nothing on a failure.
 fn git(args: &[&str]) -> (bool, String) {
-    match Command::new("git").args(args).stdin(Stdio::null()).stderr(Stdio::null()).output() {
-        Ok(o) => (o.status.success(), String::from_utf8_lossy(&o.stdout).trim_end_matches('\n').to_string()),
-        Err(_) => (false, String::new()),
-    }
+    let said = git_at(None, args, None);
+    (said.is_some(), said.unwrap_or_default())
 }
 
 fn git_in(args: &[&str], input: &str) -> String {
-    super::record::cmd_with("git", args, input).map(|(_, o)| String::from_utf8_lossy(&o).trim_end_matches('\n').to_string()).unwrap_or_default()
+    git_at(None, args, Some(input.as_bytes())).unwrap_or_default()
 }
 
 /// The 40-hex value of a data key, or nothing.
@@ -459,14 +455,7 @@ fn qa(sh: &mut Sh, ev: &Events, written: &mut usize) -> bool {
     }
     let mut bad = String::new();
     let mut odd = 0usize;
-    let origin = Command::new("git")
-        .args(["-C", &top, "remote", "get-url", "origin"])
-        .stderr(Stdio::null())
-        .output()
-        .ok()
-        .filter(|o| o.status.success())
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim_end_matches('\n').to_string())
-        .unwrap_or_default();
+    let origin = git(&["-C", &top, "remote", "get-url", "origin"]).1;
     let origin = ["git@github.com:", "ssh://git@github.com/", "https://github.com/"]
         .iter()
         .find_map(|p| origin.strip_prefix(p))
