@@ -182,7 +182,8 @@ Grouped by the seam each term belongs to. Entry shape:
     template, and a ticket's stamp is its `Tier:`, `Confidence:` lines.
 - **Commit gate** — the `commit-msg` hook that judges each commit's
   **verification stamp**, in its **gate mode**, whether or not an
-  agent-harness marker is set (PRD-19). It judges every commit git
+  agent-harness marker is set (PRD-19), holding a `suite` claim to the
+  **suite runner**'s latest record on the commit's tree. It judges every commit git
   runs the hook for but one on an unborn HEAD or one with an empty message; a cherry-pick, a rebase's
   picks and `--no-verify` run no hook.
 - **Suite runner** — `agentic-sdlc suite`, which runs every script in
