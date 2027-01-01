@@ -1176,6 +1176,22 @@ jobs:
       - name: Wave 4's agent dispatcher port suite
         run: sh tests/port-agent-dispatch.test.sh
 
+  port-skill-dispatch:
+    name: The skill dispatcher runs in the program, byte for byte
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      # Full history: the suite compares against the sh tool as a commit
+      # before the port had it, and fails naming why on a shallow clone.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # cargo is on the runner. The suite builds the program from this tree and
+      # FAILS, never skips, when it cannot; the agent harness, gh and factory
+      # are stand-ins, the release feed is off and no model is spawned.
+      - name: Wave 4's skill dispatcher port suite
+        run: sh tests/port-skill-dispatch.test.sh
+
   policy-forward:
     name: The program reads policy files as sh does, and a forward passes everything through or names the install command
     runs-on: ubuntu-latest
