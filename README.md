@@ -1142,6 +1142,7 @@ sh tests/docs-gate-advisory.test.sh                    # the warning channel is 
 sh tests/docs-gate-base.test.sh                        # the docs gate reads its config at POLICY_BASE, failing closed
 sh tests/trace.test.sh                                 # the decision trace: emit, show, verify, and the worktree property
 sh tests/forge-broker.test.sh                          # the broker lands a dispatched review on the PR, through a stub forge CLI
+sh tests/broker-idempotency.test.sh                    # each review and comment the broker posts carries its run's idempotency key; a retry finds the key and posts nothing twice, a refused lookup posts nothing and is unknown-outcome
 sh tests/land.test.sh                                  # one PR landed by hand records merge.land and feedback, through a stub forge CLI
 sh tests/task.test.sh                                  # task scope, baseline identity, proportional endpoint
 sh tests/vocab.test.sh                                 # the vocabulary checker refuses what no vocabulary declares

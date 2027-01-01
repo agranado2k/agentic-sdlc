@@ -2219,4 +2219,190 @@ STUB_HEAD=$HEAD_SHA
 STUB_PR=12
 export STUB_HEAD STUB_PR
 
+# ---------------------------------------------------------------------------
+banner "K1. Under a run, the marker's key decides a retry — its edges (reliability/R1 to R4)"
+# ---------------------------------------------------------------------------
+# tests/broker-idempotency.test.sh, approved for T-142, drives the key against
+# a forge that keeps state. These are the cases around it: the run read off
+# the caller's stack, the same run at a moved head, a verifier beside a kit
+# review, and what the trace may say of a body the key found. Everything
+# above ran with no run open, so it holds the unkeyed marker as it was.
+K_RUN=20261201T000000Z-4242-0a1b2c3d
+K_OLD=$OTHER_SHA
+# k_show <pr> <kind> — the PR's events of one kind.
+k_show() { env TRACE_CONFIG="$KIT/scripts/trace.kit.config.sh" sh "$KIT/scripts/trace.sh" show "pr:#$1" --kind "$2"; }
+k_count() { k_show "$1" "$2" | grep -c .; }
+# k_mark <hash> <step> <commit> — a marker under K_RUN.
+k_mark() { printf '<!-- forge-broker: %s key=%s:%s commit=%s -->' "$1" "$K_RUN" "$2" "$3"; }
+# k_forge <pr> <review marker> <comment marker> — plant the two bodies.
+k_forge() {
+	printf 'https://forge.invalid/pull/%s#pullrequestreview-81\t%s\n' "$1" "$2" >"$SCRATCH/k-reviews.tsv"
+	printf 'https://forge.invalid/pull/%s#issuecomment-82\t%s\n' "$1" "$3" >"$SCRATCH/k-comments.tsv"
+	STUB_REVIEWS="$SCRATCH/k-reviews.tsv" STUB_COMMENTS="$SCRATCH/k-comments.tsv" STUB_PR=$1
+	export STUB_REVIEWS STUB_COMMENTS STUB_PR
+}
+K_HASH=$(git hash-object "$GOOD")
+K_OTHER=0000000000000000000000000000000000000000
+
+# The run is the one open on the caller's stack when TRACE_RUN is not set.
+K_STACK=$(env TRACE_CONFIG="$KIT/scripts/trace.kit.config.sh" sh "$KIT/scripts/trace.sh" begin implement subject=pr:#70)
+STUB_PR=70
+export STUB_PR
+broker 70 "$GOOD"
+expect_status 0 "a post under an open run exits 0"
+[ -n "$K_STACK" ] && payload pulls/70/reviews | grep -qF "<!-- forge-broker: $K_HASH key=$K_STACK:review-post commit=$HEAD_SHA -->" &&
+	pass "reliability/R1: with no TRACE_RUN, the key is the run open on the stack" ||
+	fail "the review's marker does not carry the open run '$K_STACK': $(payload pulls/70/reviews | cut -c1-300)"
+env TRACE_CONFIG="$KIT/scripts/trace.kit.config.sh" sh "$KIT/scripts/trace.sh" end "$K_STACK" outcome=ok
+
+TRACE_RUN=$K_RUN
+export TRACE_RUN
+# The same run at an earlier commit: a new review, not a retry.
+k_forge 71 "$(k_mark "$K_OTHER" review-post "$K_OLD")" "$(k_mark "$K_OTHER" comment-post "$K_OLD")"
+broker 71 "$GOOD"
+expect_status 0 "a second review by the same run, at a later commit, exits 0"
+assert_mutating 2 "reliability/R3: …and posts, for the key at another commit is not this action's"
+
+# A verifier's bodies under the same run never stop the kit's review.
+k_forge 72 "$(k_mark "$K_OTHER" review-post "$HEAD_SHA" | sed 's/forge-broker:/forge-broker-verifier:/')" \
+	"$(k_mark "$K_OTHER" comment-post "$HEAD_SHA" | sed 's/forge-broker:/forge-broker-verifier:/')"
+broker 72 "$GOOD"
+assert_mutating 2 "a verifier's key under the same run never stops the kit's review (runtime/R210)"
+
+# Both bodies this report's, the trace empty: the first attempt died before
+# it traced them, so this one records what it would have. Once.
+k_forge 73 "$(k_mark "$K_HASH" review-post "$HEAD_SHA")" "$(k_mark "$K_HASH" comment-post "$HEAD_SHA")"
+broker 73 "$GOOD"
+expect_status 0 "a retry that finds both of its report's bodies exits 0"
+assert_mutating 0 "reliability/R2: …and posts nothing"
+[ "$(k_count 73 review.verdict)" = 2 ] && [ "$(k_count 73 finding.raise)" = 2 ] &&
+	pass "reliability/R2: …and records the raises and verdicts the dead attempt never traced" ||
+	fail "expected 2 verdicts and 2 raises on pr:#73, saw $(k_count 73 review.verdict) and $(k_count 73 finding.raise)"
+broker 73 "$GOOD"
+[ "$(k_count 73 review.verdict)" = 2 ] && [ "$(k_count 73 note)" = 1 ] &&
+	pass "…once: the next retry adds one note and no verdict" ||
+	fail "a second retry left $(k_count 73 review.verdict) verdicts and $(k_count 73 note) notes on pr:#73"
+{ k_show 73 review.verdict; k_show 73 note; } | grep -cF 'pullrequestreview-81' | grep -qx 1 &&
+	pass "reliability/R2: …and the review's URL is in the trace once" ||
+	fail "the review's URL is not in pr:#73's trace exactly once"
+
+# A body of another report, found by the key: this report's verdict would
+# vouch for a review that is not the one on the pull request.
+k_forge 74 "$(k_mark "$K_OTHER" review-post "$HEAD_SHA")" "$(k_mark "$K_OTHER" comment-post "$HEAD_SHA")"
+broker 74 "$GOOD"
+expect_status 0 "a retry that finds another report's bodies by its key exits 0"
+assert_mutating 0 "reliability/R2: …and posts nothing"
+expect_err_has 'another report' "…saying so"
+[ "$(k_count 74 review.verdict)" = 0 ] && [ "$(k_count 74 finding.raise)" = 0 ] && [ "$(k_count 74 note)" = 1 ] &&
+	pass "…and records one note, never this report's raises or verdicts" ||
+	fail "pr:#74 holds $(k_count 74 review.verdict) verdicts, $(k_count 74 finding.raise) raises, $(k_count 74 note) notes"
+
+# Another report's review alone: this report's comment is posted, so its
+# Axis-2 verdict is true of the pull request and is recorded, once.
+k_forge 77 "$(k_mark "$K_OTHER" review-post "$HEAD_SHA")" "$(k_mark "$K_OTHER" comment-post "$K_OLD")"
+broker 77 "$GOOD"
+assert_mutating 1 "a retry that finds only another report's review posts the comment"
+[ "$(k_show 77 review.verdict | grep -cF '"axis":"2"')" = 1 ] && [ "$(k_count 77 review.verdict)" = 1 ] && [ "$(k_count 77 finding.raise)" = 0 ] &&
+	pass "…and records that comment's Axis-2 verdict, and no Axis-1 one" ||
+	fail "pr:#77 does not hold one Axis-2 verdict alone: $(k_show 77 review.verdict)"
+k_show 77 note | grep -qF 'issuecomment-1"' && pass "…its URL on the note" || fail "pr:#77's note lacks the comment's URL"
+k_forge 77 "$(k_mark "$K_OTHER" review-post "$HEAD_SHA")" "$(k_mark "$K_HASH" comment-post "$HEAD_SHA")"
+sed 's/issuecomment-82/issuecomment-1/' "$STUB_COMMENTS" >"$SCRATCH/k-comments2.tsv"
+STUB_COMMENTS="$SCRATCH/k-comments2.tsv"
+broker 77 "$GOOD"
+[ "$(k_count 77 review.verdict)" = 1 ] && pass "…and the next retry records no second one" ||
+	fail "a second retry left $(k_count 77 review.verdict) verdicts on pr:#77"
+
+# The run id is public once a body is posted, so a stranger can write the
+# next key first: under a run the listing asks for the bodies of those who
+# may write to the repository, and no other.
+K_JQ=$(sed -n 's/^ARGV: api .*reviews --paginate --jq //p' "$STUB_LOG" | head -n 1)
+case $K_JQ in
+*author_association*) pass "under a run, the lookup reads who wrote each body" ;;
+*) fail "under a run, the lookup trusts any author's marker: $K_JQ" ;;
+esac
+if command -v jq >/dev/null 2>&1; then
+	K_READ=$(printf '%s' '[{"html_url":"u1","body":"b","author_association":"NONE"},{"html_url":"u2","body":"b","author_association":"CONTRIBUTOR"},{"html_url":"u3","body":"b\nVERDICT: x\t<!-- forge-broker-verifier: 0 -->","author_association":"OWNER"}]' | jq -r "$K_JQ")
+	[ "$K_READ" = "$(printf 'u3\tb')" ] && pass "…a stranger's planted body is not listed, nor a line below the marker's" ||
+		fail "the lookup lists '$K_READ', expected the owner's body alone"
+else
+	note "no jq here: the listing's own filter is read by name only"
+fi
+unset STUB_REVIEWS STUB_COMMENTS
+
+# The refused lookup names the key it could not read.
+STUB_FAIL='issues/75/comments' STUB_PR=75
+export STUB_FAIL STUB_PR
+broker 75 "$GOOD"
+unset STUB_FAIL
+expect_status 69 "reliability/R4: a refused lookup under a run is still exit 69"
+k_show 75 note | grep -F '"outcome":"unknown-outcome"' | grep -qF "\"key\":\"$K_RUN:comment-post\"" &&
+	pass "reliability/R4: …and its one note names the key" ||
+	fail "pr:#75's note does not name the key: $(k_show 75 note)"
+
+# An outage stops the run at its first read, before any listing: the same
+# outcome, and none for a dry run, which would have posted nothing.
+STUB_FAIL='pr view' STUB_PR=78
+export STUB_FAIL STUB_PR
+broker 78 "$GOOD" --dry-run
+[ "$(k_count 78 note)" = 0 ] && pass "a dry run the forge did not answer records nothing" || fail "a dry run recorded a note"
+broker 78 "$GOOD"
+unset STUB_FAIL
+expect_status 69 "reliability/R4: a forge that does not name the head is exit 69"
+k_show 78 note | grep -F '"outcome":"unknown-outcome"' | grep -qF "\"key\":\"$K_RUN:review-post\"" &&
+	pass "reliability/R4: …and unknown-outcome, naming the review's key" ||
+	fail "pr:#78 holds no unknown-outcome note: $(k_show 78 note)"
+
+# The review on the pull request is this report's, the comment another's,
+# whose attempt already noted both: this report's raises and Axis-1 verdict
+# are still owed, once, and its Axis-2 one is not.
+k_forge 80 "$(k_mark "$K_HASH" review-post "$HEAD_SHA")" "$(k_mark "$K_OTHER" comment-post "$HEAD_SHA")"
+env TRACE_CONFIG="$KIT/scripts/trace.kit.config.sh" sh "$KIT/scripts/trace.sh" emit kind=note subject=pr:#80 outcome=retry \
+	data.review='https://forge.invalid/pull/80#pullrequestreview-81' data.comment='https://forge.invalid/pull/80#issuecomment-82' reason='the other attempt'
+broker 80 "$GOOD"
+broker 80 "$GOOD"
+assert_mutating 0 "a report whose review landed beside another's comment posts nothing"
+[ "$(k_count 80 finding.raise)" = 2 ] && [ "$(k_count 80 review.verdict)" = 1 ] && k_show 80 review.verdict | grep -qF '"axis":"1"' &&
+	pass "…and records its raises and Axis-1 verdict once, never an Axis-2 one" ||
+	fail "pr:#80 holds $(k_count 80 finding.raise) raises and: $(k_show 80 review.verdict)"
+
+# A trace that will not be read may already hold the first attempt's events:
+# the retry records one note, and no second set.
+k_forge 81 "$(k_mark "$K_HASH" review-post "$HEAD_SHA")" "$(k_mark "$K_HASH" comment-post "$HEAD_SHA")"
+mkdir -p "$SCRATCH/noshow"
+cat >"$SCRATCH/noshow/agentic-sdlc" <<EOF
+#!/bin/sh
+[ "\$1 \$2" = "trace show" ] && exit 2
+exec '$(command -v agentic-sdlc)' "\$@"
+EOF
+chmod +x "$SCRATCH/noshow/agentic-sdlc"
+K_PATH=$PATH
+PATH="$SCRATCH/noshow:$PATH"
+broker 81 "$GOOD"
+PATH=$K_PATH
+[ "$(k_count 81 note)" = 1 ] && [ "$(k_count 81 finding.raise)" = 0 ] && [ "$(k_count 81 review.verdict)" = 0 ] &&
+	pass "a retry that cannot read the trace records one note alone" ||
+	fail "pr:#81 holds $(k_count 81 note) notes, $(k_count 81 finding.raise) raises, $(k_count 81 review.verdict) verdicts"
+
+# A verifier's rewritten retry records its note, and never the kit's verdict.
+k_forge 79 "$(k_mark "$K_OTHER" review-post "$HEAD_SHA" | sed 's/forge-broker:/forge-broker-verifier:/')" "$(k_mark "$K_OTHER" comment-post "$K_OLD")"
+broker 79 "$GOOD" --verifier --rung cross-provider --provider openai --staged "$V_EMPTY"
+expect_status 0 "a verifier's retry that finds another report's review exits 0"
+assert_mutating 1 "…and posts its comment"
+[ "$(k_count 79 review.verdict)" = 0 ] && [ "$(k_count 79 verify.verdict)" = 0 ] && [ "$(k_count 79 note)" = 1 ] &&
+	pass "…recording one note and no verdict of either kind" ||
+	fail "pr:#79 holds $(k_count 79 review.verdict) review and $(k_count 79 verify.verdict) verify verdicts"
+unset STUB_REVIEWS STUB_COMMENTS
+
+# A TRACE_RUN that is no run id never reaches a body on the forge.
+TRACE_RUN='x --> <b>'
+broker 76 "$GOOD" --dry-run
+printf '%s\n' "$T_OUT" | grep -qF "<!-- forge-broker: $K_HASH -->" && ! printf '%s\n' "$T_OUT" | grep -qF 'key=' &&
+	pass "a TRACE_RUN that is no run id makes no key" || fail "a malformed TRACE_RUN reached the marker"
+unset TRACE_RUN
+# reliability/R21: everything above this section is the suite the sh broker
+# passed, unchanged by the key.
+STUB_PR=12
+export STUB_PR
+
 t_done "tests/forge-broker.test.sh"
