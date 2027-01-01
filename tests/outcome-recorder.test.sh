@@ -439,7 +439,38 @@ _u1=$(count_in "$TU")
 url_run
 [ "$T_STATUS" = 0 ] && [ "$(count_in "$TU")" = "$_u1" ] && pass "runtime/R41: a second run over URL-linked tickets writes 0 lines" ||
 	fail "runtime/R41: the second run exited $T_STATUS and the trace went $_u1 -> $(count_in "$TU")"
+
+# git exports GIT_DIR and GIT_WORK_TREE into hooks, and a caller inherits them:
+# the recorder reads the repository it stands in, never the one they name
+# (T-238).
+t_repo
+OTHER=$REPO
+# git_env_run <trace> <NAME=value …> — the recorder in $R, over a trace.
+git_env_run() {
+	_ge_on=$(policy "$1")
+	shift
+	t_exec sh -c 'cd "$1" && _on=$2 _tr=$3 && shift 3 && env "$@" TRACE_CONFIG="$_on" sh "$_tr" outcomes' _ "$R" "$_ge_on" "$TRACE" "$@"
+}
+# What a run said and wrote, the time and event id of each line aside.
+git_env_said() { echo "$T_STATUS|$T_OUT|$T_ERR|$(outcomes_in "$1" | sed 's/"ts":"[^"]*","id":"[^"]*",//')"; }
+# git_env_same <trace> <outcome word> — over that trace's landings, the plain
+# run writes an outcome of that word, and the run under OTHER's pair the same.
+git_env_same() {
+	for _ge_d in plain pinned; do
+		mkdir -p "$1-$_ge_d/events"
+		grep -hv '"kind":"merge.outcome"' "$1"/events/*.jsonl >"$1-$_ge_d/events/${NOW%%T*}.jsonl"
+	done
+	git_env_run "$1-plain" LC_ALL=C
+	_ge_want=$(git_env_said "$1-plain")
+	git_env_run "$1-pinned" GIT_DIR="$OTHER/.git" GIT_WORK_TREE="$OTHER"
+	_ge_got=$(git_env_said "$1-pinned")
+	case $_ge_want in *"\"outcome\":\"$2\""*) true ;; *) false ;; esac && [ "$_ge_got" = "$_ge_want" ] &&
+		pass "a GIT_DIR and GIT_WORK_TREE naming another repository change no $2 outcome" ||
+		fail "$2 outcomes under another repository's GIT_DIR: '$_ge_got', without it: '$_ge_want'"
+}
+git_env_same "$TU" qa-failed
 R=$R_MAIN
+git_env_same "$T" reverted
 
 OFF=$(mktemp "$SCRATCH/off.XXXXXX")
 printf "TRACE_DIR=''\n" >"$OFF"

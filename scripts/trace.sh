@@ -255,7 +255,9 @@
 # assignment each, then one forward line. With no program on PATH it prints
 # the install line and exits 127 — save the call a hook makes on a trace
 # nobody configured, `begin` or `emit` with no TRACE_DIR in the environment
-# or the policy file, which stays the silent no-op it always was.
+# or the policy file, which stays the no-op it always was: exit 0, nothing
+# written, one note on stderr that TRACE_QUIET=1 drops. `begin --detached
+# <skill>` prints a run id there too, as it always did (runtime/R9).
 #
 # A PROGRAM OLDER THAN THIS FILE (T-239). One built before T-119 has an `emit`
 # of its own, which reads no policy file: it would call a configured trace
@@ -363,8 +365,11 @@ TRACE_TOKEN_FIELDS='tok_in tok_out tok_cache_w tok_cache_r'
 # A caller that holds a `Trace-Run:` line or a handed-in run to the shape asks
 # `id --check` rather than spelling the expression again (#744).
 TRACE_RUN_ID_ERE='[0-9]{8}T[0-9]{6}Z-[0-9]+-[0-9a-f]{8}'
+# Its first part as `date` prints it, for the id the forward line mints when no
+# program is on PATH (T-238); the program never reads it.
+TRACE_RUN_STAMP='%Y%m%dT%H%M%SZ'
 
-case ${1-} in begin|emit) if [ -z "${TRACE_DIR-}" ] && { [ -n "${TRACE_DIR+x}" ] || ! grep -Eq "^[[:space:]]*TRACE_DIR=['\"]?[^'\" ]" "${TRACE_CONFIG:-${0%${0##*/}}trace.config.sh}" 2>/dev/null; }; then command -v agentic-sdlc >/dev/null 2>&1 || { [ "${TRACE_QUIET-}" = 1 ] || echo "!  trace: unconfigured — set TRACE_DIR in scripts/trace.config.sh to record decisions; nothing was written." >&2; exit 0; }; else export TRACE_KINDS="none — the agentic-sdlc program on PATH is older than this trace.sh, so nothing was written; reinstall it with the kit's install.sh (UPDATING.md)"; fi ;; esac; command -v agentic-sdlc >/dev/null 2>&1 || { echo "x trace: the agentic-sdlc program is not installed — install it with the kit's install.sh (UPDATING.md)" >&2; exit 127; }; AGENTIC_SDLC_SCRIPT=$0 exec agentic-sdlc trace "$@"
+case ${1-} in begin|emit) if [ -z "${TRACE_DIR-}" ] && { [ -n "${TRACE_DIR+x}" ] || ! grep -Eq "^[[:space:]]*TRACE_DIR=['\"]?[^'\" ]" "${TRACE_CONFIG:-${0%${0##*/}}trace.config.sh}" 2>/dev/null; }; then command -v agentic-sdlc >/dev/null 2>&1 || { [ "${TRACE_QUIET-}" = 1 ] || echo "!  trace: unconfigured — set TRACE_DIR in scripts/trace.config.sh to record decisions; nothing was written." >&2; case $1:${2-}:${3-} in begin:--detached:|begin:--detached:-*|begin:--detached:*=*) ;; begin:--detached:*) echo "$(date -u "+$TRACE_RUN_STAMP")-$$-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')" ;; esac; exit 0; }; else export TRACE_KINDS="none — the agentic-sdlc program on PATH is older than this trace.sh, so nothing was written; reinstall it with the kit's install.sh (UPDATING.md)"; fi ;; esac; command -v agentic-sdlc >/dev/null 2>&1 || { echo "x trace: the agentic-sdlc program is not installed — install it with the kit's install.sh (UPDATING.md)" >&2; exit 127; }; AGENTIC_SDLC_SCRIPT=$0 exec agentic-sdlc trace "$@"
 
 # trace_key — sets TRACE_KEY, TRACE_POINTER, TRACE_KEY_SESSION (the session
 # this process belongs to, or empty) and TRACE_STACK, that session's stack in

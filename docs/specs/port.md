@@ -100,6 +100,11 @@ refuses the line with that text, exit 2; its missing `begin` stays the usage
 line; a current program never reads the variable. An unconfigured `emit` stays
 the no-op on any program, and the commit gate keeps letting a commit through.
 
+Ruling 10's carve-out writes nothing, and for one call it prints: with no
+program on PATH, `begin --detached <skill>` on an unconfigured trace prints a
+run id, as the sh trace did and runtime/R9 asks (T-238). The forward line mints
+it with `date`, `od` and `tr`, which no other call starts.
+
 The pre-commit hook and the adapter's root guard keep one line above their
 ruling 5 forward, the agent-harness marker list: `agent_markers='…'`, a literal
 that runs nothing, which `tests/root-guard.test.sh` and `tests/ruling.test.sh`
