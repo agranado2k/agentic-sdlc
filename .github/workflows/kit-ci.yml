@@ -340,6 +340,18 @@ jobs:
       - name: Broker idempotency suite
         run: sh tests/broker-idempotency.test.sh
 
+  lookup-idempotency:
+    name: A push and a pull request opening are looked up before they are retried
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # cargo and jq are on the runner. The suite builds the program from this
+      # tree and FAILS, never skips, when it cannot. NO NETWORK: the remote is a
+      # local bare repository and the forge a stub gh that keeps state.
+      - name: Lookup idempotency suite
+        run: sh tests/lookup-idempotency.test.sh
+
   forge-broker:
     name: The broker lands a dispatched review
     runs-on: ubuntu-latest
