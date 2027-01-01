@@ -4,13 +4,16 @@ type: ticket
 title: A CRAP evidence run judges only the functions the change touched
 parent: agentic-sdlc
 class: toil
-stage: proposed
+stage: ready
 created: 2027-01-01
 updated: 2027-01-01
 deps: []
 priority: 3
 stages:
   - {stage: proposed, at: 2027-01-01T19:21Z}
+  - {stage: ready, at: 2027-01-01T20:51Z}
+approved_by: "agranado"
+approved_at: 2027-01-01T20:51Z
 ---
 
 # T-260 · A CRAP evidence run judges only the functions the change touched
