@@ -3,21 +3,32 @@ id: T-126
 type: ticket
 title: Port agents.lib.sh and agents.kit.sh to the program
 parent: PRD-18
-stage: review
+stage: done
 created: 2026-12-05
-updated: 2027-01-01
+updated: 2027-01-02
 deps: [T-124, T-125]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
   - {stage: build, at: 2027-01-01T22:17Z}
   - {stage: review, at: 2027-01-01T23:45Z}
+  - {stage: qa, at: 2027-01-02T02:28Z}
+  - {stage: done, at: 2027-01-02T02:28Z}
 tests:
   commit: "9da3514e2be9fce3973fd74aa5d4c8f98909e18a"
   by: "agranado"
   at: 2027-01-01T20:51Z
 links:
   pr: "#1197"
+review:
+  outcome: approved
+  commit: "411e5c49cffd6cf88d2e45cfe233a08d72cbc1ff"
+  by: "claude-agent (delegated by operator, 2026-12-30): review-pr did not block and the verifier, on the author's own provider, passed at the final head (#1197)"
+  at: 2027-01-02T02:28Z
+qa:
+  outcome: pass
+  by: "claude-agent (delegated by operator, 2026-12-30): #1197 landed, QA suites green on main"
+  at: 2027-01-02T02:28Z
 ---
 
 # T-126 · Port agents.lib.sh and agents.kit.sh to the program
