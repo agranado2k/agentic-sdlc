@@ -502,8 +502,8 @@ NEST="$SCRATCH/nest.sh"
 cat >"$NEST" <<EOF
 #!/bin/sh
 cat >/dev/null
-# Runs INSIDE a --set-file dispatch, so PD_F_* is in its environment. Its own
-# --set for the same slot must not pick up the outer file. It dispatches the
+# Runs INSIDE a --set-file dispatch. Its own --set for the same slot must not
+# pick up the outer file. It dispatches the
 # REVIEWER tier, which the nest policy maps to the echoing harness: had it
 # dispatched implementer it would resolve to this very stub again — the
 # inherited AGENTS_CONFIG makes that a fork bomb, not a test (it filled a
@@ -575,6 +575,77 @@ expect_err_has "never closes it"
 printf '<!--\nx\n-->\n\n\n' >"$SCRATCH/blanks.md"
 dispatch implementer --prompt-file "$SCRATCH/blanks.md"
 expect_status 2 "a prompt that is only a header is refused, not sent empty"
+
+# ---------------------------------------------------------------------------
+banner "A marker's value reaches the worker in its prompt and nowhere else (T-249)"
+# ---------------------------------------------------------------------------
+# A value is often untrusted text, and a variable reaches every command the
+# worker starts. So the stub records all it was handed: its prompt, its
+# arguments, the environment a command it starts sees, and every file under
+# the temp location while it runs. Each way a worker is started is its own
+# leg, and the caller's shell exports PD_* names as an older dispatcher did.
+SEEN="$SCRATCH/seen"
+SEEN_TMP="$SCRATCH/seen-tmp"
+mkdir -p "$SEEN" "$SEEN_TMP"
+cat >"$SCRATCH/see" <<EOF
+#!/bin/sh
+cat >"$SEEN/prompt"
+printf '%s\n' "\$@" >"$SEEN/args"
+env >"$SEEN/env"
+find "$SEEN_TMP" -type f -exec grep -lE 'inline-value|file-value|set-file-path' {} + >"$SEEN/files"
+EOF
+chmod +x "$SCRATCH/see"
+CFG_SEE="$SCRATCH/see.config.sh"
+cat >"$CFG_SEE" <<EOF
+AGENT_HARNESSES='see'
+AGENT_HARNESS_SEE_CMD='$SCRATCH/see --flag < {prompt_file}'
+AGENT_TIER_IMPLEMENTER='see:'
+EOF
+printf 'Spec: %%%%SPEC%%%%\nDiff: %%%%DIFF%%%%\n' >"$SCRATCH/see.md"
+printf 'file-value\n' >"$SCRATCH/set-file-path"
+printf 'Spec: inline-value, line one\nPD_V_9=inline-value, line two\nDiff: file-value\n\n' >"$SCRATCH/see.want"
+
+# worker_sees <label> <flag>... — one dispatch, and what its worker was handed.
+worker_sees() {
+	_ws=$1
+	shift
+	rm -f "$SEEN"/*
+	t_exec env AGENTS_CONFIG="$CFG_SEE" TMPDIR="$SEEN_TMP" PD_N=1 PD_K_1=SPEC PD_V_1=stale PD_F_1=/stale PD_V_7=stale \
+		sh "$DISPATCH" implementer "$@" --prompt-file "$SCRATCH/see.md" \
+		--set 'SPEC=inline-value, line one
+PD_V_9=inline-value, line two' --set-file "DIFF=$SCRATCH/set-file-path"
+	expect_status 0 "$_ws: the worker runs"
+	if cmp -s "$SCRATCH/see.want" "$SEEN/prompt"; then
+		pass "$_ws: its prompt holds both values, byte for byte"
+	else
+		fail "$_ws: its prompt changed"
+		diff "$SCRATCH/see.want" "$SEEN/prompt" 2>&1 | sed 's/^/        | /'
+	fi
+	# The environment was recorded, or its emptiness would prove nothing.
+	if ! grep -q '^AGENT_DISPATCH_DEPTH=2$' "$SEEN/env" 2>/dev/null; then
+		fail "$_ws: the worker's environment was not recorded"
+	elif _ws_got=$(grep -E '^PD_|inline-value|file-value|set-file-path' "$SEEN/env"); then
+		fail "$_ws: its environment holds a PD_* variable, a value or a --set-file path"
+		printf '%s\n' "$_ws_got" | sed 's/^/        | /'
+	else
+		pass "$_ws: its environment holds no PD_* variable, no value and no --set-file path"
+	fi
+	[ "$(cat "$SEEN/args" 2>/dev/null)" = --flag ] &&
+		pass "$_ws: its arguments are the template's alone" ||
+		fail "$_ws: its arguments read: $(cat "$SEEN/args" 2>&1)"
+	case $(cat "$SEEN/files" 2>/dev/null) in
+	*"
+"*) fail "$_ws: a value is in more than one file: $(cat "$SEEN/files")" ;;
+	"$SEEN_TMP"/agent-dispatch.*/prompt.md) pass "$_ws: the one file holding a value is the prompt it was given" ;;
+	*) fail "$_ws: the files holding a value read: $(cat "$SEEN/files" 2>&1)" ;;
+	esac
+	[ -z "$(find "$SEEN_TMP" -type f)" ] &&
+		pass "$_ws: no file is left once it ends" ||
+		fail "$_ws: files are left once it ends: $(find "$SEEN_TMP" -type f)"
+}
+worker_sees "unbudgeted" --no-budget
+worker_sees "under the default budget"
+worker_sees "timed" --no-budget --timeout 60
 
 # ---------------------------------------------------------------------------
 banner "The shipped worker prompts"

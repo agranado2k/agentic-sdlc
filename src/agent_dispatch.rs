@@ -764,19 +764,6 @@ impl Dispatch {
             env.push((budget::TASKS_ENV.to_string(), b.tasks.clone().into_bytes()));
             env.push((budget::MEMORY_ENV.to_string(), b.memory_mib.clone().into_bytes()));
         }
-        // The marker pairs, as the sh dispatcher exported them.
-        for (i, m) in self.o.markers.iter().enumerate() {
-            let (value, file) = match &m.value {
-                Value::Inline(v) => (v.clone(), Vec::new()),
-                Value::File(f) => (Vec::new(), f.clone()),
-            };
-            for (key, v) in [("K", m.name.clone()), ("V", value), ("F", file)] {
-                env.push((format!("PD_{key}_{}", i + 1), v));
-            }
-        }
-        if !self.o.markers.is_empty() {
-            env.push(("PD_N".to_string(), self.o.markers.len().to_string().into_bytes()));
-        }
         env
     }
 
@@ -799,6 +786,12 @@ impl Dispatch {
         // Never this process's stdin: an agent CLI that reads one that is not
         // a tty would wait on the caller's pipe.
         worker.stdin(Stdio::null()).env_remove("AGENTIC_SDLC_SCRIPT");
+        // A marker's value is often untrusted text, and a variable reaches every
+        // command the worker starts: it goes in the prompt alone. PD_ is where
+        // older dispatchers put it, so an inherited one goes no further.
+        for (name, _) in std::env::vars_os().filter(|(k, _)| k.as_encoded_bytes().starts_with(b"PD_")) {
+            worker.env_remove(name);
+        }
         worker.envs(env.iter().map(|(k, v)| (k, os(v))));
         self.ran_under = Some(cell.rung);
         let ended = match timeout {
