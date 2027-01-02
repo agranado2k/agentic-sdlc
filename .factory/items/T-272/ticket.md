@@ -23,7 +23,7 @@ The root guard refuses an agent's call that runs the ruling recorder while it cl
 - `gate check`, `gate pass` and `gate report` record no ruling and are not refused, whatever the markers.
 - Run with the markers as the agent harness set them, each command works as today and records `session`.
 - The refusal names the command it refused.
-- `docs/specs/runtime.md`'s R149, `docs/specs/gates.md` and the adapter README's section on the recorder's marker say what the guard now covers. It stays a tripwire: a call it cannot read is the gate `root-guard-open`'s.
+- `docs/specs/runtime.md`'s R149, `docs/specs/gates.md` and the adapter README's section on the recorder's marker say what the guard now covers. It stays a tripwire: a form it does not recognise, such as a variable or an `eval`, goes through. Only a call it cannot judge at all, such as a payload it cannot parse, is the gate `root-guard-open`'s.
 
 Out of scope: a ruling written straight into the trace with `trace emit`. That call states its own `data.by` and clears no marker, so this rule cannot see it.
 
@@ -31,7 +31,7 @@ This lands before any gate is set to `enforce`; the operator holds the order.
 
 ## Acceptance
 
-- In the root guard's suite: each of the two commands, with a marker unset, with one overridden, and under an emptied environment, is refused in each form above. These go red on today's guard.
+- In the root guard's suite: each of the two commands, with a marker unset, with one overridden, and under an emptied environment, is refused in each form above, and the refusal names it. `agentic-sdlc ruling` is refused both with `AGENTIC_SDLC_SCRIPT` set in the call and without. These go red on today's guard.
 - The same commands with the markers left alone, and the three `gate` commands that rule nothing, are let through.
 - The existing cases of the guard's suites pass unchanged.
 
