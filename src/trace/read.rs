@@ -19,7 +19,7 @@ use crate::{policy, policy_reader};
 use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 /// The JSON check `verify` runs when node is on PATH, as `trace.sh` ran it.
 const NODE_CHECK: &str = r#"
@@ -582,7 +582,7 @@ fn severity_words(sh: &Sh) -> String {
     if !super::sh::is_file(&vocab) {
         return String::new();
     }
-    let o = Command::new("sh").arg(&vocab).arg("fields").stdin(Stdio::null()).stderr(Stdio::null()).output();
+    let o = crate::spawn::command("sh").arg(&vocab).arg("fields").stdin(Stdio::null()).stderr(Stdio::null()).output();
     let text = o.map(|o| lossy(&o.stdout)).unwrap_or_default();
     let words: Vec<&str> = text.split('\n').filter_map(|l| l.strip_prefix("severity: ")).collect();
     let w = words.join("\n");
@@ -599,7 +599,7 @@ fn model_scan_args(sh: &Sh, say: bool) -> (bool, String) {
     if !super::sh::is_file(&lib) {
         return (false, String::new());
     }
-    let ask = || Command::new("sh").arg(&lib).arg("--ids").env("AGENTS_TIER_QUIET", "1").stdin(Stdio::null()).output();
+    let ask = || crate::spawn::command("sh").arg(&lib).arg("--ids").env("AGENTS_TIER_QUIET", "1").stdin(Stdio::null()).output();
     match ask() {
         Ok(o) if o.status.success() => {
             let ids = lossy(&o.stdout).trim_end_matches('\n').replace('\n', " ");
@@ -681,7 +681,7 @@ pub fn verify(sh: &mut Sh, since: &str, list: bool) -> (Vec<u8>, u8) {
         eprintln!("x  trace: {why}; update the shared layer before reading this one.");
         return (Vec::new(), 3);
     }
-    let node = Command::new("sh").args(["-c", "command -v node"]).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
+    let node = crate::spawn::command("sh").args(["-c", "command -v node"]).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
     let scan = scan_for(sh, list);
     let mut stdout = Vec::new();
     let mut bad = 0u8;
@@ -708,7 +708,7 @@ pub fn verify(sh: &mut Sh, since: &str, list: bool) -> (Vec<u8>, u8) {
             bad = 1;
         }
         if node {
-            match Command::new("node").arg("-e").arg(NODE_CHECK).arg(&f).stdin(Stdio::null()).output() {
+            match crate::spawn::command("node").arg("-e").arg(NODE_CHECK).arg(&f).stdin(Stdio::null()).output() {
                 Ok(o) => {
                     stdout.extend_from_slice(&o.stdout);
                     eprint!("{}", lossy(&o.stderr));

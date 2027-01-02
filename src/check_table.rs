@@ -22,7 +22,7 @@ use crate::requirement::{self as req, chomp, is_blank as blank, is_space, keyed_
 use std::ffi::{OsStr, OsString};
 use std::io::Write;
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 const HEAD: &[u8] = b"| Requirement | Test tier | Result | Evidence |";
 
@@ -70,7 +70,7 @@ pub fn run(args: &[OsString]) -> u8 {
 /// `sh <vocab> <verb>` with `input` on stdin: its status and stdout, its
 /// stderr dropped, run in the C locale as the sh tool exported it.
 fn vocab_run(vocab: &[u8], verb: &str, input: &[u8]) -> (bool, Vec<u8>) {
-    let child = Command::new("sh")
+    let child = crate::spawn::command("sh")
         .arg(OsStr::from_bytes(vocab))
         .arg(verb)
         .env("LC_ALL", "C")

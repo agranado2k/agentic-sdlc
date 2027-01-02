@@ -55,7 +55,7 @@ pub fn run(args: &[String]) -> u8 {
     if mode == gate::Mode::Off {
         return 0;
     }
-    let (Some(tree), Some(trailers)) = (trace::git(&["write-tree"]), trailers(message)) else {
+    let (Some(tree), Some(trailers)) = (commit_tree(), trailers(message)) else {
         eprintln!("commit-msg: git could not give the commit's tree or its trailers, so nothing was recorded");
         return u8::from(mode == gate::Mode::Enforce);
     };
@@ -183,7 +183,7 @@ fn argv(pid: u32) -> Option<Vec<String>> {
 /// Every process as `<pid> <parent> <command line>`; nothing where `ps` cannot
 /// say, which leaves the configuration to name the cleanup mode.
 fn processes() -> String {
-    let listed = std::process::Command::new("ps")
+    let listed = crate::spawn::command("ps")
         .args(["-A", "-ww", "-o", "pid=", "-o", "ppid=", "-o", "args="])
         .stdin(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
@@ -262,10 +262,21 @@ fn record(top: Option<&Path>, subject: &str, outcome: &str, words: &[String]) {
     gate::emit(top, &fields);
 }
 
+/// The tree of the commit git is making, written from the index git names to
+/// the hook: a temporary one under `git commit -a` and `git commit <path>`.
+fn commit_tree() -> Option<String> {
+    let mut git = crate::spawn::command("git");
+    if let Some(index) = std::env::var_os(crate::spawn::INDEX) {
+        git.env(crate::spawn::INDEX, index);
+    }
+    let out = git.arg("write-tree").stdin(std::process::Stdio::null()).stderr(std::process::Stdio::null()).output().ok()?;
+    out.status.success().then(|| String::from_utf8_lossy(&out.stdout).trim_end().to_string())
+}
+
 /// The message's trailers as git reads them, one `Key: value` a line, the
 /// comments and the diff `git commit -v` adds left out. None when git cannot.
 fn trailers(message: &str) -> Option<String> {
-    let out = std::process::Command::new("git")
+    let out = crate::spawn::command("git")
         .args(["-c", "trailer.separators=:", "interpret-trailers", "--parse", "--no-divider", message])
         .stdin(std::process::Stdio::null())
         .output()

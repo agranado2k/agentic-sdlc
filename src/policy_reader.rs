@@ -54,7 +54,7 @@ fn stop(s: Stop, p: &[u8]) -> u8 {
 }
 
 fn git() -> Command {
-    let mut c = Command::new("git");
+    let mut c = crate::spawn::command("git");
     c.env_remove("AGENTIC_SDLC_SCRIPT");
     c
 }
@@ -294,7 +294,7 @@ impl Reader {
             return Err(Stop::Closed("unreadable"));
         }
         if p.ends_with(b".sh") {
-            let parses = Command::new("sh")
+            let parses = crate::spawn::command("sh")
                 .arg("-n")
                 .arg(os(&tmp))
                 .stdin(Stdio::null())
@@ -323,7 +323,7 @@ impl Reader {
     /// The risk policy at the commit, read in a child process.
     fn risk(&mut self, commit: &[u8]) -> Result<Risk, Stop> {
         let copy = self.fetch(commit, RISK_POLICY.as_bytes())?;
-        let o = Command::new("sh")
+        let o = crate::spawn::command("sh")
             .arg("-c")
             .arg(RISK_CHILD)
             .arg("_")

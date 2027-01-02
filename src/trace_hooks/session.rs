@@ -146,7 +146,7 @@ fn append(file: &[u8], text: &[u8]) -> std::io::Result<()> {
 fn behind(root: &[u8]) -> Option<Vec<u8>> {
     let mut c = command("git");
     c.arg("-C").arg(path(root)).args(["rev-list", "--count", MAIN]);
-    c.env("GIT_NO_LAZY_FETCH", "1").env_remove("GIT_DIR").env_remove("GIT_WORK_TREE");
+    c.env("GIT_NO_LAZY_FETCH", "1");
     let asked = ran(c, None);
     Some(asked.text()).filter(|n| asked.ok() && digits(n))
 }

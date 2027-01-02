@@ -27,7 +27,7 @@ use crate::sibling::{self, find, s};
 use crate::stamp::Scratch;
 use std::fs::File;
 use std::os::fd::AsFd;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 /// What a cascade leaves in the worktree's git directory: a rung handed back
 /// and unjudged, and the author its passed verdict recorded.
@@ -444,7 +444,7 @@ impl Cascade {
     /// output on stderr: stdout is the rung's report's.
     fn judge(&self) -> Step<Judged> {
         let here = |args: &[&[u8]]| {
-            let mut c = Command::new("sh");
+            let mut c = crate::spawn::command("sh");
             c.args(args.iter().map(|a| os(a))).current_dir(path(&self.worktree)).env_remove("AGENTIC_SDLC_SCRIPT");
             if let Ok(err) = std::io::stderr().as_fd().try_clone_to_owned() {
                 c.stdout(Stdio::from(err));

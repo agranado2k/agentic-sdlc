@@ -17,7 +17,7 @@ use crate::requirement::{self as req, cat, chomp, env_nonempty, is_file, os, pat
 use std::ffi::OsString;
 use std::io::Read;
 use std::os::unix::ffi::OsStringExt;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 const USAGE: &[u8] = b"usage: sh scripts/lens-slice.sh <base-ref> <out-dir> | --areas";
 const POLICY: &[u8] = b"scripts/lens-slice.config.sh";
@@ -151,7 +151,7 @@ fn write(out: &[u8], name: &str, base: &[u8], paths: &[u8]) -> Result<(), u8> {
     // One literal pathspec per path: no glob or magic in a file name widens it.
     let specs: Vec<Vec<u8>> = req::lines(paths).into_iter().filter(|p| !p.is_empty()).map(|p| cat(&[b":(literal)", p])).collect();
     if !specs.is_empty() {
-        let ran = Command::new("git")
+        let ran = crate::spawn::command("git")
             .args(["-c", "core.quotePath=false", "diff"])
             .arg(os(base))
             .args(["HEAD", "--"])
@@ -182,7 +182,7 @@ fn slice(rules: &[u8], base_ref: &[u8], out: &[u8]) -> Result<(), u8> {
     }
     let changed = chomp(changed);
     // mkdir's own account of a failure comes first, as it did.
-    if !Command::new("mkdir").arg("-p").arg(os(out)).status().is_ok_and(|s| s.success()) {
+    if !crate::spawn::command("mkdir").arg("-p").arg(os(out)).status().is_ok_and(|s| s.success()) {
         return Err(die(&[b"cannot create ", out]));
     }
     for (lens, _) in ROSTER {

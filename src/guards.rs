@@ -22,7 +22,7 @@ use crate::requirement::{self as req, cat, chomp, env_nonempty, grep, grep_q, is
 use std::ffi::OsString;
 use std::io::Write;
 use std::os::unix::ffi::OsStringExt;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 /// One stderr line, the parts joined.
 pub fn say(parts: &[&[u8]]) {
@@ -72,7 +72,7 @@ pub fn policy_at_base(here: &[u8], top: &[u8], over: Option<&[u8]>, base: &[u8],
         say(&[b"policy: POLICY_BASE is set but no policy reader sits beside the judge (", &reader, b"); the policy at ", base, b" cannot be read."]);
         return AtBase::Closed(Vec::new());
     }
-    let out = Command::new("sh")
+    let out = crate::spawn::command("sh")
         .arg(os(&reader))
         .arg("read")
         .arg(os(&path))
@@ -250,7 +250,7 @@ pub fn load_policy(here: &[u8]) -> Load {
 /// A git command's stdout as `$(…)` keeps it, or None when it fails; its
 /// stderr dropped.
 pub fn git_quiet(args: &[&[u8]]) -> Option<Vec<u8>> {
-    let o = Command::new("git").args(args.iter().map(|a| os(a))).stdin(Stdio::null()).stderr(Stdio::null()).output().ok()?;
+    let o = crate::spawn::command("git").args(args.iter().map(|a| os(a))).stdin(Stdio::null()).stderr(Stdio::null()).output().ok()?;
     o.status.success().then(|| chomp(o.stdout))
 }
 
@@ -263,7 +263,7 @@ fn is_name(v: &[u8]) -> bool {
 /// emptied in place, and the entries on that line, sorted as `sort -u` sorts
 /// them. None unless the file holds exactly one such line.
 fn list_entries(rev: &[u8], file: &[u8], var: &[u8]) -> Option<(Vec<u8>, Vec<Vec<u8>>)> {
-    let blob = Command::new("git")
+    let blob = crate::spawn::command("git")
         .arg("show")
         .arg(os(&cat(&[rev, b":", file])))
         .stdin(Stdio::null())
@@ -495,7 +495,7 @@ fn exempt() -> bool {
     if !is_file(&event) {
         return false;
     }
-    Command::new("node")
+    crate::spawn::command("node")
         .arg("-e")
         .arg(LABEL_JS)
         .arg(os(&event))

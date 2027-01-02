@@ -548,7 +548,7 @@ impl Dispatch {
     /// runs the worker, so its environment is this process's: no locale or
     /// variable of a sibling's call is added to it.
     fn worker(&self, args: &[Vec<u8>]) -> Command {
-        let mut c = Command::new("sh");
+        let mut c = crate::spawn::command("sh");
         c.arg(os(&cat(&[&self.root, b"/scripts/agent-dispatch.sh"])));
         c.args(self.size.args(&[]).into_iter().map(os)).args(args.iter().map(|a| os(a))).env_remove("AGENTIC_SDLC_SCRIPT");
         if self.reviewing {
