@@ -318,6 +318,20 @@ raw spawn.end ",\"subject\":\"pr:#1\",\"run\":\"$R1\",\"outcome\":\"ok\"$TOK"
 raw spawn ",\"subject\":\"pr:#1\",\"run\":\"$R1\",\"outcome\":\"in-session\""
 summary
 reads "one spawn with tokens on both its events is one spawn: the other is missing" 21.000000 "cost: 21.000000 (1 missing)"
+trace 17
+raw spawn ",\"subject\":\"pr:#1\",\"run\":\"$R1\",\"outcome\":\"in-session\""
+raw spawn.end ",\"subject\":\"pr:#1\",\"run\":\"$R1\",\"outcome\":\"ok\"$TOK"
+raw agent.stop ",\"subject\":\"agent:l1\",\"run\":\"$R1\"$TOK"
+raw spawn ",\"subject\":\"pr:#1\",\"run\":\"$R1\",\"outcome\":\"in-session\""
+summary
+reads "a spawn with a stop and tokens of its own is one unit and hides no other: 1 of 19" unknown "cost: unknown (1 missing)"
+trace 0
+raw spawn ',"subject":"pr:#1","outcome":"in-session"'
+summary
+reads "a spawn with no run is never open" unknown "cost: unknown (1 missing)"
+raw agent.stop ",\"subject\":\"agent:l1\"$TOK"
+summary
+reads "and a stop with no run answers it" 1.000000 ""
 
 banner "reliability/R12 — an open run, a crashed one and a closed one"
 # The dispatcher's own shape: a detached run registered by the process that
@@ -381,6 +395,11 @@ summary
 reads "the third stop, and none is missing" 21.000000 ""
 trace 19
 raw spawn ",\"subject\":\"pr:#1\",\"run\":\"$R1\",\"outcome\":\"in-session\""
+raw agent.stop ",\"subject\":\"agent:l1\",\"run\":\"$R0\"$TOK"
+summary
+reads "a stop filed under another run does not answer a spawn" 20.000000 "cost: 20.000000 (1 missing)"
+trace 19
+raw spawn ",\"subject\":\"pr:#1\",\"run\":\"$R1\",\"outcome\":\"in-session\""
 raw agent.stop ",\"subject\":\"agent:l1\",\"run\":\"$R1\",\"outcome\":\"fail\""
 summary
 reads "a sub-agent whose stop holds no tokens is missing once, not with its spawn" 19.000000 "cost: 19.000000 (1 missing)"
@@ -394,7 +413,13 @@ reads "nor is a worker whose session's usage holds none" 19.000000 "cost: 19.000
 
 banner "reliability/R12 — a session that recorded no usage"
 trace 19
+raw session.start ''
+summary
+reads "a session.start with no subject names no session" 19.000000 ""
+trace 19
 raw session.start ',"subject":"session:s9","session":"s9"'
+mkdir -p "$TD/current"
+echo s9 >"$TD/current/4c22a75b.runs"
 summary
 reads "a session started, never ended, and not its checkout's last: missing" 19.000000 "cost: 19.000000 (1 missing)"
 summary TRACE_SESSION=s9
