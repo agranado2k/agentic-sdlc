@@ -143,24 +143,26 @@ verify "AGENT_TIER_REVIEWER='model-r'"
 	fail "the control exited $T_STATUS with $(verdicts) verdicts: $T_ERR"
 
 banner "The budget library reads its own repository's policy"
+t_fake_host "$SCRATCH/host" 10008 2141820
 for _b in own other; do
 	mkdir -p "$SCRATCH/budget-$_b/scripts"
 	git init -q "$SCRATCH/budget-$_b"
 done
 mkdir -p "$SCRATCH/budget-own/tools"
 cp "$ROOT/scripts/budget.lib.sh" "$SCRATCH/budget-own/tools/"
-echo "AGENT_BUDGET_TASKS_FLOOR='41'" >"$SCRATCH/budget-own/scripts/agents.config.sh"
-echo "AGENT_BUDGET_TASKS_FLOOR='42'" >"$SCRATCH/budget-other/scripts/agents.config.sh"
-# floor [NAME=value…] — the task floor the library reads.
+printf "AGENT_BUDGET_TASKS_FLOOR='1041'\\nAGENT_BUDGET_TASKS_CEILING='1041'\\n" >"$SCRATCH/budget-own/scripts/agents.config.sh"
+printf "AGENT_BUDGET_TASKS_FLOOR='1042'\\nAGENT_BUDGET_TASKS_CEILING='1042'\\n" >"$SCRATCH/budget-other/scripts/agents.config.sh"
+# tasks [NAME=value…] — the task budget the library derives: the policy's one
+# number, its floor and its ceiling both.
 # shellcheck disable=SC2016  # the sourcing shell expands it
-floor() {
-	env -u AGENTS_CONFIG "$@" sh -c '_budget_here=$1; . "$1/budget.lib.sh"; _budget_policy_numbers AGENT_BUDGET_TASKS_FLOOR=1' \
-		lib "$SCRATCH/budget-own/tools" | tr -d ' '
+tasks() {
+	env -i PATH="$PATH" HOME="$HOME" LC_ALL=C AGENT_DISPATCH_HOST_ROOT="$SCRATCH/host" "$@" sh -c '_budget_here=$1; . "$1/budget.lib.sh"; budget_derive' \
+		lib "$SCRATCH/budget-own/tools" 2>/dev/null | sed -n 's/^tasks=//p'
 }
-[ "$(floor)" = 41 ] && pass "the control: its repository's policy" || fail "the control read '$(floor)', expected 41"
+[ "$(tasks)" = 1041 ] && pass "the control: its repository's policy" || fail "the control read '$(tasks)', expected 1041"
 for _b in "GIT_WORK_TREE=$SCRATCH/budget-other" "GIT_DIR=$SCRATCH/budget-other/.git"; do
-	got=$(floor "$_b")
-	[ "$got" = 41 ] && pass "with ${_b%%=*} naming another repository, still its own" || fail "with ${_b%%=*} naming another repository it read '$got', expected 41"
+	got=$(tasks "$_b")
+	[ "$got" = 1041 ] && pass "with ${_b%%=*} naming another repository, still its own" || fail "with ${_b%%=*} naming another repository it read '$got', expected 1041"
 done
 
 t_done "port-agents-edges"
