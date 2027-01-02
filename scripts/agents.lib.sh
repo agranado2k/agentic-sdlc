@@ -56,11 +56,12 @@
 # THE SOURCED FORM. A child sees only what it is handed and sets nothing in its
 # caller, so each function passes on the command line what a caller may have set
 # without exporting: the policy's place, the walk's two inputs, the quiet
-# switch and, for the split, the declaration. A tier mapped in a shell
-# variable and not exported is not seen. AGENTIC_SDLC_SCRIPT is passed empty,
-# which is how the program knows a function asked. The program answers with the
-# warnings said so far, a blank, then the answer: $_agents_said keeps the first
-# here, so a warning is said once a process however many tiers it resolves.
+# switch and, for the split, the declaration. Any other policy name set in a
+# shell variable and not exported is not seen. AGENTIC_SDLC_SCRIPT is passed
+# empty, which is how the program knows a function asked. The program answers
+# with the warnings said so far, a blank, then the answer: $_agents_said keeps
+# the first here, so a warning is said once a process however many tiers it
+# resolves.
 #
 # $_agents_here empty anchors orders 2 and 3 on nothing, so a caller that set
 # neither variable gets no policy, never one from the current directory.
