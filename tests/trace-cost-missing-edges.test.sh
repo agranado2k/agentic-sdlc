@@ -217,10 +217,17 @@ raw() {
 	printf '{"v":%s,"ts":"2026-12-05T09:30:00Z","id":"20261205T093000Z-%d-0000abcd","kind":"%s"%s}\n' \
 		"${3:-1}" "$EV_N" "$1" "$2" >>"$TD/events/2026-12-05.jsonl"
 }
-# spawned <run> <outcome> — a spawn recorded in a run, as the chain writes it.
-spawned() { raw spawn ",\"skill\":\"review-pr\",\"subject\":\"run:$1\",\"run\":\"$1\",\"tier\":\"reviewer\",\"outcome\":\"$2\""; }
-# spawn_end <run> [<more fields>] — its spawn.end.
-spawn_end() { raw spawn.end ",\"subject\":\"run:$1\",\"run\":\"$1\",\"outcome\":\"ok\"${2:-}"; }
+# spawned <run> <outcome> — a spawn whose subject is that run: the agent
+# dispatcher's `dispatched`, in the run R0 it was called from, its subject the
+# worker's; a cascade's any other outcome, in its own run.
+spawned() {
+	_sp=$1
+	[ "$2" != dispatched ] || _sp=$R0
+	raw spawn ",\"skill\":\"review-pr\",\"subject\":\"run:$1\",\"run\":\"$_sp\",\"tier\":\"reviewer\",\"outcome\":\"$2\""
+}
+# spawn_end <run> [<more fields>] — the agent dispatcher's spawn.end.
+spawn_end() { raw spawn.end ",\"subject\":\"run:$1\",\"run\":\"$R0\",\"outcome\":\"ok\"${2:-}"; }
+R0=20261205T092900Z-1-0000bbbb
 TOK=',"model":"priced","tok_in":1000000,"tok_out":0'
 R1=20261205T093000Z-1-0000aaaa
 
@@ -235,6 +242,23 @@ reads "a skill's own record of a dispatch is not a second worker" 19.000000 ""
 raw session.start ",\"subject\":\"session:s1\",\"run\":\"$R1\""
 summary
 reads "nor does it make a session started in the skill's run its worker" 19.000000 "cost: 19.000000 (1 missing)"
+# The agent dispatcher itself, its worker asking for the summary.
+cat >"$SCRATCH/worker" <<'EOF'
+#!/bin/sh
+cat >/dev/null
+sh scripts/trace.sh summary
+EOF
+chmod +x "$SCRATCH/worker"
+printf '%s\n' "AGENT_HARNESSES='tr'" "AGENT_HARNESS_TR_CMD='$SCRATCH/worker < {prompt_file}'" \
+	"AGENT_TIER_IMPLEMENTER='tr:'" >"$SCRATCH/agents.config.sh"
+trace 19
+in_fx AGENTS_CONFIG="$SCRATCH/agents.config.sh" TRACE_RUN="$R0" \
+	sh scripts/agent-dispatch.sh implementer --prompt 'Count me.'
+reads "a worker the agent dispatcher runs is not missing while it works" 19.000000 ""
+[ "$(grep -c '"kind":"spawn' "$TD/events/"*.jsonl | awk -F: '{ n += $NF } END { print n }')" = 2 ] ||
+	fail "the agent dispatcher recorded no spawn and spawn.end pair"
+summary
+reads "it is once the dispatch is over, with no usage recorded" 19.000000 "cost: 19.000000 (1 missing)"
 trace 19
 spawned "$R1" dispatched
 spawn_end "$R1"
@@ -297,12 +321,13 @@ banner "reliability/R12 — an open run, a crashed one and a closed one"
 trace 19
 in_fx sh -c 'run=$(sh scripts/trace.sh begin --detached agent-dispatch) || exit 9
 	echo "$run" >"$1"
-	TRACE_RUN=$run sh scripts/trace.sh emit kind=spawn "subject=run:$run" tier=implementer outcome=dispatched || exit 9
-	sh scripts/trace.sh summary' sh "$SCRATCH/run"
+	TRACE_RUN=$2 sh scripts/trace.sh emit kind=spawn "subject=run:$run" tier=implementer outcome=dispatched || exit 9
+	sh scripts/trace.sh summary' sh "$SCRATCH/run" "$R0"
 reads "a worker whose run is open is not missing" 19.000000 ""
 summary
 reads "its dispatcher gone with the run unclosed, it crashed: missing" 19.000000 "cost: 19.000000 (1 missing)"
 in_fx sh scripts/trace.sh end "$(cat "$SCRATCH/run")" outcome=stopped reason="the dispatcher died"
+[ "$T_STATUS" = 0 ] || fail "end refused the fixture's run: $T_ERR"
 summary
 reads "the run then closed: still missing" 19.000000 "cost: 19.000000 (1 missing)"
 trace 19

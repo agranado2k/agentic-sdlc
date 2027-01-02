@@ -5,8 +5,9 @@
 //! subject. A `spawn` does not name the sub-agent it started, so the spawns
 //! that recorded no ending are counted run by run: those in-session beyond
 //! the sub-agents that stopped in the run, those dispatched beyond the
-//! worker's own session there. The trace does not say which of a short run's
-//! spawns they are, so every one is marked.
+//! sessions in the run opened for the worker, which their subject names. The
+//! trace does not say which of a short run's spawns they are, so every one is
+//! marked.
 
 use super::read::{data, envelope, lines_of, lossy, tr_num, tr_str};
 use super::record::dstr;
@@ -43,8 +44,8 @@ struct Ended {
     events: Vec<Place>,
 }
 
-/// A session that started, and whether its last word is an end. One started
-/// in a dispatched spawn's run is that spawn's worker, counted as the spawn.
+/// A session that started, and whether its last word is an end. Any started
+/// in the run a dispatched spawn opened is that worker's, counted as the spawn.
 #[derive(Default)]
 struct Started {
     ended: bool,
@@ -100,11 +101,12 @@ pub fn count(sh: &Sh, files: &[String]) -> Missing {
             // An event with no subject is a unit of its own.
             let unit = if subject.is_empty() { tr_str(env, "id") } else { subject.clone() };
             let run_id = tr_str(env, "run");
-            // The dispatcher's own two events name the run it opened.
-            let of_dispatcher = subject.strip_prefix(b"run:") == Some(&run_id[..]);
-            let run = runs.entry(run_id).or_default();
+            // The agent dispatcher's two events are in the run it was called
+            // from, and their subject is the run it opened for the worker.
+            let worker_run = subject.strip_prefix(b"run:").map(<[u8]>::to_vec);
             match kind.as_slice() {
                 b"agent.stop" | b"session.usage" => {
+                    let run = runs.entry(run_id).or_default();
                     if kind == b"agent.stop" { &mut run.stopped } else { &mut run.sessions }.insert(unit.clone());
                     let e = ended.entry(unit).or_default();
                     // `last_msg`, carried forward when nothing is new since a
@@ -113,7 +115,7 @@ pub fn count(sh: &Sh, files: &[String]) -> Missing {
                     e.events.push(at);
                 }
                 b"session.start" if !subject.is_empty() => {
-                    run.started.push(unit.clone());
+                    runs.entry(run_id).or_default().started.push(unit.clone());
                     let s = started.entry(unit).or_default();
                     s.ended = false;
                     s.events.push(at);
@@ -124,15 +126,15 @@ pub fn count(sh: &Sh, files: &[String]) -> Missing {
                     }
                 }
                 b"spawn" => {
-                    let spawns = match tr_str(env, "outcome").as_slice() {
+                    let spawns = match (tr_str(env, "outcome").as_slice(), worker_run) {
                         // Never started, or a cascade's verdict on a rung
                         // whose spawn has its own event.
-                        b"refused" | b"passed" | b"escalated" | b"failed" => continue,
-                        // A skill's record of a dispatch its dispatcher
-                        // recorded too, in the worker's own run.
-                        b"dispatched" if !of_dispatcher => continue,
-                        b"dispatched" => &mut run.dispatched,
-                        _ => &mut run.in_session,
+                        (b"refused" | b"passed" | b"escalated" | b"failed", _) => continue,
+                        (b"dispatched", Some(worker)) => &mut runs.entry(worker).or_default().dispatched,
+                        // A skill's record of a dispatch the agent dispatcher
+                        // recorded too.
+                        (b"dispatched", None) => continue,
+                        _ => &mut runs.entry(run_id).or_default().in_session,
                     };
                     spawns.n += 1;
                     if has_tokens {
@@ -142,7 +144,10 @@ pub fn count(sh: &Sh, files: &[String]) -> Missing {
                     }
                 }
                 b"spawn.end" => {
-                    let spawns = if of_dispatcher { &mut run.dispatched } else { &mut run.in_session };
+                    let spawns = match worker_run {
+                        Some(worker) => &mut runs.entry(worker).or_default().dispatched,
+                        None => &mut runs.entry(run_id).or_default().in_session,
+                    };
                     if has_tokens {
                         spawns.ends_read += 1;
                     } else {
