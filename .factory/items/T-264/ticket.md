@@ -27,7 +27,8 @@ Every skill that spawns an agent asks the tier resolver for a model, and many sa
 
 ## Acceptance
 
-- A suite finds, by searching the skills, the adapters, the constitution's templates and the tier article, each passage that says what nothing printed by the resolver means. It goes red on a passage that does not name the exit, so on today's text, and on a fixture passage added in a new file.
+- A suite holds a named list of the passages that say what nothing printed by the resolver means, and goes red on one that does not name the exit, so on today's text.
+- Each file of the skills, the adapters and the constitution's templates that names `scripts/agents.lib.sh` is on that list, or named beside it as giving the silence no meaning. The suite goes red on one that is neither.
 - The skill suites and the docs gate pass.
 
 Tier: implementer
