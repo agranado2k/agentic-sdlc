@@ -12,11 +12,10 @@
 //! `TRACE_PRICE_<MODEL>='<in>,<out>,<cache_write>,<cache_read>'`, USD per
 //! million tokens, read from the policy when the read is made.
 
-use super::record::dstr;
+use super::missing;
 use super::sh::{byte_records, contains, die, find, first_line, out, outln, quiet, today, Sh};
 use crate::gate::{self, TracePolicy};
 use crate::{policy, policy_reader};
-use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -238,7 +237,7 @@ pub(super) fn lossy(b: &[u8]) -> String {
     String::from_utf8_lossy(b).into_owned()
 }
 
-fn lines_of(file: &str) -> Vec<Vec<u8>> {
+pub(super) fn lines_of(file: &str) -> Vec<Vec<u8>> {
     let bytes = fs::read(file).unwrap_or_default();
     byte_records(&bytes).into_iter().map(<[u8]>::to_vec).collect()
 }
@@ -1063,32 +1062,25 @@ pub fn summary(sh: &mut Sh, args: &[String]) -> u8 {
         s: [f64; 4],
         cost: f64,
         miss: bool,
+        partial: bool,
     }
     let mut groups: Vec<(Vec<u8>, G)> = Vec::new();
-    // Each spawn (an `agent.stop` subject) and session (a `session.usage`
-    // subject), and whether any of its events says its usage was read: a
-    // token count, or the `last_msg` a hook carries forward when nothing is
-    // new since a counted message. An event with no subject is its own unit.
-    let mut units: HashMap<Vec<u8>, bool> = HashMap::new();
-    for f in &files {
-        for line in lines_of(f) {
+    let missing = missing::count(sh, &files);
+    for (fi, f) in files.iter().enumerate() {
+        for (li, line) in lines_of(f).into_iter().enumerate() {
             let env = envelope(&line);
             let key = tr_unesc(&tr_str(env, &by));
             let idx = match groups.iter().position(|(k, _)| *k == key) {
                 Some(i) => i,
                 None => {
-                    groups.push((key, G { n: 0.0, s: [0.0; 4], cost: 0.0, miss: false }));
+                    groups.push((key, G { n: 0.0, s: [0.0; 4], cost: 0.0, miss: false, partial: false }));
                     groups.len() - 1
                 }
             };
             let g = &mut groups[idx].1;
             g.n += 1.0;
             let (a, b, c, dd) = tokens(env);
-            if matches!(tr_str(env, "kind").as_slice(), b"agent.stop" | b"session.usage") {
-                let unit = Some(tr_str(env, "subject")).filter(|u| !u.is_empty()).unwrap_or_else(|| tr_str(env, "id"));
-                *units.entry(unit).or_default() |=
-                    sh.tables.tokens.split(' ').any(|t| !tr_num(env, t).is_empty()) || !dstr(data(&line), "last_msg").is_empty();
-            }
+            g.partial |= missing.marks(fi, li);
             g.s[0] += a;
             g.s[1] += b;
             g.s[2] += c;
@@ -1107,6 +1099,10 @@ pub fn summary(sh: &mut Sh, args: &[String]) -> u8 {
         let carried = (!g.miss).then(|| format!("{:.12}", g.cost));
         let cost = carried.as_ref().map_or_else(|| "unpriced".to_string(), |c| format!("{:.6}", num(c)));
         text.push_str(&row(&key, &d(g.n), &d(g.s[0]), &d(g.s[1]), &d(g.s[2]), &d(g.s[3]), &cost));
+        if g.partial {
+            text.truncate(text.len() - 1);
+            text.push_str(" partial\n");
+        }
         n += g.n;
         for j in 0..4 {
             s[j] += g.s[j];
@@ -1116,8 +1112,7 @@ pub fn summary(sh: &mut Sh, args: &[String]) -> u8 {
             None => miss = true,
         }
     }
-    let missing = units.values().filter(|has| !**has).count();
-    let cost = if cost_unknown(sh, missing, units.len()) {
+    let cost = if cost_unknown(sh, missing.count, missing.units) {
         "unknown".to_string()
     } else if miss {
         "unpriced".to_string()
@@ -1125,8 +1120,8 @@ pub fn summary(sh: &mut Sh, args: &[String]) -> u8 {
         format!("{total:.6}")
     };
     text.push_str(&row("TOTAL", &d(n), &d(s[0]), &d(s[1]), &d(s[2]), &d(s[3]), &cost));
-    if missing > 0 {
-        text.push_str(&format!("cost: {cost} ({missing} missing)\n"));
+    if missing.count > 0 {
+        text.push_str(&format!("cost: {cost} ({} missing)\n", missing.count));
     }
     out(text.as_bytes());
     0
@@ -1189,15 +1184,20 @@ pub fn export(sh: &mut Sh, args: &[String]) -> u8 {
         text.extend_from_slice(&head.join(&b","[..]));
         text.push(b'\n');
     }
-    for f in &files {
-        for line in lines_of(f) {
+    let missing = csv.then(|| missing::count(sh, &files));
+    for (fi, f) in files.iter().enumerate() {
+        for (li, line) in lines_of(f).into_iter().enumerate() {
             if !csv {
                 text.extend_from_slice(&line);
                 text.push(b'\n');
                 continue;
             }
             let env = envelope(&line);
-            let cost = prices.cost(env).map_or_else(|| "unpriced".to_string(), |usd| format!("{usd:.6}"));
+            let cost = if missing.as_ref().is_some_and(|m| m.marks(fi, li)) {
+                "missing".to_string()
+            } else {
+                prices.cost(env).map_or_else(|| "unpriced".to_string(), |usd| format!("{usd:.6}"))
+            };
             let mut fields: Vec<Vec<u8>> = Vec::new();
             for k in &cols {
                 let v: Vec<u8> = match *k {

@@ -751,6 +751,23 @@ impl Sh {
         }
     }
 
+    /// Whether a run is still open: registered, and nothing says it is gone.
+    /// A state nobody can tell reads open.
+    pub fn run_open(&self, run: &str) -> bool {
+        let entry = format!("{}/runs/{run}", self.root);
+        self.run_id_ok(run) && is_file(&entry) && self.reg_state(&entry) != "stale"
+    }
+
+    /// Whether a session with no end recorded may still be working: it is the
+    /// caller's own, the last one started in some checkout, as that checkout's
+    /// pointer file says, or it holds an open run.
+    pub fn session_open(&self, session: &str) -> bool {
+        let name = |f: &str| f.rsplit('/').next().unwrap_or("").to_string();
+        env::var("TRACE_SESSION").is_ok_and(|s| s == session)
+            || glob(&format!("{}/current", self.root), "").iter().any(|f| !name(f).contains('.') && first_line(f) == session)
+            || glob(&format!("{}/runs", self.root), "").iter().any(|f| reg_field(f, "session") == session && self.run_open(&name(f)))
+    }
+
     // ---- the subcommands ---------------------------------------------------
 
     /// `trace_id_cmd`.
