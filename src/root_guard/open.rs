@@ -135,6 +135,7 @@ mod tests {
         let out = at(&mut Command::new(std::env::current_exe().unwrap()), repository)
             .args(["--exact", "root_guard::open::tests::the_judged_call_itself", "--ignored", "--nocapture"])
             .env("TRACE_DIR", trace)
+            .env("JUDGED_CALL", "1")
             .env_remove("POLICY_BASE")
             .output()
             .unwrap();
@@ -146,6 +147,11 @@ mod tests {
     #[test]
     #[ignore = "the child process of judged_call"]
     fn the_judged_call_itself() {
+        // Run with the other tests, it would judge from the developer's own
+        // checkout and write in their trace.
+        if std::env::var_os("JUDGED_CALL").is_none() {
+            return;
+        }
         let top = std::env::current_dir().unwrap();
         Gate::from(top.as_os_str().as_encoded_bytes()).expect("a gate").pass();
         println!("opened={} ", OPENED.with(std::cell::Cell::get));
