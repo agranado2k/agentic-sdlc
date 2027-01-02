@@ -25,6 +25,7 @@ use crate::stamp::Scratch;
 use crate::worker_prompt::past_header;
 use std::ffi::OsStr;
 use std::fs::File;
+use std::io::Write;
 
 /// No verifier ran, recorded: nothing for the broker.
 const UNAVAILABLE: u8 = 6;
@@ -126,6 +127,12 @@ impl Verifier<'_> {
             kit_resolver(root, &[form, b"reviewer", b"cross-provider"], env)
         };
         let walk = ask(b"--rung");
+        // A policy the walk refuses is no walk: the dispatch ends there, and
+        // no verifier is recorded as looked for.
+        if walk.code == Some(i32::from(EX_CONFIG)) {
+            let _ = std::io::stderr().write_all(&walk.err);
+            return Err(EX_CONFIG);
+        }
         let rung = if walk.ok() { walk.text() } else { Vec::new() };
         if rung.is_empty() {
             let why = lines(&walk.err).into_iter().find_map(|l| l.strip_prefix("!  agents: no verifier — ".as_bytes())).unwrap_or_default();

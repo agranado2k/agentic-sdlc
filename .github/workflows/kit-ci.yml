@@ -199,6 +199,8 @@ jobs:
         with:
           fetch-depth: 0
           fetch-tags: true
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -1381,6 +1383,38 @@ jobs:
       - name: Wave 4's lens slicer port suite
         run: sh tests/port-lens-slice.test.sh
 
+  port-agents:
+    name: The tier resolver and the kit's wrapper run in the program, byte for byte, and no caller loses the policy
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      # Full history: the suite compares against the sh tools as a commit
+      # before the port had them, and fails naming why on a shallow clone.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # cargo and git are on the runner. The suite builds the program from this
+      # tree and FAILS, never skips, when it cannot; the release feed is off and
+      # every agent CLI is a stand-in: no network, no model.
+      - name: Wave 4's tier resolver port suite
+        # CI emptied for one suite it runs, shell-parse: with CI set that one
+        # fails on a runner with no bash 3.2, which ubuntu is. The shell-parse
+        # job holds the tree to bash 3.2 on macOS; here it says it skipped.
+        env:
+          CI: ''
+        run: sh tests/port-agents.test.sh
+
+  port-agents-edges:
+    name: The inventory names every loosening of the tier resolver's file, and the program with no forward refuses
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # cargo is on the runner. The suite builds the program from this tree and
+      # FAILS, never skips, when it cannot.
+      - name: Tier resolver port edges suite
+        run: sh tests/port-agents-edges.test.sh
+
   port-skill-dispatch:
     name: The skill dispatcher runs in the program, byte for byte
     runs-on: ubuntu-latest
@@ -1403,6 +1437,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - name: Put the agentic-sdlc program on PATH
+        uses: ./.github/actions/program-on-path
       # cargo is on the runner. The suite builds the program from this tree and
       # FAILS, never skips, when it cannot; the agent harness is a stand-in.
       - name: Skill dispatcher edges suite

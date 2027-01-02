@@ -70,6 +70,17 @@
 # quotes, no backquote and no `$(` but arithmetic `$((`. These are the
 # patterns the requirement library keeps as data.
 #
+# THE TIER RESOLVER'S FORWARD (T-126): `scripts/agents.lib.sh` is both sourced
+# and run, and its functions pass the program what their caller may have set
+# without exporting and keep what it answered. A function line is then the
+# guard and steps joined by `;`, `&&` or `||`: exactly one asks the program,
+# `AGENTIC_SDLC_SCRIPT= agentic-sdlc agents-lib <fn>` with its arguments, bare
+# or as `<name>=$(<name>=<value> … <ask>)`; every other one is an assignment
+# that runs no command, `[ -z "$<name>" ]`, `set --` of a status, `printf
+# '%s\n' "$<name>"` or `return`. The one run line comes last, the tool's
+# forward behind the test of whether the file was sourced. Any other text is an
+# sh body.
+#
 # Kit-only: bootstrap.sh's KIT_ONLY list deletes it. Its suite is
 # tests/port-inventory.test.sh.
 #
@@ -147,6 +158,7 @@ is_forward() {
 	_guard="command -v agentic-sdlc >/dev/null 2>&1 || { $_note;"
 	_pre=
 	case $1 in
+	scripts/agents.lib.sh) _lib=4 ;;
 	*.lib.sh) _lib=1 ;;
 	scripts/trace.sh) _lib=2 _pre=$PI_TRACE_HOOK ;;
 	.githooks/* | adapters/*/hooks/*) _lib=3 ;;
@@ -155,6 +167,9 @@ is_forward() {
 	_tool="$_pre$_guard exit 127; }; AGENTIC_SDLC_SCRIPT=\$0 exec agentic-sdlc $_sub \"\$@\""
 	case $1 in
 	.githooks/commit-msg) _tool=$PI_COMMIT ;;
+	scripts/agents.lib.sh)
+		_tool="case \${ZSH_EVAL_CONTEXT-} in *:file | *:file:*) ;; *) case \$0 in */$_stem.sh | $_stem.sh) $_tool ;; esac ;; esac"
+		;;
 	adapters/*/hooks/session-start.sh | adapters/*/hooks/session-end.sh | adapters/*/hooks/subagent-stop.sh | adapters/*/hooks/tool-pre.sh | adapters/*/hooks/tool-post.sh)
 		_lib=0
 		_tool="$_guard exit 127; }; AGENTIC_SDLC_SCRIPT=\$0 agentic-sdlc $_sub \"\$@\"; rc=\$?; [ \"\$rc\" != 2 ] || { echo \"x $_stem: the agentic-sdlc program on PATH is older than this hook, so nothing was recorded — reinstall it with the kit's install.sh (UPDATING.md)\" >&2; exit 1; }; exit \"\$rc\""
@@ -162,8 +177,24 @@ is_forward() {
 	esac
 	PI_TOOL="$_tool" \
 		PI_FN_HEAD="$_guard return 127; }; agentic-sdlc $_sub " \
+		PI_FN_GUARD="$_guard return 127; }; " PI_ASK="AGENTIC_SDLC_SCRIPT= agentic-sdlc $_sub " \
 		PI_WORD="^('[^']*'|\"[^\"]*\"|[^ \t;&|<>'\"()\\\\]+)*\$" \
 		awk -v lib="$_lib" '
+		# an_ask <step> <fn> — the step is the one call of the program
+		function an_ask(step, fn, at, before, rest) {
+			if (!(at = index(step, ENVIRON["PI_ASK"] fn))) return 0
+			before = substr(step, 1, at - 1)
+			rest = substr(step, at + length(ENVIRON["PI_ASK"] fn))
+			if (before == "") return rest == "" || rest == " \"$@\""
+			return before ~ /^[A-Za-z_][A-Za-z0-9_]*=[$][(]([A-Za-z_][A-Za-z0-9_]*=([$][A-Za-z_][A-Za-z0-9_]*|[$][{][A-Za-z_][A-Za-z0-9_]*-[}])? )*$/ &&
+				(rest == ")" || rest == " \"$@\")" || rest == " \"${1-}\")")
+		}
+		# keeps <step> — the step runs nothing: it keeps or gives an answer
+		function keeps(step) {
+			return step ~ /^[A-Za-z_][A-Za-z0-9_]*=([$][{][^{}`()]*[}]|[A-Za-z0-9_]*)( [A-Za-z_][A-Za-z0-9_]*=([$][{][^{}`()]*[}]|[A-Za-z0-9_]*))*$/ ||
+				step ~ /^\[ -z "[$][A-Za-z_][A-Za-z0-9_]*" \]$/ || step ~ /^set -- ([0-9]+|[$][?])$/ ||
+				step ~ /^printf \047%s\\n\047 "[$][A-Za-z_][A-Za-z0-9_]*"$/ || step ~ /^return( "[$]1")?$/
+		}
 		/^[ \t]*(#|$)/ { next }
 		{ code++ }
 		lib == 0 { if ($0 != ENVIRON["PI_TOOL"]) bad = 1; next }
@@ -178,6 +209,24 @@ is_forward() {
 			if (last != "" && (code != 2 || last !~ /^agent_markers=\047[A-Z_]+( [A-Z_]+)*\047$/)) bad = 1
 			last = $0
 			next
+		}
+		lib == 4 {
+			last = $0
+			if ($0 == ENVIRON["PI_TOOL"]) { runs++; next }
+			if (match($0, /^[A-Za-z_][A-Za-z0-9_]*[(][)] [{] /)) {
+				fn = substr($0, 1, index($0, "(") - 1)
+				head = fn "() { " ENVIRON["PI_FN_GUARD"]
+				if (substr($0, 1, length(head)) != head || $0 !~ /; [}]$/) { bad = 1; next }
+				body = substr($0, length(head) + 1)
+				n = split(substr(body, 1, length(body) - 3), steps, / *(;|&&|[|][|]) */)
+				asks = 0
+				for (i = 1; i <= n; i++) {
+					if (an_ask(steps[i], fn)) asks++
+					else if (!keeps(steps[i])) bad = 1
+				}
+				if (asks != 1) bad = 1
+				next
+			}
 		}
 		# an assignment that runs no command: its value is one shell word of
 		# single-quoted, double-quoted and bare parts, arithmetic `$((…))`
@@ -213,6 +262,7 @@ is_forward() {
 		{ bad = 1 }
 		END {
 			if (lib >= 2 && last != ENVIRON["PI_TOOL"]) bad = 1
+			if (lib == 4 && runs != 1) bad = 1
 			exit (bad || (lib == 0 && code != 1)) ? 1 : 0
 		}
 	' "$root/$1"

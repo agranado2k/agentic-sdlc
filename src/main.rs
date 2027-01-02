@@ -10,8 +10,8 @@
 //! Every command but a usage error, `trace emit`, `policy-values`, `gate
 //! check`, `gate pass`, `gate report`, `gate rule`, `commit-msg`, `suite` and the ported tools (`failure-signature`,
 //! `coverage`, `check-table`, `stamp`, `policy`, `vocab`, the guards, `risk`,
-//! `ruling`, `forge-broker-kit`, `agent-dispatch`, `skill-dispatch-kit`, `lens-slice`,
-//! `guards-lib`, `worktree-cleanup`, `task`, `catalogue`, `mutation-delta`,
+//! `ruling`, `forge-broker-kit`, `agent-dispatch`, `agents-lib`, `agents-kit`,
+//! `skill-dispatch-kit`, `lens-slice`, `guards-lib`, `worktree-cleanup`, `task`, `catalogue`, `mutation-delta`,
 //! `mutation-delta-ci`, `land-kit` save after a landing off the lane, and the hooks
 //! `root-guard`, `pre-commit`, `pre-push` and the adapter's trace hooks) may
 //! print one release line on stderr (`nudge`),
@@ -32,6 +32,7 @@
 
 mod acceptance;
 mod agent_dispatch;
+mod agents;
 mod archive;
 mod behavior_delta;
 mod budget;
@@ -118,6 +119,8 @@ const USAGE: &str = "usage: agentic-sdlc version
        agentic-sdlc land-kit <PR#> [the landing script's options] | --escapes
        agentic-sdlc forge-broker-kit <PR> <report|-> [--dry-run|--validate] [--commit <sha>] [--model <id>] [--harness <name>] [--verifier --rung <rung> --provider <token> --staged <dir>]
        agentic-sdlc agent-dispatch <tier> [domain] (--prompt-file <path> | --prompt <text>) [--set NAME=VALUE …] [--set-file NAME=path …] [--timeout <seconds>] [--budget-tasks <n>] [--budget-memory <MiB>] [--no-budget] [--dry-run]
+       agentic-sdlc agents-lib [--model|--harness] <tier> [domain] | --ids | --session-cap <n>
+       agentic-sdlc agents-kit [--model|--harness|--alias|--rung] <tier> [domain] | --policy | --ids | --session-cap <n>
        agentic-sdlc skill-dispatch-kit <skill> [--tier <tier> [--domain <token>]] [--ticket <N>|T-<n>] [--prompt <text> | --prompt-file <path>] [--set NAME=VALUE …] [--set-file NAME=path …] [--ticket-file <path> [--worktree <dir> --base <ref> [--rung-done|--deliver|--restart]]] [--pr <N> [--pr-body <file>] [--spawn-failed <model>]] [--dry-run] | --tier-of <skill> | --phase-tier <phase>
        agentic-sdlc root-guard
        agentic-sdlc pre-commit
@@ -180,6 +183,9 @@ fn run_bytes(name: &str, args: &[OsString]) -> Option<u8> {
         "agent-dispatch" => agent_dispatch::run(args),
         // The skill dispatcher (T-124): a kit-only tool.
         "skill-dispatch-kit" => skill_dispatch::run(args),
+        // The tier resolver and the kit's wrapper over it (T-126).
+        "agents-lib" => agents::run(args),
+        "agents-kit" => agents::kit::run(args),
         // The root guard and the git hooks (T-127), opening wave 5: they run
         // on every tool call, commit and push.
         "root-guard" => root_guard::run(),

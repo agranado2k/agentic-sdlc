@@ -64,6 +64,11 @@
 # in the program, still asks it for the root checkout, so these hooks were not
 # its last caller (Q1); T-253 removes it.
 
+# The tier resolver is `rust` from T-126, with the kit's wrapper over it. Its
+# file is both run and sourced, and its three functions hand the program what a
+# sourcing caller never exported and keep what it answered: the checker holds
+# that one shape (docs/specs/port.md, ruling 15).
+
 # Wave 1 — guards and gates
 scripts/tdd-pairing-guard.sh 1 rust
 scripts/tdd-pairing-guard-ci.sh 1 rust
@@ -91,7 +96,7 @@ scripts/skill-dispatch.kit.sh 4 rust
 scripts/forge-broker.kit.sh 4 rust
 scripts/lens-slice.sh 4 rust
 scripts/guards.lib.sh 4 rust
-scripts/agents.lib.sh 4 sh
+scripts/agents.lib.sh 4 rust
 
 # Wave 5 — the hooks, the remaining tools, and bootstrap last
 .githooks/pre-commit 5 rust
@@ -118,7 +123,7 @@ scripts/manifest.lib.sh 5 sh
 bootstrap.sh 5 sh
 
 # Wave 6 — the kit-only tail no earlier wave names
-scripts/agents.kit.sh 6 sh
+scripts/agents.kit.sh 6 rust
 scripts/trace.kit.sh 6 sh
 scripts/guards.kit.sh 6 sh
 scripts/risk.kit.sh 6 sh

@@ -78,7 +78,7 @@
 #
 # THE FORWARD (PRD-18, T-124; docs/specs/port.md, ruling 5): the body is the
 # agentic-sdlc program's `skill-dispatch-kit`, which this file runs with the
-# same arguments and streams. It asks scripts/agents.lib.sh, still sh, through
+# same arguments and streams. It asks scripts/agents.lib.sh, a forward too, through
 # its command line, and runs agents.kit.sh, agent-dispatch.sh, trace.sh,
 # stamp.sh and check-table.sh from beside this file. With no program on PATH it
 # prints one line naming the install command and exits 127, dispatching nothing.
