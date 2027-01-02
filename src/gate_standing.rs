@@ -56,8 +56,10 @@ struct Mark {
 /// `trace`; an error when what must be read of it cannot be.
 pub(crate) fn stands(trace: &Path, gate: &str, branch: &str) -> io::Result<bool> {
     let events = trace.join("events");
-    let files = event_files(&events)?;
+    // The mark first: one another call keeps in between would be ahead of the
+    // sizes, and a mark ahead of the trace is set aside.
     let held = fs::read_to_string(trace.join(MARK)).ok().and_then(|text| parse(&text)).unwrap_or_default();
+    let files = event_files(&events)?;
     let (mark, runs) = match read_on(&events, held.clone(), &files)? {
         Some(read) => read,
         None => read_on(&events, Mark::default(), &files)?.unwrap_or_default(),
