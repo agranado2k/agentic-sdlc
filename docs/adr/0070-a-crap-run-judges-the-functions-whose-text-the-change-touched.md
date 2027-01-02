@@ -61,7 +61,8 @@ Chosen: **option 1**.
    a body in braces has ended only on a line that closes it. A
    name bound with `const`, `let` or `var` to what does not read as a function,
    and in TypeScript a name given a type alone, which reads like one, cannot be
-   told.
+   told; nor can a function opened after a decorator on its line, under a
+   quoted name or in an object written on one line.
 4. **It is untouched only when all of this holds** **[session]**: the head
    holds as many functions of that name as crapper scored, in the files clause
    5 names; the end of each is found; and each has the same text, byte for
@@ -91,7 +92,7 @@ Chosen: **option 1**.
   the namespace is not the file's path.
 - **Honest limitation**: finding a function is a reading of text, not a parse.
   Brackets in a string can hide a function's end, and it is then judged. The
-  kit's own JavaScript and Rust functions, 1,867 of them, were read this way
+  kit's own JavaScript and Rust functions, 1,869 of them, were read this way
   once: 64 ends were not found, so those would be judged, and every text that
   was found over several lines ends on a closing bracket. Code laid out
   against its language's habits could still be cut short, and a change past the

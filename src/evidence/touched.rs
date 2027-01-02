@@ -159,7 +159,17 @@ impl Language {
         const MODIFIERS: [&str; 11] =
             ["async", "static", "get", "set", "public", "private", "protected", "readonly", "override", "abstract", "declare"];
         let modified = words.iter().all(|w| MODIFIERS.contains(w));
-        (modified && after_parameters(after).is_some_and(|rest| rest.starts_with(['{', ':']))).then_some(Opening::Braced)
+        if modified && after_parameters(after).is_some_and(|rest| rest.starts_with(['{', ':'])) {
+            return Some(Opening::Braced);
+        }
+        // What may still be a function, after a decorator on its line, in an
+        // object on one line or under a quoted name: not read, never skipped.
+        let after = after.trim_start_matches(['\'', '"', '`', ']']).trim_start();
+        let unread = match after_parameters(after) {
+            Some(rest) => rest.starts_with('{') || (rest.starts_with(':') && !before.contains('?')),
+            None => after.starts_with(['=', ':']) && !after[1..].starts_with(['=', '>', ':']) && is_function(&after[1..]),
+        };
+        unread.then_some(Opening::Unknown)
     }
 
     /// The function opened on the line at `line`, from the decorators above it
@@ -372,6 +382,31 @@ mod tests {
         ] {
             assert!(touched(path, source, &source.replace('1', "7"), "f"), "{source}");
         }
+    }
+
+    #[test]
+    fn nothing_stands_in_for_a_function_in_a_form_not_read() {
+        let stand_in = "const f = rows.reduce((a, b) => a + b, 0);\n";
+        for form in [
+            "class C {\n  @Get() f() {\n    return 1;\n  }\n}\n",
+            "class C {\n  @Get() f(): number {\n    return 1;\n  }\n}\n",
+            "const o = { f: () => 1 };\n",
+            "const o = { f() { return 1; } };\n",
+            "const o = {\n  'f': (n) => 1,\n};\n",
+            "const o = {\n  ['f'](n) {\n    return 1;\n  },\n};\n",
+            "let a = 2, f = (n) => 1;\n",
+        ] {
+            let source = format!("{stand_in}{form}");
+            assert!(touched("m.ts", &source, &source.replace('1', "7"), "f"), "{form}");
+        }
+    }
+
+    #[test]
+    fn a_namespace_two_files_share_names_neither() {
+        let file = |path: &str, head: &str| File { path: path.into(), language: Language::JavaScript, base: "const f = () => 1;\n".into(), head: head.into() };
+        let two = Touched(vec![file("src/board.js", "const f = () => 1;\n"), file("src/board.ts", "const f = () => 7;\n")]);
+        assert_eq!((two.file_of("src.board"), two.holds("f", 2, None)), (None, true));
+        assert_eq!(Touched(vec![file("src/board.js", "")]).file_of("src.board"), Some("src/board.js"));
     }
 
     #[test]
