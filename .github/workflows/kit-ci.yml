@@ -1095,6 +1095,8 @@ jobs:
       # gh first on PATH; the R21 case runs tests/land.test.sh against the tree.
       - name: The landing script checks an outward action's idempotency key suite
         run: sh tests/land-idempotency.test.sh
+      - name: The idempotency keys' edges suite
+        run: sh tests/land-idempotency-edges.test.sh
 
   gate-mode:
     name: A gate reads its mode from the gates policy at the base and records its verdict by mode

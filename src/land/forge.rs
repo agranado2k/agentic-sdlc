@@ -1,7 +1,7 @@
 //! How the landing script reads the forge: the PR's named fields, one job or
 //! one run at a time with a bounded retry, and a run watched to its end.
 
-use super::{hex, note, number, Land, Step};
+use super::{hex, merged_under, note, number, Land, Step, Stop, MERGE};
 use crate::ere;
 use crate::sibling::{command, forge_head, gh, named, s, Ran};
 use std::io::Write;
@@ -165,10 +165,31 @@ impl Land {
         let r = self.gh(&["pr", "view", &self.args.pr, "--json", FIELDS, "--jq", STATE]);
         let _ = std::io::stderr().write_all(&r.err);
         if !r.ok() {
-            return Err(self.refuse("the forge did not answer for it"));
+            return Err(if self.run.is_some() { self.unknown_merge() } else { self.refuse("the forge did not answer for it") });
         }
         self.state = r.out;
         Ok(())
+    }
+
+    fn unknown_merge(&self) -> Stop {
+        self.unknown(&self.args.pr, MERGE);
+        Stop(69)
+    }
+
+    /// Whether the merge of a PR the forge says is merged is this run's own,
+    /// made by an attempt that was told it failed: its merge commit's body
+    /// opens with this run's key. The forge alone is asked (ADR-0063 clause 3).
+    pub(super) fn merged_by_this_run(&mut self) -> Step<bool> {
+        let Some(key) = self.key(MERGE) else { return Ok(false) };
+        let sha = self.merge_commit();
+        let path = format!("repos/{{owner}}/{{repo}}/commits/{sha}");
+        let message = hex(&sha).then(|| self.api(&format!("merge commit {sha}"), "its key is not read", &path, ".commit.message")).flatten();
+        // The head is what the trace's iteration and review are read at.
+        self.read_head();
+        match message.filter(|_| hex(&self.head)) {
+            Some(m) => Ok(merged_under(&m, &key)),
+            None => Err(self.unknown_merge()),
+        }
     }
 
     pub(super) fn field(&self, name: &str) -> String {

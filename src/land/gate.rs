@@ -88,9 +88,17 @@ impl Land {
             n => format!(" after it waited {}s ({n} reads again, {}s apart)", n * self.seconds, self.seconds),
         };
         let f = |n: &str| self.field(n);
-        if f("state") != "OPEN" {
-            return Err(self.refuse(&format!("it is {}, not open", f("state"))));
+        let state = f("state");
+        if state == "MERGED" {
+            self.merged = self.merged_by_this_run()?;
+            if self.merged {
+                return Ok(());
+            }
         }
+        if state != "OPEN" {
+            return Err(self.refuse(&format!("it is {state}, not open")));
+        }
+        let f = |n: &str| self.field(n);
         if f("isDraft") != "false" {
             return Err(self.refuse("it is a draft"));
         }
@@ -171,7 +179,8 @@ impl Land {
             };
             missing.push(format!("{none} — run /review-pr on it, or land it with --no-review '<reason>'"));
         }
-        if !missing.is_empty() {
+        // Refusing a merge already made would leave it unrecorded.
+        if !missing.is_empty() && !self.merged {
             return Err(self.refuse(&format!("at its head commit {} ({}) the trace records {}", self.head, self.head_at, missing.join("; "))));
         }
         let mut fields = Vec::new();
@@ -184,6 +193,7 @@ impl Land {
                 continue;
             }
             note(&format!("no {what} at the head commit {} — landing on {flag}, recorded", self.head));
+            let why = if why.is_empty() { "the retry of a merge already made was not given the flag" } else { why };
             fields.push(format!("data.{word}=no"));
             fields.push(format!("data.{}={why}", flag.trim_start_matches('-').replace('-', "_")));
         }

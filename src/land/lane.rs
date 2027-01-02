@@ -7,6 +7,7 @@ use super::forge::url_number;
 use super::gate::{decisions, Moved, Verified};
 use super::{hex, note, number, Land, Read, Step, Stop};
 use crate::gate::{branch, gate_events, trace_lines};
+use crate::idempotency;
 use crate::json::Value;
 use crate::policy;
 use crate::requirement::path;
@@ -18,6 +19,11 @@ use std::process::Command;
 /// The program's own sources as it was built from them: `<blob>\t<path>` a
 /// line, sorted (build.rs).
 const SOURCES: &str = include_str!(concat!(env!("OUT_DIR"), "/sources.txt"));
+
+/// The steps of an escape's answer in their idempotency keys, each followed by
+/// the escaped PR's number: one run may handle several escapes.
+const ESCAPE_REVERT: &str = "escape-revert";
+const ESCAPE_FIX: &str = "escape-fix";
 
 /// The base's lane policy: the operator it names and the paths it holds.
 struct Policy {
@@ -174,15 +180,28 @@ impl Land {
     /// read at origin's base through the policy reader and the policy parser,
     /// never run, names a forge login (R83).
     fn open_policy(&self) -> Step<Policy> {
-        let read = || -> Option<Policy> {
-            let r = ran(self.at_root("policy.sh", &["read", "scripts/lane.kit.config.sh", "--base", &self.base_ref()]), None);
-            let copy = r.ok().then(|| r.text())?;
-            let values = policy::parse(&std::fs::read(self.root.join(path(&copy))).ok()?).ok()?;
-            let value = |n: &str| s(values.get(n).unwrap_or_default());
-            let operator = value("LANE_OPERATOR").trim_end_matches('\n').to_string();
-            login(&operator).then(|| Policy { operator, patterns: value("LANE_HOLD_PATTERNS") })
-        };
-        read().ok_or_else(|| self.hold("closed", None))
+        self.lane_policy().ok_or_else(|| self.hold("closed", None))
+    }
+
+    fn lane_policy(&self) -> Option<Policy> {
+        let r = ran(self.at_root("policy.sh", &["read", "scripts/lane.kit.config.sh", "--base", &self.base_ref()]), None);
+        let copy = r.ok().then(|| r.text())?;
+        let values = policy::parse(&std::fs::read(self.root.join(path(&copy))).ok()?).ok()?;
+        let value = |n: &str| s(values.get(n).unwrap_or_default());
+        let operator = value("LANE_OPERATOR").trim_end_matches('\n').to_string();
+        login(&operator).then(|| Policy { operator, patterns: value("LANE_HOLD_PATTERNS") })
+    }
+
+    /// A merge an earlier attempt of this run made has passed the lane's checks,
+    /// so none holds it now: the operator its notice goes to, empty when the
+    /// policy no longer names one.
+    pub(super) fn judged_before(&self, rec: &mut Vec<String>) -> String {
+        rec.push(self.decided());
+        self.lane_policy().map(|p| p.operator).unwrap_or_default()
+    }
+
+    fn decided(&self) -> String {
+        format!("data.decisions={}", decisions(&self.body().unwrap_or_default()))
     }
 
     /// `drift`: the landing script and the risk rule this run obeys are the
@@ -253,7 +272,7 @@ impl Land {
             Answer::Notified => ("notified", String::new(), Vec::new()),
         };
         let notice = self
-            .file_issue(&format!("lane escape: PR #{}", e.pr), &escape_body(e, &e.how, &areas, &more), Some(op))
+            .file_issue(&e.pr, "escape-notice", &format!("lane escape: PR #{}", e.pr), &escape_body(e, &e.how, &areas, &more), Some(op))
             .ok_or_else(|| self.escape_failed(&format!("the forge did not file the notice for PR #{}", e.pr)))?;
         let mut ev = vec![format!("subject=pr:#{}", e.pr)];
         if !related.is_empty() {
@@ -276,9 +295,15 @@ impl Land {
     fn undo(&self, e: &Escape, areas: &str) -> Step<Answer> {
         let n = &e.pr;
         let branch = format!("revert/lane-escape-pr-{n}");
+        // The branch is this escape's alone, so it finds the PR of any run's
+        // attempt, this run's among them.
+        let step = format!("{ESCAPE_REVERT}-{n}");
         let open = self
             .gh_text(&["pr", "list", "--head", &branch, "--state", "all", "--limit", "1", "--json", "number", "--jq", ".[0].number // \"\""])
-            .ok_or_else(|| self.escape_failed(&format!("the forge could not say whether PR #{n} has a revert PR")))?;
+            .ok_or_else(|| {
+                self.unknown(n, &step);
+                self.escape_failed(&format!("the forge could not say whether PR #{n} has a revert PR"))
+            })?;
         if number(&open) {
             return Ok(Answer::Revert(open));
         }
@@ -294,7 +319,7 @@ impl Land {
             }
             Ok(()) => {}
         }
-        let body = escape_body(e, "qa-failed", areas, &["held: escape".into()]);
+        let body = self.keyed(&step, &escape_body(e, "qa-failed", areas, &["held: escape".into()]));
         let title = format!("revert: lane escape of PR #{n}");
         let out = self.gh(&["pr", "create", "--base", &self.base, "--head", &branch, "--title", &title, "--body", &body]);
         url_number(&s(&out.out), "/pull/")
@@ -338,33 +363,51 @@ impl Land {
     /// this login filed for it before, found by its title, or a new one.
     fn fix_ticket(&self, e: &Escape, areas: &str) -> Option<String> {
         let title = format!("lane escape fix: PR #{}", e.pr);
+        let search = format!("\"{title}\" in:title");
+        let named = format!("map(select(.title == \"{title}\")) | .[0].number // \"\"");
         let found = self.gh_text(&[
-            "issue",
-            "list",
-            "--author",
-            "@me",
-            "--state",
-            "all",
-            "--search",
-            &format!("\"{title}\" in:title"),
-            "--limit",
-            "20",
-            "--json",
-            "number,title",
-            "--jq",
-            &format!("map(select(.title == \"{title}\")) | .[0].number // \"\""),
-        ])?;
+            "issue", "list", "--author", "@me", "--state", "all", "--search", &search, "--limit", "20", "--json", "number,title", "--jq", &named,
+        ]);
+        let Some(found) = found else {
+            self.unknown(&e.pr, &format!("{ESCAPE_FIX}-{}", e.pr));
+            return None;
+        };
         if number(&found) {
             return Some(found);
         }
-        self.file_issue(&title, &escape_body(e, "qa-failed", areas, &[String::new(), "Risk: high unclear".into()]), None)
+        self.file_issue(&e.pr, ESCAPE_FIX, &title, &escape_body(e, "qa-failed", areas, &[String::new(), "Risk: high unclear".into()]), None)
     }
 
-    /// An issue filed, its number; the operator it is assigned to, when one is.
-    fn file_issue(&self, title: &str, body: &str, assignee: Option<&str>) -> Option<String> {
+    /// A body opening with the marker of this run's step, when there is a run.
+    fn keyed(&self, step: &str, body: &str) -> String {
+        match self.key(step) {
+            Some(key) => format!("{}\n{body}", s(&idempotency::marker(key.as_bytes()))),
+            None => body.into(),
+        }
+    }
+
+    /// An issue about a PR, its number: the one this login already filed under
+    /// this run's key, else one filed now and assigned to the operator, when
+    /// one is named. The listing is the forge's own, never its search, whose
+    /// index lags what was just filed. None when it was not filed, or when the
+    /// forge did not say whether it was.
+    fn file_issue(&self, pr: &str, step: &str, title: &str, body: &str, assignee: Option<&str>) -> Option<String> {
+        let step = format!("{step}-{pr}");
+        if let Some(key) = self.key(&step) {
+            let marker = s(&idempotency::marker(key.as_bytes()));
+            let jq = format!("map(select((.body // \"\") | startswith(\"{marker}\"))) | .[0].number // \"\"");
+            let Some(filed) = self.gh_text(&["issue", "list", "--author", "@me", "--state", "all", "--limit", "200", "--json", "number,body", "--jq", &jq]) else {
+                self.unknown(pr, &step);
+                return None;
+            };
+            if number(&filed) {
+                return Some(filed);
+            }
+        }
+        let body = self.keyed(&step, body);
         let mut args = vec!["issue", "create", "--title", title];
         args.extend(assignee.iter().flat_map(|a| ["--assignee", a]));
-        args.extend(["--body", body]);
+        args.extend(["--body", &body]);
         url_number(&s(&self.gh(&args).out), "/issues/")
     }
 
@@ -456,7 +499,7 @@ impl Land {
             b"on" if first(b"effective: ") == b"low" => {}
             _ => return hold("risk"),
         }
-        rec.push(format!("data.decisions={}", decisions(&self.body().unwrap_or_default())));
+        rec.push(self.decided());
         Ok(operator)
     }
 
@@ -509,7 +552,7 @@ impl Land {
         for id in failed.iter().filter(|id| number(id)) {
             body += &format!("\nrun: {id}");
         }
-        let filed = self.file_issue(&format!("lane base red: PR #{pr}"), &body, Some(op));
+        let filed = self.file_issue(pr, "base-red-notice", &format!("lane base red: PR #{pr}"), &body, Some(op).filter(|o| !o.is_empty()));
         if filed.is_none() {
             note(&format!("the forge did not file the base-red notice for PR #{pr} — tell {op} by hand"));
         }

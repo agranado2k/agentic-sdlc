@@ -8,7 +8,12 @@
 //! (0L), this file merges and records (1d to 2, 4, 5), `after` tags, waits and
 //! moves the root checkout (2b, 3, 6), and `forge` is how the forge is read.
 //! Exit 0 landed or swept; 1 merged and not verified, or not merged by the
-//! forge; 2 a caller error or a refusal; 4 the lane held it; 69 no forge CLI.
+//! forge; 2 a caller error or a refusal; 4 the lane held it; 69 no forge CLI,
+//! or the forge did not say whether this run already merged.
+//!
+//! Under a run, each merge, pull request and issue carries its **idempotency
+//! key** (`idempotency`; PRD-21, T-143), asked of the forge before it is made:
+//! one an earlier attempt of the run left is used, never made again.
 //!
 //! The policy reader, the risk rule, the check-table reader, the vocabulary
 //! checker, the lens slicer and the trace run from beside the forward, never
@@ -19,6 +24,7 @@ mod forge;
 mod gate;
 mod lane;
 
+use crate::idempotency::{self, UNKNOWN_OUTCOME};
 use crate::requirement::{forward_dir, join, physical};
 use crate::sibling::{self, command, digits, envelope, lines, run as ran, s, say_out, Ran};
 use crate::{nudge, stamp, trace};
@@ -38,7 +44,10 @@ const USAGE: &str = "usage: sh scripts/land.kit.sh <PR#> [--ticket <N|T-NN>] [--
   --train     /merge-train is landing it: merge.land says via=train, and the verdict is left to the train
   --lane      the low-risk lane, /pr-iterate's: land it only when the lane is open and its risk low, else hold it; takes none of the flags above but --ticket
   --escapes   with no PR: handle every lane escape not yet handled, as a lane run does, and land nothing
-exit: 0 landed (or swept) · 1 merge rejected, a post-merge workflow failed, no merge commit named, or a release left untagged · 2 usage, the PR refused, or no base to sweep · 4 the lane held it (or stopped the sweep) · 69 no forge CLI";
+exit: 0 landed (or swept) · 1 merge rejected, a post-merge workflow failed, no merge commit named, or a release left untagged · 2 usage, the PR refused, or no base to sweep · 4 the lane held it (or stopped the sweep) · 69 no forge CLI, or unknown-outcome: the forge did not say whether this run already merged it";
+
+/// The merge's step in its idempotency key.
+const MERGE: &str = "merge";
 
 /// The run is over, with this exit status; what it had to say is said.
 struct Stop(u8);
@@ -117,6 +126,10 @@ struct Land {
     tref: String,
     /// Jobs excused because no runner took them (ADR-0057).
     unrun: usize,
+    /// The run whose idempotency keys this landing's actions carry.
+    run: Option<Vec<u8>>,
+    /// The forge holds this run's merge of the PR, made by an earlier attempt.
+    merged: bool,
 }
 
 /// A knob: a whole number, its default when unset or empty, 0 when it is no
@@ -241,7 +254,6 @@ impl Land {
         let rate_max = std::env::var("LAND_RATE_WAIT_MAX").ok().and_then(|v| v.parse().ok()).filter(|n| *n >= 0);
         Ok(Land {
             root,
-            trace_policy,
             ticket: args.ticket.clone(),
             args,
             tries: knob("LAND_POLL_TRIES", 12),
@@ -254,6 +266,9 @@ impl Land {
             head_at: String::new(),
             tref: String::new(),
             unrun: 0,
+            run: idempotency::run(&[("TRACE_CONFIG", &trace_policy)]),
+            merged: false,
+            trace_policy,
         })
     }
 
@@ -274,6 +289,27 @@ impl Land {
     fn refuse(&self, why: &str) -> Stop {
         note(&format!("refusing PR #{}: {why} — nothing merged, nothing recorded", self.args.pr));
         Stop(2)
+    }
+
+    /// The idempotency key of this run's step; none with no run.
+    fn key(&self, step: &str) -> Option<String> {
+        self.run.as_ref().map(|run| s(&idempotency::key(run, step)))
+    }
+
+    /// The forge did not say whether this run already took a step on a PR, so
+    /// nobody can tell, and the step is not taken (`reliability/R4`). With no
+    /// run there is no such question.
+    fn unknown(&self, pr: &str, step: &str) {
+        let Some(key) = self.key(step) else { return };
+        note(&format!("{UNKNOWN_OUTCOME}: whether {key} was already taken is not known — it was not taken now; run this again, in the same run, when the forge answers"));
+        let fields = [
+            format!("subject=pr:#{pr}"),
+            format!("outcome={UNKNOWN_OUTCOME}"),
+            format!("data.via={}", self.via()),
+            format!("data.key={key}"),
+            "reason=the forge did not answer before this step, so nothing was done".into(),
+        ];
+        self.emit("note", &fields, true);
     }
 
     fn nap(&self) {
@@ -355,7 +391,8 @@ impl Land {
         self.green()?;
         let at_head = self.at_head()?;
         self.base = self.field("baseRefName");
-        let moved = self.shared_layer()?;
+        // What gates the merge is asked before one, never of one already made.
+        let moved = if self.merged { None } else { Some(self.shared_layer()?) };
         let implement = self.landing_line();
 
         // merge.land's fields, joined as each step learns them.
@@ -364,17 +401,25 @@ impl Land {
             rec.push(format!("related=ticket:{}", self.tref));
         }
         rec.extend(at_head.fields);
-        let op = if self.args.lane { self.judge(&moved, &at_head.verified, &mut rec)? } else { String::new() };
+        let op = match &moved {
+            Some(moved) if self.args.lane => self.judge(moved, &at_head.verified, &mut rec)?,
+            None if self.args.lane => self.judged_before(&mut rec),
+            _ => String::new(),
+        };
         self.never_opened(&mut rec);
 
         // --- 2. the merge. The lane merges the head the risk rule judged, and
         // no other: a head that moved since is the forge's refusal (R89).
+        let keyed = self.key(MERGE).map(|key| merge_body(&key, &self.title()));
         let mut merge = vec!["pr", "merge", &self.args.pr, "--merge"];
         if self.args.lane {
             merge.extend(["--match-head-commit", &self.head]);
         }
+        merge.extend(keyed.iter().flat_map(|b| ["--body", b]));
         let subject = format!("subject={}", self.pr_subject());
-        if !self.gh_ask(&merge) {
+        if self.merged {
+            note(&format!("this run already merged PR #{} — not merged again", self.args.pr));
+        } else if !self.gh_ask(&merge) {
             note(&format!("the forge rejected the merge of PR #{} — re-read its state; nothing else was done", self.args.pr));
             let mut ev = vec![subject];
             ev.extend(rec);
@@ -387,7 +432,10 @@ impl Land {
         }
         let sha = self.merge_commit();
         let release = self.tag_release(&sha);
-        let wait = self.wait_for_base(&sha, release.as_ref());
+        // A landing the trace already holds is recorded once: its workflows are
+        // judged again, and nothing is re-run, recorded or asked again.
+        let recorded = self.merged && self.events_on(&self.pr_subject(), Read::MergeLand).iter().any(|e| sibling::field(envelope(e).0, "outcome") == Some(b"landed"));
+        let wait = self.wait_for_base(&sha, release.as_ref().filter(|_| !recorded));
         let notice = if self.args.lane && wait.workflows == "failure" { self.base_red_notice(&op, &sha, &wait.failed) } else { None };
 
         // --- 4. the landing ------------------------------------------------
@@ -417,9 +465,12 @@ impl Land {
             ev.push(format!("data.tagged={}", if r.tagged { "yes" } else { "no" }));
             ev.push(format!("data.reruns={}", wait.reruns));
         }
-        self.emit("merge.land", &ev, false);
-
-        let verdict = self.verdict();
+        let verdict = if recorded {
+            "already recorded with this landing".into()
+        } else {
+            self.emit("merge.land", &ev, false);
+            self.verdict()
+        };
         self.root_follows();
         // The release offer (distribution/R24): never on the lane.
         if !self.args.lane {
@@ -533,6 +584,18 @@ impl Land {
     }
 }
 
+/// The merge commit's body under a key: the key's marker on its first line,
+/// then the title the forge would have written. A title is one line, so no
+/// merge the forge words by itself opens like this.
+fn merge_body(key: &str, title: &str) -> String {
+    format!("{}\n\n{title}", s(&idempotency::marker(key.as_bytes())))
+}
+
+/// Whether a merge commit's message has that body, under its headline.
+fn merged_under(message: &str, key: &str) -> bool {
+    message.replace('\r', "").split_once("\n\n").is_some_and(|(_, body)| body.starts_with(&merge_body(key, "")))
+}
+
 /// One line from the terminal, its blanks trimmed as `read` trims them; `None`
 /// when the operator closed it.
 fn answer() -> Option<String> {
@@ -576,6 +639,19 @@ mod tests {
         for bad in [&["7", "--no-review", "two\nlines"][..], &["7", "--lane", "--unasked", "x"], &["--escapes", "7"], &["7", "8"], &["7", "--unasked", ""]] {
             assert_eq!(p(bad).err(), Some(2), "{bad:?}");
         }
+    }
+
+    // reliability/R2: this run's own merge, and no other, whoever worded it.
+    #[test]
+    fn a_merge_is_found_by_the_marker_its_body_opens_with() {
+        let ours = format!("Merge pull request #7 from o/b\n\n{}", merge_body("r1:merge", "feat: x"));
+        assert!(merged_under(&ours, "r1:merge"));
+        assert!(merged_under(&ours.replace('\n', "\r\n"), "r1:merge"));
+        assert!(!merged_under(&ours, "r11:merge"));
+        assert!(!merged_under("Merge pull request #7 from o/b\n\nfeat: x", "r1:merge"));
+        // A title spelling the marker, merged by hand: one line, nothing under.
+        assert!(!merged_under("Merge pull request #7 from o/b\n\n<!-- idempotency: key=r1:merge -->", "r1:merge"));
+        assert!(!merged_under(&merge_body("r1:merge", "feat: x"), "r1:merge"));
     }
 
     /// The lines of `code`, its comments and unit tests aside, naming a shared
