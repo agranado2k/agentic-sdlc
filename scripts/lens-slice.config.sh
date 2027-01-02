@@ -12,9 +12,9 @@
 # the skill does not change.
 #
 # One `<lens> <include-ERE> [<exclude-ERE>]` record per line, whitespace-
-# separated (an ERE needing a space spells it `[ ]`), each matched by awk
-# against a changed path: in the slice when the include matches and the
-# exclude does not. `.` includes every path; no exclude drops none. A lens with no record reads the whole diff, and so does every lens
+# separated (an ERE cannot hold a space, which ends the field: spell it
+# `[[:space:]]`), each matched by awk against a changed path: in the slice when
+# the include matches and the exclude does not. `.` includes every path; no exclude drops none. A lens with no record reads the whole diff, and so does every lens
 # when this variable is empty. The lens names are /review-pr's roster tokens —
 # security api-crud pattern simplicity reuse-dry test-hygiene — and a record
 # for any other name is refused. The behavior axis is not configurable here:
