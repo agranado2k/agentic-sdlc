@@ -4,7 +4,7 @@ type: ticket
 title: The agent dispatcher gives the worker no copy of its prompt values
 parent: agentic-sdlc
 class: toil
-stage: review
+stage: done
 created: 2027-01-01
 updated: 2027-01-02
 deps: []
@@ -14,10 +14,21 @@ stages:
   - {stage: ready, at: 2027-01-01T13:42Z}
   - {stage: build, at: 2027-01-02T06:46Z}
   - {stage: review, at: 2027-01-02T06:56Z}
+  - {stage: qa, at: 2027-01-02T08:13Z}
+  - {stage: done, at: 2027-01-02T08:13Z}
 links:
   pr: "#1212"
 approved_by: "agranado"
 approved_at: 2027-01-01T13:42Z
+review:
+  outcome: approved
+  commit: "29309330a58c52908553312bf57414a1fbb56034"
+  by: "claude-agent (delegated by operator, 2026-12-30): review-pr did not block and the verifier, on the author's own provider, passed at the final head (#1212)"
+  at: 2027-01-02T08:13Z
+qa:
+  outcome: pass
+  by: "claude-agent (delegated by operator, 2026-12-30): #1212 landed, QA suites green on main"
+  at: 2027-01-02T08:13Z
 ---
 
 # T-249 · The agent dispatcher gives the worker no copy of its prompt values
