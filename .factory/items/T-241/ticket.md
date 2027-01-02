@@ -4,7 +4,7 @@ type: ticket
 title: The broker places findings on file names that hold a space
 parent: agentic-sdlc
 class: toil
-stage: build
+stage: review
 created: 2026-12-31
 updated: 2027-01-02
 deps: []
@@ -13,8 +13,11 @@ stages:
   - {stage: proposed, at: 2026-12-31T23:28Z}
   - {stage: ready, at: 2027-01-01T13:42Z}
   - {stage: build, at: 2027-01-02T06:45Z}
+  - {stage: review, at: 2027-01-02T07:00Z}
 approved_by: "agranado"
 approved_at: 2027-01-01T13:42Z
+links:
+  pr: "#1213"
 ---
 
 # T-241 · The broker places findings on file names that hold a space
