@@ -85,8 +85,8 @@ policy than the commit's backs nothing.
   hook, the commit lands in every mode, with one stderr line saying so.
 - One with an empty message, which git aborts after asking the hook, and the
   gate calls empty what git does: a `git commit` message of `Signed-off-by:`
-  lines alone (`-s` with no text) is empty, a `git merge` one is not until
-  `git merge --continue` makes it, and
+  lines alone (`-s` with no text) is empty; a `git merge` one is not,
+  unless `git merge --continue` makes the commit; and
   under the cleanup mode `verbatim` only a message with nothing in it is. Git
   hands the hook no cleanup mode, so where the mode decides, the gate reads
   `--cleanup` from the command line of the git that runs it, then

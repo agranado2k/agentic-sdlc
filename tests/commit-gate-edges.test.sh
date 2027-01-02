@@ -304,6 +304,7 @@ EDIT='# c\n'
 export EDIT
 as_git aborted - "the editor leaves a comment" commit --allow-empty
 as_git made missing "verbatim, the editor leaves a comment" commit --allow-empty --cleanup=verbatim
+as_git made missing "scissors, the editor leaves a comment" commit --allow-empty --cleanup=scissors
 unset EDIT
 git -C "$REPO" checkout -q -b feat/side main
 git -C "$REPO" commit -q --no-verify --allow-empty -m 'feat: side'
