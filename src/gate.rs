@@ -187,9 +187,6 @@ fn run_of_blocks(top: Option<&Path>, call: &Call) -> Vec<String> {
 /// event files cannot be read, so no caller judges on part of a trace. A file
 /// cut off in its last line takes no line of the next file with it.
 pub(crate) fn trace_lines(dir: &Path) -> std::io::Result<String> {
-    let entries = std::fs::read_dir(dir.join("events"))?.collect::<std::io::Result<Vec<_>>>()?;
-    let mut files: Vec<_> = entries.iter().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "jsonl")).collect();
-    files.sort();
     let whole = |f: &PathBuf| {
         let mut bytes = Vec::new();
         open_events(f)?.read_to_end(&mut bytes)?;
@@ -198,7 +195,15 @@ pub(crate) fn trace_lines(dir: &Path) -> std::io::Result<String> {
         }
         Ok(String::from_utf8_lossy(&bytes).into_owned())
     };
-    files.iter().map(whole).collect()
+    event_paths(&dir.join("events"))?.iter().map(whole).collect()
+}
+
+/// The event files of a trace's events directory, in the order written.
+pub(crate) fn event_paths(events: &Path) -> std::io::Result<Vec<PathBuf>> {
+    let entries = std::fs::read_dir(events)?.collect::<std::io::Result<Vec<_>>>()?;
+    let mut files: Vec<_> = entries.iter().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "jsonl")).collect();
+    files.sort();
+    Ok(files)
 }
 
 /// An event file opened for reading: the one place a gate opens any, so a

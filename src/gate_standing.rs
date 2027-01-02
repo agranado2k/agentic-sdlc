@@ -71,19 +71,13 @@ pub(crate) fn stands(trace: &Path, gate: &str, branch: &str) -> io::Result<bool>
 
 /// The trace's event files as they stand now, in the order they were written.
 fn event_files(events: &Path) -> io::Result<Vec<Seen>> {
-    let mut files = Vec::new();
-    for entry in fs::read_dir(events)? {
-        let path = entry?.path();
-        if path.extension().is_none_or(|x| x != "jsonl") {
-            continue;
-        }
-        let meta = fs::metadata(&path)?;
+    let seen = |path: &PathBuf| {
+        let meta = fs::metadata(path)?;
         let name = path.file_name().and_then(|n| n.to_str()).filter(|_| meta.is_file());
         let name = name.ok_or_else(|| io::Error::other("an event file that cannot be read"))?.to_string();
-        files.push(Seen { name, inode: meta.ino(), modified: (meta.mtime(), meta.mtime_nsec()), size: meta.size() });
-    }
-    files.sort_by(|a, b| a.name.cmp(&b.name));
-    Ok(files)
+        Ok(Seen { name, inode: meta.ino(), modified: (meta.mtime(), meta.mtime_nsec()), size: meta.size() })
+    };
+    gate::event_paths(events)?.iter().map(seen).collect()
 }
 
 /// The mark moved to the end of the files, and the runs standing there: the
