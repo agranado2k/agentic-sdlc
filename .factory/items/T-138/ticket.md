@@ -3,7 +3,7 @@ id: T-138
 type: ticket
 title: The low-risk lane holds a pull request whose branch carries a gate escape
 parent: PRD-19
-stage: review
+stage: done
 created: 2026-12-05
 updated: 2027-01-02
 deps: [T-137, T-121]
@@ -12,12 +12,23 @@ stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
   - {stage: build, at: 2027-01-02T01:11Z}
   - {stage: review, at: 2027-01-02T01:30Z}
+  - {stage: qa, at: 2027-01-02T01:59Z}
+  - {stage: done, at: 2027-01-02T01:59Z}
 tests:
   commit: "ce3491f156700582c98c98484d6ecaa586feccb8"
   by: "agranado"
   at: 2026-12-31T20:30Z
 links:
   pr: "#1199"
+review:
+  outcome: approved
+  commit: "85463768c0bf873281d271f88ab781d6077f6db3"
+  by: "claude-agent (delegated by operator, 2026-12-30): review-pr did not block and the verifier, on the author's own provider, passed at the final head (#1199)"
+  at: 2027-01-02T01:59Z
+qa:
+  outcome: pass
+  by: "claude-agent (delegated by operator, 2026-12-30): #1199 landed, QA suites green on main"
+  at: 2027-01-02T01:59Z
 ---
 
 # T-138 · The low-risk lane holds a pull request whose branch carries a gate escape
