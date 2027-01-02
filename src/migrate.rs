@@ -205,7 +205,7 @@ pub fn difference(root: &Path, history: &History, old: Option<&Shipped>, path: &
         .and_then(|o| history.bytes(o))
         .and_then(|bytes| PrivateCopy::create_in(&std::env::temp_dir(), &name, bytes).ok());
     let shipped = copy.as_ref().map_or_else(|| PathBuf::from("/dev/null"), |c| c.path().to_path_buf());
-    let mut git = Command::new("git");
+    let mut git = crate::spawn::command("git");
     git.args(["diff", "--no-index", "--no-color", "--no-ext-diff", "--"]).arg(&shipped).arg(&ours);
     let mut out = Vec::new();
     // git exits 1 when the two differ, so its status says nothing here; what
@@ -268,11 +268,10 @@ fn toplevel() -> Result<PathBuf, String> {
     crate::trace::toplevel().ok_or_else(|| "not inside a git repository".into())
 }
 
-/// git run in `root`, with the repository-selection variables a hook
-/// inherits scrubbed, as the trace's own git is.
+/// git run in `root`.
 pub fn git_command(root: &Path, args: &[&str]) -> Command {
-    let mut cmd = Command::new("git");
-    cmd.arg("-C").arg(root).args(args).env_remove("GIT_DIR").env_remove("GIT_WORK_TREE").stdin(Stdio::null());
+    let mut cmd = crate::spawn::command("git");
+    cmd.arg("-C").arg(root).args(args).stdin(Stdio::null());
     cmd
 }
 

@@ -21,7 +21,7 @@ use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
 use std::io::{Read, Write};
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 const TOKEN_SHAPE: &str = "[a-z][a-z0-9-]*";
 const TOKEN_MAX: usize = 64;
@@ -768,7 +768,7 @@ impl Checker {
             return None;
         }
         for id in &ids {
-            let ok = Command::new("sh")
+            let ok = crate::spawn::command("sh")
                 .arg(OsStr::from_bytes(&trace))
                 .args(["id", "--check"])
                 .arg(OsStr::from_bytes(id))
@@ -1104,7 +1104,7 @@ pub fn refusal(vocab: &std::path::Path, line: &str) -> Option<String> {
         });
         (code == 0, err)
     } else {
-        let out = Command::new("sh").arg(vocab).arg(line).stdout(Stdio::null()).stderr(Stdio::piped()).output().ok()?;
+        let out = crate::spawn::command("sh").arg(vocab).arg(line).stdout(Stdio::null()).stderr(Stdio::piped()).output().ok()?;
         (out.status.success(), out.stderr)
     };
     if ok {
@@ -1120,7 +1120,7 @@ fn usage() -> Exit {
 
 /// Sourcing the requirement library defines a non-empty REQ_BOUNDED_ID_ERE.
 fn library_has_ere(lib: &[u8]) -> bool {
-    Command::new("sh")
+    crate::spawn::command("sh")
         .arg("-c")
         .arg(". \"$1\" >/dev/null 2>&1; [ -n \"${REQ_BOUNDED_ID_ERE:-}\" ]")
         .arg("sh")

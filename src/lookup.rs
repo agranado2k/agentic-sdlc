@@ -18,7 +18,7 @@
 
 use crate::idempotency::{self, UNKNOWN_OUTCOME};
 use crate::requirement::{cat, lines};
-use crate::sibling::{gh, git_here, s, say_out};
+use crate::sibling::{gh, git, s, say_out};
 use crate::{gate, trace};
 use std::path::Path;
 
@@ -85,7 +85,7 @@ fn refused(why: &str) -> u8 {
 }
 
 fn ask_git(args: &[&[u8]]) -> Option<Vec<u8>> {
-    let ran = git_here(args);
+    let ran = git(args);
     (ran.ok() && !ran.text().is_empty()).then(|| ran.text())
 }
 
@@ -107,7 +107,7 @@ fn record_unknown(top: &Path, branch: &[u8], key: &[u8]) {
 /// may sit on top of it, so its history is fetched: no ref of the clone moves.
 fn pushed(branch: &[u8], head: &[u8]) -> Answer {
     let name = cat(&[b"refs/heads/", branch]);
-    let listing = git_here(&[b"ls-remote", b"origin", &name]);
+    let listing = git(&[b"ls-remote", b"origin", &name]);
     if !listing.ok() {
         return Answer::Unanswered;
     }
@@ -116,10 +116,10 @@ fn pushed(branch: &[u8], head: &[u8]) -> Answer {
     if tip == head {
         return found();
     }
-    if !git_here(&[b"fetch", b"--quiet", b"--no-tags", b"--refmap=", b"origin", &name]).ok() {
+    if !git(&[b"fetch", b"--quiet", b"--no-tags", b"--refmap=", b"origin", &name]).ok() {
         return Answer::Unanswered;
     }
-    match git_here(&[b"merge-base", b"--is-ancestor", head, tip]).code {
+    match git(&[b"merge-base", b"--is-ancestor", head, tip]).code {
         Some(0) => found(),
         Some(1) => Answer::NotFound,
         _ => Answer::Unanswered,

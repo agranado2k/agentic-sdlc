@@ -45,7 +45,7 @@ fn first_line(v: &[u8]) -> Vec<u8> {
 /// A child in the C locale, in the repository's top level, with no forward
 /// of its own named.
 fn child(program: &str, top: &[u8]) -> Command {
-    let mut c = Command::new(program);
+    let mut c = crate::spawn::command(program);
     c.env("LC_ALL", "C").env_remove("AGENTIC_SDLC_SCRIPT").stdin(Stdio::null());
     if !top.is_empty() {
         c.current_dir(req::path(top)).env("PWD", os(top));

@@ -484,7 +484,7 @@ impl Dispatch {
 
     fn cleanup(&mut self) {
         if let Some(dir) = self.scratch.take() {
-            let _ = Command::new("rm").arg("-rf").arg(os(&dir)).stdin(Stdio::null()).status();
+            let _ = crate::spawn::command("rm").arg("-rf").arg(os(&dir)).stdin(Stdio::null()).status();
         }
     }
 
@@ -618,7 +618,7 @@ impl Dispatch {
         if !self.o.dry_run {
             sweep(&root, days);
         }
-        let made = Command::new("mktemp")
+        let made = crate::spawn::command("mktemp")
             .args([os(b"-d"), os(&cat(&[&root, b"/", SCRATCH_PREFIX.as_bytes(), b"XXXXXX"]))])
             .stdin(Stdio::null())
             .stderr(Stdio::inherit())
@@ -812,7 +812,7 @@ impl Dispatch {
 TIER=$1 DOMAIN=$2 HARNESS=$3 MODEL=$4 MODEL_FLAG=$5 PROMPT_FILE=$6 SCRATCH=$7 WORKER_RUN=$8 CMD=$9
 set --
 eval "$CMD""#;
-        let mut sh = Command::new("sh");
+        let mut sh = crate::spawn::command("sh");
         sh.args(["-c", SHELL]).arg(sibling::tool("agent-dispatch.sh"));
         sh.args([os(&self.o.tier), os(&self.o.domain), os(c.harness.as_bytes()), os(c.model.as_bytes()), os(&c.flag), os(staged)]);
         sh.args([os(self.scratch.as_deref().unwrap_or_default()), os(&self.trace.run), os(command)]);
@@ -967,7 +967,7 @@ fn cannot_start(e: std::io::Error) -> u8 {
 /// directories only, so a planted link is never followed; what cannot be
 /// removed is not counted.
 fn sweep(root: &[u8], days: i64) {
-    let mut find = Command::new("find");
+    let mut find = crate::spawn::command("find");
     find.arg(os(&cat(&[root, b"/."])));
     find.args(["!", "-name", ".", "-prune", "-type", "d", "-name", &format!("{SCRATCH_PREFIX}*")]);
     find.args(["-mtime", &format!("+{}", days - 1), "-exec", "rm", "-rf", "{}", ";", "-print"]);
@@ -983,7 +983,7 @@ fn sweep(root: &[u8], days: i64) {
 /// Every descendant of `root`, deepest first, then `root` itself, so a TERM
 /// reaches a leaf before the parent that could respawn it.
 fn tree_of(root: i32) -> Vec<i32> {
-    let listed = Command::new("ps").args(["-A", "-o", "pid=", "-o", "ppid="]).stdin(Stdio::null()).stderr(Stdio::null()).output();
+    let listed = crate::spawn::command("ps").args(["-A", "-o", "pid=", "-o", "ppid="]).stdin(Stdio::null()).stderr(Stdio::null()).output();
     let pairs: Vec<(i32, i32)> = String::from_utf8_lossy(&listed.map(|o| o.stdout).unwrap_or_default())
         .lines()
         .filter_map(|l| {

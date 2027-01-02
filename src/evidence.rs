@@ -47,7 +47,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::sync::atomic::{AtomicI32, Ordering};
 
 use crate::requirement as req;
@@ -92,11 +92,6 @@ pub fn run(args: &[String]) -> u8 {
     let [tool, flag, base] = args else { return refuse(USAGE) };
     if tool != "crap" || flag != "--base" {
         return refuse(USAGE);
-    }
-    // A hook hands its children the caller's repository and index by name.
-    // Every git call below names its own, crapper's too.
-    for name in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX"] {
-        std::env::remove_var(name);
     }
     match Change::since(base) {
         Ok(change) => crap(&change),
@@ -367,7 +362,7 @@ fn offer_coverage(tree: &Path, change: &Change) -> std::io::Result<()> {
 /// that failed.
 fn crapper(root: &Path) -> Result<Ran, String> {
     let cannot = |_| "crapper could not be started".to_string();
-    let child = Command::new("crapper")
+    let child = crate::spawn::command("crapper")
         .arg("--changed")
         .envs(OFFLINE)
         .current_dir(root)

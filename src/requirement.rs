@@ -12,7 +12,7 @@ use std::ffi::OsStr;
 use std::os::unix::ffi::OsStrExt;
 use std::io::Write;
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 /// The area at most this many characters, the number at most `NUM_MAX` digits.
 pub const AREA_MAX: usize = 32;
@@ -320,7 +320,7 @@ pub fn library_defines(lib: &[u8], fns: &[&str]) -> Result<(), Option<String>> {
         return Err(None);
     }
     let script = "LC_ALL=C; export LC_ALL; . \"$1\"; shift; for fn; do command -v \"$fn\" >/dev/null 2>&1 || { printf '%s' \"$fn\"; exit 0; }; done";
-    let out = Command::new("sh")
+    let out = crate::spawn::command("sh")
         .arg("-c")
         .arg(script)
         .arg("sh")
@@ -383,12 +383,11 @@ pub fn physical(p: &[u8]) -> Option<Vec<u8>> {
     std::fs::canonicalize(path(p)).ok().map(|p| p.into_os_string().into_vec())
 }
 
-/// `git rev-parse --show-toplevel`, from `dir` with the git environment
-/// scrubbed, or from the cwd with it kept.
+/// `git rev-parse --show-toplevel`, from `dir` or from the cwd.
 pub fn toplevel(dir: Option<&[u8]>) -> Option<Vec<u8>> {
-    let mut cmd = Command::new("git");
+    let mut cmd = crate::spawn::command("git");
     if let Some(d) = dir {
-        cmd.arg("-C").arg(OsStr::from_bytes(d)).env_remove("GIT_DIR").env_remove("GIT_WORK_TREE");
+        cmd.arg("-C").arg(OsStr::from_bytes(d));
     }
     let out = cmd.args(["rev-parse", "--show-toplevel"]).stdin(Stdio::null()).stderr(Stdio::null()).output().ok()?;
     if !out.status.success() {
@@ -422,7 +421,7 @@ pub fn forward_dir_of(stem: &str, file: &str) -> Result<Vec<u8>, u8> {
 /// could not run) and its stdout, its stderr the caller's. The input is
 /// written from a thread, so a long list cannot fill both pipes at once.
 pub fn filter(program: &str, args: &[&[u8]], input: &[u8], env: &[(&str, &[u8])]) -> (Option<i32>, Vec<u8>) {
-    let mut cmd = Command::new(program);
+    let mut cmd = crate::spawn::command(program);
     cmd.args(args.iter().map(|a| OsStr::from_bytes(a))).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit());
     for (k, v) in env {
         cmd.env(k, OsStr::from_bytes(v));

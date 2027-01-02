@@ -42,7 +42,7 @@ use std::env;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 static TRACE_SH: &str = include_str!("../scripts/trace.sh");
@@ -598,7 +598,7 @@ fn refusal(vocab: &Path, line: &str) -> Option<String> {
 /// is off.
 fn check_spawn_model(model: &str, policy: &Policy) -> Result<(), String> {
     let Some(resolver) = policy.checker("agents.lib.sh") else { return Ok(()) };
-    let ask = || Command::new("sh").arg(&resolver).arg("--ids").env("AGENTS_TIER_QUIET", "1").output();
+    let ask = || crate::spawn::command("sh").arg(&resolver).arg("--ids").env("AGENTS_TIER_QUIET", "1").output();
     let ids = match ask() {
         Ok(out) if out.status.success() => String::from_utf8_lossy(&out.stdout).trim_end_matches('\n').replace('\n', " "),
         other => {
@@ -810,10 +810,9 @@ pub(crate) fn subject_form(v: &str) -> bool {
     }
 }
 
-/// git asked from where the caller stands, with the repository-selection
-/// variables a hook inherits scrubbed.
+/// git asked from where the caller stands.
 pub(crate) fn git(args: &[&str]) -> Option<String> {
-    let out = Command::new("git").args(args).env_remove("GIT_DIR").env_remove("GIT_WORK_TREE").stderr(Stdio::null()).output().ok()?;
+    let out = crate::spawn::command("git").args(args).stderr(Stdio::null()).output().ok()?;
     let s = String::from_utf8(out.stdout).ok()?.trim_end_matches('\n').to_string();
     (out.status.success() && !s.is_empty()).then_some(s)
 }
@@ -850,10 +849,8 @@ fn fill_blob(src: &str, path: &Path, mut file: File) -> Result<(String, u64), St
         io::copy(&mut input, &mut file).map_err(|_| Stop::Die(format!("--blob {src}: cannot be read")))?;
     }
     drop(file);
-    let hash = Command::new("git")
+    let hash = crate::spawn::command("git")
         .args(["hash-object", "--stdin"])
-        .env_remove("GIT_DIR")
-        .env_remove("GIT_WORK_TREE")
         .stdin(File::open(path).map_err(|_| Stop::Die("cannot stage the payload".into()))?)
         .stderr(Stdio::null())
         .output()

@@ -18,7 +18,7 @@ use super::read::{data, days, envelope, lossy, match_class, tr_str, tr_unesc};
 use super::sh::{byte_records, out, today, Sh};
 use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 /// How many landings an area's record counts.
 const LANDINGS: usize = 20;
@@ -266,7 +266,7 @@ pub fn record(sh: &mut Sh, args: &[String]) -> u8 {
     asked.sort();
     asked.dedup();
     let input = if asked.is_empty() { "\n".to_string() } else { format!("{}\n", asked.join("\n")) };
-    let mut c = Command::new("sh");
+    let mut c = crate::spawn::command("sh");
     c.arg(&slicer).arg("--areas").stderr(Stdio::inherit());
     let areas_out = match super::sh::run_with(c, Some(input.as_bytes())) {
         Some((true, o)) => String::from_utf8_lossy(&o).into_owned(),
@@ -543,7 +543,7 @@ pub fn record(sh: &mut Sh, args: &[String]) -> u8 {
 /// A command run in the caller's directory with `input` on stdin, stderr
 /// closed: (success, stdout).
 pub fn cmd_with(prog: &str, args: &[&str], input: &str) -> Option<(bool, Vec<u8>)> {
-    let mut c = Command::new(prog);
+    let mut c = crate::spawn::command(prog);
     c.args(args).stderr(Stdio::null());
     super::sh::run_with(c, Some(input.as_bytes()))
 }

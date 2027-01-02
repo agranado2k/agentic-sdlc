@@ -3,6 +3,7 @@
 // the pieces it is made of.
 
 use super::*;
+use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 fn scratch() -> PathBuf {

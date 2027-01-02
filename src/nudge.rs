@@ -19,7 +19,7 @@ use std::env;
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 pub const DEFAULT_FEED: &str = "https://api.github.com/repos/agranado2k/agentic-sdlc/releases/latest";
 
@@ -95,7 +95,7 @@ fn remember(state: &Path, today: &str) {
 /// local calendar day `date` prints.
 fn today() -> Option<String> {
     let day = env::var("AGENTIC_SDLC_TODAY").ok().filter(|d| is_day(d)).or_else(|| {
-        let out = Command::new("date").arg("+%Y-%m-%d").stderr(Stdio::null()).output().ok()?;
+        let out = crate::spawn::command("date").arg("+%Y-%m-%d").stderr(Stdio::null()).output().ok()?;
         Some(String::from_utf8_lossy(&out.stdout).trim().to_string())
     })?;
     is_day(&day).then_some(day)
@@ -117,7 +117,7 @@ pub fn fetch(url: &str) -> Option<String> {
     if !(url.starts_with("https://") || url.starts_with("http://")) {
         return None;
     }
-    let out = Command::new("curl")
+    let out = crate::spawn::command("curl")
         .args(curl_args(url))
         .stdin(Stdio::null())
         .stderr(Stdio::null())
@@ -168,7 +168,7 @@ pub use crate::version::{compare, parse_version, show};
 /// The `shared-layer:` version of the VERSION file at the root of the git
 /// repository the caller stands in.
 pub fn project_shared_layer() -> Option<Vec<u64>> {
-    let out = Command::new("git").args(["rev-parse", "--show-toplevel"]).stderr(Stdio::null()).output().ok()?;
+    let out = crate::spawn::command("git").args(["rev-parse", "--show-toplevel"]).stderr(Stdio::null()).output().ok()?;
     if !out.status.success() {
         return None;
     }
