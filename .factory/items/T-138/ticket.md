@@ -3,13 +3,14 @@ id: T-138
 type: ticket
 title: The low-risk lane holds a pull request whose branch carries a gate escape
 parent: PRD-19
-stage: ready
+stage: build
 created: 2026-12-05
-updated: 2026-12-31
+updated: 2027-01-02
 deps: [T-137, T-121]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
+  - {stage: build, at: 2027-01-02T01:11Z}
 tests:
   commit: "ce3491f156700582c98c98484d6ecaa586feccb8"
   by: "agranado"
