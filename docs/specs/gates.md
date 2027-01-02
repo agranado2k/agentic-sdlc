@@ -91,7 +91,8 @@ policy than the commit's backs nothing.
   hands the hook no cleanup mode, so where the mode decides, the gate reads
   `--cleanup` from the command line of the git that runs it, then
   `commit.cleanup`. Where `ps` cannot list that command line, the
-  configuration alone names the mode; on a system with no `/proc` the line is
+  configuration alone names the mode and a `git merge` is read as a
+  `git commit`; on a system with no `/proc` the line is
   read at its blanks, so a word of a message may pass for an option. With `--allow-empty-message` git makes
   the commit, unjudged.
 - One git runs no `commit-msg` hook for: a cherry-pick, a rebase's picks, a

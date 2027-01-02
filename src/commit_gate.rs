@@ -93,24 +93,34 @@ fn is_empty(message: &str) -> bool {
         return true;
     }
     // Text every cleanup mode keeps: no need to ask which one git runs in.
-    if !signed_off_alone(&stripped(kept, true)) {
+    if !signed_off_alone(&stripped(kept, Comments::Dropped)) {
         return false;
     }
     let asked = Asked::of(&git_above(std::process::id(), &processes(), argv));
     let mode = asked.cleanup.or_else(|| trace::git(&["config", "--get", "commit.cleanup"])).unwrap_or_default();
     let comments = match mode.as_str() {
         "verbatim" => return false,
-        "strip" => true,
-        "whitespace" | "scissors" => false,
-        _ => edited,
+        "strip" => Comments::Dropped,
+        "whitespace" | "scissors" => Comments::Kept,
+        _ if edited => Comments::Dropped,
+        _ => Comments::Kept,
     };
     let left = stripped(kept, comments);
     if asked.merge { left.is_empty() } else { signed_off_alone(&left) }
 }
 
+/// What git's clean-up does with the lines its comment character opens.
+enum Comments {
+    Dropped,
+    Kept,
+}
+
 /// The text as git cleans it up; as it stands when git cannot.
-fn stripped(text: &[u8], comments: bool) -> Vec<u8> {
-    let args: &[&[u8]] = if comments { &[b"stripspace", b"--strip-comments"] } else { &[b"stripspace"] };
+fn stripped(text: &[u8], comments: Comments) -> Vec<u8> {
+    let args: &[&[u8]] = match comments {
+        Comments::Dropped => &[b"stripspace", b"--strip-comments"],
+        Comments::Kept => &[b"stripspace"],
+    };
     match requirement::filter("git", args, text, &[]) {
         (Some(0), left) => left,
         _ => text.to_vec(),
@@ -135,18 +145,19 @@ struct Asked {
 
 impl Asked {
     fn of(argv: &[String]) -> Asked {
-        // Git takes an unambiguous abbreviation of an option.
-        let short_for = |name: &str, option: &str, least: &str| name.starts_with(least) && option.starts_with(name);
+        // Git takes an option by any prefix that is not ambiguous, and
+        // refuses an ambiguous one before it runs a hook.
+        let short_for = |name: &str, option: &str| name.len() > 2 && option.starts_with(name);
         let mut words = argv.iter().map(String::as_str).take_while(|w| *w != "--");
         let mut asked = Asked { merge: words.find(|w| matches!(*w, "commit" | "merge")) == Some("merge"), cleanup: None };
         while let Some(word) = words.next() {
             let (name, value) = word.split_once('=').map_or((word, None), |(n, v)| (n, Some(v)));
-            if short_for(name, "--continue", "--con") {
-                asked.merge = false;
-            } else if name == "--no-cleanup" {
-                asked.cleanup = None;
-            } else if short_for(name, "--cleanup", "--cl") {
+            if short_for(name, "--cleanup") {
                 asked.cleanup = value.or_else(|| words.next()).map(str::to_string);
+            } else if short_for(name, "--no-cleanup") {
+                asked.cleanup = None;
+            } else if short_for(name, "--continue") {
+                asked.merge = false;
             }
         }
         asked
@@ -306,6 +317,8 @@ mod tests {
         assert_eq!(asked(&["git", "merge", "--continue"]), (false, None));
         assert_eq!(asked(&["git", "commit", "--cleanup=verbatim", "--cleanup=strip"]), (false, mode("strip")));
         assert_eq!(asked(&["git", "commit", "--cleanup=verbatim", "--no-cleanup"]), (false, None));
+        assert_eq!(asked(&["git", "commit", "--cleanup=verbatim", "--no-clean"]), (false, None));
+        assert_eq!(asked(&["git", "commit", "--c=verbatim"]), (false, mode("verbatim")));
         assert_eq!(asked(&["git", "-c", "commit.cleanup=verbatim", "commit", "--", "--cleanup=strip"]), (false, None));
         assert_eq!(asked(&["git", "commit", "-m", "# say --cleanup=strip"]), (false, None));
         assert_eq!(asked(&[]), (false, None));

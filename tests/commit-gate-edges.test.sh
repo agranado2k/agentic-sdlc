@@ -295,6 +295,7 @@ as_git aborted - "verbatim, then strip: the last one counts" commit --allow-empt
 git -C "$REPO" config commit.cleanup verbatim
 as_git made missing "verbatim from the configuration" commit --allow-empty -s -m ''
 as_git aborted - "the option over the configuration" commit --allow-empty --cleanup=whitespace -s -m ''
+as_git made missing "whitespace, then --no-clean: back to the configuration" commit --allow-empty --cleanup=whitespace --no-clean -s -m ''
 as_git made missing "--no-cleanup falls back to the configuration" commit --allow-empty --no-cleanup -s -m ''
 git -C "$REPO" config --unset commit.cleanup
 as_git aborted - "strip, a comment with no editor" commit --allow-empty --cleanup=strip -m '# c'
