@@ -4,7 +4,7 @@ type: ticket
 title: The retry requirement says what the lookup asks, and a PR with no body is tested
 parent: agentic-sdlc
 class: toil
-stage: review
+stage: done
 created: 2027-01-01
 updated: 2027-01-02
 deps: []
@@ -14,10 +14,21 @@ stages:
   - {stage: ready, at: 2027-01-01T20:51Z}
   - {stage: build, at: 2027-01-02T04:41Z}
   - {stage: review, at: 2027-01-02T04:42Z}
+  - {stage: qa, at: 2027-01-02T05:28Z}
+  - {stage: done, at: 2027-01-02T05:28Z}
 links:
   pr: "#1208"
 approved_by: "agranado"
 approved_at: 2027-01-01T20:51Z
+review:
+  outcome: approved
+  commit: "84920ade2f650c39be3444046ed69d4d1eacd740"
+  by: "claude-agent (delegated by operator, 2026-12-30): review-pr did not block and the verifier, on the author's own provider, passed at the final head (#1208)"
+  at: 2027-01-02T05:28Z
+qa:
+  outcome: pass
+  by: "claude-agent (delegated by operator, 2026-12-30): #1208 landed, QA suites green on main"
+  at: 2027-01-02T05:28Z
 ---
 
 # T-258 · The retry requirement says what the lookup asks, and a PR with no body is tested
