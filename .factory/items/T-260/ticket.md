@@ -4,7 +4,7 @@ type: ticket
 title: A CRAP evidence run judges only the functions the change touched
 parent: agentic-sdlc
 class: toil
-stage: review
+stage: done
 created: 2027-01-01
 updated: 2027-01-02
 deps: []
@@ -14,10 +14,21 @@ stages:
   - {stage: ready, at: 2027-01-01T20:51Z}
   - {stage: build, at: 2027-01-02T05:11Z}
   - {stage: review, at: 2027-01-02T05:19Z}
+  - {stage: qa, at: 2027-01-02T07:06Z}
+  - {stage: done, at: 2027-01-02T07:06Z}
 links:
   pr: "#1209"
 approved_by: "agranado"
 approved_at: 2027-01-01T20:51Z
+review:
+  outcome: approved
+  commit: "395f0750db154c9b90d76aaaa7924069543bb7ba"
+  by: "claude-agent (delegated by operator, 2026-12-30): review-pr did not block and the verifier, on the author's own provider, passed at the final head; its finding on a continued one-line function is filed as a follow-up (#1209)"
+  at: 2027-01-02T07:06Z
+qa:
+  outcome: pass
+  by: "claude-agent (delegated by operator, 2026-12-30): #1209 landed, QA suites green on main"
+  at: 2027-01-02T07:06Z
 ---
 
 # T-260 · A CRAP evidence run judges only the functions the change touched
