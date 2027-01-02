@@ -4,15 +4,18 @@ type: ticket
 title: The verifier is given a requirement's text when its id names no area
 parent: agentic-sdlc
 class: toil
-stage: build
+stage: review
 created: 2027-01-01
 updated: 2027-01-02
 deps: [T-124]
+links:
+  pr: "#1221"
 priority: 3
 stages:
   - {stage: proposed, at: 2027-01-01T00:22Z}
   - {stage: ready, at: 2027-01-01T13:42Z}
   - {stage: build, at: 2027-01-02T09:32Z}
+  - {stage: review, at: 2027-01-02T09:41Z}
 approved_by: "agranado"
 approved_at: 2027-01-01T13:42Z
 ---
