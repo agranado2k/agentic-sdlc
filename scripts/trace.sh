@@ -199,7 +199,9 @@
 # WHAT `unpriced` MEANS. A cost cell reads `unpriced` — never 0 — when an event
 # carries tokens and its model has no price. An event with NO tokens costs
 # 0.000000 whatever its model, because zero tokens cost nothing at any price,
-# and that is most events: a decision is not a spend. A `summary` GROUP reads
+# and that is most events: a decision is not a spend. A spawn or session whose
+# usage is missing is the exception: its export cell reads `missing`, and a
+# `summary` group holding it ends on `partial`. A `summary` GROUP reads
 # `unpriced` as soon as one token-bearing event in it is, rather than showing a
 # partial sum a reader would take for the group's cost; the models that were
 # missing a price are named on stderr, and `--by model` is how you see which.

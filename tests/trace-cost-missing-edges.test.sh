@@ -224,6 +224,9 @@ spawn_end() { raw spawn.end ",\"subject\":\"run:$1\",\"run\":\"$1\",\"outcome\":
 TOK=',"model":"priced","tok_in":1000000,"tok_out":0'
 R1=20261205T093000Z-1-0000aaaa
 
+# At 5 percent, so a window of 20 totals with one missing and one of 19 does not.
+policy "$SHIPPED" "TRACE_USAGE_MISSING_PCT='5'"
+
 banner "reliability/R12 — a dispatched worker recorded only as spawn and spawn.end"
 trace 19
 spawned "$R1" dispatched
@@ -247,7 +250,25 @@ trace 19
 spawned "$R1" dispatched
 spawn_end "$R1" "$TOK"
 summary
-reads "so are tokens on its spawn.end" 20.000000 ""
+reads "tokens on its spawn.end are its usage too" 20.000000 ""
+trace 18
+spawned "$R1" dispatched
+spawn_end "$R1" "$TOK"
+ev agent.stop agent:gone -
+summary
+reads "and it is a unit of the window: 1 of 20" 19.000000 "cost: 19.000000 (1 missing)"
+trace 18
+raw spawn ",\"subject\":\"pr:#1\",\"run\":\"$R1\",\"outcome\":\"in-session\"$TOK"
+ev agent.stop agent:gone -
+summary
+reads "so is a spawn whose own event holds tokens" 19.000000 "cost: 19.000000 (1 missing)"
+trace 18
+spawned "$R1" dispatched
+spawn_end "$R1" "$TOK"
+raw session.usage ",\"subject\":\"session:w1\",\"run\":\"$R1\"$TOK"
+spawned "$R1" in-session
+summary
+reads "a worker with both its session's usage and its spawn.end's hides no other spawn" 20.000000 "cost: 20.000000 (1 missing)"
 trace 19
 for _o in refused passed escalated failed; do spawned "$R1" "$_o"; done
 summary
@@ -345,6 +366,7 @@ raw agent.stop ",\"skill\":\"tdd\",\"subject\":\"agent:a3\"$TOK"
 raw agent.stop ',"skill":"odd","subject":"agent:a4","model":"mystery","tok_in":5'
 raw agent.stop ',"skill":"odd","subject":"agent:a5","outcome":"fail"'
 spawned "$R1" dispatched
+spawned "$R1" in-session
 spawn_end "$R1"
 raw session.start ',"subject":"session:s1","session":"s1"'
 raw session.usage ',"subject":"session:s1","session":"s1","outcome":"fail"'
@@ -370,6 +392,7 @@ agent.stop agent:a3 0.000000
 agent.stop agent:a3 1.000000
 agent.stop agent:a4 unpriced
 agent.stop agent:a5 missing
+spawn run:$R1 missing
 spawn run:$R1 missing
 spawn.end run:$R1 missing
 session.start session:s1 0.000000

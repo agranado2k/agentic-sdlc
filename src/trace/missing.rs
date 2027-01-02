@@ -51,12 +51,31 @@ struct Started {
     events: Vec<Place>,
 }
 
-/// What one run recorded of the spawns in it. A `spawn` or `spawn.end`
-/// holding tokens is its own usage.
+/// A run's spawns of one sort. Each event is kept but one holding its own
+/// tokens, which is its usage.
+#[derive(Default)]
+struct Spawns {
+    n: usize,
+    read: usize,
+    events: Vec<Place>,
+}
+
+impl Spawns {
+    /// Of these spawns, those no usage event answers for though tokens on
+    /// their own `spawn` or `spawn.end` do, and those nothing answers for.
+    /// One may have both, so `answered` and the tokens are never added up.
+    fn left(&self, answered: usize, ends_read: usize) -> (usize, usize) {
+        let answered = answered.min(self.n);
+        let read = (self.read + ends_read).clamp(answered, self.n);
+        (read - answered, self.n - read)
+    }
+}
+
+/// What one run recorded of the spawns in it.
 #[derive(Default)]
 struct Run {
-    in_session: Vec<Place>,
-    dispatched: Vec<Place>,
+    in_session: Spawns,
+    dispatched: Spawns,
     ends: Vec<Place>,
     ends_read: usize,
     stopped: HashSet<Vec<u8>>,
@@ -101,13 +120,21 @@ pub fn count(sh: &Sh, files: &[String]) -> Missing {
                         s.ended = true;
                     }
                 }
-                b"spawn" if !has_tokens => match tr_str(env, "outcome").as_slice() {
-                    // Never started, or a cascade's verdict on a rung whose
-                    // spawn has its own event.
-                    b"refused" | b"passed" | b"escalated" | b"failed" => {}
-                    b"dispatched" => run.dispatched.push(at),
-                    _ => run.in_session.push(at),
-                },
+                b"spawn" => {
+                    let spawns = match tr_str(env, "outcome").as_slice() {
+                        // Never started, or a cascade's verdict on a rung
+                        // whose spawn has its own event.
+                        b"refused" | b"passed" | b"escalated" | b"failed" => continue,
+                        b"dispatched" => &mut run.dispatched,
+                        _ => &mut run.in_session,
+                    };
+                    spawns.n += 1;
+                    if has_tokens {
+                        spawns.read += 1;
+                    } else {
+                        spawns.events.push(at);
+                    }
+                }
                 b"spawn.end" if has_tokens => run.ends_read += 1,
                 b"spawn.end" => run.ends.push(at),
                 _ => {}
@@ -123,7 +150,7 @@ pub fn count(sh: &Sh, files: &[String]) -> Missing {
             missing.add(1, &e.events);
         }
     }
-    for worker in runs.values().filter(|r| !r.dispatched.is_empty()).flat_map(|r| &r.started) {
+    for worker in runs.values().filter(|r| r.dispatched.n > 0).flat_map(|r| &r.started) {
         started.remove(worker);
     }
     for (subject, s) in &started {
@@ -133,16 +160,21 @@ pub fn count(sh: &Sh, files: &[String]) -> Missing {
         }
     }
     for (id, run) in &runs {
-        let in_session = run.in_session.len().saturating_sub(run.stopped.len());
-        let dispatched = run.dispatched.len().saturating_sub(run.sessions.len());
-        let short = (in_session + dispatched).saturating_sub(run.ends_read);
-        if short == 0 || sh.run_open(&lossy(id)) {
+        // A dispatched spawn's `spawn.end` is its worker's own.
+        let its_own = run.ends_read.min(run.dispatched.n);
+        let sorts = [
+            (&run.dispatched, run.dispatched.left(run.sessions.len(), its_own)),
+            (&run.in_session, run.in_session.left(run.stopped.len(), run.ends_read - its_own)),
+        ];
+        missing.units += sorts.iter().map(|(_, (read, _))| read).sum::<usize>();
+        let short = sorts.iter().any(|(_, (_, short))| *short > 0);
+        if !short || sh.run_open(&lossy(id)) {
             continue;
         }
-        missing.add(short, &run.ends);
-        for (n, spawns) in [(in_session, &run.in_session), (dispatched, &run.dispatched)] {
-            if n > 0 {
-                missing.marked.extend(spawns);
+        missing.add(0, &run.ends);
+        for (spawns, (_, short)) in sorts {
+            if short > 0 {
+                missing.add(short, &spawns.events);
             }
         }
     }

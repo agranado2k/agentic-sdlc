@@ -1100,7 +1100,7 @@ pub fn summary(sh: &mut Sh, args: &[String]) -> u8 {
         let cost = carried.as_ref().map_or_else(|| "unpriced".to_string(), |c| format!("{:.6}", num(c)));
         text.push_str(&row(&key, &d(g.n), &d(g.s[0]), &d(g.s[1]), &d(g.s[2]), &d(g.s[3]), &cost));
         if g.partial {
-            text.truncate(text.len() - 1);
+            text.pop();
             text.push_str(" partial\n");
         }
         n += g.n;
