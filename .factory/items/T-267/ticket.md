@@ -33,7 +33,7 @@ Found by T-143's verifier, and the refused second cut in the review of the PR th
 
 - In the landing script's edges suite, each of these first attempts is run again: a notice the forge refused, a notice the forge filed and reported failed, and a release whose tag push origin refused. After each retry the trace holds one landing and one follow-up naming the notice's number or the tag, and origin holds the tag on the merge commit. A third attempt adds nothing. Each case goes red on today's program.
 - A tag of that name held here on another commit is not pushed, and the retry still exits 1.
-- T-143's approved suite and the landing script's own pass unchanged.
+- T-143's approved suite passes unchanged. So does the landing script's own, save its pinned list of the trace kinds the script reads, which gains `note` and nothing else.
 
 Tier: implementer
 Confidence: medium

@@ -31,7 +31,7 @@ The lane step says every exit but 0 and 4 merged nothing and recorded nothing. T
 
 ## Acceptance
 
-- A suite that holds no approved acceptance test reads each rule above in the two skills, and goes red on today's text. The landing script's own suite holds approved ones, so it is not edited.
+- The suites that hold the two skills read each of the first three rules above in the skill it binds, and go red on today's text.
 - A case in the landing script's edges suite finds no flag named on that retry's stderr, and goes red on today's program. The same retry given the flag still names it.
 - No byte ceiling of a skill is raised.
 
