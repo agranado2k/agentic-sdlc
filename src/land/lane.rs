@@ -6,6 +6,8 @@
 use super::forge::url_number;
 use super::gate::{decisions, Moved, Verified};
 use super::{hex, note, number, Land, Read, Step, Stop};
+use crate::gate::{branch, gate_events, trace_lines};
+use crate::json::Value;
 use crate::policy;
 use crate::requirement::path;
 use crate::sibling::{areas, command, envelope, field, find, lines, run as ran, s, say_out};
@@ -95,6 +97,16 @@ fn unhandled(landed: &[Vec<u8>], outcomes: &[Vec<u8>], done: &[Vec<u8>]) -> Vec<
     }
     found.retain(|x| !x.sha.is_empty() && !done.iter().any(|l| pr(envelope(l).0) == Some(x.pr.as_bytes())));
     found
+}
+
+/// Whether a `gate.escape` in a trace's event lines names the branch. None
+/// when a gate event there is no JSON.
+fn names_branch(events: &str, branch: &str) -> Option<bool> {
+    let events: Vec<Value> = gate_events(events).collect::<Option<_>>()?;
+    Some(events.iter().any(|e| {
+        e.get("kind").and_then(Value::as_str) == Some(Read::GateEscape.kind())
+            && e.get("data").and_then(|d| d.get("branch")).and_then(Value::as_str) == Some(branch)
+    }))
 }
 
 /// An escape's tokens, then each further line: a revert PR's body, a fix
@@ -391,6 +403,9 @@ impl Land {
             if named || !self.ticket.is_empty() && !self.events(Some(&format!("ticket:{}", self.tref)), Read::LaneEscape).is_empty() {
                 return hold("escape");
             }
+            if self.gate_escaped() {
+                return hold("gate-escape");
+            }
         }
         // path: a file the manifest names, a judging file, or a path a hold
         // pattern selects — whatever the risk (R85). A pattern out of its
@@ -443,6 +458,19 @@ impl Land {
         }
         rec.push(format!("data.decisions={}", decisions(&self.body().unwrap_or_default())));
         Ok(operator)
+    }
+
+    /// gate-escape: a `gate.escape` names the PR's head branch, spelled as a
+    /// gate spells one (gates/R9). A trace not read whole, or a branch the
+    /// forge did not name, holds too: no escape found there proves none.
+    fn gate_escaped(&self) -> bool {
+        let dir = ran(self.trace(&["dir"], true), None).text();
+        let head = Some(self.field("headRefName")).filter(|h| !h.is_empty());
+        let named = head.and_then(|h| names_branch(&trace_lines(path(&dir)).ok()?, &branch(Some(h))));
+        named.unwrap_or_else(|| {
+            note("the PR's head branch or the trace's gate events could not be read — no gate escape is ruled out");
+            true
+        })
     }
 
     /// check-table: the check-table reader passes the PR's body against the
@@ -544,6 +572,17 @@ mod tests {
         let done = [l(r#"{"subject":"pr:#4","outcome":"revert","data":{}}"#.into())];
         let found: Vec<(String, String)> = unhandled(&landed, &outcomes, &done).into_iter().map(|e| (e.pr, e.how)).collect();
         assert_eq!(found, [("2".into(), "fixed".into()), ("1".into(), "qa-failed".into())]);
+    }
+
+    #[test]
+    fn a_gate_escape_names_its_branch_whole_and_a_torn_gate_event_reads_as_no_answer() {
+        let l = |kind: &str, b: &str| format!(r#"{{"kind":"{kind}","data":{{"gate":"g","branch":"{b}"}}}}"#);
+        let trace = [l("gate.escape", "feat/a"), l("gate.block", "feat/b"), l("merge.land", "feat/c")].join("\n");
+        for (b, named) in [("feat/a", true), ("feat/a-too", false), ("feat", false), ("feat/b", false), ("feat/c", false)] {
+            assert_eq!(names_branch(&trace, b), Some(named), "{b}");
+        }
+        assert_eq!(names_branch("", "feat/a"), Some(false));
+        assert_eq!(names_branch(&format!("{trace}\n{{\"kind\":\"gate.escape\",\"da"), "feat/a"), None);
     }
 
     /// The program judges for the lane only when it was built from what the

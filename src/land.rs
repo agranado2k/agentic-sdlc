@@ -51,8 +51,11 @@ fn note(why: &str) {
 
 /// Every kind the landing script reads from the trace, each decided by
 /// ADR-0019 or a record amending it: `Land::events` takes no other, and
-/// tests/land.test.sh holds this table to the records.
+/// tests/land.test.sh holds this table to the records. `gate.escape` alone is
+/// read past `events`, by the gate's reader, which fails on a file it cannot
+/// open (ADR-0067).
 enum Read {
+    GateEscape,
     LaneEscape,
     MergeLand,
     MergeOutcome,
@@ -66,6 +69,7 @@ enum Read {
 impl Read {
     fn kind(self) -> &'static str {
         match self {
+            Read::GateEscape => "gate.escape",
             Read::LaneEscape => "lane.escape",
             Read::MergeLand => "merge.land",
             Read::MergeOutcome => "merge.outcome",

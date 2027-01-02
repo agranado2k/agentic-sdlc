@@ -2343,12 +2343,16 @@ ba_ev "$ln_e" 2026-10-17T11:00:00Z lane.escape ',"subject":"pr:#5","outcome":"no
 ba_ev "$ln_e" 2026-10-02T11:00:00Z lane.escape ',"subject":"pr:#18","outcome":"fix","reason":"fixture","data":{"from":"qa-failed"}'
 ln_u="$SCRATCH/lane-undeclared.retro"
 ln_hold "$ln_u" 2026-10-12T09:00:00Z 1 x-not-a-token
+ln_g="$SCRATCH/lane-gate-escape.retro"
+ln_hold "$ln_g" 2026-10-12T09:00:00Z 1 path
+ln_hold "$ln_g" 2026-10-12T10:00:00Z 2 gate-escape
 ln_z="$SCRATCH/lane-empty.retro"
 ln_land "$ln_z" 2026-10-12T09:00:00Z 1
 if [ -n "$ln_span" ]; then
 	for c in "$ln_a|lane: landed 8, held 6 (risk 4, path 1, check-table 1), escapes 0|UC5's wave" \
 		"$ln_e|lane: landed 8, held 6 (risk 4, path 1, check-table 1), escapes 2 (revert 1, notified 1)|a wave with two escapes" \
 		"$ln_u|lane: landed 0, held 1 (undeclared 1), escapes 0|a hold whose token is no declared one" \
+		"$ln_g|lane: landed 0, held 2 (gate-escape 1, path 1), escapes 0|a hold for a gate escape, before path in the lane's order" \
 		"$ln_z|lane: landed 0, held 0, escapes 0|a window the lane did nothing in"; do
 		_d=${c%%|*}
 		_r=${c#*|}

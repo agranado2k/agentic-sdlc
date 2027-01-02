@@ -24,6 +24,7 @@ R5. WHILE a gate is `observe`, it SHALL let every change through, and SHALL reco
 R6. WHILE a gate is `enforce`, it SHALL refuse each change it judges blocked and record one `gate.block` event naming the gate, the branch and the reason. [UC2 2, 3; UC3 1a]
 R7. WHEN an `enforce` gate has blocked twice in a row on the same branch, the gate SHALL let the third attempt through and record one `gate.escape` event naming the gate, the branch and both blocks. [UC2 4]
 R8. IF a change passes a gate between two blocks, THEN the count of blocks toward the escape SHALL restart at zero. [UC2 3a]
+R9. IF a `gate.escape` names a pull request's branch, THEN the landing script in lane mode SHALL hold that pull request with the token `gate-escape`. [UC2 5]
 R10. Each commit message SHALL be able to carry one `Verified-by:` trailer whose words come from the closed list `suite`, `acceptance`, `review`, `verifier`, `manual`, `none`. [UC1 2]
 R11. WHEN a commit is made, the commit gate SHALL record one `commit.stamp` event naming the commit's tree and the stamp's words, or `missing`. [UC1 4]
 R12. WHILE the commit gate is `enforce`, it SHALL refuse a commit whose stamp is missing or holds a word outside the list. [UC2 2]
@@ -156,6 +157,18 @@ them, and a trace policy the reader cannot give at the base fails closed to no
 run: a block stays a block. So does a trace holding an event file that cannot be
 read. Only a `TRACE_CONFIG` outside the checkout, which
 the caller's environment names and no branch commits, is read as it stands.
+
+**The lane holds what escaped** (R9, ADR-0067). In lane mode the landing
+script reads the trace's `gate.escape` events right after its own `escape`
+check and before `path`, and holds a pull request whose head branch one of
+them names: `lane: held gate-escape`, exit 4, recorded as every hold is
+(runtime/R82, runtime/R91). The branch is compared whole, spelled as the gate
+spells it. A trace with an event file that cannot be read, a gate event there
+that is no JSON, or a head branch the forge did not name holds with the same
+token. The operator lands such a pull request by the ordinary path. A
+`gate.escape` does not expire, so a later pull request from a branch of that
+name is held too; and only an escape in the clone's own trace is seen, since
+each clone keeps its own.
 
 ## The gate report
 
