@@ -129,16 +129,12 @@ fn markers(args: &[Vec<u8>]) -> Step<Vec<Marker>> {
         } else {
             split_pair(v).ok_or_else(|| die(&format!("{} takes NAME=VALUE, got '{}'", s(a), s(v))))?
         };
-        if !prompt::is_name(name) {
-            return Err(die(&format!("a marker NAME must match [A-Za-z_][A-Za-z0-9_]*, got '{}'", s(name))));
-        }
+        prompt::check_name(name).map_err(|why| die(&why))?;
         let from_file = a == b"--set-file" && !value.is_empty();
         if from_file && !is_file(value) {
             return Err(die(&format!("--set-file path is not a readable file: {}", s(value))));
         }
-        if found.iter().any(|m| m.name == name) {
-            return Err(die(&format!("marker '{}' is set twice — a NAME may appear in one --set or --set-file only", s(name))));
-        }
+        prompt::check_unset(&found, name).map_err(|why| die(&why))?;
         let value = if from_file { Value::File(value.to_vec()) } else { Value::Inline(value.to_vec()) };
         found.push(Marker { name: name.to_vec(), value });
     }

@@ -167,15 +167,9 @@ impl Options {
         Ok(o)
     }
 
-    /// One marker: its name a shell name, given once — which of two values
-    /// reached the worker must never depend on argument order.
+    /// One marker: its name a shell name, given once.
     fn mark(&mut self, name: &[u8], value: Value) -> Step<()> {
-        if !prompt::is_name(name) {
-            return Err(refuse(&format!("a marker NAME must match [A-Za-z_][A-Za-z0-9_]*, got '{}'", s(name))));
-        }
-        if self.markers.iter().any(|m| m.name == name) {
-            return Err(refuse(&format!("marker '{}' is set twice — a NAME may appear in one --set or --set-file only", s(name))));
-        }
+        prompt::check_name(name).and_then(|()| prompt::check_unset(&self.markers, name)).map_err(|why| refuse(&why))?;
         self.markers.push(Marker { name: name.to_vec(), value });
         Ok(())
     }
