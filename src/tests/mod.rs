@@ -1369,8 +1369,9 @@ fn what_the_dispatchers_share_is_declared_once() {
 }
 
 /// The skill dispatcher's interface is its forward's header, whose command
-/// lines name every option the program takes: the match arms of its source
-/// (T-261).
+/// lines name every option a match arm of its source reads, the cascade's and
+/// the verifier's among them. `--set`, `--set-file` and `--dry-run` are read
+/// by comparison, and not held here (T-261).
 #[test]
 fn the_skill_dispatchers_header_names_every_option_it_takes() {
     let source = include_str!("../skill_dispatch.rs");
