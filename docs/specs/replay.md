@@ -31,6 +31,8 @@ files, and the worker's environment is an allow-list that carries no forge,
 SSH or cloud credential (R11). Any other agent harness is refused before a
 spawn unless the tier policy declares its template confined
 (`AGENT_HARNESS_<TOKEN>_REPLAY_CONFINED='yes'`), so no worker runs unconfined.
+T-243 added R26, which no PRD numbers: a check the broker could not run stops
+the run, where it was read as an invalid report.
 Outside this file a requirement is cited as `replay/R<n>`, and the docs gate
 fails one that no suite under `tests/` names. The kit's own: bootstrap strips
 it, so no consumer inherits a spec whose tests it does not have.
@@ -60,3 +62,4 @@ R22. IF a trial's spawn reported no usage, THEN the replay SHALL count it on a `
 R23. WHEN a previous run exists on the same test set and judge, `report` SHALL print one verdict: `better` when recall rose and cost per review did not, or cost fell and recall did not; `worse` when recall fell and cost did not fall; and `flag` otherwise. [UC4 2]
 R24. IF the previous run used a different test set or judge, THEN `report` SHALL print `not comparable` with the reason and no verdict. [UC4 2a]
 R25. The replay SHALL be kit-only: bootstrap SHALL strip it, and no file a consumer receives SHALL name it. [UC3]
+R26. IF the broker's check of a report could not run — it ends on any status but valid (0) or contract failure (65) — THEN the replay SHALL stop the run with exit 1, naming the program, and SHALL store no check for that report. [T-243]
