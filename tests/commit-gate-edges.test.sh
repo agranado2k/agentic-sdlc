@@ -266,6 +266,7 @@ as_git() {
 	if [ "$_ag_want" = made ]; then
 		expect_event commit.stamp "\"outcome\":\"$_ag_stamp\"" "$_ag_label: git makes it, and the gate judges it $_ag_stamp"
 	else
+		expect_err_has "mpty commit message" "$_ag_label: git aborts it for an empty message"
 		[ -z "$(events)" ] && pass "$_ag_label: git aborts it, and the gate records nothing" || fail "$_ag_label: recorded: $(events)"
 	fi
 }
