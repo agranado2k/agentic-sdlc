@@ -498,4 +498,49 @@ esac
 [ "$(linked_worktrees)" = 0 ] && pass "and left no linked worktree behind" ||
 	fail "the stopped run left $(linked_worktrees) linked worktree(s)"
 
+# ---------------------------------------------------------------------------
+banner "replay/R26: a program that cannot run the broker's check stops the run, and no report is marked invalid for it"
+# ---------------------------------------------------------------------------
+# A program older than the scripts: the real one, less the broker's subcommand,
+# which it refuses as it does any word it does not know, usage and exit 2. Given
+# a word, it refuses only a call carrying it.
+PROGRAM=$(command -v agentic-sdlc)
+old_program() {
+	cat >"$BIN/agentic-sdlc" <<EOF
+#!/bin/sh
+case "\$*" in
+forge-broker-kit*"${1:-}"*) echo "usage: agentic-sdlc version" >&2; exit 2 ;;
+esac
+exec "$PROGRAM" "\$@"
+EOF
+	chmod +x "$BIN/agentic-sdlc"
+}
+# stopped_on <role> <spawns> — the run just made stopped at <role>'s check.
+stopped_on() {
+	_run=$(ls -d "$R"/.replay/runs/* | grep -vxF -e "$_runs")
+	expect_status 1 "the run stops at the $1's check, exit 1"
+	expect_err_has "$BIN/agentic-sdlc" "and names the program it could not run"
+	expect_err_has "exit 2" "and the status the check ended with"
+	[ "$(count_after "$_m")" = "$2" ] && pass "and spawns nothing after that check" ||
+		fail "the run made $(count_after "$_m") spawn(s), expected $2"
+	[ -s "$_run/pr-15/trial-1/$1.report" ] && [ ! -e "$_run/pr-15/trial-1/$1.check" ] &&
+		pass "the $1's report is stored with no check, so nothing calls it invalid" ||
+		fail "the $1's report or check is wrong under $_run: $(ls "$_run/pr-15/trial-1" 2>&1 | tr '\n' ' ')"
+	_bad=$(find "$_run" -name '*.check' -exec grep -Lx valid {} +)
+	[ -z "$_bad" ] && pass "and the run holds no report marked invalid" || fail "marked invalid: $_bad"
+	grep -q '^stopped: .*agentic-sdlc' "$_run/stopped" 2>/dev/null && pass "the stored run says it stopped, and on what" ||
+		fail "no stop naming the program in $_run/stopped"
+	[ "$(linked_worktrees)" = 0 ] && pass "and no linked worktree is left behind" ||
+		fail "the stopped run left $(linked_worktrees) linked worktree(s)"
+}
+_m=$(spawn_mark) _runs=$(ls -d "$R"/.replay/runs/*)
+old_program
+replay --trials 1
+stopped_on reviewer 1
+_m=$(spawn_mark) _runs=$(ls -d "$R"/.replay/runs/*)
+old_program --verifier
+replay --trials 1
+stopped_on verifier 2
+rm -f "$BIN/agentic-sdlc"
+
 t_done "replay-run"

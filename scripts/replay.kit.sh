@@ -91,6 +91,10 @@
 # - A spawn failing with the same failure signature (scripts/failure-signature.sh)
 #   three times in a row stops the run, exit 1, the signature printed; a
 #   spawn that succeeds starts the count again.
+# - A check that could not run — the broker ending on any status but 0, a valid
+#   report, or 65, one that fails the contract: an agentic-sdlc program older
+#   than these scripts, say — stops the run, exit 1, naming the program, and
+#   leaves no `<role>.check`: it says nothing of the report (T-243).
 # - A reviewer or verifier whose agent harness has no confined replay
 #   template — the session's own Claude Code has the replay's restricted one;
 #   any other needs AGENT_HARNESS_<TOKEN>_REPLAY_CONFINED='yes' in the tier
@@ -585,16 +589,26 @@ spawn() {
 }
 
 # check <role> [broker args…] — the broker's validation of <role>.report,
-# posting nothing; `valid` or the reasons into <role>.check.
+# posting nothing; `valid` or the reasons into <role>.check. The broker ends
+# on 0 or 65 once it has judged the report; on any other status it could not
+# run, which stops the run naming the program, with no check written.
 check() {
-	_c_role=$1
+	_c_role=$1 _c_rc=0
 	shift
-	if (cd "$wt" && sh "$KIT/scripts/forge-broker.kit.sh" "$pr" "$td/$_c_role.report" --validate --commit "$sha" "$@") >/dev/null 2>"$tmp/check.err"; then
-		echo valid >"$td/$_c_role.check"
-	else
+	(cd "$wt" && sh "$KIT/scripts/forge-broker.kit.sh" "$pr" "$td/$_c_role.report" --validate --commit "$sha" "$@") >/dev/null 2>"$tmp/check.err" || _c_rc=$?
+	case $_c_rc in
+	0) echo valid >"$td/$_c_role.check" ;;
+	65)
 		sed 's/^forge-broker: *//' "$tmp/check.err" >"$td/$_c_role.check"
 		return 1
-	fi
+		;;
+	*)
+		_c_why="the broker's check of the $_c_role's report could not run on $(command -v agentic-sdlc || echo 'agentic-sdlc, which is not on PATH') (exit $_c_rc): $(sed -n '/./{p;q;}' "$tmp/check.err")"
+		echo "x replay: run stopped — $spawn_what: $_c_why — reinstall the program with the kit's install.sh (UPDATING.md) if it is older than these scripts" >&2
+		echo "stopped: $_c_why" >"$stop_file"
+		exit 1
+		;;
+	esac
 }
 
 # findings_of <report> — its findings in the dispatcher's staged shape:
