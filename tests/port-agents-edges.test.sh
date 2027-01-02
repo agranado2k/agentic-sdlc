@@ -3,7 +3,7 @@
 # the sh tools' behaviour (PRD-18, T-126).
 #
 # tests/port-agents.test.sh, approved before the build, holds the program to
-# the sh resolver and its wrapper. Three things it does not reach:
+# the sh resolver and its wrapper. Five things it does not reach:
 #
 # - THE INVENTORY'S SHAPE FOR THE RESOLVER'S FILE (port/R8). The file is both
 #   sourced and run, and its functions do more than ruling 2's one call: they
@@ -15,7 +15,11 @@
 #   current directory (port/R4's reason: an answer there would be a stranger's);
 # - THE FENCE OVER A REVIEWER WITH NO MODEL (ADR-0027). A tier may name an
 #   agent harness alone. The fence then still withholds the fallback from an
-#   author of another family, as the sh wrapper did (#1197's review, M-1).
+#   author of another family, as the sh wrapper did (#1197's review, M-1);
+# - A VERIFIER DISPATCH OVER A REFUSED POLICY (T-126). It ends with the
+#   policy's 78, staging nothing and recording no verifier as unavailable;
+# - THE BUDGET LIBRARY'S PLACE. It finds the policy from its own directory,
+#   whatever git directory or work tree its caller inherited.
 #
 # HERMETIC. The program is built from this tree and FAILS naming why where it
 # cannot be; the trees are scratch copies, the release feed off.
@@ -107,5 +111,56 @@ fenced own-family
 [ "$T_STATUS:$T_OUT" = 0: ] && case $T_ERR in *"every reviewer candidate was skipped"*) true ;; *) false ;; esac &&
 	pass "with the fence nothing is printed, and stderr says why" ||
 	fail "the fence let '$T_OUT' through, exit $T_STATUS: $T_ERR"
+
+banner "A verifier dispatch over a policy the walk refuses ends 78, unrecorded"
+TREE="$SCRATCH/dispatch"
+t_kit_tree "$ROOT" "$TREE"
+t_git_identity "$TREE" t t@t
+t_commit "$TREE" base >/dev/null
+git -C "$TREE" checkout -qb feat/under-review
+printf 'a reviewed line\n' >"$TREE/reviewed.txt"
+t_commit "$TREE" 'feat: under review' >/dev/null
+printf "TRACE_DIR='%s'\n" "$SCRATCH/trace" >"$TREE/scripts/trace.kit.config.sh"
+# verify <policy text> — the dispatch under that policy, one line of policy a
+# command that would leave a file.
+verify() {
+	printf '%s\n' "$1" >"$TREE/scripts/agents.kit.edge.config.sh"
+	t_exec env -u TRACE_CONFIG -u TRACE_DIR -u TRACE_PARENT -u AGENTS_CONFIG -u AGENT_UNREACHABLE_MODELS -C "$TREE" \
+		PATH="$(dirname "$BIN"):$PATH" AGENTIC_SDLC_FEED=off AGENT_HARNESS_SELF=edge AGENT_SESSION_MODEL=model-i \
+		TRACE_QUIET=1 TRACE_RUN=20260101T000000Z-1-0a1b2c3d sh scripts/skill-dispatch.kit.sh review-pr --tier reviewer \
+		--domain cross-provider --pr 7 --set BRANCH=feat/under-review --set BASE=main --prompt spec
+}
+verdicts() { cat "$SCRATCH"/trace/events/*.jsonl 2>/dev/null | grep -c '"kind":"verify.verdict"'; }
+verify "AGENT_TIER_REVIEWER='model-r'
+touch $SCRATCH/policy-ran"
+[ "$T_STATUS" = 78 ] && [ -z "$T_OUT" ] && pass "the dispatch exits 78 and prints nothing" || fail "it exited $T_STATUS, stdout '$T_OUT', stderr '$T_ERR'"
+case $T_ERR in *"x scripts/agents.kit.edge.config.sh:2: not a comment"*) pass "stderr names the policy's line" ;; *) fail "stderr does not name the line: $T_ERR" ;; esac
+[ "$(verdicts)" = 0 ] && pass "no verify.verdict is recorded" || fail "the refused policy was recorded as a verdict"
+[ ! -e "$(git -C "$TREE" rev-parse --absolute-git-dir)/skill-verify/prompt" ] && pass "nothing is staged" || fail "a verifier's prompt was staged"
+[ ! -e "$SCRATCH/policy-ran" ] && pass "and the line never ran" || fail "the policy's command ran"
+verify "AGENT_TIER_REVIEWER='model-r'"
+[ "$T_STATUS:$(verdicts)" = 6:1 ] && pass "the control: a policy that is read and names no verifier is exit 6, recorded once" ||
+	fail "the control exited $T_STATUS with $(verdicts) verdicts: $T_ERR"
+
+banner "The budget library reads its own repository's policy"
+for _b in own other; do
+	mkdir -p "$SCRATCH/budget-$_b/scripts"
+	git init -q "$SCRATCH/budget-$_b"
+done
+mkdir -p "$SCRATCH/budget-own/tools"
+cp "$ROOT/scripts/budget.lib.sh" "$SCRATCH/budget-own/tools/"
+echo "AGENT_BUDGET_TASKS_FLOOR='41'" >"$SCRATCH/budget-own/scripts/agents.config.sh"
+echo "AGENT_BUDGET_TASKS_FLOOR='42'" >"$SCRATCH/budget-other/scripts/agents.config.sh"
+# floor [NAME=value…] — the task floor the library reads.
+# shellcheck disable=SC2016  # the sourcing shell expands it
+floor() {
+	env -u AGENTS_CONFIG "$@" sh -c '_budget_here=$1; . "$1/budget.lib.sh"; _budget_policy_numbers AGENT_BUDGET_TASKS_FLOOR=1' \
+		lib "$SCRATCH/budget-own/tools" | tr -d ' '
+}
+[ "$(floor)" = 41 ] && pass "the control: its repository's policy" || fail "the control read '$(floor)', expected 41"
+for _b in "GIT_WORK_TREE=$SCRATCH/budget-other" "GIT_DIR=$SCRATCH/budget-other/.git"; do
+	got=$(floor "$_b")
+	[ "$got" = 41 ] && pass "with ${_b%%=*} naming another repository, still its own" || fail "with ${_b%%=*} naming another repository it read '$got', expected 41"
+done
 
 t_done "port-agents-edges"

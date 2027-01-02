@@ -106,7 +106,8 @@ _budget_policy_file() {
 		[ ! -f "$AGENTS_CONFIG" ] || printf '%s' "$AGENTS_CONFIG"
 		return 0
 	fi
-	_bpf_root=$(git -C "$_budget_lib_dir" rev-parse --show-toplevel 2>/dev/null) || _bpf_root=
+	# An inherited git directory or work tree would name another repository.
+	_bpf_root=$(unset GIT_DIR GIT_WORK_TREE; git -C "$_budget_lib_dir" rev-parse --show-toplevel 2>/dev/null) || _bpf_root=
 	for _bpf in "${_bpf_root:+$_bpf_root/scripts/agents.config.sh}" "$_budget_lib_dir/agents.config.sh"; do
 		[ -f "$_bpf" ] || continue
 		printf '%s' "$_bpf"
