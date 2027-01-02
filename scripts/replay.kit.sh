@@ -13,8 +13,9 @@
 #
 # - A LANDING is a merge commit on the default branch's first-parent history
 #   whose message opens `Merge pull request #<N> `; its PR is <N>, its title
-#   the message's first non-blank line after that one. The default branch is
-#   origin/HEAD, else `main`, else `master`.
+#   the message's first non-blank line after that one, the landing script's
+#   idempotency marker passed over. The default branch is origin/HEAD, else
+#   `main`, else `master`.
 # - A REPAIRING LANDING is one whose title opens with the type `fix` or
 #   `revert`, as the outcome recorder (`trace.sh outcomes`) reads it:
 #   `^(fix|revert)(\([^)]*\))?!?:`. Its repaired lines are the lines its diff
@@ -252,6 +253,7 @@ cmd_cases() {
 		{
 			ln++
 			if (ln == 1) { if (match($0, /^Merge pull request #[0-9]+ /)) pr = substr($0, 21, RLENGTH - 21); next }
+			if ($0 ~ /^<!-- idempotency: key=[^ ]* -->$/) next
 			if (title == "" && $0 !~ /^[ \t]*$/) { title = $0; gsub(/\t/, " ", title); sub(/^[ ]+/, "", title) }
 		}
 		END { flush() }' "$tmp/log" | awk -F '\t' '!seen[$6]++' >"$tmp/landings"
@@ -724,7 +726,7 @@ cmd_run() {
 		spawn_policy "$r_value" "$tmp/reviewer.policy" "$stage"
 		spawn_policy "$v_value" "$tmp/verifier.policy" "$stage"
 		case_spec="$stage/spec"
-		git -C "$top" log -1 --format=%B "$merge" | sed '1d' | sed '/./,$!d' >"$case_spec"
+		git -C "$top" log -1 --format=%B "$merge" | sed '1d; /^<!-- idempotency: key=[^ ]* -->$/d' | sed '/./,$!d' >"$case_spec"
 		git -C "$top" diff --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ "$base...$sha" >"$stage/diff" ||
 			die "run: git could not diff $base...$sha for #$pr"
 		wt="$tmp/wt-$pr"

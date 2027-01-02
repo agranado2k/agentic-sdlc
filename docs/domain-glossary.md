@@ -951,7 +951,8 @@ Grouped by the seam each term belongs to. Entry shape:
   a lookup the forge does not answer is the outcome `unknown-outcome`, and
   nothing is done. The broker writes it in the hidden marker of each body, and
   `/implement` in the one that opens a pull request's; a skill looks up its own
-  push or opening with `agentic-sdlc lookup`. One spelling,
+  push or opening with `agentic-sdlc lookup`, and the landing script writes it on
+  the first line of its merge commit's body (ADR-0068). One spelling,
   `src/idempotency.rs`. Ref: PRD-21, `docs/specs/reliability.md`.
   - _Avoid_: "marker" for the key — the marker is the HTML comment that holds
     it, beside the report's content hash.

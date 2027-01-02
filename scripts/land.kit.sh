@@ -109,6 +109,14 @@
 #      feed whatever the day and offer `agentic-sdlc update` on a newer
 #      release, on stderr — never on the lane, never changing anything or the
 #      exit status (distribution/R24, T-109).
+#   ONCE PER RUN (PRD-21, T-143, ADR-0068). Under a run — TRACE_RUN, else the
+#   one open here — the merge, and each pull request and issue this opens,
+#   carries its idempotency key, `<run>:<step>`: the merge's on the first line
+#   of the merge commit's body, the title under it. Run again in the same run,
+#   a PR the forge says this run merged is finished from step 2b and recorded
+#   once, with no refusal and no lane hold; an issue already filed is used. A
+#   forge that does not answer is `unknown-outcome`: nothing merged, one note,
+#   exit 69 — in an escape the lane's hold, exit 4. With no run, none of this.
 #   With --train, /merge-train is the caller (#662): it ran its own ordering
 #   and update-branch steps and lands each PR here, so a train meets the same
 #   gate and writes merge.land through the same emitter. merge.land is marked

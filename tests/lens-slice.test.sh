@@ -174,6 +174,25 @@ OUT="$SCRATCH/out1c"
 slice "$REPO" "$OUT" LENS_SLICE_CONFIG="$SCRATCH/bracket.sh"
 assert_slice "$OUT" security "docs/a[1].md"
 
+banner "the spelling each header gives for a space selects a path holding one (T-256)"
+# A space ends the field, so the header's spelling must hold none. Each header's
+# own words are read and run, so a spelling that does not work goes red.
+base_repo
+t_write "$REPO" 'docs/a b.md' 'spaced
+'
+t_write "$REPO" docs/a-b.md 'unspaced
+'
+t_commit "$REPO" "docs: a name with a space" >/dev/null
+for h in lens-slice.config.sh lens-slice.sh; do
+	spelled=$(sed 's/^# *//' "$KIT/scripts/$h" | tr '\n' ' ' | sed -n 's/.*an ERE cannot hold a space, which ends the field: spell it `\([^`]*\)`.*/\1/p')
+	[ -n "$spelled" ] && pass "$h says a pattern cannot hold a space, and spells one \`$spelled\`" ||
+		fail "$h does not say that a pattern cannot hold a space, with a spelling for one"
+	printf '%s\n' "LENS_SLICE_RULES='security ^docs/a${spelled}b'" >"$SCRATCH/space.sh"
+	OUT="$SCRATCH/out1g-$h"
+	slice "$REPO" "$OUT" LENS_SLICE_CONFIG="$SCRATCH/space.sh"
+	assert_slice "$OUT" security "docs/a b.md"
+done
+
 banner "tests-only diff: test-hygiene sees the test, never the generated fixture"
 base_repo
 t_write "$REPO" tests/tool.test.sh 'sh scripts/tool.sh --flag

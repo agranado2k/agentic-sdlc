@@ -20,15 +20,15 @@
 # WHICH PATHS A LENS SEES is policy, not code: LENS_SLICE_RULES in
 # scripts/lens-slice.config.sh (or the file $LENS_SLICE_CONFIG names), one
 # `<lens> <include-ERE> [<exclude-ERE>]` record per line, whitespace-separated
-# (an ERE needing a space spells it `[ ]`), matched by awk against each changed
-# path: a path the include matches and the exclude does not is in the slice. A
-# lens with no record gets the whole diff — a lens is never starved by an
-# omission — and with no rules at all the slicer says so on stderr and every
-# lens gets the whole diff. A record naming a lens not on the roster is
-# refused (exit 2) rather than ignored: a typo would otherwise widen a slice
-# in silence. The policy file is read through the program's policy-file parser,
-# never sourced: a line that is not a comment, a blank or an assignment is
-# refused with one `x <file>:<line>:` line and exit 78.
+# (an ERE cannot hold a space, which ends the field: spell it `[[:space:]]`),
+# matched by awk against each changed path: a path the include matches and the
+# exclude does not is in the slice. A lens with no record gets the whole diff —
+# a lens is never starved by an omission — and with no rules at all the slicer
+# says so on stderr and every lens gets the whole diff. A record naming a lens
+# not on the roster is refused (exit 2) rather than ignored: a typo would
+# otherwise widen a slice in silence. The policy file is read through the
+# program's policy-file parser, never sourced: a line that is not a comment, a
+# blank or an assignment is refused with one `x <file>:<line>:` line and exit 78.
 #
 # --areas classifies instead of slicing: it reads paths on stdin, one per
 # line, and prints first one `<lens><TAB>` line per lens in roster order, then
