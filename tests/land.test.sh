@@ -1669,9 +1669,9 @@ land_reads_unnamed() {
 	done
 }
 _lr_read=$(land_read_kinds "$LAND_RS" | LC_ALL=C sort | tr '\n' ' ')
-[ "$_lr_read" = "lane.escape merge.land merge.outcome outcomes pr.iterate pr.open review.verdict ticket.start verify.verdict " ] &&
-	pass "the script's reads are the eight kinds and the outcome recorder: $_lr_read" ||
-	fail "the script's reads read as '$_lr_read', not lane.escape, merge.land, merge.outcome, outcomes, pr.iterate, pr.open, review.verdict, ticket.start and verify.verdict"
+[ "$_lr_read" = "gate.escape lane.escape merge.land merge.outcome outcomes pr.iterate pr.open review.verdict ticket.start verify.verdict " ] &&
+	pass "the script's reads are the nine kinds and the outcome recorder: $_lr_read" ||
+	fail "the script's reads read as '$_lr_read', not gate.escape, lane.escape, merge.land, merge.outcome, outcomes, pr.iterate, pr.open, review.verdict, ticket.start and verify.verdict"
 # ADR-0019 is at its amendment cap (ADR-0021 clause 5), so a read that joins
 # later is recorded in a new record that amends it (ADR-0049 for the lane's
 # escape reads, #917), its header saying "ADR-0019 clause 1, whose landing
@@ -2412,7 +2412,7 @@ export STUB_BASE_TREE STUB_DEFAULT_ISSUE STUB_DEFAULT_BODY
 # lane_lines_closed <label> — every stdout line of the last run is of a shape
 # the lane may print: closed tokens, numbers, shas and digits (runtime/R102).
 lane_lines_closed() {
-	_llc_bad=$(printf '%s\n' "$T_OUT" | grep -vE '^(lane: (landed|base-red notice issue:#[0-9]+|escape pr:#[0-9]+ (revert pr:#[0-9]+|fix ticket:#[0-9]+|notified)|held (closed|drift|escape|path|base-red|check-table|verifier (disputed|blocked|unavailable|none)|switch|risk))|landed #[0-9]+ [0-9a-f]{40} \(merge\) · workflows [a-z]+ · waited [0-9]+s|feedback: unasked)$' | grep .)
+	_llc_bad=$(printf '%s\n' "$T_OUT" | grep -vE '^(lane: (landed|base-red notice issue:#[0-9]+|escape pr:#[0-9]+ (revert pr:#[0-9]+|fix ticket:#[0-9]+|notified)|held (closed|drift|escape|gate-escape|path|base-red|check-table|verifier (disputed|blocked|unavailable|none)|switch|risk))|landed #[0-9]+ [0-9a-f]{40} \(merge\) · workflows [a-z]+ · waited [0-9]+s|feedback: unasked)$' | grep .)
 	[ -z "$_llc_bad" ] && pass "runtime/R102: $1: every line the lane printed is a closed token, a number or a sha" ||
 		fail "runtime/R102: $1: the lane printed a line outside its closed set: $_llc_bad"
 }
@@ -2949,6 +2949,36 @@ land STUB_DRIFT=land.kit.sh 9178 --lane
 lane_held 9178 drift "runtime/R82: drift before escape"
 land STUB_PR_FILES=.githooks/pre-push 9179 --lane
 lane_held 9179 escape "runtime/R82: escape before path"
+
+# --- gate-escape: a gate escape the lane cannot rule out (gates/R9, T-138) -----------
+# tests/lane-gate-escape.test.sh, the ticket's approved suite, holds the hold
+# and its order. Here: what the lane does when it cannot read for one. The
+# unreadable event file is a directory of that name, which root cannot read
+# either.
+iterated 9650 9651 9652 9653 9654
+for _lv in 9650 9651 9652 9653 9654; do vverdict "$_lv" pass; done
+mkdir "$TRACE_DIR/events/0000-00-00.jsonl" || fail "could not plant an event file no one can read"
+land STUB_PR_FILES=scripts/feature.sh 9650 --lane
+rmdir "$TRACE_DIR/events/0000-00-00.jsonl"
+lane_held 9650 gate-escape "gates/R9: a trace with an event file that cannot be read"
+expect_err_has 'no gate escape is ruled out' "gates/R9: standard error says what the lane could not read"
+grep -q '^ARGV: risk' "$STUB_LOG" && fail "gates/R9: an unreadable trace still ran the risk rule" ||
+	pass "gates/R9: an unreadable trace holds before the risk rule"
+printf '%s\n' '{"v":1,"kind":"gate.escape","da' >"$TRACE_DIR/events/0000-00-00.jsonl"
+land STUB_PR_FILES=scripts/feature.sh 9651 --lane
+rm -f "$TRACE_DIR/events/0000-00-00.jsonl"
+lane_held 9651 gate-escape "gates/R9: a gate event torn short of its branch"
+land STUB_PR_FILES=scripts/feature.sh STUB_BRANCH= 9652 --lane
+lane_held 9652 gate-escape "gates/R9: a head branch the forge did not name"
+# A gate writes each character outside printable ASCII as `_` (ADR-0058).
+env TRACE_CONFIG="$KIT/scripts/trace.kit.config.sh" TRACE_QUIET=1 sh "$TRACE" emit kind=gate.escape \
+	subject=tree:4b825dc642cb6eb9a060e54bf8d69288fbee4904 outcome=escaped data.gate=fixture-gate data.branch=feat/caf_ \
+	data.blocks=20261201T000000Z-1-0000aaaa,20261201T000100Z-2-0000bbbb </dev/null >/dev/null 2>&1 ||
+	fail "could not seed a gate.escape"
+land STUB_PR_FILES=scripts/feature.sh STUB_BRANCH=feat/café 9653 --lane
+lane_held 9653 gate-escape "gates/R9: a branch the gate spelled in ASCII"
+land STUB_PR_FILES=scripts/feature.sh 9654 --lane
+expect_status 0 "gates/R9: once the trace reads whole again, a PR no gate.escape names lands"
 
 # --- an escape already undone only notifies (runtime/R96, #918) --------------------
 # A `fixed` or `reverted` outcome is a mistake already undone: reverting the

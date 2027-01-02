@@ -53,6 +53,7 @@ fn note(why: &str) {
 /// ADR-0019 or a record amending it: `Land::events` takes no other, and
 /// tests/land.test.sh holds this table to the records.
 enum Read {
+    GateEscape,
     LaneEscape,
     MergeLand,
     MergeOutcome,
@@ -66,6 +67,7 @@ enum Read {
 impl Read {
     fn kind(self) -> &'static str {
         match self {
+            Read::GateEscape => "gate.escape",
             Read::LaneEscape => "lane.escape",
             Read::MergeLand => "merge.land",
             Read::MergeOutcome => "merge.outcome",

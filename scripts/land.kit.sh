@@ -139,7 +139,9 @@
 #   lane.escape (revert, fix or notified) and one `lane: escape pr:#<N> …`
 #   line — when handling one failed, which records nothing and names the
 #   cause on stderr, or when a lane.escape names this PR in related or its
-#   ticket (runtime/R92-R99, ADR-0049); `path` when the
+#   ticket (runtime/R92-R99, ADR-0049); `gate-escape` when a gate.escape
+#   names the PR's head branch, or the trace's gate events cannot all be read
+#   (gates/R9, ADR-0067); `path` when the
 #   PR's diff touches a file VERSION's files: list names at either end, a
 #   judging file the policy reader names, or a path the lane policy's
 #   LANE_HOLD_PATTERNS select (runtime/R85); `base-red` when the latest run of

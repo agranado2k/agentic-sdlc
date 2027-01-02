@@ -162,8 +162,9 @@ Grouped by the seam each term belongs to. Entry shape:
   no line for is `off` — not adopted yet (ADR-0058).
 - **Gate escape** — in `enforce`, the third consecutive attempt of a gate on
   one branch after two blocks, let through and recorded as one `gate.escape`
-  naming both blocks; a `gate.pass` between blocks restarts the count
-  (ADR-0058, PRD-19 R7, R8).
+  naming both blocks; a `gate.pass` between blocks restarts the count. The
+  **low-risk lane** holds that branch's pull request, `gate-escape`
+  (ADR-0058, ADR-0067, PRD-19 R7 to R9).
   - _Avoid_: "escape" alone — that is the **low-risk lane**'s **Escape**, a
     post-merge outcome; and "bypass", which leaves no record.
 - **Gate report** — `agentic-sdlc gate report <gate>`: each `gate.observe` of
@@ -816,8 +817,9 @@ Grouped by the seam each term belongs to. Entry shape:
 - **Hold** — the **low-risk lane**'s own refusal, after every ordinary refusal
   passed: exit 4, one `lane: held <token>` line, one `merge.land
   outcome=skipped data.via=lane` event. Tokens in checked order: `closed`,
-  `drift`, `escape`, `path`, `base-red`, `check-table`, `verifier`, `switch`,
-  `risk`. A refusal stays exit 2 and silent (ADR-0047).
+  `drift`, `escape`, `gate-escape` (a **gate escape** on the pull request's
+  branch), `path`, `base-red`, `check-table`, `verifier`, `switch`, `risk`.
+  A refusal stays exit 2 and silent (ADR-0047, ADR-0067).
   - _Avoid_: "block", "reject"; not a **held ticket** (an acceptance test's
     hold, ADR-0046).
 - **Escape** — a **post-merge outcome** against a PR the **low-risk lane**
