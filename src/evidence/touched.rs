@@ -59,8 +59,8 @@ impl Touched {
 /// A language whose functions are found by name.
 #[derive(Clone, Copy, PartialEq)]
 enum Language {
-    /// JavaScript and TypeScript.
-    Script,
+    JavaScript,
+    TypeScript,
     Python,
     Rust,
 }
@@ -70,7 +70,8 @@ impl Language {
         let file = path.rsplit(|&c| c == b'/').next()?;
         let dot = file.iter().rposition(|&c| c == b'.')?;
         match &file[dot + 1..] {
-            b"js" | b"mjs" | b"cjs" | b"jsx" | b"ts" | b"mts" | b"cts" | b"tsx" => Some(Language::Script),
+            b"js" | b"mjs" | b"cjs" | b"jsx" => Some(Language::JavaScript),
+            b"ts" | b"mts" | b"cts" | b"tsx" => Some(Language::TypeScript),
             b"py" => Some(Language::Python),
             b"rs" => Some(Language::Rust),
             _ => None,
@@ -103,7 +104,7 @@ impl Language {
     fn comment_marks(self) -> &'static [&'static str] {
         match self {
             Language::Python => &["#"],
-            Language::Script | Language::Rust => &["//", "/*"],
+            _ => &["//", "/*"],
         }
     }
 
@@ -118,36 +119,47 @@ impl Language {
     /// what follows it; `None` where it opens none.
     fn opening(self, before: &str, after: &str) -> Option<Opening> {
         let keyword = match self {
-            Language::Script => "function",
             Language::Python => "def",
             Language::Rust => "fn",
+            _ => "function",
         };
         if before.trim_end_matches(|c: char| c.is_whitespace() || c == '*').rsplit(|c: char| !c.is_alphanumeric()).next() == Some(keyword) {
             return Some(if self == Language::Python { Opening::Indented } else { Opening::Braced });
         }
-        if self != Language::Script {
+        if self == Language::Rust || self == Language::Python {
             return None;
         }
-        // `const f = (n) =>`, `f: function`, `exports.f = async (n) =>`, or
-        // a value that starts on the next line.
-        let value = after.trim_start().strip_prefix(['=', ':']).filter(|v| !v.starts_with(['=', '>', ':']));
-        let bound = value.map(|v| v.lines().next().unwrap_or("").trim());
+        let words: Vec<&str> = before.split(|c: char| c.is_whitespace() || c == '*' || c == '#').filter(|w| !w.is_empty()).collect();
+        let separator = after.trim_start();
         if before.chars().all(|c| c.is_alphanumeric() || " \t_$.#".contains(c))
-            && bound.is_some_and(|v| v.is_empty() || v.ends_with('(') || v.contains("=>") || v.contains("function"))
+            && separator.starts_with(['=', ':'])
+            && !separator[1..].starts_with(['=', '>', ':'])
         {
-            return Some(Opening::Bound);
+            // A name given a type and no value, which looks like a function
+            // and is none, could stand in for one that was not found.
+            let declared = words.iter().any(|w| ["const", "let", "var"].contains(w));
+            let typed = words.iter().any(|w| ["type", "declare"].contains(w))
+                || (self == Language::TypeScript && separator.starts_with(':') && !declared);
+            return match is_function(&separator[1..]) {
+                true if !typed => Some(Opening::Bound),
+                false if !declared => None,
+                _ => Some(Opening::Unknown),
+            };
         }
         // A method, `async f(n) {`: a call has other words before it, or no
         // body after it.
         const MODIFIERS: [&str; 11] =
             ["async", "static", "get", "set", "public", "private", "protected", "readonly", "override", "abstract", "declare"];
-        let modified = before.split(|c: char| c.is_whitespace() || c == '*' || c == '#').all(|w| w.is_empty() || MODIFIERS.contains(&w));
+        let modified = words.iter().all(|w| MODIFIERS.contains(w));
         (modified && after_parameters(after).is_some_and(|rest| rest.starts_with(['{', ':']))).then_some(Opening::Braced)
     }
 
     /// The function opened on the line at `line`, from the decorators above it
     /// to its end.
     fn text(self, source: &str, line: usize, opened: Opening) -> Option<&str> {
+        if opened == Opening::Unknown {
+            return None;
+        }
         let indent = |l: &str| l.len() - l.trim_start().len();
         let margin = indent(source[line..].lines().next()?);
         let mut start = line;
@@ -194,13 +206,14 @@ impl Language {
                 }
                 braced |= c == '{';
             }
-            if depth < 0 {
+            // Closed more than it opened, or a signature with no body.
+            if depth < 0 || (opened == Opening::Braced && !braced && depth == 0 && t.ends_with(';')) {
                 return None;
             }
             let quotes = match self {
-                Language::Script => t.matches('`').count(),
                 Language::Python => t.matches("\"\"\"").count() + t.matches("'''").count(),
                 Language::Rust => 0,
+                _ => t.matches('`').count(),
             };
             in_string ^= quotes % 2 == 1;
         }
@@ -225,12 +238,29 @@ enum Opening {
     Indented,
     /// It is a value, which may have neither.
     Bound,
+    /// A name that may be a function's, in a form this reading cannot follow.
+    Unknown,
 }
 
 /// Whether a line closes what a decorator spread over several lines opened,
 /// `)`, `]` or `})`, and not a block.
 fn closes_a_list(line: &str) -> bool {
     line.trim_start_matches('}').starts_with([')', ']'])
+}
+
+/// Whether what a name is bound to looks like a function, a type before it
+/// allowed: `async (n) =>`, its parameters over several lines or not, one
+/// inside a call, `function`, or a value that starts on the next line.
+fn is_function(value: &str) -> bool {
+    let line = value.lines().next().unwrap_or("");
+    let value = line.find(" = ").map_or(value, |at| &value[at + 3..]).trim_start_matches([' ', '\t']);
+    let parameters = value.strip_prefix("async").unwrap_or(value).trim_start_matches([' ', '\t']);
+    let line = line.trim();
+    line.is_empty()
+        || line.ends_with('(')
+        || line.contains("=>")
+        || line.contains("function")
+        || after_parameters(parameters).is_some_and(|rest| rest.starts_with("=>") || rest.starts_with(':'))
 }
 
 /// What follows a parameter list, type parameters before it allowed.
@@ -286,13 +316,16 @@ mod tests {
             "const f = (n) => {\nreturn 1;\n};",
             "const f = () => {\n  const s = `\ntext\n  `;\n  return 1;\n};",
             "export const f: Handler<T> = async (n) => 1;",
+            "export const f = async ({\n  n,\n}) => {\n  return 1;\n};",
+            "const f: FC<P> = ({\n  n,\n}: P) => 1;",
+            "const f = (a,\n  b): number => 1;",
         ] {
             let source = format!("const a = () => 0;\n/**\n * about f\n */\n{f}\n/**\n * about b\n */\nconst b = () => f(3);\n");
             judge("m.ts", &source, &[("a = () => 0", "a = () => 9"), ("about f", "said of f"), ("about b", "said\n * of b"), ("f(3)", "f(4)")], &[("1", "7")]);
         }
-        for f in ["f(n) {\n    return 1;\n  }", "static async #f<T>(n: T): number {\n    return 1;\n  }", "f: (n) => 1,", "get f() { return 1; }"] {
+        for (path, f) in [("m.ts", "f(n) {\n    return 1;\n  }"), ("m.ts", "static async #f<T>(n: T): number {\n    return 1;\n  }"), ("m.js", "f: (n) => 1,"), ("m.ts", "get f() { return 1; }")] {
             let source = format!("class C {{\n  // not function f\n  @other({{\n    b: 8,\n  }})\n  a() {{ return this.f(0); }}\n\n  @kept({{\n    x: 5,\n  }})\n  // a note\n  {f}\n  b() {{\n    return this.f(2);\n  }}\n}}\n");
-            judge("m.ts", &source, &[("f(0)", "f(9)"), ("f(2)", "f(9)"), ("b: 8", "b: 9")], &[("1", "7"), ("x: 5", "x: 6")]);
+            judge(path, &source, &[("f(0)", "f(9)"), ("f(2)", "f(9)"), ("b: 8", "b: 9")], &[("1", "7"), ("x: 5", "x: 6")]);
         }
     }
 
@@ -310,6 +343,12 @@ mod tests {
             ("m.js", "// function f is bound below\nconst f = curried;\n"),
             ("m.js", "/*\n * f() {}\n */\nconst f = curried;\n"),
             ("m.js", "a(); // function f() {}\nconst f = curried;\n"),
+            ("m.js", "const f = curried;\nconst g = {\n  f: () => 2,\n};\n"),
+            ("m.ts", "interface A {\n  f: (n: number) => void;\n}\nconst f: A = cond ? a : b;\n"),
+            ("m.ts", "interface A {\n  f: (n: number) => void;\n}\nexports['f'] = a;\n"),
+            ("m.ts", "interface A {\n  f(n: number): void;\n}\nconst b = { c() {} };\n"),
+            ("m.ts", "type f = (n: number) => void;\n"),
+            ("m.ts", "declare const f: (n: number) => void;\n"),
             ("m.py", "# def f\nf = lambda n: n\n"),
             ("m.js", "const handlers = { ['f']: () => 1 };\n"),
             ("m.js", "function f() {\n  return ')';\n}\n"),
@@ -330,7 +369,7 @@ mod tests {
     fn a_second_copy_of_a_function_is_added() {
         let one = "class A {\n  f() { return 1; }\n}\n";
         let two = format!("{one}{}", one.replace('A', "B"));
-        let file = |base: &str, head: &str| Touched(vec![File { language: Language::Script, base: base.into(), head: head.into() }]);
+        let file = |base: &str, head: &str| Touched(vec![File { language: Language::JavaScript, base: base.into(), head: head.into() }]);
         assert!(file(one, &two).holds("f", 2));
         assert!(!file(&two, &format!("// note\n{two}")).holds("f", 2));
         assert!(file(&two, &two).holds("f", 1));

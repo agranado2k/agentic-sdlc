@@ -88,7 +88,8 @@ score moved with its tests.
   crapper scored is judged.
 - A function whose end cannot be found, a bracket in one of its strings being
   the usual cause, is judged though the change left it alone. So is every
-  function of a changed file in another language.
+  function of a changed file in another language, and one that is a property
+  of a TypeScript object, which reads like a type.
 - Finding a function is a reading of its text, not a parse: one laid out
   against its language's habits can be cut short, and a change past the cut is
   missed.

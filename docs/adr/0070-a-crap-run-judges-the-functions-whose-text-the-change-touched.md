@@ -52,11 +52,15 @@ Chosen: **option 1**.
    **[operator]**.
 2. **A function's text** is its lines, from the decorators or attributes
    above the line that opens it to its end **[session]**. A comment above it,
-   with no decorator over that, is not its text; a comment or a blank line inside it is.
+   with no decorator over that, is not its text; a comment or a blank line
+   inside it is.
 3. **It is found by its name**, in the changed files of three language
    families: JavaScript and TypeScript, Python, and Rust **[session]**. What
    opens a function is that language's keyword, or in the first a method or a
-   name bound to a function; its end is found by brackets and indentation.
+   name bound to a function; its end is found by brackets and indentation. A
+   name bound with `const`, `let` or `var` to what does not read as a function,
+   and in TypeScript a name given a type alone, which reads like one, cannot be
+   told.
 4. **It is untouched only when all of this holds** **[session]**: the head
    holds as many functions of that name, over all changed files, as crapper
    scored; the end of each is found; and each has the same text, byte for
@@ -84,11 +88,13 @@ Chosen: **option 1**.
   every changed file when one of them changed.
 - **Honest limitation**: finding a function is a reading of text, not a parse.
   Brackets in a string can hide a function's end, and it is then judged. The
-  kit's own JavaScript and Rust functions, 1,850 of them, were read this way
-  once: 43 ends were not found, so those would be judged, and every text that
-  was found over several lines ends on a closing bracket. Code laid
-  out against its language's habits could still be cut short, and a change
-  past the cut missed.
+  kit's own JavaScript and Rust functions, 1,861 of them, were read this way
+  once: 50 ends were not found, so those would be judged, and every text that
+  was found over several lines ends on a closing bracket. Code laid out
+  against its language's habits could still be cut short, and a change past the
+  cut missed.
+- **Bad / trade-off**: a function that is a property of a TypeScript object,
+  `f: (n) => …`, reads like a type and is always judged.
 - **Honest limitation**: a function whose own text is the same may behave
   otherwise because something it calls changed. That is no change of its text,
   and it is not judged.
