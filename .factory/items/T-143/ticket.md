@@ -3,7 +3,7 @@ id: T-143
 type: ticket
 title: The landing script checks a merge's idempotency key before it retries
 parent: PRD-21
-stage: review
+stage: done
 created: 2026-12-05
 updated: 2027-01-02
 deps: [T-141, T-142, T-121]
@@ -12,12 +12,23 @@ stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
   - {stage: build, at: 2027-01-02T01:46Z}
   - {stage: review, at: 2027-01-02T02:17Z}
+  - {stage: qa, at: 2027-01-02T04:25Z}
+  - {stage: done, at: 2027-01-02T04:25Z}
 links:
   pr: "#1201"
 tests:
   commit: "fcea72b0903bdf3d137735ee72b98c2ee8802b4c"
   by: "agranado"
   at: 2026-12-31T20:30Z
+review:
+  outcome: approved
+  commit: "f5508983917e8c91ed150ae2e5d8ec6173fc49f0"
+  by: "claude-agent (delegated by operator, 2026-12-30): review-pr did not block and the verifier, on the author's own provider, passed at the final head; its finding on an unrecorded notice or tag is filed as a follow-up (#1201)"
+  at: 2027-01-02T04:25Z
+qa:
+  outcome: pass
+  by: "claude-agent (delegated by operator, 2026-12-30): #1201 landed, QA suites green on main"
+  at: 2027-01-02T04:25Z
 ---
 
 # T-143 · The landing script checks a merge's idempotency key before it retries
