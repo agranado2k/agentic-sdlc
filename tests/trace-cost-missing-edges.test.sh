@@ -270,9 +270,12 @@ spawn_end "$R1"
 raw run.end ",\"run\":\"$R1\",\"outcome\":\"ok\""
 summary
 reads "it is missing, and one of the window's units: 1 of 20" 19.000000 "cost: 19.000000 (1 missing)"
+raw agent.stop ",\"subject\":\"agent:l1\",\"run\":\"$R1\"$TOK"
+summary
+reads "a sub-agent of its own that stopped does not answer for it" 20.000000 "cost: 20.000000 (1 missing)"
 raw session.usage ",\"subject\":\"session:w1\",\"run\":\"$R1\"$TOK"
 summary
-reads "its own session's usage, in its run, is its usage" 20.000000 ""
+reads "its own session's usage, in its run, is its usage" 21.000000 ""
 trace 19
 spawned "$R1" dispatched
 raw session.start ",\"subject\":\"session:w1\",\"run\":\"$R1\""
