@@ -197,12 +197,13 @@ Grouped by the seam each term belongs to. Entry shape:
   ran on: the evidence a `suite` stamp is checked against (PRD-19).
 - **Evidence run** — one scoring of the code a change touches by an outside
   tool, recorded as one trace event naming the head and the base. The CRAP
-  run, `agentic-sdlc evidence crap`, records `evidence.crap`; the mutation
+  run, `agentic-sdlc evidence crap`, judges the functions the change added or
+  rewrote, and any it cannot tell about, and records `evidence.crap`; the mutation
   run records `evidence.mutation`. Its outcome is one of five: `pass`; `over`,
   a CRAP score above the threshold; `survived`, a mutant no test killed;
   `unavailable`, the tool is missing or gave no result that can be read; and
   `capped`, a mutation run stopped at a limit. Only `pass` is a pass
-  (ADR-0065, PRD-20).
+  (ADR-0065, ADR-0070, PRD-20).
   - _Avoid_: "evidence" alone for it — the **check table**'s evidence cell is a
     pin or a URL.
 - **Evidence policy** — `scripts/evidence.config.sh`, the limits an **evidence

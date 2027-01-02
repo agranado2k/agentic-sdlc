@@ -6,7 +6,8 @@ the tests passing. ADR-0065 is the decision it stands on; the file's format is
 the starter a consumer gets, `templates/docs/specs/README.md`.
 
 Seeded by T-157 from PRD-20's Requirements (factory item, D-05), keeping its
-numbers R1 to R17. T-157 delivered R1, and R3 and R7 for the CRAP run; T-158
+numbers R1 to R17. T-157 delivered R1, and R3 and R7 for the CRAP run; T-260
+narrowed R1 to the functions the change touched (ADR-0070); T-158
 brings the mutation run under the same two. Outside this file a requirement is
 cited as `evidence/R<n>`, and the docs gate fails one that no suite under
 `tests/` names. The kit's own: bootstrap strips it, so no consumer inherits a
@@ -42,13 +43,17 @@ R7. IF a tool is not installed, THEN the wrapper SHALL record the outcome `unava
    a result is this run's own. crapper's other text is neither printed nor
    recorded, and a name that is not one printable word is shown as `?`, its
    score still judged.
-6. One line per function, `<namespace>#<function> <score>`, ` over` after a
-   score above the threshold; then `crap: <outcome>`.
+6. Of the functions crapper scored, those the change added or gave another
+   text are judged, and any the run cannot tell about; the next section says
+   how. The others are neither printed nor recorded.
+7. One line per function judged, `<namespace>#<function> <score>`, ` over`
+   after a score above the threshold; then `crap: <outcome>`. With no function
+   to judge the last line is `crap: pass, no function to judge`.
 
 | Outcome | When | Exit |
 | --- | --- | --- |
-| `pass` | no score is above the threshold, a change with no source included | 0 |
-| `over` | a score is above it: 30 passes, 31 is over | 1 |
+| `pass` | no function judged scores above the threshold, a change that leaves none to judge included | 0 |
+| `over` | one does: 30 passes, 31 is over | 1 |
 | `unavailable` | crapper is not on `PATH`, or its run gave no result that can be read | 69 |
 
 A caller error is exit 2: no `--base`, a ref that names no commit, or one that
@@ -58,13 +63,38 @@ shares no commit with `HEAD`. Only exit 0 is a pass.
 `data.base` (the merge base), `data.threshold`, `data.functions`, `data.over`
 and `data.scores`, a comma-joined `<namespace>#<function>=<score>` list. A
 list too long for the event's line is its blob, one entry a line. An
-`unavailable` run carries why in `reason`, and no score.
+`unavailable` run carries why in `reason`, and no score. So does a `pass` with
+no function to judge: `crapper scored no function`, or `no function crapper
+scored was added or changed`. No other run has a reason.
+
+**Which functions the change touched** (ADR-0070). crapper names a function
+and gives no line, so its text is looked up by its name, in the changed files
+at the head and at the merge base. A function is left out only when all of
+this holds:
+
+- its file is JavaScript, TypeScript, Python or Rust;
+- the head holds as many functions of that name as crapper scored, and the end
+  of each is found, in its file where its namespace is that file's path
+  (`src.board` for `src/board.js`), and over all the changed files otherwise;
+- each has the same text in the file of the same path at the merge base. The
+  text runs from the decorators or attributes above the function to its end.
+
+So a function that is new, rewritten, renamed or moved to another file is judged, whatever it
+scored, and so is one shown as `?`. A function left alone is not, though its
+score moved with its tests.
 
 **Known limits.**
 
-- crapper scores whole files and its result names no line, so a function the
-  change did not touch is scored when its file changed. No gate may block on
-  `over` until that is settled (T-159).
+- Functions of one name in a file are judged together, and over all the
+  changed files where the namespace is not the file's path: when one is
+  touched, each one crapper scored is judged.
+- A function whose end cannot be found, a bracket in one of its strings being
+  the usual cause, is judged though the change left it alone. So is every
+  function of a changed file in another language, and one that is a property
+  of a TypeScript object, which reads like a type.
+- Finding a function is a reading of its text, not a parse: one laid out
+  against its language's habits can be cut short, and a change past the cut is
+  missed.
 - The throwaway worktree holds what git tracks, so a project whose coverage
   needs an untracked install, such as `node_modules`, has none there. What
   crapper then does, fail or score the code as uncovered, is not yet seen.
