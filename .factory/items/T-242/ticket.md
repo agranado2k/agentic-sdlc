@@ -4,14 +4,15 @@ type: ticket
 title: The commit gate reads an empty message as git does
 parent: agentic-sdlc
 class: toil
-stage: ready
+stage: build
 created: 2026-12-31
-updated: 2027-01-01
+updated: 2027-01-02
 deps: []
 priority: 3
 stages:
   - {stage: proposed, at: 2026-12-31T23:28Z}
   - {stage: ready, at: 2027-01-01T13:42Z}
+  - {stage: build, at: 2027-01-02T05:56Z}
 approved_by: "agranado"
 approved_at: 2027-01-01T13:42Z
 ---
