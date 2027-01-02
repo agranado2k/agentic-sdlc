@@ -239,14 +239,17 @@ pub fn spec_line(spec: &[u8], id: &[u8]) -> Option<Vec<u8>> {
 /// living spec of each area the PRD names, which `spec_of` reads, may hold
 /// another PRD's requirement under the same number, or this one amended; so
 /// where the texts differ, and where the PRD has no such line, there is none.
+/// Nor is there one where an `Area:` line is not one bounded area: the living
+/// spec it means cannot be asked.
 pub fn plain_line(prd: &[u8], id: &[u8], spec_of: impl Fn(&[u8]) -> Vec<u8>) -> Option<Vec<u8>> {
     let mut found: Vec<Vec<u8>> = requirement_lines(prd, id).collect();
     let own = found.first()?.clone();
     for line in fence_strip(&lines(prd)) {
-        let area = line.strip_prefix(b"Area:").map(|v| trim_with(v, is_space));
-        if let Some(area) = area.filter(|a| is_bounded_area(a)) {
-            found.extend(requirement_lines(&spec_of(area), id));
+        let Some(area) = line.strip_prefix(b"Area:").map(|v| trim_with(v, is_space)) else { continue };
+        if !is_bounded_area(area) {
+            return None;
         }
+        found.extend(requirement_lines(&spec_of(area), id));
     }
     found.iter().all(|l| trim_end(l, is_space) == trim_end(&own, is_space)).then_some(own)
 }
@@ -510,7 +513,7 @@ mod tests {
         assert_eq!(line("Area: ledger\nR1. one\n", "R1. two\n"), None, "the spec says another");
         assert_eq!(line("R1. one\nR1. two\n", ""), None, "the PRD says two");
         assert_eq!(line("Area: ledger\nR2. two\n", "R1. one\n"), None, "the PRD says none");
-        assert_eq!(line("Area: ../ledger\nR1. one\n", "R1. two\n"), one, "no bounded area");
+        assert_eq!(line("Area: ledger. It ends at R9\nR1. one\n", ""), None, "no bounded area, so no living spec to ask");
     }
 
     /// A caller's `nohup` or `&` outlives the program's own handlers.
