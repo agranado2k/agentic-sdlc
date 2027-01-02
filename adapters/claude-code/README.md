@@ -794,8 +794,10 @@ Two things to know before you trust a row. `export` refuses to print at all
 when `verify` fails on the selection, so a half-import is not a shape you can
 reach by accident. And `cost_usd` reads the literal `unpriced` — never 0 — for
 a token-bearing event whose model has no price in your table, and `missing` for
-a spawn or session event whose usage was never recorded, which is why the
-`CASE` above exists rather than a bare `CAST`.
+a spawn or session event that may be the one whose usage was never recorded,
+which is why the `CASE` above exists rather than a bare `CAST`. A run short of a
+sub-agent's stop marks every spawn of that sort with no tokens of its own, so
+take the number missing from `summary`'s `cost:` line, never from these rows.
 
 ## Refusing an edit at the root checkout
 

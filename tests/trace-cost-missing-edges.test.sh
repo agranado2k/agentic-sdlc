@@ -357,7 +357,7 @@ summary
 reads "the last session of its checkout is open" 19.000000 ""
 raw session.end ',"subject":"session:s9","session":"s9"'
 summary
-reads "once ended it is not" 19.000000 "cost: 19.000000 (1 missing)"
+reads "once ended it is no longer open: missing" 19.000000 "cost: 19.000000 (1 missing)"
 raw session.start ',"subject":"session:s9","session":"s9"'
 summary
 reads "resumed, it is open again" 19.000000 ""
@@ -365,6 +365,16 @@ rm "$TD/current/4c22a75b"
 in_fx TRACE_SESSION=s9 sh scripts/trace.sh begin implement
 summary
 reads "a session holding an open run is open" 19.000000 ""
+trace 19
+raw session.start ',"subject":"session:s9","session":"s9"'
+git -C "$FX" worktree add -q "$SCRATCH/wt-s9" -b wt-s9
+in_fx TRACE_SESSION=s9 sh -c 'cd "$1" && sh scripts/trace.sh begin implement' sh "$SCRATCH/wt-s9"
+[ "$T_STATUS" = 0 ] || fail "begin refused the session's run: $T_ERR"
+summary
+reads "a session whose only run is open in another checkout is open" 19.000000 ""
+git -C "$FX" worktree remove --force "$SCRATCH/wt-s9"
+summary
+reads "a session whose only run is stale is missing" 19.000000 "cost: 19.000000 (1 missing)"
 
 banner "reliability/R14 — a partial group row and the CSV rows say so"
 # costs <--by axis> — each group row's key and its cost, mark included.
