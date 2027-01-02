@@ -17,7 +17,7 @@ stages:
 
 ## Behaviour
 
-Every skill that spawns an agent asks the tier resolver for a model, and many say that nothing printed means the spawn inherits the session's own. The resolver also prints nothing when it fails: exit 2 on a caller's error, a missing policy file or a program too old to know it, and, since T-126, 78 on a policy file holding a line that is no assignment and 127 with no program on PATH. Each says why on stderr. A step that reads the silence alone then runs on the session's model, and a review can run on the model that wrote the change. Found in T-126's review.
+Every skill that spawns an agent asks the tier resolver for a model, and many say that nothing printed means the spawn inherits the session's own. The resolver also prints nothing when it fails: exit 2 on a caller's error, a policy file named and missing, or a program too old to know it, and, since T-126, 78 on a policy file holding a line that is no assignment and 127 with no program on PATH. Each says why on stderr. A step that reads the silence alone then runs on the session's model, and a review can run on the model that wrote the change. Found in T-126's review.
 
 - A step that resolves a tier reads the exit status first. Nothing printed with exit 0 keeps its meaning.
 - On any other exit the step spawns nothing, quotes what the resolver said on stderr and stops.
