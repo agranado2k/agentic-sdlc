@@ -284,6 +284,12 @@ trace 19
 raw spawn ",\"subject\":\"pr:#1\",\"outcome\":\"in-session\"$TOK"
 summary
 reads "a spawn whose own event holds tokens is not missing" 20.000000 ""
+trace 19
+raw spawn ",\"subject\":\"pr:#1\",\"run\":\"$R1\",\"outcome\":\"in-session\"$TOK"
+raw spawn.end ",\"subject\":\"pr:#1\",\"run\":\"$R1\",\"outcome\":\"ok\"$TOK"
+raw spawn ",\"subject\":\"pr:#1\",\"run\":\"$R1\",\"outcome\":\"in-session\""
+summary
+reads "one spawn with tokens on both its events is one spawn: the other is missing" 21.000000 "cost: 21.000000 (1 missing)"
 
 banner "reliability/R12 — an open run, a crashed one and a closed one"
 # The dispatcher's own shape: a detached run registered by the process that
@@ -299,6 +305,12 @@ reads "its dispatcher gone with the run unclosed, it crashed: missing" 19.000000
 in_fx sh scripts/trace.sh end "$(cat "$SCRATCH/run")" outcome=stopped reason="the dispatcher died"
 summary
 reads "the run then closed: still missing" 19.000000 "cost: 19.000000 (1 missing)"
+trace 19
+spawned "$R1" dispatched
+mkdir -p "$TD/runs"
+printf '%s\n' "run=$R1" opened=detached "pid=$$" "host=not-$(uname -n)" >"$TD/runs/$R1"
+summary
+reads "a run another host registered, which nobody here can tell, reads open" 19.000000 ""
 
 # A skill's run on a checkout's stack, open until the checkout is gone.
 trace 19
