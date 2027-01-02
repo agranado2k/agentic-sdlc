@@ -1340,3 +1340,30 @@ fn the_guards_library_sees_only_what_its_caller_exports() {
     }
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// The program's sources without their unit tests, one text a file.
+fn sources_outside_tests(dir: &Path) -> Vec<String> {
+    let mut texts = Vec::new();
+    for entry in fs::read_dir(dir).unwrap() {
+        let at = entry.unwrap().path();
+        if at.is_dir() && at.file_name() != Some("tests".as_ref()) {
+            texts.extend(sources_outside_tests(&at));
+        } else if at.extension() == Some("rs".as_ref()) {
+            let text = fs::read_to_string(&at).unwrap();
+            texts.push(text.split("#[cfg(test)]\nmod tests").next().unwrap().to_string());
+        }
+    }
+    texts
+}
+
+/// The two dispatchers refuse a marker in the same words, and the cascade
+/// finds an oracle line by the words it reads the command after: each is
+/// declared once (T-261).
+#[test]
+fn what_the_dispatchers_share_is_declared_once() {
+    let sources = sources_outside_tests(Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/src")));
+    for words in ["a marker NAME must match", "is set twice", "the oracle: `"] {
+        let declared: usize = sources.iter().map(|text| text.matches(words).count()).sum();
+        assert_eq!(declared, 1, "{words}");
+    }
+}

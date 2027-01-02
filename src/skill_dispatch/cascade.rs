@@ -43,12 +43,14 @@ const UNCOMMITTED: u8 = 3;
 const CHEAP_MODEL: &str = "AGENT_CASCADE_MECHANICAL";
 const WHOLE_SUITE: &[u8] = b"sh -c 'for t in tests/*.sh; do sh \"$t\" || exit 1; done'";
 
+/// What an oracle line says before its command.
+const ORACLE: &[u8] = b"the oracle: `";
+
 /// The line that opens a ticket's Acceptance section, when it is an oracle
 /// line. The section opens with a heading, or a bold lead at a line's start
 /// whose own text, when it has any, is the section's first line (#759). An
 /// oracle line anywhere else is prose.
 fn oracle_line(ticket: &[u8]) -> Option<&[u8]> {
-    const ORACLE: &[u8] = b"the oracle: `";
     let mut inside = false;
     for l in lines(ticket) {
         let hashes = l.iter().take_while(|&&c| c == b'#').count();
@@ -76,10 +78,9 @@ fn oracle_line(ticket: &[u8]) -> Option<&[u8]> {
 /// The line is ticket text, untrusted: it chooses one of these, and supplies
 /// none.
 fn oracle(ticket: &[u8], worktree: &[u8]) -> Option<Vec<u8>> {
-    const OPEN: &[u8] = b"the oracle: `";
     let line = oracle_line(ticket)?;
-    let named = (0..line.len()).rev().filter(|&i| line[i..].starts_with(OPEN)).find_map(|i| {
-        let text = &line[i + OPEN.len()..];
+    let named = (0..line.len()).rev().filter(|&i| line[i..].starts_with(ORACLE)).find_map(|i| {
+        let text = &line[i + ORACLE.len()..];
         text.iter().position(|&c| c == b'`').map(|end| &text[..end])
     })?;
     match named {

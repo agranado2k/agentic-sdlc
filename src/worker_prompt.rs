@@ -3,6 +3,7 @@
 //! value is data and is never read as a template.
 
 use crate::requirement::{cat, chomp, lines, sort_u};
+use crate::sibling::s;
 
 /// A caller's marker: its name, and the value put in its place.
 pub struct Marker {
@@ -26,8 +27,26 @@ fn name_byte(c: u8) -> bool {
 }
 
 /// `[A-Za-z_][A-Za-z0-9_]*`, the whole of it.
-pub fn is_name(v: &[u8]) -> bool {
+fn is_name(v: &[u8]) -> bool {
     v.first().is_some_and(|&c| name_start(c)) && v.iter().all(|&c| name_byte(c))
+}
+
+/// Why a marker cannot take this name; each dispatcher prints it under its
+/// own prefix.
+pub fn check_name(name: &[u8]) -> Result<(), String> {
+    if is_name(name) {
+        return Ok(());
+    }
+    Err(format!("a marker NAME must match [A-Za-z_][A-Za-z0-9_]*, got '{}'", s(name)))
+}
+
+/// Why a name already given is refused: which of two values reached the
+/// worker must never depend on argument order.
+pub fn check_unset(markers: &[Marker], name: &[u8]) -> Result<(), String> {
+    if markers.iter().all(|m| m.name != name) {
+        return Ok(());
+    }
+    Err(format!("marker '{}' is set twice — a NAME may appear in one --set or --set-file only", s(name)))
 }
 
 /// What a prompt's opening lines are.
