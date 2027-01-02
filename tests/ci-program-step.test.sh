@@ -63,7 +63,8 @@ kit-ci.yml:spec-skills
 kit-ci.yml:suite-budget kit-ci.yml:trace-hooks kit-ci.yml:trace-prices
 kit-ci.yml:trace-program kit-ci.yml:trace-skills kit-ci.yml:vocab kit-guards.yml:guards
 kit-ci.yml:demo kit-ci.yml:root-guard
-kit-ci.yml:task-entry kit-ci.yml:catalogue kit-ci.yml:adapters"
+kit-ci.yml:task-entry kit-ci.yml:catalogue kit-ci.yml:adapters
+kit-ci.yml:docs-demo kit-ci.yml:skill-dispatch-edges"
 
 # step_findings <workflow>... — one line per pasted copy of the step, and per
 # base-judged job that calls a local action; exit 1 when any, 0 when none.

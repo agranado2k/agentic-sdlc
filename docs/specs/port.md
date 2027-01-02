@@ -115,6 +115,24 @@ The operator ruled on T-114's decision brief (operator, 2026-12-15):
     f41c95eb5629c44653e649d8a65d032b63bc81b7, and nothing more; port/R1 binds
     every other port as written.
 
+15. **The tier resolver's file is both run and sourced** (T-126's reading, not
+    an operator ruling; the acceptance test the operator approved on
+    2027-01-01 requires a file that is both). Its last line is ruling 5's
+    forward behind the test of whether the file was sourced, and sourced it
+    defines three functions, `resolve_tier`, `agents_tier_names` and
+    `agents_split_harness`, each one line calling the program. They differ
+    from ruling 2's shape where a child process falls short of a sourced
+    function: each passes on the command line what a caller may have set
+    without exporting, keeps in `_agents_said` which warnings were said, so
+    one is said once a process, and sets `_ah_harness` and `_ah_model` itself.
+    `AGENTIC_SDLC_SCRIPT` passed empty names a function call; unset, the
+    program refuses, exit 2. The inventory holds that shape: one call of the
+    program a function, and otherwise only steps that run no command. Nothing
+    in the kit sources it: the agent dispatcher takes the tier names from the
+    program, which ends ruling 12's "stays sh", and the budget library, still
+    sh (ruling 11), finds and sources the tier policy itself, by the
+    resolver's order.
+
 One forward is written, not ported: `.githooks/commit-msg`, the commit gate
 (PRD-19, T-134), is `rust` from its first landing. Its one line differs from
 ruling 5's where a hook must: it refuses a commit on the program's exit 1

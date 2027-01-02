@@ -1993,30 +1993,18 @@ done
 [ -z "$_copies" ] &&
 	pass "no suite or script outside the resolver reads AGENT_HARNESSES: one membership test" ||
 	fail "a copy of the resolver's membership test reads AGENT_HARNESSES in:$_copies"
-# …and the answer it bridges by IS that function's, observed rather than
-# grepped: a library copy whose sourced agents_split_harness says one bare
-# value crosses (the override follows the direct-execution block, so the
-# resolver executed by the wrapper still runs the real one). A wrapper that
-# asks the library leaves that value unbridged, and the walk answers it; one
-# that decided for itself would skip it too.
-PROBE_ASK="$SCRATCH/probe-ask"
-mkdir -p "$PROBE_ASK/scripts"
-cp "$KIT/scripts/agents.kit.sh" "$KIT/scripts/agents.lib.sh" "$PROBE_ASK/scripts/"
-cat >>"$PROBE_ASK/scripts/agents.lib.sh" <<'PROBE_ASK_LIB'
-agents_split_harness() {
-	_ah_harness= _ah_model=$1
-	[ "$1" = vendor-strong-5 ] && _ah_harness=probe
-	return 0
-}
-PROBE_ASK_LIB
-cat >"$PROBE_ASK/scripts/agents.kit.ask.config.sh" <<'PROBE_ASK_CFG'
-AGENT_TIER_REVIEWER='vendor-strong-9'
-AGENT_TIER_REVIEWER_FALLBACK='vendor-strong-5 vendor-third-3'
-PROBE_ASK_CFG
-t_exec env -C "$PROBE_ASK" AGENT_HARNESS_SELF=ask AGENT_UNREACHABLE_MODELS=strong sh scripts/agents.kit.sh reviewer
-[ "$T_OUT" = vendor-strong-5 ] &&
-	pass "the bridge asks the resolver's agents_split_harness: the value it says crosses is left unbridged" ||
-	fail "the bridge did not take agents_split_harness's answer: resolved '$T_OUT', expected vendor-strong-5 (stderr '$T_ERR')"
+# …and the answer it bridges by IS the resolver's, observed rather than
+# grepped: the policy of the crossing probe above with its declaration taken
+# out, and nothing else. There `other:vendor-strong-5` crossed and was left
+# unbridged; here the resolver reads the same value as one model id, so the
+# word covers it and the walk skips it. (Until T-126 this appended a split of
+# its own to a copy of the library and had the wrapper source it; both files
+# are forwards now and the wrapper sources nothing.)
+sed "s/^AGENT_HARNESSES=.*/AGENT_HARNESSES=''/" "$PROBE/scripts/agents.kit.fbx.config.sh" >"$PROBE/scripts/agents.kit.ask.config.sh"
+t_exec env -C "$PROBE" AGENT_HARNESS_SELF=ask AGENT_UNREACHABLE_MODELS=strong sh scripts/agents.kit.sh reviewer
+[ "$T_OUT" = vendor-third-3 ] &&
+	pass "the bridge goes by the resolver's split: the value it left unbridged is bridged once its harness is undeclared" ||
+	fail "the bridge did not take the resolver's split of an undeclared prefix: resolved '$T_OUT', expected vendor-third-3 (stderr '$T_ERR')"
 
 # A pinned id and an unknown word pass the bridge untouched: the id still
 # matches, and the unknown word reaches the resolver to be warned about.

@@ -8,9 +8,10 @@
 //! a caller or a ticket chose is spliced into it unchecked: the model id and
 //! the scratch path are held to a whitelist first.
 
+use crate::agents::{policy_file, TIERS};
 use crate::budget::{self, derive, number, policy_number, policy_value, refuse, whole_number, Budget, Cell, Hit, Mode, Rung};
 use crate::guards::{self, print, say, Load, Policy};
-use crate::requirement::{self as req, cat, chomp, env_nonempty, is_file, join, os, path, toplevel};
+use crate::requirement::{self as req, cat, chomp, env_nonempty, is_file, join, os, path};
 use crate::sibling::{self, digits, find, s};
 use crate::stamp::code;
 use crate::worker_prompt::{self as prompt, Header, Marker, Value};
@@ -71,15 +72,13 @@ fn note(text: &str) {
     say(&[text.as_bytes()]);
 }
 
-fn usage(here: &[u8]) -> u8 {
-    // The tier names are the resolver's, read from it rather than spelled.
-    let tiers = req::filter("sh", &[b"-c", b". \"$1\" && agents_tier_names", b"sh", &join(here, "agents.lib.sh")], b"", &[]).1;
+fn usage() -> u8 {
     note(&format!(
         "usage: agent-dispatch.sh <tier> [domain] (--prompt-file <path> | --prompt <text>)
                           [--set NAME=VALUE ...] [--timeout <seconds>]
                           [--budget-tasks <n>] [--budget-memory <MiB>] [--no-budget]
                           [--dry-run]
-  tier is one of: {}
+  tier is one of: {TIERS}
   --set      replace %%NAME%% in the prompt with VALUE. Repeatable.
   --set-file replace %%NAME%% with the CONTENTS of a file. For a value
              too large for a command line — a diff, say. Repeatable.
@@ -90,8 +89,7 @@ fn usage(here: &[u8]) -> u8 {
   --no-budget
              run this one worker with no budget at all. Said out loud.
   --dry-run  print the agent harness, the model, the expanded command,
-             the depth, the budget and the prompt; run nothing.",
-        s(&chomp(tiers))
+             the depth, the budget and the prompt; run nothing."
     ));
     EX_USAGE
 }
@@ -112,7 +110,7 @@ struct Options {
 }
 
 impl Options {
-    fn parse(here: &[u8], args: &[Vec<u8>]) -> Step<Options> {
+    fn parse(args: &[Vec<u8>]) -> Step<Options> {
         let mut o = Options::default();
         let mut rest = args.iter();
         while let Some(a) = rest.next() {
@@ -153,18 +151,18 @@ impl Options {
                 b"--dry-run" => o.dry_run = true,
                 _ if a.starts_with(b"--") => {
                     note(&format!("x dispatch: unknown option '{}'.", s(a)));
-                    return Err(usage(here));
+                    return Err(usage());
                 }
                 _ if o.tier.is_empty() => o.tier.clone_from(a),
                 _ if o.domain.is_empty() => o.domain.clone_from(a),
                 _ => {
                     note(&format!("x dispatch: unexpected argument '{}'.", s(a)));
-                    return Err(usage(here));
+                    return Err(usage());
                 }
             }
         }
         if o.tier.is_empty() {
-            return Err(usage(here));
+            return Err(usage());
         }
         Ok(o)
     }
@@ -230,15 +228,7 @@ fn readable_value(file: &[u8]) -> Step<()> {
 /// kit's own beside or above the forward — read, never run. None there is no
 /// refusal here: the resolver says so when it is asked.
 pub fn tier_policy(here: &[u8]) -> Step<Policy> {
-    let file = match env_nonempty("AGENTS_CONFIG") {
-        Some(named) => Some(named).filter(|f| is_file(f)),
-        None => toplevel(Some(here))
-            .filter(|t| !t.is_empty())
-            .map(|t| join(&t, "scripts/agents.config.sh"))
-            .into_iter()
-            .chain([join(here, "agents.config.sh")])
-            .find(|f| is_file(f)),
-    };
+    let file = policy_file(&env_nonempty("AGENTS_CONFIG").unwrap_or_default(), here).ok().flatten();
     match file.map(|f| guards::read_policy(&f)) {
         Some(Load::Loaded(p)) => Ok(p),
         Some(Load::Exit(status)) => Err(status),
@@ -426,7 +416,7 @@ pub fn run(args: &[OsString]) -> u8 {
         return refuse(&format!("cannot find agents.lib.sh in {}", s(&here)));
     }
     let args: Vec<Vec<u8>> = args.iter().map(|a| a.clone().into_vec()).collect();
-    let o = match Options::parse(&here, &args) {
+    let o = match Options::parse(&args) {
         Ok(o) => o,
         Err(status) => return status,
     };
