@@ -96,7 +96,7 @@ fn is_empty(message: &str) -> bool {
     if !signed_off_alone(&stripped(kept, true)) {
         return false;
     }
-    let asked = Asked::of(&ancestors(std::process::id(), &processes()));
+    let asked = Asked::of(&git_above(std::process::id(), &processes(), argv));
     let mode = asked.cleanup.or_else(|| trace::git(&["config", "--get", "commit.cleanup"])).unwrap_or_default();
     let comments = match mode.as_str() {
         "verbatim" => return false,
@@ -125,30 +125,48 @@ fn signed_off_alone(text: &[u8]) -> bool {
 /// What the git command that runs this hook was asked for. Git hands a hook
 /// neither its subcommand nor its `--cleanup`, so they are read from the
 /// command line of the nearest git above this process.
-#[derive(Default)]
 struct Asked {
+    /// The merge is made by `git merge`, which counts sign-offs as text;
+    /// `git merge --continue` makes it as `git commit` does.
     merge: bool,
     /// The last `--cleanup`, none when it was not given or taken back.
     cleanup: Option<String>,
 }
 
 impl Asked {
-    /// `commands`: the command lines above this process, the nearest first.
-    fn of(commands: &[&str]) -> Asked {
-        let is_git = |c: &&&str| c.split(' ').next().is_some_and(|p| p.rsplit('/').next() == Some("git"));
-        let mut words = commands.iter().find(is_git).map(|c| c.split_whitespace()).into_iter().flatten();
+    fn of(argv: &[String]) -> Asked {
+        // Git takes an unambiguous abbreviation of an option.
+        let short_for = |name: &str, option: &str, least: &str| name.starts_with(least) && option.starts_with(name);
+        let mut words = argv.iter().map(String::as_str).take_while(|w| *w != "--");
         let mut asked = Asked { merge: words.find(|w| matches!(*w, "commit" | "merge")) == Some("merge"), cleanup: None };
         while let Some(word) = words.next() {
             let (name, value) = word.split_once('=').map_or((word, None), |(n, v)| (n, Some(v)));
-            if name == "--no-cleanup" {
+            if short_for(name, "--continue", "--con") {
+                asked.merge = false;
+            } else if name == "--no-cleanup" {
                 asked.cleanup = None;
-            } else if name.starts_with("--cl") && "--cleanup".starts_with(name) {
-                // Git takes an unambiguous abbreviation of an option.
+            } else if short_for(name, "--cleanup", "--cl") {
                 asked.cleanup = value.or_else(|| words.next()).map(str::to_string);
             }
         }
         asked
     }
+}
+
+/// The arguments of the nearest git above `pid`: as `argv` gives them, each
+/// whole, so no word inside a message is taken for an option; else the listed
+/// command line at its blanks.
+fn git_above(pid: u32, listed: &str, argv: impl Fn(u32) -> Option<Vec<String>>) -> Vec<String> {
+    let is_git = |c: &str| c.split(' ').next().is_some_and(|p| p.rsplit('/').next() == Some("git"));
+    let above = ancestors(pid, listed);
+    let Some((git, command)) = above.into_iter().find(|(_, c)| is_git(c)) else { return Vec::new() };
+    argv(git).unwrap_or_else(|| command.split_whitespace().map(str::to_string).collect())
+}
+
+/// A process's arguments from `/proc`, none on a system without it.
+fn argv(pid: u32) -> Option<Vec<String>> {
+    let line = std::fs::read(format!("/proc/{pid}/cmdline")).ok()?;
+    Some(line.split(|&c| c == 0).map(|w| String::from_utf8_lossy(w).into_owned()).collect())
 }
 
 /// Every process as `<pid> <parent> <command line>`; nothing where `ps` cannot
@@ -162,8 +180,8 @@ fn processes() -> String {
     String::from_utf8_lossy(&listed.map(|o| o.stdout).unwrap_or_default()).into_owned()
 }
 
-/// The command lines above `pid`, its parent's first.
-fn ancestors(pid: u32, listed: &str) -> Vec<&str> {
+/// The processes above `pid` and their command lines, its parent first.
+fn ancestors(pid: u32, listed: &str) -> Vec<(u32, &str)> {
     let mut rows = std::collections::HashMap::new();
     for line in listed.lines() {
         let mut cells = line.trim_start().splitn(2, ' ');
@@ -176,8 +194,8 @@ fn ancestors(pid: u32, listed: &str) -> Vec<&str> {
     // Each row is taken out as it is walked, so no cycle holds the walk.
     let mut at = rows.remove(&pid).map(|(parent, _)| parent);
     let mut above = Vec::new();
-    while let Some((parent, command)) = at.and_then(|p| rows.remove(&p)) {
-        above.push(command);
+    while let Some((own, (parent, command))) = at.and_then(|p| rows.remove_entry(&p)) {
+        above.push((own, command));
         at = Some(parent);
     }
     above
@@ -276,27 +294,37 @@ mod tests {
     }
 
     #[test]
-    fn the_nearest_git_says_which_command_and_cleanup_it_was_given() {
-        let asked = |line: &str| {
-            let a = Asked::of(&["/bin/sh .githooks/commit-msg f", line, "git commit --cleanup=strip"]);
+    fn the_arguments_say_which_command_and_cleanup_git_was_given() {
+        let asked = |argv: &[&str]| {
+            let a = Asked::of(&argv.iter().map(|w| w.to_string()).collect::<Vec<_>>());
             (a.merge, a.cleanup)
         };
         let mode = |m: &str| Some(m.to_string());
-        assert_eq!(asked("git commit -s"), (false, None));
-        assert_eq!(asked("/usr/lib/git-core/git commit --cleanup=verbatim -s"), (false, mode("verbatim")));
-        assert_eq!(asked("git -C /r merge --clean whitespace side"), (true, mode("whitespace")));
-        assert_eq!(asked("git commit --cleanup=verbatim --cleanup=strip"), (false, mode("strip")));
-        assert_eq!(asked("git commit --cleanup=verbatim --no-cleanup"), (false, None));
-        assert_eq!(asked("git -c commit.cleanup=verbatim commit --close"), (false, None));
-        let none = Asked::of(&["sh -c x"]);
-        assert_eq!((none.merge, none.cleanup), (false, None));
+        assert_eq!(asked(&["git", "commit", "-s"]), (false, None));
+        assert_eq!(asked(&["git", "commit", "--cleanup=verbatim", "-s"]), (false, mode("verbatim")));
+        assert_eq!(asked(&["git", "-C", "/r", "merge", "--clean", "whitespace", "side"]), (true, mode("whitespace")));
+        assert_eq!(asked(&["git", "merge", "--continue"]), (false, None));
+        assert_eq!(asked(&["git", "commit", "--cleanup=verbatim", "--cleanup=strip"]), (false, mode("strip")));
+        assert_eq!(asked(&["git", "commit", "--cleanup=verbatim", "--no-cleanup"]), (false, None));
+        assert_eq!(asked(&["git", "-c", "commit.cleanup=verbatim", "commit", "--", "--cleanup=strip"]), (false, None));
+        assert_eq!(asked(&["git", "commit", "-m", "# say --cleanup=strip"]), (false, None));
+        assert_eq!(asked(&[]), (false, None));
+    }
+
+    #[test]
+    fn the_nearest_git_is_read_whole_where_its_arguments_can_be() {
+        let listed = "40 30 agentic-sdlc\n30 20 /bin/sh hooks/commit-msg f\n20 10 /usr/lib/git-core/git commit -m # a b\n10 1 git ci\n";
+        let whole = |pid| (pid == 20).then(|| vec!["git".to_string(), "# a b".to_string()]);
+        assert_eq!(git_above(40, listed, whole), ["git", "# a b"]);
+        assert_eq!(git_above(40, listed, |_| None), ["/usr/lib/git-core/git", "commit", "-m", "#", "a", "b"]);
+        assert!(git_above(40, "40 30 a\n30 1 sh\n", |_| None).is_empty());
     }
 
     #[test]
     fn the_command_lines_above_a_process_end_where_the_listing_does() {
         let listed = "    1     0 init\n  30    20 agentic-sdlc commit-msg f\n  20    10 /bin/sh hook\n  10     7 git commit -m a\nb 2 c\n";
-        assert_eq!(ancestors(30, listed), ["/bin/sh hook", "git commit -m a"]);
-        assert_eq!(ancestors(5, "5 6 a\n6 5 b\n"), ["b"]);
+        assert_eq!(ancestors(30, listed), [(20, "/bin/sh hook"), (10, "git commit -m a")]);
+        assert_eq!(ancestors(5, "5 6 a\n6 5 b\n"), [(6, "b")]);
         assert!(ancestors(30, "").is_empty());
     }
 

@@ -307,6 +307,25 @@ git -C "$REPO" checkout -q -b feat/side main
 git -C "$REPO" commit -q --no-verify --allow-empty -m 'feat: side'
 git -C "$REPO" checkout -q feat/x
 as_git made missing "a merge's sign-off is a message to git" merge --no-ff --signoff -m '' feat/side
+echo x >"$REPO/f"
+git -C "$REPO" add f
+git -C "$REPO" commit -q --no-verify -m 'feat: f here'
+git -C "$REPO" checkout -q feat/side
+echo y >"$REPO/f"
+git -C "$REPO" add f
+git -C "$REPO" commit -q --no-verify -m 'feat: f there'
+git -C "$REPO" checkout -q feat/x
+git -C "$REPO" merge -q --no-commit feat/side >/dev/null 2>&1
+echo z >"$REPO/f"
+git -C "$REPO" add f
+EDIT='Signed-off-by: T <t@example.invalid>\n'
+export EDIT
+as_git aborted - "merge --continue, a sign-off alone" merge --continue
+unset EDIT
+fixture observe
+if [ -r /proc/self/cmdline ]; then
+	as_git made missing "a comment-shaped message that names strip" commit --allow-empty -m '# say --cleanup=strip'
+fi
 fixture enforce
 t_exec hermetic "$WITH" git -C "$REPO" commit -q --allow-empty --cleanup=verbatim -m ' '
 expect_status 1 "gates/R12: verbatim, in enforce a blank message git would keep is refused"
