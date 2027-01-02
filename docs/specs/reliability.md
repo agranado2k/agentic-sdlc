@@ -163,10 +163,11 @@ run is still open (T-251):
   Neither is expected to record more.
 - **Where it errs.** A session killed with a run on its stack reads open until
   that run is ended, and so does a killed session that no later one followed in
-  its checkout. A stop filed under another run leaves its spawn counted as
-  missing, and a stop with no `spawn` event can stand in for one that is. A
-  detached run reads `stale` once the process that began it exits, so a
-  cascade's rung handed back to the session is counted while it still runs. A
-  spawn and a stop that carry no run are matched with each other across the
-  window, and such a spawn is never open. A `session.start` with no subject
-  names no session, and is not counted.
+  its checkout. A session still working with no open run is counted once a
+  later one starts in its checkout. A stop filed under another run leaves its
+  spawn counted as missing, and a stop with no `spawn` event can stand in for
+  one that is. A detached run reads `stale` once the process that began it
+  exits, so a cascade's rung handed back to the session is counted while it
+  still runs. A spawn and a stop that carry no run are matched with each other
+  across the window, and such a spawn is never open. A `session.start` with no
+  subject names no session, and is not counted.
