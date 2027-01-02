@@ -27,6 +27,19 @@ pub fn agent_marker() -> Option<&'static str> {
     AGENT_MARKERS.split(' ').find(|m| crate::requirement::env_nonempty(m).is_some())
 }
 
+/// Who a ruling is by: the operator, or a session.
+pub const OPERATOR: &str = "operator";
+pub const SESSION: &str = "session";
+
+/// Who rules from this environment, never an argument's say.
+pub fn ruler() -> &'static str {
+    if agent_marker().is_some() {
+        SESSION
+    } else {
+        OPERATOR
+    }
+}
+
 const USAGE: &str = "usage: sh scripts/ruling.sh <PR> <A2-n> keep|change [--head <commit>] | <PR> --unruled [--head <commit>] | <PR> --defaults --base <ref> [--head <commit>]";
 
 /// A stop: the stderr line and the exit status.
@@ -345,7 +358,7 @@ fn rule(pr: &str, head: &[u8], item: &[u8], outcome: &[u8], state: &State) -> Re
             s(item)
         )));
     };
-    let by: &[u8] = if agent_marker().is_some() { b"session" } else { b"operator" };
+    let by = ruler().as_bytes();
     let line = format!("ruling: {} pr:#{pr} {} {} {} {}", s(outcome), s(item), s(surface), s(head), s(by));
     if state.holds(item, by, Some(outcome)) {
         say("that ruling is already in the trace — nothing recorded");

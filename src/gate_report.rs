@@ -4,15 +4,17 @@
 //!
 //! `report` lists each `gate.observe` of the gate since its mode last changed
 //! in the gates policy at the base, one line each — the event, its subject,
-//! reason, date and latest ruling, or `unruled` — then one verdict line:
-//! `ready: enforce` when there is a case and every one is ruled `right`, else
-//! `not-ready: <n> wrong` or `not-ready: <n> unruled`. It changes no policy.
+//! reason, date, latest ruling and who made it, or `unruled` — then one
+//! verdict line: `ready: enforce` when there is a case and the operator ruled
+//! every one `right`, else `not-ready: <n> wrong` or `not-ready: <n> unruled`,
+//! a `right` of anyone else's counted as unruled. It changes no policy.
 //! Exit 0 with a verdict, 1 with none, said on stderr, when the policy or the
 //! trace cannot be read; 2 a caller error.
 //!
-//! `rule` records one `gate.ruling` on `gate:<gate>` naming the event, and
-//! nothing when that is already the event's latest ruling. Exit 0 ruled, 1
-//! not recorded, 2 a caller error or an event that is no `gate.observe`.
+//! `rule` records one `gate.ruling` on `gate:<gate>` naming the event and who
+//! ruled, `session` or `operator` as the ruling recorder decides it, and
+//! nothing when the event's latest ruling already says so. Exit 0 ruled, 1 not
+//! recorded, 2 a caller error or an event that is no `gate.observe`.
 //!
 //! WHEN THE MODE CHANGED is read from the base's own line of commits, its
 //! first parents, so a change dates from the merge that brought it to the
@@ -24,7 +26,8 @@ use std::path::Path;
 
 use crate::gate::{self, Call, Mode};
 use crate::json::Value;
-use crate::trace;
+use crate::ruling::{OPERATOR, SESSION};
+use crate::{ruling, trace};
 
 const REPORT_USAGE: &str = "usage: agentic-sdlc gate report <gate>";
 const RULE_USAGE: &str = "usage: agentic-sdlc gate rule <event> right|wrong";
@@ -88,17 +91,24 @@ pub fn rule(args: &[String]) -> u8 {
         eprintln!("gate: the trace holds no gate.observe '{event}' to rule on");
         return 2;
     };
-    if ruling(&held, event) == Some(outcome) {
+    let by = ruling::ruler();
+    if latest(&held, event).is_some_and(|r| r.says(outcome, by)) {
         return 0;
     }
     gate::emit(
         Some(&top),
-        &["kind=gate.ruling".into(), format!("subject=gate:{gate}"), format!("outcome={outcome}"), format!("data.event={event}")],
+        &[
+            "kind=gate.ruling".into(),
+            format!("subject=gate:{gate}"),
+            format!("outcome={outcome}"),
+            format!("data.event={event}"),
+            format!("data.by={by}"),
+        ],
     );
     // The trace script writes where the checkout's own policy points, which
     // may not be the trace the base names: the ruling counts once it is read
     // back from that one.
-    if read().is_ok_and(|now| ruling(&now, event) == Some(outcome)) {
+    if read().is_ok_and(|now| latest(&now, event).is_some_and(|r| r.says(outcome, by))) {
         return 0;
     }
     eprintln!("gate: the ruling on {event} was not recorded in the trace the report reads");
@@ -154,12 +164,13 @@ fn render(events: &[Value], gate: &str, since: Option<&str>) -> String {
             continue;
         }
         let id = text(e, "id");
-        let ruled = ruling(events, id);
+        let ruled = latest(events, id);
         cases += 1;
-        right += usize::from(ruled == Some("right"));
-        wrong += usize::from(ruled == Some("wrong"));
+        right += usize::from(ruled == Some(Ruling { outcome: "right", by: OPERATOR }));
+        wrong += usize::from(ruled.is_some_and(|r| r.outcome == "wrong"));
+        let said = ruled.map_or_else(|| "unruled".into(), |r| format!("{} {}", r.outcome, r.by));
         let date = at.split('T').next().unwrap_or(at);
-        out.push_str(&format!("{id} {} {} {date} {}\n", text(e, "subject"), data(e, "cause"), ruled.unwrap_or("unruled")));
+        out.push_str(&format!("{id} {} {} {date} {said}\n", text(e, "subject"), data(e, "cause")));
     }
     out.push_str(&match (cases, wrong) {
         (_, 1..) => format!("not-ready: {wrong} wrong"),
@@ -169,9 +180,27 @@ fn render(events: &[Value], gate: &str, since: Option<&str>) -> String {
     out
 }
 
-/// The outcome of the event's latest ruling.
-fn ruling<'a>(events: &'a [Value], event: &str) -> Option<&'a str> {
-    events.iter().rev().find(|e| is(e, "gate.ruling") && data(e, "event") == event).map(|e| text(e, "outcome"))
+/// A ruling on one case, and who made it: `unknown` for a ruling written
+/// before its event named anyone.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Ruling<'a> {
+    outcome: &'a str,
+    by: &'a str,
+}
+
+impl Ruling<'_> {
+    /// Whether `by` ruling `outcome` would only repeat this one. A session
+    /// adds nothing to the operator's; the operator's adds to a session's.
+    fn says(self, outcome: &str, by: &str) -> bool {
+        self.outcome == outcome && (self.by == by || self.by == OPERATOR)
+    }
+}
+
+/// The event's latest ruling.
+fn latest<'a>(events: &'a [Value], event: &str) -> Option<Ruling<'a>> {
+    let found = events.iter().rev().find(|e| is(e, "gate.ruling") && data(e, "event") == event)?;
+    let by = Some(data(found, "by")).filter(|by| [OPERATOR, SESSION].contains(by)).unwrap_or("unknown");
+    Some(Ruling { outcome: text(found, "outcome"), by })
 }
 
 fn is(event: &Value, kind: &str) -> bool {
@@ -224,8 +253,8 @@ mod tests {
             ruled("r1", "right"),
             ruled("r2", "wrong"),
         ]);
-        assert_eq!(ruling(&e, "a"), Some("wrong"));
-        assert_eq!(ruling(&e, "b"), None);
+        assert_eq!(latest(&e, "a"), Some(Ruling { outcome: "wrong", by: "unknown" }));
+        assert_eq!(latest(&e, "b"), None);
         assert!(render(&e, "g", None).ends_with("not-ready: 1 wrong"));
     }
 }
