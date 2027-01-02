@@ -431,7 +431,7 @@ fn is_token(s: &str) -> bool {
     !b.is_empty() && b[0].is_ascii_lowercase() && b.iter().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'_')
 }
 
-fn is_agent_type(s: &str) -> bool {
+pub(crate) fn is_agent_type(s: &str) -> bool {
     let b = s.as_bytes();
     !b.is_empty() && b[0].is_ascii_lowercase() && b.iter().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'-')
 }
@@ -441,7 +441,7 @@ pub(crate) fn is_kind(v: &str, kinds: &str) -> bool {
 }
 
 /// The kind's own outcome vocabulary, read from TRACE_OUTCOMES.
-fn check_outcome(kind: &str, value: &str, outcomes: &str) -> Result<(), String> {
+pub(crate) fn check_outcome(kind: &str, value: &str, outcomes: &str) -> Result<(), String> {
     let Some(words) = outcomes.split(' ').find_map(|e| e.strip_prefix(kind).and_then(|r| r.strip_prefix('='))) else {
         return Err(format!("{kind} has no row in TRACE_OUTCOMES — the table and the kind list have drifted"));
     };

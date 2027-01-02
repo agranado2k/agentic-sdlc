@@ -9,7 +9,7 @@
 # call was denied; only the absence of what follows can. So this hook leaves a
 # marker keyed by the call's tool-use id, tool-post.sh removes it when the call
 # returns, and session-end.sh sweeps whatever is left into one
-# `tool.use outcome=denied` each. See hook.lib.sh, "the pending marker".
+# `tool.use outcome=denied` each.
 #
 # WHAT A MARKER HOLDS: the tool's name and the input head — the first 512 bytes
 # of the input, scrubbed for one trace line by the same reader tool-post.sh
@@ -26,36 +26,12 @@
 # refuses leaves no marker for the same reason, and tool-post.sh records the
 # drift when the call returns.
 #
-# Exits 0 unconditionally and says nothing on stdout. See hook.lib.sh.
-
-set -u
-
-. "$(dirname "$0")/hook.lib.sh"
-
-hook_tools_on || {
-	cat >/dev/null 2>&1
-	exit 0
-}
-# The ask's error line is discarded here: this hook runs on every tool call,
-# and the session hooks already say a refused policy once (hook_dir).
-tdir=$(hook_dir 2>/dev/null) || {
-	cat >/dev/null 2>&1
-	exit 0
-}
-
-hook_read
-
-command -v node >/dev/null 2>&1 || exit 0
-
-stage=
-mkdir -p "$tdir/tmp" 2>/dev/null && stage=$(mktemp -d "$tdir/tmp/pre.XXXXXX" 2>/dev/null) || stage=
-[ -n "$stage" ] || exit 0
-
-if fields=$(printf '%s' "$hook_json" | node "$hook_here/tool-payload.mjs" "$stage" 2>/dev/null); then
-	# One scalar the reader printed, the way tool-post.sh reads it.
-	field() { printf '%s\n' "$fields" | sed -n "s/^$1 //p" | sed -n '1p'; }
-	hook_pending_add "$tdir" "$(field session)" "$(field tool_use_id)" "$(field tool)" "$stage/head"
-fi
-
-rm -rf "$stage" 2>/dev/null || :
-exit 0
+# Exits 0 unconditionally and says nothing on stdout.
+#
+# THE FORWARD (PRD-18, T-128): the hook is the agentic-sdlc program's
+# `tool-pre`, and the last line of this file runs it. With no program on
+# PATH it prints the install line and exits 127; with one older than this file
+# it names the installer and exits 1. Neither is 2, the agent harness's block
+# status, so neither holds a session up: nothing is recorded, and that is all.
+# The rules it keeps are in the program (src/trace_hooks.rs in the kit).
+command -v agentic-sdlc >/dev/null 2>&1 || { echo "x tool-pre: the agentic-sdlc program is not installed — install it with the kit's install.sh (UPDATING.md)" >&2; exit 127; }; AGENTIC_SDLC_SCRIPT=$0 agentic-sdlc tool-pre "$@"; rc=$?; [ "$rc" != 2 ] || { echo "x tool-pre: the agentic-sdlc program on PATH is older than this hook, so nothing was recorded — reinstall it with the kit's install.sh (UPDATING.md)" >&2; exit 1; }; exit "$rc"

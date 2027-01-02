@@ -104,6 +104,16 @@ The operator ruled on T-114's decision brief (operator, 2026-12-15):
     `drift` and hold cases were added. The acceptance covers the two files'
     edits as they stood at fe9061bf311a28867cb1b64d161f1a56d9200c70 and
     nothing more; port/R1 binds every other port as written.
+14. **The trace hooks' port changes two existing suites** (operator,
+    2027-01-01, T-128). Asked "Do you accept removing the five outdated lines
+    from tests/port-hooks.test.sh and keeping the changes to five checks in
+    tests/trace-hooks.test.sh, so that I can land #1193?", the operator
+    answered "yes". The five lines said that a hook still sources the hook
+    library, and none does. The five checks read a hook's sh source, which no
+    forward can pass. The acceptance covers the removal of those five lines,
+    and the edits to tests/trace-hooks.test.sh as they stood at
+    f41c95eb5629c44653e649d8a65d032b63bc81b7, and nothing more; port/R1 binds
+    every other port as written.
 
 One forward is written, not ported: `.githooks/commit-msg`, the commit gate
 (PRD-19, T-134), is `rust` from its first landing. Its one line differs from
@@ -135,6 +145,35 @@ requires it). The inventory lets a file under `.githooks/` or an adapter's
 ports whole: with no program on PATH each exits 127, which git reads as a
 refused commit or push, and the agent harness as a hook error that lets the
 call through.
+
+The adapter's five trace hooks that only record (session-start, session-end,
+subagent-stop, tool-pre and tool-post; T-128) take a forward of their own. The
+agent harness reads a hook's exit 2 as a refusal, and 2 is also what an older
+program answers a command it does not know, so ruling 5's line would block
+every tool call behind a hook whose whole promise is to change nothing. Theirs
+opens with ruling 5's guard, runs the program, and passes its status on, save
+that a 2 is said on stderr, naming the reinstall, and turned into 1. The
+inventory holds it byte for byte for those five names. The spawn guard and the
+kill guard keep ruling 5's line: on an older program they refuse.
+
+`hook.lib.sh` stays `5 sh` past those hooks: the root guard, in the program
+since T-127, asks it for the root checkout, and existing suites read it. T-253
+removes it. The hooks' two Node readers stay beside them, run by the program.
+Their three policy values (`TRACE_TOOLS`, `TRACE_AGENT_WAIT_MS`,
+`TRACE_BEHIND_WARN`) are read through the parser (R5, R6), so a policy file
+that holds a command sets none of them.
+
+Ruling 14 covers five checks of `tests/trace-hooks.test.sh`, and no other
+check there changes. Four proved that the check "tracing off spawns no trace
+work" can fail, by taking a guard line out of an sh body; they now prove it by
+running the same hook with tracing on. The fifth read the spelling of an sh
+pattern and is gone with the pattern; the hostile model ids beside it still run
+through the hook.
+
+Two more edits under `tests/` are session rulings, not the operator's, and
+change no existing check: `tests/port-inventory-edges.test.sh` gains cases for
+the recording hooks' forward, and the words beside the library's inventory
+check in `tests/port-hooks.test.sh` now name the root guard as its reader.
 
 ## Requirements
 
