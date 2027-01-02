@@ -27,7 +27,7 @@ Every skill that spawns an agent asks the tier resolver for a model, and many sa
 
 ## Acceptance
 
-- A suite holds a named list of the passages that say what nothing printed by the resolver means, and goes red on one that does not name the exit, so on today's text. The list holds the places that give the rule without naming the resolver's file: `constitution/local-workflow.md.template`, the Claude Code adapter's four agent types and `docs/capability-tiers.md`.
+- A suite holds a named list of the passages that say what nothing printed by the resolver means, and goes red on one that does not name the exit, so on today's text. The list also holds these places, which the search below does not reach: `constitution/local-workflow.md.template`, the Claude Code adapter's four agent types and `docs/capability-tiers.md`.
 - Each file of the skills, the adapters and the constitution's templates that names `scripts/agents.lib.sh` is on that list too, or named beside it as giving the silence no meaning. The suite goes red on one that is neither.
 - The skill suites and the docs gate pass.
 
