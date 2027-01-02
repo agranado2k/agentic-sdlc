@@ -4,7 +4,7 @@ type: ticket
 title: A gate ruling records who made it
 parent: agentic-sdlc
 class: toil
-stage: review
+stage: done
 created: 2027-01-01
 updated: 2027-01-02
 deps: []
@@ -14,10 +14,21 @@ stages:
   - {stage: ready, at: 2027-01-01T13:42Z}
   - {stage: build, at: 2027-01-02T09:08Z}
   - {stage: review, at: 2027-01-02T09:20Z}
+  - {stage: qa, at: 2027-01-02T10:01Z}
+  - {stage: done, at: 2027-01-02T10:01Z}
 approved_by: "agranado"
 approved_at: 2027-01-01T13:42Z
 links:
   pr: "#1220"
+review:
+  outcome: approved
+  commit: "d617e34b16d22d947ae666b318bed50f6b6aacf4"
+  by: "claude-agent (delegated by operator, 2026-12-30): review-pr did not block and the verifier, on the author's own provider, passed at the final head; the root guard's gap on gate rulings is filed as a follow-up (#1220)"
+  at: 2027-01-02T10:01Z
+qa:
+  outcome: pass
+  by: "claude-agent (delegated by operator, 2026-12-30): #1220 landed, QA suites green on main"
+  at: 2027-01-02T10:01Z
 ---
 
 # T-247 · A gate ruling records who made it

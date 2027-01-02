@@ -4,7 +4,7 @@ type: ticket
 title: The commit gate tells an older program's user how to replace it
 parent: agentic-sdlc
 class: toil
-stage: review
+stage: done
 created: 2027-01-01
 updated: 2027-01-02
 deps: []
@@ -14,10 +14,21 @@ stages:
   - {stage: ready, at: 2027-01-01T13:42Z}
   - {stage: build, at: 2027-01-02T08:56Z}
   - {stage: review, at: 2027-01-02T09:03Z}
+  - {stage: qa, at: 2027-01-02T10:01Z}
+  - {stage: done, at: 2027-01-02T10:01Z}
 links:
   pr: "#1219"
 approved_by: "agranado"
 approved_at: 2027-01-01T13:42Z
+review:
+  outcome: approved
+  commit: "4bfb2d9d2be8505f2678bb6321a48cd7cba02591"
+  by: "claude-agent (delegated by operator, 2026-12-30): review-pr did not block and the verifier, on the author's own provider, passed at the final head; the installer's limits in an existing project are filed as a follow-up (#1219)"
+  at: 2027-01-02T10:01Z
+qa:
+  outcome: pass
+  by: "claude-agent (delegated by operator, 2026-12-30): #1219 landed, QA suites green on main"
+  at: 2027-01-02T10:01Z
 ---
 
 # T-252 · The commit gate tells an older program's user how to replace it

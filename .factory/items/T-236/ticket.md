@@ -4,7 +4,7 @@ type: ticket
 title: Every git call the program makes scrubs the inherited repository environment
 parent: agentic-sdlc
 class: toil
-stage: review
+stage: done
 created: 2026-12-27
 updated: 2027-01-02
 deps: []
@@ -16,8 +16,19 @@ stages:
   - {stage: ready, at: 2027-01-01T13:42Z}
   - {stage: build, at: 2027-01-02T07:44Z}
   - {stage: review, at: 2027-01-02T08:22Z}
+  - {stage: qa, at: 2027-01-02T10:01Z}
+  - {stage: done, at: 2027-01-02T10:01Z}
 approved_by: "agranado"
 approved_at: 2027-01-01T13:42Z
+review:
+  outcome: approved
+  commit: "fa2a9304f669ffbe6f48d46169b70a1a7524fc92"
+  by: "claude-agent (delegated by operator, 2026-12-30): review-pr did not block and the verifier, on the author's own provider, passed at the final head (#1218)"
+  at: 2027-01-02T10:01Z
+qa:
+  outcome: pass
+  by: "claude-agent (delegated by operator, 2026-12-30): #1218 landed, QA suites green on main"
+  at: 2027-01-02T10:01Z
 ---
 
 # T-236 · Every git call the program makes scrubs the inherited repository environment
