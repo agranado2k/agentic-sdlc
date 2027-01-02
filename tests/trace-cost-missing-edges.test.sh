@@ -365,6 +365,13 @@ rows() {
 	_ro=$(costs "$2")
 	[ "$_ro" = "$3" ] && pass "$1" || fail "$1: got '$_ro'"
 }
+# csv_costs [<kinds>] — _csv: each exported event's kind, subject and cost cell.
+csv_costs() {
+	in_fx sh scripts/trace.sh export --csv
+	_csv=$(printf '%s\n' "$T_OUT" | awk -F, -v kinds="${1:-.}" '
+		NR == 1 { for (i = 1; i <= NF; i++) if ($i == "cost_usd") c = i; next }
+		$4 ~ kinds { print $4, $6, $c }')
+}
 trace 0
 raw agent.stop ",\"skill\":\"implement\",\"subject\":\"agent:a1\"$TOK"
 raw agent.stop ',"skill":"implement","subject":"agent:a2","outcome":"fail"'
@@ -391,8 +398,7 @@ session.start 0.000000 partial
 session.usage 0.000000 partial
 spawn 0.000000 partial
 spawn.end 0.000000 partial"
-in_fx sh scripts/trace.sh export --csv
-_csv=$(printf '%s\n' "$T_OUT" | awk -F, 'NR == 1 { for (i = 1; i <= NF; i++) if ($i == "cost_usd") c = i; next } { print $4, $6, $c }')
+csv_costs
 _want="agent.stop agent:a1 1.000000
 agent.stop agent:a2 missing
 agent.stop agent:a3 0.000000
@@ -415,8 +421,7 @@ spawn_end "$R1"
 raw session.usage ",\"subject\":\"session:w1\",\"run\":\"$R1\"$TOK"
 raw spawn ",\"subject\":\"pr:#1\",\"run\":\"$R1\",\"outcome\":\"in-session\""
 raw spawn.end ",\"subject\":\"pr:#1\",\"run\":\"$R1\",\"outcome\":\"fail\""
-in_fx sh scripts/trace.sh export --csv
-_csv=$(printf '%s\n' "$T_OUT" | awk -F, '$4 ~ /^spawn/ { print $4, $6, $21 }')
+csv_costs '^spawn'
 [ "$_csv" = "spawn run:$R1 0.000000
 spawn.end run:$R1 0.000000
 spawn pr:#1 missing

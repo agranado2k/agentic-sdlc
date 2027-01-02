@@ -784,7 +784,7 @@ CREATE TABLE events AS
          CAST(tok_out AS INTEGER)     AS tok_out,
          CAST(tok_cache_w AS INTEGER) AS tok_cache_w,
          CAST(tok_cache_r AS INTEGER) AS tok_cache_r,
-         CASE cost_usd WHEN 'unpriced' THEN NULL ELSE CAST(cost_usd AS REAL) END AS cost_usd
+         CASE WHEN cost_usd IN ('unpriced', 'missing') THEN NULL ELSE CAST(cost_usd AS REAL) END AS cost_usd
   FROM events_raw;
 DROP TABLE events_raw;
 SQL
@@ -793,7 +793,8 @@ SQL
 Two things to know before you trust a row. `export` refuses to print at all
 when `verify` fails on the selection, so a half-import is not a shape you can
 reach by accident. And `cost_usd` reads the literal `unpriced` — never 0 — for
-a token-bearing event whose model has no price in your table, which is why the
+a token-bearing event whose model has no price in your table, and `missing` for
+a spawn or session event whose usage was never recorded, which is why the
 `CASE` above exists rather than a bare `CAST`.
 
 ## Refusing an edit at the root checkout
