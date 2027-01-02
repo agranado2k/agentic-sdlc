@@ -50,8 +50,9 @@ escapes in one run are told apart, and what a retry does with a merge it finds.
    and its failed runs are not re-run** **[session]**; its workflows are read
    again, so the exit status is the one of now.
 6. **An issue is found in the forge's listing of what this login filed**, its
-   latest 200, never by the forge's search **[session]**: the search index lags
-   an issue just filed.
+   latest 200, not by the forge's search alone **[session]**: the search index
+   lags an issue just filed. The fix ticket is first looked up by its title
+   through the search, as before, then by its key in the listing.
 7. **A revert pull request is found by its branch**, as ADR-0049 has it: the
    branch names the escape, so it finds any run's attempt **[session]**.
 8. **Under a run, a pull request the forge cannot read is exit 69**, no longer
@@ -63,7 +64,9 @@ escapes in one run are told apart, and what a retry does with a merge it finds.
 
 - Good: a lost answer no longer leaves a merge unrecorded or a release untagged.
 - Good: a notice is filed once per run.
-- Bad: `git log` shows a marker line above the title of a landing made in a run.
+- Bad: `git log` shows a marker line above the title of a landing made in a run,
+  and a reader of a landing's title must pass over it, as the outcome recorder
+  and the review replay do.
 - Bad: a landing run by hand with no run open has no key, so its retry is
   refused as before.
 - Neutral: a retry under another run is not a retry. It refuses a merged pull

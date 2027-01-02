@@ -44,6 +44,12 @@ pub fn marker(key: &[u8]) -> Vec<u8> {
     cat(&[b"<!-- idempotency: key=", key, b" -->"])
 }
 
+/// Whether a line is a key's marker and nothing else: a reader of a landing's
+/// title passes over it, since a keyed merge's body opens with one (ADR-0068).
+pub fn is_marker(line: &str) -> bool {
+    line.strip_prefix("<!-- idempotency: key=").and_then(|l| l.strip_suffix(" -->")).is_some_and(|key| !key.contains(' '))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -53,6 +59,10 @@ mod tests {
         let run = b"20261201T000000Z-4242-0a1b2c3d";
         assert_eq!(key(run, "review-post"), b"20261201T000000Z-4242-0a1b2c3d:review-post");
         assert_eq!(marker(b"r:pr-open"), b"<!-- idempotency: key=r:pr-open -->");
+        assert!(is_marker("<!-- idempotency: key=r:merge -->"));
+        for title in ["fix: x", "fix: x <!-- idempotency: key=r:merge -->", "<!-- idempotency: key=r:merge --> fix: x"] {
+            assert!(!is_marker(title), "{title}");
+        }
         assert!(is_run(run));
         for bad in [&b""[..], b"--> x", b"20261201T000000Z-4242-0a1b2c3d -->", b"20261201T000000Z-4242-0a1b2c3d\n", b"\xff"] {
             assert!(!is_run(bad));

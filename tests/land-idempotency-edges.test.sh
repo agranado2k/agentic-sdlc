@@ -11,7 +11,8 @@
 # - A lane merge found on the retry is landed, never held.
 # - An escape's notice is looked up under a key of that escape's own, at the
 #   forge's listing; a listing that does not answer files nothing.
-# - The review replay reads a landing's title past the key's marker.
+# - The review replay and the outcome recorder read a landing's title past the
+#   key's marker.
 #
 # NO NETWORK: the forge is a stub `gh` first on PATH over JSON files, and git
 # is the real one, on a throwaway copy of the kit's scripts with a bare origin.
@@ -248,5 +249,31 @@ t_exec sh -c 'cd "$1" && sh scripts/replay.kit.sh cases' _ "$K"
 expect_status 0 "the replay builds its cases"
 grep -rqF 'fix: the first slice' "$K/.replay" && ! grep -rqF 'idempotency' "$K/.replay"
 _t_expect $? "a keyed fix is read as a fix, its title without the key" "$(grep -rh 'key' "$K/.replay" | head -5)"
+
+[ "$(git -C "$K" log -1 --format=%B "$SHA" | sed -n 3p)" = "$(marker merge)" ]
+_t_expect $? "the landing's body does open with the marker (the fixture is sound)" "$(git -C "$K" log -1 --format=%B "$SHA")"
+
+# ---------------------------------------------------------------------------
+banner "7. The outcome recorder reads a keyed landing's type past the marker"
+# ---------------------------------------------------------------------------
+# #17, a keyed fix, rewrites the line #11 brought; #18, a keyed revert, one of #12's.
+emit kind=merge.land 'subject=pr:#17' outcome=landed data.via=land "data.merge_sha=$SHA" data.method=merge
+_undone=$(git -C "$K" log --first-parent --format=%H --grep "^Merge pull request #12 " main)
+merged 18 b two "$(marker merge)
+
+revert: the second slice
+
+This reverts commit $_undone."
+emit kind=merge.land 'subject=pr:#18' outcome=landed data.via=land "data.merge_sha=$SHA" data.method=merge
+for n in 11 12; do
+	_sha=$(git -C "$K" log --first-parent --format=%H --grep "^Merge pull request #$n " main)
+	emit kind=merge.land "subject=pr:#$n" outcome=landed data.via=land "data.merge_sha=$_sha" data.method=merge
+done
+t_exec sh -c 'cd "$1" && TRACE_CONFIG=scripts/trace.kit.config.sh sh scripts/trace.sh outcomes' _ "$K"
+expect_status 0 "the recorder runs over keyed landings"
+[ "$(events 'pr:#11' merge.outcome '"outcome":"fixed"')" = 1 ]
+_t_expect $? "a keyed fix records the landing it repaired" "$(events 'pr:#11' merge.outcome) merge.outcome"
+[ "$(events 'pr:#12' merge.outcome '"outcome":"reverted"')" = 1 ]
+_t_expect $? "a keyed revert records the landing it undid" "$(events 'pr:#12' merge.outcome) merge.outcome"
 
 t_done "land-idempotency-edges"
