@@ -220,15 +220,20 @@ fn judged(change: &Change, limits: &Limits, scored: &[Function]) -> u8 {
     status
 }
 
-/// The scored functions the change touched, in their order. One whose name
-/// could not be read can be matched with nothing, so it is one of them.
+/// The scored functions the change touched, in their order. Namesakes are
+/// asked about together, in their own file where the namespace names one and
+/// in every file where it does not. One whose name could not be read can be
+/// matched with nothing, so it is touched.
 fn touched_in<'a>(scored: &'a [Function], touched: &Touched) -> Vec<&'a Function> {
-    let mut named: HashMap<&str, usize> = HashMap::new();
-    for f in scored {
-        *named.entry(&f.name).or_default() += 1;
-    }
-    let held: HashMap<&str, bool> = named.iter().map(|(&name, &n)| (name, name == UNREAD || touched.holds(name, n))).collect();
-    scored.iter().filter(|f| held[f.name.as_str()]).collect()
+    let files: Vec<Option<&str>> = scored.iter().map(|f| touched.file_of(&f.namespace)).collect();
+    let mut answers: HashMap<(&str, Option<&str>), bool> = HashMap::new();
+    let mut is_touched = |f: &'a Function, file| {
+        *answers.entry((f.name.as_str(), file)).or_insert_with(|| {
+            let namesakes = scored.iter().zip(&files).filter(|(g, of)| g.name == f.name && (file.is_none() || **of == file)).count();
+            f.name == UNREAD || touched.holds(&f.name, namesakes, file)
+        })
+    };
+    scored.iter().zip(&files).filter(|(f, file)| is_touched(f, **file)).map(|(f, _)| f).collect()
 }
 
 /// No score was had, so the run is never a pass.

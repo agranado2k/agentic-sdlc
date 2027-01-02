@@ -24,7 +24,7 @@
 #
 # THE SEAM is the acceptance suite's: a stand-in `crapper` on PATH. This one
 # reads each file `git status` lists as added or modified and scores what the
-# file says of itself, a `// crap <name> <score>` line per function; CRAPPER_IS
+# file says of itself, a `// crap [<namespace>#]<name> <score>` line per function; CRAPPER_IS
 # makes it fail in one named way.
 #
 # HERMETIC. `env -i`, a scratch HOME, TMPDIR and trace, the release feed off.
@@ -69,7 +69,8 @@ mkdir -p .metrics
 {
 	echo '{:entries ['
 	[ "\${CRAPPER_IS-}" = garbled ] && echo '{:name "cut'
-	sed 's|^\(.*\) \([^ ]*\)$|{:name "\1" :namespace "m" :complexity 1 :coverage 0.0 :crap \2}|' "$SCRATCH/found"
+	sed 's|^\(.*\) \([^ ]*\)$|{:name "\1" :namespace "m" :complexity 1 :coverage 0.0 :crap \2}|
+		s|:name "\([^"#]*\)#\([^"]*\)" :namespace "m"|:name "\2" :namespace "\1"|' "$SCRATCH/found"
 	echo ']}'
 } >.metrics/crap.edn
 END
@@ -237,6 +238,18 @@ t_write "$FIX" second.js "$BODY_OLD"
 t_commit "$FIX" "feat: a namesake" >/dev/null
 crap
 judges "crapper does not say which one is new, so both are judged" 1 old old
+
+based src/lib.js "$(printf '%s' "$BODY_OLD" | sed 's/crap old/crap src.lib#old/')
+"
+t_write "$FIX" src/lib.js "// touched
+$(cat "$FIX/src/lib.js")
+"
+t_write "$FIX" src/second.js "$(printf '%s' "$BODY_OLD" | sed 's/crap old 50/crap src.second#old 10/')
+"
+t_commit "$FIX" "feat: a namesake in a namespace of its own" >/dev/null
+crap
+expect_status 0 "an untouched function at 50 is not over for a new namesake in another file"
+_t_has "$T_OUT" 'src.second#old 10' && ! _t_has "$T_OUT" 'src.lib#old' && pass "where the namespace is a file's path, only its own file is asked" || fail "want src.second#old alone: $T_OUT"
 
 banner "evidence/R1, evidence/R3: a run with no function to judge says so, and is a pass"
 none_judged() { # <label> <reason>

@@ -62,16 +62,17 @@ Chosen: **option 1**.
    and in TypeScript a name given a type alone, which reads like one, cannot be
    told.
 4. **It is untouched only when all of this holds** **[session]**: the head
-   holds as many functions of that name, over all changed files, as crapper
-   scored; the end of each is found; and each has the same text, byte for
+   holds as many functions of that name as crapper scored, in the files clause
+   5 names; the end of each is found; and each has the same text, byte for
    byte, in the file of the same path at the merge base. So a renamed function,
    one moved to another file, one crapper names by a word its source does not
    have, and one in a file of another language are judged, as every function
    was before. One moved within its file, its text the same, is matched and
    left out.
-5. **Functions of one name are judged together** **[session]**: crapper's
-   namespace is not known to name a file, so when one of them is touched, all
-   are judged.
+5. **Functions of one name are judged together** **[session]**, in one file
+   where the namespace is that file's path, `src.board` for `src/board.js`, and
+   no other changed file's, and over all changed files otherwise: no result
+   says which of them a score is of, so when one is touched, all are judged.
 6. **A run with nothing to judge ends `crap: pass, no function to judge`**,
    and its event's `reason` is `crapper scored no function` or `no function
    crapper scored was added or changed`. That it says so, in both places, and
@@ -84,12 +85,13 @@ Chosen: **option 1**.
   for touching its file, which T-159's gate needs before it is `enforce`.
 - **Good**: every doubt is judged, so the run is never wider than it was, and
   narrows only where it can show the same text twice.
-- **Bad / trade-off**: a common name, such as `render` or `new`, is judged in
-  every changed file when one of them changed.
+- **Bad / trade-off**: a name used twice in a file, such as `new` in Rust, is
+  judged for each when one of them changed, and in every changed file where
+  the namespace is not the file's path.
 - **Honest limitation**: finding a function is a reading of text, not a parse.
   Brackets in a string can hide a function's end, and it is then judged. The
-  kit's own JavaScript and Rust functions, 1,861 of them, were read this way
-  once: 50 ends were not found, so those would be judged, and every text that
+  kit's own JavaScript and Rust functions, 1,863 of them, were read this way
+  once: 57 ends were not found, so those would be judged, and every text that
   was found over several lines ends on a closing bracket. Code laid out
   against its language's habits could still be cut short, and a change past the
   cut missed.

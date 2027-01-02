@@ -18,6 +18,7 @@ use crate::sibling;
 pub struct Touched(Vec<File>);
 
 struct File {
+    path: String,
     language: Language,
     head: String,
     base: String,
@@ -32,17 +33,24 @@ impl Touched {
         let file = |path: &Vec<u8>| {
             // No text at the head has nothing to find, and none at the base
             // nothing to match.
-            Some(File { language: Language::of(path)?, head: text(head, path)?, base: text(base, path).unwrap_or_default() })
+            Some(File { path: sibling::s(path), language: Language::of(path)?, head: text(head, path)?, base: text(base, path).unwrap_or_default() })
         };
         Touched(sibling::changed_paths(base.as_bytes(), head.as_bytes()).iter().filter_map(file).collect())
     }
 
-    /// Whether the change touched a function of this name, of which the tool
-    /// scored `scored`. Namesakes are answered together: no result says which
-    /// of them a score is of.
-    pub fn holds(&self, name: &str, scored: usize) -> bool {
+    /// The one file a namespace is the path of, `src.board` for
+    /// `src/board.js`.
+    pub fn file_of(&self, namespace: &str) -> Option<&str> {
+        let mut named = self.0.iter().filter(|f| f.path.rsplit_once('.').is_some_and(|(stem, _)| stem.replace('/', ".") == namespace));
+        named.next().filter(|_| named.next().is_none()).map(|f| f.path.as_str())
+    }
+
+    /// Whether the change touched a function of this name, in one file or in
+    /// any, where the tool scored `scored` of them. Namesakes are answered
+    /// together: no result says which of them a score is of.
+    pub fn holds(&self, name: &str, scored: usize, within: Option<&str>) -> bool {
         let mut found = 0;
-        for file in &self.0 {
+        for file in self.0.iter().filter(|f| within.is_none_or(|path| f.path == path)) {
             let mut before = file.language.functions(&file.base, name);
             for now in file.language.functions(&file.head, name) {
                 found += 1;
@@ -183,7 +191,7 @@ impl Language {
             if !inside {
                 // Blank lines and comments are the function's only when more
                 // of it follows them.
-                if t.is_empty() || in_comment || self.is_comment(t) {
+                if t.is_empty() || in_comment || self.comment_marks().iter().any(|m| t.starts_with(m)) {
                     in_comment = self != Language::Python && (in_comment || t.starts_with("/*")) && !t.contains("*/");
                     continue;
                 }
@@ -212,7 +220,7 @@ impl Language {
             }
             let quotes = match self {
                 Language::Python => t.matches("\"\"\"").count() + t.matches("'''").count(),
-                Language::Rust => 0,
+                Language::Rust => t.matches('"').count() - t.matches("\\\"").count() - t.matches("'\"'").count(),
                 _ => t.matches('`').count(),
             };
             in_string ^= quotes % 2 == 1;
@@ -286,7 +294,7 @@ mod tests {
 
     fn touched(path: &str, base: &str, head: &str, name: &str) -> bool {
         let language = Language::of(path.as_bytes()).unwrap();
-        Touched(vec![File { language, base: base.into(), head: head.into() }]).holds(name, 1)
+        Touched(vec![File { path: String::new(), language, base: base.into(), head: head.into() }]).holds(name, 1, None)
     }
 
     /// A source with `f` in it, and edits of it that leave `f` alone or not.
@@ -319,6 +327,7 @@ mod tests {
             "export const f = async ({\n  n,\n}) => {\n  return 1;\n};",
             "const f: FC<P> = ({\n  n,\n}: P) => 1;",
             "const f = (a,\n  b): number => 1;",
+            "const f = (n) => base(n)\n  * 1;",
         ] {
             let source = format!("const a = () => 0;\n/**\n * about f\n */\n{f}\n/**\n * about b\n */\nconst b = () => f(3);\n");
             judge("m.ts", &source, &[("a = () => 0", "a = () => 9"), ("about f", "said of f"), ("about b", "said\n * of b"), ("f(3)", "f(4)")], &[("1", "7")]);
@@ -335,6 +344,8 @@ mod tests {
         judge("m.py", python, &[("about b", "of b"), ("f(2)", "f(3)")], &[("a = 1", "a = 7"), ("return f(n)", "return n"), ("size=3", "size=4"), ("@keep\n", ""), ("note", "other")]);
         let rust = "#[inline]\n/// about f\npub fn f<T>(n: T) -> T\nwhere\n    T: Copy,\n{\n    n\n}\n\n#[test]\nfn b() {\n    f(2);\n}\n";
         judge("m.rs", rust, &[("f(2)", "f(3)"), ("#[test]\n", "")], &[("    n\n", "    n + 1\n"), ("#[inline]\n", ""), ("Copy", "Clone")]);
+        let quoted = "fn f() -> usize {\n    let s = \"\n}\ntext\n{\";\n    s.len() + 1\n}\n\nfn b() {}\n";
+        judge("m.rs", quoted, &[("b()", "b(n: u8)")], &[("+ 1", "+ 2")]);
     }
 
     #[test]
@@ -362,16 +373,16 @@ mod tests {
             assert!(touched(path, source, source, "f"), "{source}");
         }
         assert!(Language::of(b"src/m.clj").is_none() && Language::of(b"src/js").is_none());
-        assert!(Touched(Vec::new()).holds("f", 1));
+        assert!(Touched(Vec::new()).holds("f", 1, None));
     }
 
     #[test]
     fn a_second_copy_of_a_function_is_added() {
         let one = "class A {\n  f() { return 1; }\n}\n";
         let two = format!("{one}{}", one.replace('A', "B"));
-        let file = |base: &str, head: &str| Touched(vec![File { language: Language::JavaScript, base: base.into(), head: head.into() }]);
-        assert!(file(one, &two).holds("f", 2));
-        assert!(!file(&two, &format!("// note\n{two}")).holds("f", 2));
-        assert!(file(&two, &two).holds("f", 1));
+        let file = |base: &str, head: &str| Touched(vec![File { path: String::new(), language: Language::JavaScript, base: base.into(), head: head.into() }]);
+        assert!(file(one, &two).holds("f", 2, None));
+        assert!(!file(&two, &format!("// note\n{two}")).holds("f", 2, None));
+        assert!(file(&two, &two).holds("f", 1, None));
     }
 }

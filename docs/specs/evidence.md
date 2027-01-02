@@ -73,8 +73,9 @@ at the head and at the merge base. A function is left out only when all of
 this holds:
 
 - its file is JavaScript, TypeScript, Python or Rust;
-- the head holds as many functions of that name, over all the changed files,
-  as crapper scored, and the end of each is found;
+- the head holds as many functions of that name as crapper scored, and the end
+  of each is found, in its file where its namespace is that file's path
+  (`src.board` for `src/board.js`), and over all the changed files otherwise;
 - each has the same text in the file of the same path at the merge base. The
   text runs from the decorators or attributes above the function to its end.
 
@@ -84,8 +85,9 @@ score moved with its tests.
 
 **Known limits.**
 
-- Functions of one name are judged together: when one is touched, each one
-  crapper scored is judged.
+- Functions of one name in a file are judged together, and over all the
+  changed files where the namespace is not the file's path: when one is
+  touched, each one crapper scored is judged.
 - A function whose end cannot be found, a bracket in one of its strings being
   the usual cause, is judged though the change left it alone. So is every
   function of a changed file in another language, and one that is a property
