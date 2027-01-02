@@ -42,6 +42,11 @@ fn split_id(s: &[u8]) -> Option<(&[u8], &[u8])> {
     (area_ok && is_prd_num(num)).then(|| (area, &num[1..]))
 }
 
+/// A bounded area, whole, as a PRD's `Area:` line names one.
+pub fn is_bounded_area(s: &[u8]) -> bool {
+    is_area(s) && s.len() <= AREA_MAX
+}
+
 /// A bounded requirement id, whole: the area at most `AREA_MAX` characters,
 /// the number at most `NUM_MAX` digits.
 pub fn is_bounded_id(s: &[u8]) -> bool {
@@ -216,12 +221,34 @@ pub fn fence_strip(lines: &[&[u8]]) -> Vec<Vec<u8>> {
     out
 }
 
-/// A living spec's line for a requirement, `<id>.` opening it outside every
-/// fence; the first, `None` when there is none.
-pub fn spec_line(spec: &[u8], id: &[u8]) -> Option<Vec<u8>> {
+/// A PRD's or a living spec's lines for a requirement, `<id>.` opening each
+/// outside every fence, in order.
+fn requirement_lines(text: &[u8], id: &[u8]) -> impl Iterator<Item = Vec<u8>> {
     let head = cat(&[id, b"."]);
-    let carries = |l: &Vec<u8>| l.strip_prefix(&head[..]).is_some_and(|r| r.first().map_or(true, |&c| b" \t\r".contains(&c)));
-    fence_strip(&lines(spec)).into_iter().find(carries)
+    let carries = move |l: &Vec<u8>| l.strip_prefix(&head[..]).is_some_and(|r| r.first().map_or(true, |&c| b" \t\r".contains(&c)));
+    fence_strip(&lines(text)).into_iter().filter(carries)
+}
+
+/// A living spec's line for a requirement; the first, `None` when there is
+/// none.
+pub fn spec_line(spec: &[u8], id: &[u8]) -> Option<Vec<u8>> {
+    requirement_lines(spec, id).next()
+}
+
+/// A plain id's line, which is unique only with its PRD: the PRD's own. The
+/// living spec of each area the PRD names, which `spec_of` reads, may hold
+/// another PRD's requirement under the same number, or this one amended; so
+/// where the texts differ, and where the PRD has no such line, there is none.
+pub fn plain_line(prd: &[u8], id: &[u8], spec_of: impl Fn(&[u8]) -> Vec<u8>) -> Option<Vec<u8>> {
+    let mut found: Vec<Vec<u8>> = requirement_lines(prd, id).collect();
+    let own = found.first()?.clone();
+    for line in fence_strip(&lines(prd)) {
+        let area = line.strip_prefix(b"Area:").map(|v| trim_with(v, is_space));
+        if let Some(area) = area.filter(|a| is_bounded_area(a)) {
+            found.extend(requirement_lines(&spec_of(area), id));
+        }
+    }
+    found.iter().all(|l| trim_end(l, is_space) == trim_end(&own, is_space)).then_some(own)
 }
 
 /// The directory a ported tool's sh file sits in: the forward's `$0`, as
@@ -469,6 +496,21 @@ mod tests {
         let spec = b"```\nR1. fenced\n```\nR1.5 no\nR10. ten\nR1. one\nR1. two\n";
         assert_eq!(spec_line(spec, b"R1"), Some(b"R1. one".to_vec()));
         assert_eq!(spec_line(spec, b"R2"), None);
+    }
+
+    #[test]
+    fn a_plain_id_is_its_prds_line_unless_another_text_answers() {
+        let line = |prd: &str, spec: &str| {
+            plain_line(prd.as_bytes(), b"R1", |area| if area == b"ledger" { spec.as_bytes().to_vec() } else { Vec::new() })
+        };
+        let one = Some(b"R1. one".to_vec());
+        assert_eq!(line("Area: ledger\nR1. one\n", "R1. one \r\n"), one);
+        assert_eq!(line("Area: ledger\nR1. one\n", "R2. two\n"), one);
+        assert_eq!(line("R1. one\n", "R1. two\n"), one, "no area, no living spec to ask");
+        assert_eq!(line("Area: ledger\nR1. one\n", "R1. two\n"), None, "the spec says another");
+        assert_eq!(line("R1. one\nR1. two\n", ""), None, "the PRD says two");
+        assert_eq!(line("Area: ledger\nR2. two\n", "R1. one\n"), None, "the PRD says none");
+        assert_eq!(line("Area: ../ledger\nR1. one\n", "R1. two\n"), one, "no bounded area");
     }
 
     /// A caller's `nohup` or `&` outlives the program's own handlers.

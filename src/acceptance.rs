@@ -75,6 +75,7 @@ struct Guard {
 pub struct Ticket {
     pub stage: Vec<u8>,
     pub created: Vec<u8>,
+    pub parent: Vec<u8>,
     /// `none`, `yes` or `bad`.
     pub rec: &'static str,
     pub commit: Vec<u8>,
@@ -169,6 +170,7 @@ pub fn parse(text: &[u8]) -> Ticket {
                 }
                 b"stage" => t.stage = v,
                 b"created" => t.created = v,
+                b"parent" => t.parent = v,
                 _ => {}
             }
             continue;

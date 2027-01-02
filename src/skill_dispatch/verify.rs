@@ -16,10 +16,11 @@ use super::{
     die, git, has_trace, hold_signals, kit_resolver, remove, review, say, signalled, staged, tier_policy, tier_policy_text, wait, write, Dispatch, Step,
     EX_CONFIG, EX_USAGE, IN_SESSION, TRACE,
 };
+use crate::acceptance;
 use crate::budget::policy_value;
 use crate::check_table;
 use crate::guards::print;
-use crate::requirement::{self as req, cat, chomp, env_nonempty, is_file, join, lines, os, path, spec_line};
+use crate::requirement::{self as req, cat, chomp, env_nonempty, is_file, join, lines, os, path, plain_line, spec_line};
 use crate::sibling::{self, committed_in, digits, envelope, field, find, is_iso, s};
 use crate::stamp::Scratch;
 use crate::worker_prompt::past_header;
@@ -183,13 +184,10 @@ impl Verifier<'_> {
         let Some(worker) = req::read(&cat(&[&d.root, b"/", review::CONTRACT.as_bytes()])) else {
             return Err(die(&format!("the verifier contract needs {}", review::CONTRACT)));
         };
-        // The role, then the worker's contract past its editor header: one
-        // prompt, filled in one pass.
         let at = s(&self.state);
-        let files = format!("The pins file is {at}/pins, its spec lines and pinned tests under {at}/pin/ as <n>.spec and <n>.test, <n> its line number. The findings file is {at}/findings. An empty file means there is nothing of that kind to judge, and no line of that kind to write.\n\nThe review worker's contract follows.\n\n");
-        let contract = cat(&[ROLE.as_bytes(), files.as_bytes(), past_header(&worker).unwrap_or(&worker)]);
-        let plan = review::Plan { state: STATE, contract: &contract, lead: "The dispatcher ran git for you, and you hold no network.", spec: true };
-        let sha = review::stage(d, &plan, args)?.sha;
+        let plan = review::Plan { state: STATE, lead: "The dispatcher ran git for you, and you hold no network.", spec: true };
+        let staged = review::stage(d, &plan, args)?;
+        let sha = staged.sha.clone();
 
         // The kit's findings are judged, so its Axis-1 verdict comes first
         // (runtime/R218) — at the head as the landing reads it (ADR-0032): an
@@ -205,7 +203,11 @@ impl Verifier<'_> {
         if write(&join(&self.state, "findings"), &findings).is_err() {
             return Err(self.refuse(&format!("cannot stage the kit review's findings under '{at}'")));
         }
-        self.stage_pins(&sha, scratch)?;
+        let textless = self.stage_pins(&sha, scratch)?;
+        // The role, then the worker's contract past its editor header: one
+        // prompt, filled in one pass.
+        let files = format!("The pins file is {at}/pins, its spec lines and pinned tests under {at}/pin/ as <n>.spec and <n>.test, <n> its line number. The findings file is {at}/findings. An empty file means there is nothing of that kind to judge, and no line of that kind to write.\n\n{}The review worker's contract follows.\n\n", no_text(&textless));
+        staged.render(d, &cat(&[ROLE.as_bytes(), files.as_bytes(), past_header(&worker).unwrap_or(&worker)]))?;
         Ok(sha)
     }
 
@@ -217,9 +219,10 @@ impl Verifier<'_> {
 
     /// Each `pass` row of the PR body's check table (runtime/R207), once the
     /// check-table reader has held the table to its grammar: a broken table,
-    /// and none, stage no pin. Beside each, the head's living spec line with
-    /// its id and the pinned test as it stood at its commit.
-    fn stage_pins(&self, sha: &[u8], scratch: &[u8]) -> Step<()> {
+    /// and none, stage no pin. Beside each, the requirement's text at the head
+    /// and the pinned test as it stood at its commit. Answers the ids no text
+    /// was found for.
+    fn stage_pins(&self, sha: &[u8], scratch: &[u8]) -> Step<Vec<Vec<u8>>> {
         let (o, pr) = (&self.d.o, s(&self.d.o.pr));
         let dir = join(&self.state, "pin");
         let unstaged = |_| self.refuse(&format!("cannot stage the verifier's pins under '{}'", s(&dir)));
@@ -241,28 +244,47 @@ impl Verifier<'_> {
         write(&copy, &body).map_err(unstaged)?;
         match sibling::sh("check-table.sh", &[&copy, &join(&self.state, "spec")], &[], None).code {
             Some(0 | 1) => {}
-            Some(3) => return Ok(()),
+            Some(3) => return Ok(Vec::new()),
             status => {
                 let status = status.unwrap_or(super::NO_PROGRAM.into());
                 say(&format!("the check-table reader refused PR #{pr}'s table (exit {status}) — no pin is staged; run it on the body to see why"));
-                return Ok(());
+                return Ok(Vec::new());
             }
         }
         let pins = check_table::pins(&body);
         let listed: Vec<Vec<u8>> = pins.iter().map(|p| cat(&[&[&p.id[..], &p.path, &p.test, &p.commit].join(&b'\t')[..], b"\n"])).collect();
         write(&join(&self.state, "pins"), &listed.concat()).map_err(unstaged)?;
         let shown = |commit: &[u8], file: &[u8]| git(o.checkout(), &[b"show", &cat(&[commit, b":", file])]).out;
+        let spec_of = |area: &[u8]| shown(sha, &cat(&[b"docs/specs/", area, b".md"]));
+        let prd = if pins.iter().any(|p| !p.id.contains(&b'/')) { self.prd(|file| shown(sha, file)) } else { Vec::new() };
+        let mut textless = Vec::new();
         for (n, pin) in pins.iter().enumerate() {
-            let mut split = pin.id.splitn(2, |&c| c == b'/');
-            let spec = match (split.next(), split.next()) {
-                (Some(area), Some(id)) => spec_line(&shown(sha, &cat(&[b"docs/specs/", area, b".md"])), id).map(|l| cat(&[&l, b"\n"])),
-                _ => None,
+            let line = match pin.id.iter().position(|&c| c == b'/') {
+                Some(i) => spec_line(&spec_of(&pin.id[..i]), &pin.id[i + 1..]),
+                None => plain_line(&prd, &pin.id, spec_of),
             };
+            let spec = line.map(|l| cat(&[&l, b"\n"]));
+            if spec.is_none() {
+                textless.push(pin.id.clone());
+            }
             let test = if pin.path == b"-" { Vec::new() } else { shown(&pin.commit, &pin.path) };
             write(&join(&dir, &format!("{}.spec", n + 1)), &spec.unwrap_or_default()).map_err(unstaged)?;
             write(&join(&dir, &format!("{}.test", n + 1)), &test).map_err(unstaged)?;
         }
-        Ok(())
+        Ok(textless)
+    }
+
+    /// The PRD the dispatched factory ticket's `parent:` names, which says
+    /// whose a plain id is; empty for a forge issue and a ticket under none.
+    fn prd(&self, at_head: impl Fn(&[u8]) -> Vec<u8>) -> Vec<u8> {
+        if !self.d.o.is_factory_ticket() {
+            return Vec::new();
+        }
+        let parent = acceptance::parse(&at_head(&cat(&[b".factory/items/", &self.d.o.ticket, b"/ticket.md"]))).parent;
+        if !parent.strip_prefix(b"PRD-").is_some_and(digits) {
+            return Vec::new();
+        }
+        at_head(&cat(&[b".factory/items/", &parent, b"/prd.md"]))
     }
 
     /// The walk's answer and the one retry, staged for the broker and for a
@@ -335,6 +357,16 @@ impl Verifier<'_> {
             self.record(&answer)?;
         }
     }
+}
+
+/// What the prompt says of the rows whose requirement text was not found, each
+/// by its id alone; nothing when every row has one.
+fn no_text(ids: &[Vec<u8>]) -> String {
+    if ids.is_empty() {
+        return String::new();
+    }
+    let rows: String = ids.iter().map(|id| format!("- no requirement text was found for {}\n", s(id))).collect();
+    format!("A row named here has an empty .spec file because its text was not found. It still takes its pin line:\n\n{rows}\n")
 }
 
 /// A provider as the trace takes one: a lowercase letter, then lowercase

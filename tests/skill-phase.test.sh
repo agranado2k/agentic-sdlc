@@ -1012,6 +1012,61 @@ v_dispatch vstub --pr 85
 	pass "runtime/R218: an Axis-2 verdict alone at the head is no kit standards review — exit 6" ||
 	fail "runtime/R218: an Axis-2-only head exited $T_STATUS: $T_ERR"
 
+# T-248: a plain id is unique only with its PRD, so its text is found through
+# the ticket: the PRD its `parent:` names, held against the living spec that
+# PRD's `Area:` line names. PRD-02's R1, and the spec's own R4, are texts of
+# the same number that are not this ticket's.
+mkdir -p "$VTREE/.factory/items/T-07" "$VTREE/.factory/items/T-08" "$VTREE/.factory/items/PRD-01" "$VTREE/.factory/items/PRD-02"
+printf -- '---\nid: T-07\nparent: PRD-01\n---\n\nCovers: R1, R2, R3, R4\n' >"$VTREE/.factory/items/T-07/ticket.md"
+printf -- '---\nid: T-08\nparent: agentic-sdlc\n---\n\nCovers: R1\n' >"$VTREE/.factory/items/T-08/ticket.md"
+printf -- '---\nid: PRD-01\n---\n\nArea: ledger\n\nR1. The ledger SHALL balance.\nR2. Not delivered yet.\nR3. The text as the PRD first wrote it.\n' \
+	>"$VTREE/.factory/items/PRD-01/prd.md"
+printf -- '---\nid: PRD-02\n---\n\nArea: other\n\nR1. Another PRD, the same number.\nR4. Another PRD, the same number.\n' \
+	>"$VTREE/.factory/items/PRD-02/prd.md"
+printf '# Ledger\n\nR1. The ledger SHALL balance.\nR3. Another text under the same number.\nR4. A line PRD-01 never wrote.\n' \
+	>"$VTREE/docs/specs/ledger.md"
+t_commit "$VTREE" 'chore: a ticket of plain ids, its PRD and its living spec' >/dev/null
+v_kit_at_head 86 87 88
+{
+	printf '<!-- check-table -->\n| Requirement | Test tier | Result | Evidence |\n| --- | --- | --- | --- |\n'
+	for _v_id in R1 R2 R3 R4 runtime/R1 runtime/R9; do
+		printf '| %s | suite | pass | https://ci.invalid/runs/4 |\n' "$_v_id"
+	done
+} >"$SCRATCH/v-body-plain.md"
+v_said_none() { staged_prompt | sed -n 's/^- no requirement text was found for \(.*\)$/\1/p' | tr '\n' ' '; }
+rm -rf "$V_STATE"
+V_BODY="$SCRATCH/v-body-plain.md"
+v_dispatch vstub --pr 86 --ticket T-07
+[ "$T_STATUS" = 0 ] && [ "$(cat "$V_STATE/pin/1.spec" 2>/dev/null)" = 'R1. The ledger SHALL balance.' ] &&
+	pass "T-248: a plain id is staged with its requirement's text, its PRD and the living spec agreeing" ||
+	fail "T-248: exit $T_STATUS, R1 staged '$(cat "$V_STATE/pin/1.spec" 2>/dev/null)': $T_ERR"
+[ "$(cat "$V_STATE/pin/2.spec" 2>/dev/null)" = 'R2. Not delivered yet.' ] &&
+	pass "T-248: …a plain id its living spec does not hold is staged with the PRD's text" ||
+	fail "T-248: R2 staged '$(cat "$V_STATE/pin/2.spec" 2>/dev/null)'"
+[ -f "$V_STATE/pin/3.spec" ] && [ ! -s "$V_STATE/pin/3.spec" ] && [ -f "$V_STATE/pin/4.spec" ] && [ ! -s "$V_STATE/pin/4.spec" ] &&
+	pass "T-248: …and two differing texts, or a line the ticket's PRD never wrote, are no text, never a guess" ||
+	fail "T-248: R3 staged '$(cat "$V_STATE/pin/3.spec" 2>/dev/null)', R4 '$(cat "$V_STATE/pin/4.spec" 2>/dev/null)'"
+[ "$(v_said_none)" = 'R3 R4 runtime/R9 ' ] &&
+	pass "T-248: the prompt says for each row with no text that none was found, by its id alone" ||
+	fail "T-248: the prompt says no text was found for '$(v_said_none)', not for R3, R4 and runtime/R9"
+case "$(staged_prompt)" in
+*'The ledger SHALL balance'* | *'Another PRD'*) fail "T-248: a requirement's text reached the prompt — it is data, staged in a file" ;;
+*) pass "T-248: …and no requirement's text is in the prompt itself" ;;
+esac
+# A ticket under no PRD, and an issue, name no PRD to read a plain id from.
+v_dispatch vstub --pr 87 --ticket T-08
+_v_orphan=$(v_said_none)
+v_dispatch vstub --pr 88
+[ "$_v_orphan" = 'R1 R2 R3 R4 runtime/R9 ' ] && [ "$(v_said_none)" = "$_v_orphan" ] && [ ! -s "$V_STATE/pin/1.spec" ] &&
+	pass "T-248: a ticket under no PRD, and a forge issue, say so for every plain id" ||
+	fail "T-248: under no PRD the prompt named '$_v_orphan', for an issue '$(v_said_none)'"
+V_BODY="$SCRATCH/v-body.md"
+v_dispatch vstub --pr 88
+unset V_BODY
+[ "$T_STATUS" = 0 ] && [ -z "$(v_said_none)" ] &&
+	pass "T-248: where every row has its text the prompt says nothing of the kind" ||
+	fail "T-248: exit $T_STATUS, the prompt says no text was found for '$(v_said_none)'"
+
 # ---------------------------------------------------------------------------
 banner "5. EVERY skill, in BOTH policies, resolves to a model something can run"
 # ---------------------------------------------------------------------------
