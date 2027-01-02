@@ -4,7 +4,7 @@ type: ticket
 title: A gate ruling records who made it
 parent: agentic-sdlc
 class: toil
-stage: build
+stage: review
 created: 2027-01-01
 updated: 2027-01-02
 deps: []
@@ -13,8 +13,11 @@ stages:
   - {stage: proposed, at: 2027-01-01T00:22Z}
   - {stage: ready, at: 2027-01-01T13:42Z}
   - {stage: build, at: 2027-01-02T09:08Z}
+  - {stage: review, at: 2027-01-02T09:20Z}
 approved_by: "agranado"
 approved_at: 2027-01-01T13:42Z
+links:
+  pr: "#1220"
 ---
 
 # T-247 · A gate ruling records who made it
