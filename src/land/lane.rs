@@ -558,7 +558,7 @@ impl Land {
         }
         let filed = self.file_issue(pr, BASE_RED_NOTICE, &format!("lane base red: PR #{pr}"), &body, Some(op).filter(|o| !o.is_empty()));
         if filed.is_none() {
-            note(&format!("the forge did not file the base-red notice for PR #{pr} — tell {op} by hand"));
+            note(&format!("the forge did not file the base-red notice for PR #{pr} — tell {} by hand", if op.is_empty() { "the operator" } else { op }));
         }
         filed
     }
