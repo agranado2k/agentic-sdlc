@@ -4,7 +4,7 @@
 - **Date**: 2027-01-01
 - **Deciders**: the operator for what PRD-20 (approved 2026-12-05) and T-157's acceptance test (approved at `bfe0e8f0`) ask, marked **[operator]**; the implementer session for T-157 for what is marked **[session]**, each the choice easiest to take back, and **all of them confirmed by the operator on 2027-01-01**: the marks say who made a choice, not that one is open
 - **Supersedes / amends**: amends ADR-0024 clause 1, which gains the two kinds of clause 4 below; a new record because ADR-0024 takes no further in-place amendment (ADR-0021 clause 5), as ADR-0058 did. Builds on ADR-0039 (a judging policy is read at the base, failing closed) and ADR-0034 (the required keys)
-- **Superseded by**: — (amended 2027-01-01: the operator's confirmation of every **[session]** choice, on the Deciders line)
+- **Superseded by**: — (amended 2027-01-01: the operator's confirmation of every **[session]** choice, on the Deciders line; amended 2027-01-02 for T-260: ADR-0070, Proposed, settles the untouched function in a changed file, which the consequences below leave to T-159)
 
 ## Context and problem statement
 
