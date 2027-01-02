@@ -2451,6 +2451,7 @@ miss=$(slicer_refusal_missing "$SKILL_ABS" | tr '\n' ',' | sed 's/,$//')
 [ -z "$miss" ] && pass "T-256: on the slicer's exit 2, 78 or 127 every lens reads the whole diff and the summary quotes the slicer's line" ||
 	fail "T-256: the slicer paragraph's refusal rule is missing: $miss"
 for b in \
+	'exit 2|s/On exit 2, 78 /On exit 78 /' \
 	'exit 78|s/ 78 (a policy line that is no assignment) or//' \
 	'exit 127|s/ or 127 (no program on PATH)//' \
 	'whole diff|s/ and hand every lens the whole diff//' \
