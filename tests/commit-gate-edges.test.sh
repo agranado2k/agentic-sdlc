@@ -132,6 +132,7 @@ expect_err_has "install.sh" "no program on PATH: and how to install it"
 commit "$SHADOW:$OLDDIR:$PATH" 'feat: y\n'
 expect_status 0 "an older program: in enforce, an unstamped commit lands"
 expect_err_has "exit 2" "an older program: one line names its exit"
+expect_err_has "reinstall it with the kit's install.sh" "an older program: and the installer, which replaces it"
 case $T_ERR in *usage:*) fail "an older program: its usage reached the committer: $T_ERR" ;; *) pass "an older program: its usage is not shown" ;; esac
 [ -z "$(events)" ] && pass "neither commit recorded anything" || fail "recorded: $(events)"
 
