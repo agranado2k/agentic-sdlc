@@ -27,10 +27,12 @@ const REPOSITORY: [&str; 6] = ["GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GI
 
 static KEPT: AtomicBool = AtomicBool::new(false);
 
-/// From here on every process keeps the variables: for the pre-commit hook
-/// alone, whose caller is git, naming the repository the commit goes to. Git
-/// run in a feature worktree with `GIT_DIR` at the main checkout commits on
-/// main, and the hook has to judge that commit, not its own directory.
+/// From here on every process this one starts keeps the variables; an
+/// `agentic-sdlc` that one of them starts in turn takes them out again. For
+/// the pre-commit hook alone, whose caller is git, naming the repository the
+/// commit goes to. Git run in a feature worktree with `GIT_DIR` at the main
+/// checkout commits on main, and the hook has to judge that commit, not its
+/// own directory.
 pub fn keep_the_commits() {
     KEPT.store(true, Ordering::Relaxed);
 }
