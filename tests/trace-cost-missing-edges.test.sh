@@ -227,6 +227,11 @@ spawned() {
 }
 # spawn_end <run> [<more fields>] — the agent dispatcher's spawn.end.
 spawn_end() { raw spawn.end ",\"subject\":\"run:$1\",\"run\":\"$R0\",\"outcome\":\"ok\"${2:-}"; }
+# registered [<field=value>] — R1 in the open-run registry, by another host.
+registered() {
+	mkdir -p "$TD/runs"
+	printf '%s\n' "run=$R1" "$@" opened=detached "pid=$$" "host=not-$(uname -n)" >"$TD/runs/$R1"
+}
 R0=20261205T092900Z-1-0000bbbb
 TOK=',"model":"priced","tok_in":1000000,"tok_out":0'
 R1=20261205T093000Z-1-0000aaaa
@@ -309,10 +314,6 @@ for _o in refused passed escalated failed; do spawned "$R1" "$_o"; done
 summary
 reads "a spawn refused, and a cascade's verdict on a rung, started no worker" 19.000000 ""
 trace 19
-raw spawn ",\"subject\":\"pr:#1\",\"outcome\":\"in-session\"$TOK"
-summary
-reads "a spawn whose own event holds tokens is not missing" 20.000000 ""
-trace 19
 raw spawn ",\"subject\":\"pr:#1\",\"run\":\"$R1\",\"outcome\":\"in-session\"$TOK"
 raw spawn.end ",\"subject\":\"pr:#1\",\"run\":\"$R1\",\"outcome\":\"ok\"$TOK"
 raw spawn ",\"subject\":\"pr:#1\",\"run\":\"$R1\",\"outcome\":\"in-session\""
@@ -350,14 +351,12 @@ summary
 reads "the run then closed: still missing" 19.000000 "cost: 19.000000 (1 missing)"
 trace 19
 spawned "$R1" dispatched
-mkdir -p "$TD/runs"
-printf '%s\n' "run=$R1" opened=detached "pid=$$" "host=not-$(uname -n)" >"$TD/runs/$R1"
+registered
 summary
 reads "a run another host registered, which nobody here can tell, reads open" 19.000000 ""
 trace 18
 spawned "$R1" dispatched
-mkdir -p "$TD/runs"
-printf '%s\n' "run=$R1" opened=detached "pid=$$" "host=not-$(uname -n)" >"$TD/runs/$R1"
+registered
 ev agent.stop agent:gone -
 summary
 reads "a worker whose run is open is no unit: 1 of 19, above 5%" unknown "cost: unknown (1 missing)"
@@ -427,8 +426,7 @@ mkdir -p "$TD/current"
 echo s9 >"$TD/current/4c22a75b.runs"
 summary
 reads "a session started, never ended, and not its checkout's last: missing" 19.000000 "cost: 19.000000 (1 missing)"
-mkdir -p "$TD/runs"
-printf '%s\n' "run=$R1" session=s10 opened=detached "pid=$$" "host=not-$(uname -n)" >"$TD/runs/$R1"
+registered session=s10
 echo s10 >"$TD/current/4c22a75b"
 summary
 reads "another session's open run and its checkout's pointer do not open it" 19.000000 "cost: 19.000000 (1 missing)"

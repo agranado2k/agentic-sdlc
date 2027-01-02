@@ -151,9 +151,9 @@ run is still open (T-251):
   once: nothing pairs them, so of a run's stops and tokens the more numerous
   answers. A spawn that failed before it ran is counted, since nothing says it
   spent nothing.
-- **A session** is a `session.start`. One started in a worker's run that wrote
-  no usage is taken for the worker, counted as its spawn and not again as a
-  session; one that wrote a `session.usage` is counted by it.
+- **A session** is a `session.start`. Any started in a worker's run that wrote
+  no usage is taken for the worker, counted as its spawn and never as a session,
+  a second one too; one that wrote a `session.usage` is counted by it.
 - **Still open is not missing.** A run is open while it is in the open-run
   registry and not `stale` (ADR-0026). A session is open when its last word is
   a start and it is the caller's own, the last one started in some checkout, or
