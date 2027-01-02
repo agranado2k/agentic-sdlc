@@ -44,8 +44,8 @@ struct Ended {
     events: Vec<Place>,
 }
 
-/// A session that started, and whether its last word is an end. Any started
-/// in the run a dispatched spawn opened is that worker's, counted as the spawn.
+/// A session that started, and whether its last word is an end. One started
+/// in the run a dispatched spawn opened, with no usage, is counted as the spawn.
 #[derive(Default)]
 struct Started {
     ended: bool,

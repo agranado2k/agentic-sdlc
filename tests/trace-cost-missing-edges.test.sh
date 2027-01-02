@@ -368,6 +368,18 @@ reads "three spawns and two sub-agents that stopped: 1 of 21" 20.000000 "cost: 2
 raw agent.stop ",\"subject\":\"agent:l3\"$ID,\"run\":\"$R1\"$TOK" 2
 summary
 reads "the third stop, and none is missing" 21.000000 ""
+trace 19
+raw spawn ",\"subject\":\"pr:#1\",\"run\":\"$R1\",\"outcome\":\"in-session\""
+raw agent.stop ",\"subject\":\"agent:l1\",\"run\":\"$R1\",\"outcome\":\"fail\""
+summary
+reads "a sub-agent whose stop holds no tokens is missing once, not with its spawn" 19.000000 "cost: 19.000000 (1 missing)"
+trace 19
+spawned "$R1" dispatched
+spawn_end "$R1"
+raw session.start ",\"subject\":\"session:w1\",\"run\":\"$R1\""
+raw session.usage ",\"subject\":\"session:w1\",\"run\":\"$R1\",\"outcome\":\"fail\""
+summary
+reads "nor is a worker whose session's usage holds none" 19.000000 "cost: 19.000000 (1 missing)"
 
 banner "reliability/R12 — a session that recorded no usage"
 trace 19
@@ -461,6 +473,15 @@ session.start session:s2 missing
 note  0.000000"
 [ "$T_STATUS" = 0 ] && [ "$_csv" = "$_want" ] && pass "the CSV's cost cell reads missing on those events alone" ||
 	fail "the CSV rows, exit $T_STATUS, stderr '$T_ERR': $_csv"
+trace 0
+raw spawn ",\"subject\":\"pr:#1\",\"run\":\"$R1\",\"outcome\":\"in-session\"$TOK"
+raw spawn.end ",\"subject\":\"pr:#1\",\"run\":\"$R1\",\"outcome\":\"ok\"$TOK"
+raw spawn ",\"subject\":\"pr:#2\",\"run\":\"$R1\",\"outcome\":\"in-session\""
+csv_costs '^spawn'
+[ "$_csv" = "spawn pr:#1 1.000000
+spawn.end pr:#1 1.000000
+spawn pr:#2 missing" ] && pass "in a short run, an event holding tokens keeps its cost" ||
+	fail "a short run's rows: $_csv"
 trace 2
 rows "nothing missing: no mark" kind "agent.stop 2.000000"
 spawned "$R1" dispatched
