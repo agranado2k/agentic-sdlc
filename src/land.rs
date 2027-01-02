@@ -44,7 +44,7 @@ const USAGE: &str = "usage: sh scripts/land.kit.sh <PR#> [--ticket <N|T-NN>] [--
   --train     /merge-train is landing it: merge.land says via=train, and the verdict is left to the train
   --lane      the low-risk lane, /pr-iterate's: land it only when the lane is open and its risk low, else hold it; takes none of the flags above but --ticket
   --escapes   with no PR: handle every lane escape not yet handled, as a lane run does, and land nothing
-exit: 0 landed (or swept) · 1 merge rejected, a post-merge workflow failed, no merge commit named, or a release left untagged · 2 usage, the PR refused, or no base to sweep · 4 the lane held it (or stopped the sweep) · 69 no forge CLI, or unknown-outcome: the forge did not say whether this run already merged it";
+exit: 0 landed (or swept) · 1 merge rejected, a post-merge workflow failed, no merge commit named, or a release left untagged · 2 usage, the PR refused, or no base to sweep · 4 the lane held it (or stopped the sweep) · 69 no forge CLI";
 
 /// The merge's step in its idempotency key.
 const MERGE: &str = "merge";

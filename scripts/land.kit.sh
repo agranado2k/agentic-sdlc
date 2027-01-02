@@ -216,7 +216,7 @@
 # whole number, anything else refused, exit 2, before any forge call (T-223);
 # LAND_ROOT_CHECKOUT — the checkout step 6 fast-forwards.
 #
-# exit: 0 landed (or swept) · 1 merge rejected, a post-merge workflow failed, no merge commit named, or a release left untagged · 2 usage, the PR refused, or no base to sweep · 4 the lane held it (or stopped the sweep) · 69 no forge CLI, or unknown-outcome: the forge did not say whether this run already merged it
+# exit: 0 landed (or swept) · 1 merge rejected, a post-merge workflow failed, no merge commit named, or a release left untagged · 2 usage, the PR refused, or no base to sweep · 4 the lane held it (or stopped the sweep) · 69 no forge CLI
 #
 # tests/land.test.sh drives this file against a stub `gh` on PATH, and a stub
 # `git` that answers the release questions and passes everything else through.
