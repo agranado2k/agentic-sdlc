@@ -664,6 +664,43 @@ sed "s|:2\`|:40\`|" "$AWKWARD" >"$SCRATCH/awkward-off.md"
 broker 12 "$SCRATCH/awkward-off.md"
 expect_out_has 'dropped 2' "a space-bearing path outside its hunks is still dropped"
 
+# git ends a `+++ ` line with a TAB when the name holds a space, outside the
+# quotes when it also quotes the name. The fixture above is typed without one,
+# so this diff is git's own (T-241). Each name has its own line, 2 and 3.
+SPACED_WEIRD="docs/w$(printf '\303\251')ird name.md"
+GITREPO="$SCRATCH/spaced-repo"
+mkdir -p "$GITREPO/docs"
+git init -q "$GITREPO"
+printf 'first\nthird\n' >"$GITREPO/$SPACED"
+printf 'alpha\nbeta\ndelta\n' >"$GITREPO/$SPACED_WEIRD"
+git -C "$GITREPO" add -A
+printf 'first\nsecond\nthird\n' >"$GITREPO/$SPACED"
+printf 'alpha\nbeta\ngamma\ndelta\n' >"$GITREPO/$SPACED_WEIRD"
+SAVED_DIFF=$STUB_DIFF
+STUB_DIFF="$SCRATCH/spaced.diff"
+git -C "$GITREPO" -c core.quotePath=true -c diff.noprefix=false -c diff.mnemonicPrefix=false diff --no-ext-diff --no-color >"$STUB_DIFF"
+TAB=$(printf '\t')
+grep -qxF "+++ b/$SPACED$TAB" "$STUB_DIFF" && grep -qxF "+++ \"b/docs/w\\303\\251ird name.md\"$TAB" "$STUB_DIFF" &&
+	pass "git ends both new-file lines with a tab" ||
+	{ fail "git's diff does not end both new-file lines with a tab"; sed 's/^/        | /' "$STUB_DIFF"; }
+sed "s|\`$WEIRD:2\`|\`$SPACED_WEIRD:3\`|" "$AWKWARD" >"$SCRATCH/spaced.md"
+broker 12 "$SCRATCH/spaced.md"
+expect_status 0 "a report on git's own diff of names with spaces exits 0"
+expect_out_lacks 'dropped' "…withholding nothing"
+REVIEW=$(payload pulls/12/reviews)
+case "$REVIEW" in
+*"\"path\":\"$SPACED\",\"line\":2,"*) pass "a finding on a name with spaces is inline at its line" ;;
+*) fail "H-1 is not an inline comment at $SPACED:2"; printf '%s\n' "$REVIEW" | sed 's/^/        | /' ;;
+esac
+case "$REVIEW" in
+*"\"path\":\"$SPACED_WEIRD\",\"line\":3,"*) pass "…and so is one on a name git also quotes" ;;
+*) fail "M-1 is not an inline comment at $SPACED_WEIRD:3"; printf '%s\n' "$REVIEW" | sed 's/^/        | /' ;;
+esac
+sed "s|:[23]\`|:40\`|" "$SCRATCH/spaced.md" >"$SCRATCH/spaced-off.md"
+broker 12 "$SCRATCH/spaced-off.md"
+expect_out_has 'dropped 2' "…while a line outside their hunks is still dropped"
+STUB_DIFF=$SAVED_DIFF
+
 # ---------------------------------------------------------------------------
 banner "15. The whole contract is validated, not just its first two lines"
 # ---------------------------------------------------------------------------
