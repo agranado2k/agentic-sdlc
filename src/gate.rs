@@ -35,10 +35,11 @@
 //! is no run: a block stays a block.
 
 use std::env;
+use std::io::Read;
 use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 
-use crate::{ere, json, trace};
+use crate::{ere, gate_standing, json, trace};
 
 const USAGE: &str =
     "usage: agentic-sdlc gate check <gate> --subject <type:ref> --branch <name> --reason <cause> [--base <ref>]";
@@ -134,9 +135,11 @@ pub fn pass(args: &[String]) -> u8 {
 }
 
 /// A change the gate, not `off`, lets through: one `gate.pass` when it ends a
-/// run of blocks.
+/// run of blocks. Almost no change ends one, so the whole trace is read only
+/// where the reading mark says a run stands (ADR-0069).
 pub(crate) fn passed(top: Option<&Path>, call: &Call) {
-    if !run_of_blocks(top, call).is_empty() {
+    let stands = top.and_then(|t| trace_dir(t, call)).is_some_and(|d| gate_standing::stands(&d, &call.gate, &call.branch).unwrap_or(false));
+    if stands && !run_of_blocks(top, call).is_empty() {
         emit(top, &fields(call, "gate.pass", "passed"));
     }
 }
@@ -181,13 +184,38 @@ fn run_of_blocks(top: Option<&Path>, call: &Call) -> Vec<String> {
 }
 
 /// A trace's event lines, in the order written; an error when any of its
-/// event files cannot be read, so no caller judges on part of a trace.
+/// event files cannot be read, so no caller judges on part of a trace. A file
+/// cut off in its last line takes no line of the next file with it.
 pub(crate) fn trace_lines(dir: &Path) -> std::io::Result<String> {
-    let entries = std::fs::read_dir(dir.join("events"))?.collect::<std::io::Result<Vec<_>>>()?;
+    let whole = |f: &PathBuf| {
+        let mut bytes = Vec::new();
+        open_events(f)?.read_to_end(&mut bytes)?;
+        if bytes.last().is_some_and(|b| *b != b'\n') {
+            bytes.push(b'\n');
+        }
+        Ok(String::from_utf8_lossy(&bytes).into_owned())
+    };
+    event_paths(&dir.join("events"))?.iter().map(whole).collect()
+}
+
+/// The event files of a trace's events directory, in the order written.
+pub(crate) fn event_paths(events: &Path) -> std::io::Result<Vec<PathBuf>> {
+    let entries = std::fs::read_dir(events)?.collect::<std::io::Result<Vec<_>>>()?;
     let mut files: Vec<_> = entries.iter().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "jsonl")).collect();
     files.sort();
-    files.iter().map(|f| Ok(String::from_utf8_lossy(&std::fs::read(f)?).into_owned())).collect()
+    Ok(files)
 }
+
+/// An event file opened for reading: the one place a gate opens any, so a
+/// test can count them.
+pub(crate) fn open_events(file: &Path) -> std::io::Result<std::fs::File> {
+    #[cfg(test)]
+    OPENED.with(|n| n.set(n.get() + 1));
+    std::fs::File::open(file)
+}
+
+#[cfg(test)]
+thread_local!(pub(crate) static OPENED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
 
 /// The gate events among a trace's lines, `None` for one that is not JSON. A
 /// line that names no gate kind is skipped unparsed: the trace grows with
@@ -196,19 +224,37 @@ pub(crate) fn gate_events(lines: &str) -> impl Iterator<Item = Option<json::Valu
     lines.lines().filter(|l| l.contains(r#""kind":"gate."#)).map(json::parse)
 }
 
+/// What an event does to its gate's run of blocks on its branch.
+pub(crate) struct Turn<'a> {
+    pub(crate) gate: &'a str,
+    pub(crate) branch: &'a str,
+    /// The id of a block, which the run gains; none for a pass or an escape,
+    /// which end it.
+    pub(crate) block: Option<&'a str>,
+}
+
+/// An event's turn, None for one that leaves every run as it was.
+pub(crate) fn turn(event: &json::Value) -> Option<Turn<'_>> {
+    fn of<'a>(v: &'a json::Value, key: &str) -> Option<&'a str> {
+        v.get(key).and_then(json::Value::as_str)
+    }
+    let data = event.get("data")?;
+    let block = match of(event, "kind")? {
+        "gate.block" => Some(of(event, "id")?),
+        "gate.pass" | "gate.escape" => None,
+        _ => return None,
+    };
+    Some(Turn { gate: of(data, "gate")?, branch: of(data, "branch")?, block })
+}
+
 /// The run of blocks in a trace's event lines, in the order written.
 pub(crate) fn run_in(lines: &str, gate: &str, branch: &str) -> Vec<String> {
     let mut run = Vec::new();
     for event in gate_events(lines).flatten() {
-        let data = event.get("data");
-        let of = |k: &str| data.and_then(|d| d.get(k)).and_then(json::Value::as_str);
-        if of("gate") != Some(gate) || of("branch") != Some(branch) {
-            continue;
-        }
-        match event.get("kind").and_then(json::Value::as_str) {
-            Some("gate.block") => run.extend(event.get("id").and_then(json::Value::as_str).map(str::to_string)),
-            Some("gate.pass" | "gate.escape") => run.clear(),
-            _ => {}
+        match turn(&event).filter(|t| (t.gate, t.branch) == (gate, branch)) {
+            Some(Turn { block: Some(id), .. }) => run.push(id.to_string()),
+            Some(Turn { block: None, .. }) => run.clear(),
+            None => {}
         }
     }
     run

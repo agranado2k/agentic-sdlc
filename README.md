@@ -1205,6 +1205,7 @@ sh tests/trace-program.test.sh                          # trace.sh emit forwards
 sh tests/gate-mode.test.sh                              # a gate reads its mode from the gates policy at the base: off silent, observe records, enforce blocks, unreadable means enforce
 sh tests/gate-escape.test.sh                            # an enforced gate lets the third attempt after two blocks in a row through with one gate.escape; a pass restarts the count
 sh tests/gate-escape-edges.test.sh                      # an escape whose record cannot be written is blocked; a pass in off records nothing; an unconfigured trace never escapes
+sh tests/gate-standing.test.sh                          # a pass finds the run of blocks it ends from the trace's reading mark: missing, damaged or older, beside an older program, in linked worktrees and at once, no count moves
 sh tests/commit-gate.test.sh                            # the commit-msg hook records one commit.stamp per commit and hands a missing or unknown Verified-by word to the commit-stamp gate's mode; none passes in every mode
 sh tests/commit-gate-edges.test.sh                      # the commit gate with no program or an older one, the trailers as git reads them, the base's word list, the tree a partial commit carries, the escape, the first commit
 sh tests/commit-gate-suite-claim.test.sh                # the commit gate in enforce refuses a Verified-by: suite claim with no passing agentic-sdlc suite run as the latest on the commit's tree, cause unbacked; in observe it records it; the other words are not checked
