@@ -51,8 +51,8 @@ Chosen: **option 1**.
    when the run cannot tell. Any other is neither printed nor recorded
    **[operator]**.
 2. **A function's text** is its lines, from the decorators or attributes
-   directly above the line that opens it to its end **[session]**. A comment
-   above it is not its text; a comment or a blank line inside it is.
+   above the line that opens it to its end **[session]**. A comment above it,
+   with no decorator over that, is not its text; a comment or a blank line inside it is.
 3. **It is found by its name**, in the changed files of three language
    families: JavaScript and TypeScript, Python, and Rust **[session]**. What
    opens a function is that language's keyword, or in the first a method or a
@@ -60,9 +60,11 @@ Chosen: **option 1**.
 4. **It is untouched only when all of this holds** **[session]**: the head
    holds as many functions of that name, over all changed files, as crapper
    scored; the end of each is found; and each has the same text, byte for
-   byte, in the file of the same path at the merge base. So a renamed or moved
-   function, one crapper names by a word its source does not have, and a file
-   in another language are judged, as the whole file was before.
+   byte, in the file of the same path at the merge base. So a renamed function,
+   one moved to another file, one crapper names by a word its source does not
+   have, and one in a file of another language are judged, as every function
+   was before. One moved within its file, its text the same, is matched and
+   left out.
 5. **Functions of one name are judged together** **[session]**: crapper's
    namespace is not known to name a file, so when one of them is touched, all
    are judged.

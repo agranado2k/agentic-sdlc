@@ -76,9 +76,9 @@ this holds:
 - the head holds as many functions of that name, over all the changed files,
   as crapper scored, and the end of each is found;
 - each has the same text in the file of the same path at the merge base. The
-  text runs from the decorators directly above the function to its end.
+  text runs from the decorators or attributes above the function to its end.
 
-So a function that is new, rewritten, renamed or moved is judged, whatever it
+So a function that is new, rewritten, renamed or moved to another file is judged, whatever it
 scored, and so is one shown as `?`. A function left alone is not, though its
 score moved with its tests.
 

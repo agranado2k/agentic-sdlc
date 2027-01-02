@@ -89,10 +89,29 @@ impl Language {
                     return None;
                 }
                 let line = before.rfind('\n').map_or(0, |n| n + 1);
-                let opened = self.opening(&before[line..], after)?;
+                let before = &before[line..];
+                if self.is_comment(before.trim_start()) || self.comment_marks().iter().any(|m| before.contains(m)) {
+                    return None;
+                }
+                let opened = self.opening(before, after)?;
                 Some(self.text(source, line, opened))
             })
             .collect()
+    }
+
+    /// What opens a comment.
+    fn comment_marks(self) -> &'static [&'static str] {
+        match self {
+            Language::Python => &["#"],
+            Language::Script | Language::Rust => &["//", "/*"],
+        }
+    }
+
+    /// Whether a line, its indentation dropped, is a comment or the inside of
+    /// a block one.
+    fn is_comment(self, line: &str) -> bool {
+        self.comment_marks().iter().any(|m| line.starts_with(m))
+            || (self != Language::Python && (line == "*" || line.starts_with("* ") || line.starts_with("*/")))
     }
 
     /// How a name opens a function, by what stands before it on its line and
@@ -136,9 +155,9 @@ impl Language {
         for l in source[..line].split_inclusive('\n').rev() {
             above -= l.len();
             let t = l.trim();
-            if t.starts_with('@') || t.starts_with("#[") {
+            if indent(l) == margin && (t.starts_with('@') || t.starts_with("#[")) {
                 start = above;
-            } else if t.is_empty() || (indent(l) <= margin && !t.starts_with([')', ']'])) {
+            } else if !t.is_empty() && indent(l) <= margin && !self.is_comment(t) && !closes_a_list(t) {
                 break;
             }
         }
@@ -152,11 +171,7 @@ impl Language {
             if !inside {
                 // Blank lines and comments are the function's only when more
                 // of it follows them.
-                let comment = match self {
-                    Language::Python => t.starts_with('#'),
-                    _ => t.starts_with("//") || t.starts_with("/*") || in_comment,
-                };
-                if t.is_empty() || comment {
+                if t.is_empty() || in_comment || self.is_comment(t) {
                     in_comment = self != Language::Python && (in_comment || t.starts_with("/*")) && !t.contains("*/");
                     continue;
                 }
@@ -210,6 +225,12 @@ enum Opening {
     Indented,
     /// It is a value, which may have neither.
     Bound,
+}
+
+/// Whether a line closes what a decorator spread over several lines opened,
+/// `)`, `]` or `})`, and not a block.
+fn closes_a_list(line: &str) -> bool {
+    line.trim_start_matches('}').starts_with([')', ']'])
 }
 
 /// What follows a parameter list, type parameters before it allowed.
@@ -270,22 +291,26 @@ mod tests {
             judge("m.ts", &source, &[("a = () => 0", "a = () => 9"), ("about f", "said of f"), ("about b", "said\n * of b"), ("f(3)", "f(4)")], &[("1", "7")]);
         }
         for f in ["f(n) {\n    return 1;\n  }", "static async #f<T>(n: T): number {\n    return 1;\n  }", "f: (n) => 1,", "get f() { return 1; }"] {
-            judge("m.ts", &format!("class C {{\n  a() {{ return this.f(0); }}\n  {f}\n  b() {{\n    return this.f(2);\n  }}\n}}\n"), &[("f(0)", "f(9)"), ("f(2)", "f(9)")], &[("1", "7")]);
+            let source = format!("class C {{\n  // not function f\n  @other({{\n    b: 8,\n  }})\n  a() {{ return this.f(0); }}\n\n  @kept({{\n    x: 5,\n  }})\n  // a note\n  {f}\n  b() {{\n    return this.f(2);\n  }}\n}}\n");
+            judge("m.ts", &source, &[("f(0)", "f(9)"), ("f(2)", "f(9)"), ("b: 8", "b: 9")], &[("1", "7"), ("x: 5", "x: 6")]);
         }
     }
 
     #[test]
     fn python_and_rust_functions_end_where_their_language_ends_them() {
-        let python = "@keep\n@cache(\n    size=3,\n)\ndef f(\n    n,\n):\n    \"\"\"\nnote\n\"\"\"\n    a = 1\n# aside\n\n    return f(n)\n\n\n# about b\ndef b():\n    return f(2)\n";
+        let python = "@keep\n@cache(\n    size=3,\n)\n# why\ndef f(\n    n,\n):\n    \"\"\"\nnote\n\"\"\"\n    a = 1\n# aside\n\n    return f(n)\n\n\n# about b\ndef b():\n    return f(2)\n";
         judge("m.py", python, &[("about b", "of b"), ("f(2)", "f(3)")], &[("a = 1", "a = 7"), ("return f(n)", "return n"), ("size=3", "size=4"), ("@keep\n", ""), ("note", "other")]);
-        let rust = "#[inline]\npub fn f<T>(n: T) -> T\nwhere\n    T: Copy,\n{\n    n\n}\n\n#[test]\nfn b() {\n    f(2);\n}\n";
+        let rust = "#[inline]\n/// about f\npub fn f<T>(n: T) -> T\nwhere\n    T: Copy,\n{\n    n\n}\n\n#[test]\nfn b() {\n    f(2);\n}\n";
         judge("m.rs", rust, &[("f(2)", "f(3)"), ("#[test]\n", "")], &[("    n\n", "    n + 1\n"), ("#[inline]\n", ""), ("Copy", "Clone")]);
     }
 
     #[test]
     fn what_cannot_be_told_is_touched() {
         for (path, source) in [
-            ("m.js", "const f = curried;\n"),
+            ("m.js", "// function f is bound below\nconst f = curried;\n"),
+            ("m.js", "/*\n * f() {}\n */\nconst f = curried;\n"),
+            ("m.js", "a(); // function f() {}\nconst f = curried;\n"),
+            ("m.py", "# def f\nf = lambda n: n\n"),
             ("m.js", "const handlers = { ['f']: () => 1 };\n"),
             ("m.js", "function f() {\n  return ')';\n}\n"),
             ("m.js", "const f = (n) => n\n? 1 : 2;\n"),
