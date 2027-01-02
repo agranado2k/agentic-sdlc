@@ -9,6 +9,7 @@
 #   directory of the checkout.
 # - THE MARKER is read on a body's first line only, and /implement's REPEATED-FAILURE.md
 #   spells it as the program reads it.
+# - A PULL REQUEST WITH NO BODY, null at the forge, holds no marker.
 # - A STRANGER'S pull request, open from the branch, is never this run's.
 # - A REMOTE that lists its branches and then answers no more is unknown,
 #   never "not found".
@@ -54,7 +55,8 @@ exec "$REAL_GIT" "$@"
 EOS
 chmod +x "$SCRATCH/bin/git"
 # The forge: $SCRATCH/body, when present, is the one open pull request's body,
-# and $SCRATCH/author its author's association, OWNER with none.
+# null when the file is empty, as the forge returns a pull request opened with
+# none, and $SCRATCH/author its author's association, OWNER with none.
 cat >"$SCRATCH/bin/gh" <<'EOS'
 #!/bin/sh
 printf '%s\n' "$2" >"$FORGE/asked"
@@ -63,7 +65,7 @@ prev=
 for a; do [ "$prev" != --jq ] || jqp=$a; prev=$a; done
 if [ -e "$FORGE/body" ]; then
 	jq -Rs --arg by "$(cat "$FORGE/author" 2>/dev/null || echo OWNER)" \
-		'[{html_url: "https://forge.invalid/o/r/pull/7", author_association: $by, body: .}]' "$FORGE/body"
+		'[{html_url: "https://forge.invalid/o/r/pull/7", author_association: $by, body: (if . == "" then null else . end)}]' "$FORGE/body"
 else
 	echo '[]'
 fi | jq -r "$jqp"
@@ -111,6 +113,10 @@ echo NONE >"$SCRATCH/author"
 look . pr-open
 expect_status 1 "no run: a stranger's pull request open from the branch is not found"
 rm "$SCRATCH/author"
+: >"$SCRATCH/body"
+look . pr-open
+expect_status 0 "no run: a pull request with a null body is found by its branch"
+expect_out_has "looked up by its branch $BRANCH alone https://forge.invalid/o/r/pull/7" "no run: and its line names the branch and its URL"
 
 banner "A remote that stops answering part way is unknown"
 t_commit "$REPO" 'feat: a later slice' >/dev/null
@@ -158,6 +164,9 @@ rm "$SCRATCH/author"
 printf 'The slice.\n\n%s\n' "$MARK" >"$SCRATCH/body"
 look . pr-open
 expect_status 1 "a body that quotes the marker further down is not"
+: >"$SCRATCH/body"
+look . pr-open
+expect_status 1 "a null body, as the forge returns a pull request opened with none, is not"
 
 banner "An unknown outcome under a run is one note"
 [ "$(notes)" = 0 ]

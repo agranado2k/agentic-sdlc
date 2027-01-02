@@ -33,7 +33,7 @@ The kit's runs fail in ways the operator cannot see, and its cost figures can un
 
 ## 3. Solution
 
-- **Check before retrying.** Every outward action (a push, a PR opened, a review or comment posted, a merge) carries an idempotency key: the run id and the step. Before a retry, the caller looks for the key's result in the trace and at the forge, and reuses it when the action already happened.
+- **Check before retrying.** Every outward action (a push, a PR opened, a review or comment posted, a merge) carries an idempotency key: the run id and the step. Before a retry, the caller looks the action up where it would have landed, by its key at the forge or by its commit at the remote, and reuses the found result when the action already happened.
 - **One retry layer, a budget of 5.** Only the outermost caller retries. A run has at most 5 retries in all; the sixth request stops the run and files one inbox item naming the run and the failures. The stop on the third identical failure stays as it is (D-05 decisions.md, Q1).
 - **A skill hash on each spawn.** The spawn guard computes a hash of the spawned skill's files and records it on the spawn event. The session never writes it, so it cannot be stale.
 - **Missing usage counted.** The trace's cost summary counts spawns and sessions with no usage, and prints `unknown (<n> missing)` instead of a total when more than 5% of the window's spawns and sessions are missing it.
@@ -125,7 +125,7 @@ Extensions:
 Area: reliability
 
 R1. Each outward action the kit's tools take (a push, a PR opened, a review or comment posted, a merge) SHALL carry an idempotency key made of the run id and the step. [UC1 1]
-R2. WHEN an outward action is retried, the tool SHALL look the key up in the trace and at the forge before acting, and SHALL reuse the found result without acting again. [UC1 2, 3]
+R2. WHEN an outward action is retried, the tool SHALL look the action up where it would have landed, by its key at the forge or by its commit at the remote, before acting, and SHALL reuse the found result without acting again. [UC1 2, 3]
 R3. IF the key is not found, THEN the tool SHALL act once, as on a first attempt. [UC1 2a]
 R4. IF the lookup cannot reach the forge, THEN the tool SHALL not act, and SHALL fail with the outcome `unknown-outcome`. [UC1 2b]
 R5. Only the outermost caller of an outward action SHALL retry it; the tools it calls SHALL not retry on their own. [UC2 1]
@@ -148,7 +148,7 @@ R21. WHEN this PRD changes an sh tool, that tool SHALL first be ported to the Ru
 
 ## 7. Implementation Decisions
 
-- **The key is the run id and the step, and the forge is the source of truth.** The trace records what the tool believes happened; the forge records what did. The lookup reads both, and a found result at the forge wins. A review or comment carries its key in its hidden marker, the way the broker's marker already names its kind.
+- **The key is the run id and the step, and the forge is the source of truth.** The trace records what the tool believes happened; the forge records what did. The lookup looks the action up where it would have landed, by its key at the forge or by its commit at the remote, and a result found there wins. A review or comment carries its key in its hidden marker, the way the broker's marker already names its kind.
 - **One retry layer.** The layer that retries is the skill's loop (`/implement`, `/pr-iterate`), never a script it calls. A script that retries today drops its own loop in the ticket that ports it.
 - **The retry budget is per run, 5 in all** (operator, 2026-12-02), counted from the trace's retry events for the run, so a resumed session keeps its count. It is a hard bound, not a gate with modes: it was decided, not observed.
 - **The skill hash is computed by the spawn guard,** over the skill directory's files in a fixed order, never by the session. The `Trace-Spawn:` line is unchanged, so no skill needs editing.

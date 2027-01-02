@@ -20,7 +20,7 @@ no suite under `tests/` names. The kit's own: bootstrap strips it, so no
 consumer inherits a spec whose tests it does not have.
 
 R1. Each outward action the kit's tools take (a push, a PR opened, a review or comment posted, a merge) SHALL carry an idempotency key made of the run id and the step. [UC1 1]
-R2. WHEN an outward action is retried, the tool SHALL look the key up in the trace and at the forge before acting, and SHALL reuse the found result without acting again. [UC1 2, 3]
+R2. WHEN an outward action is retried, the tool SHALL look the action up where it would have landed, by its key at the forge or by its commit at the remote, before acting, and SHALL reuse the found result without acting again. [UC1 2, 3]
 R3. IF the key is not found, THEN the tool SHALL act once, as on a first attempt. [UC1 2a]
 R4. IF the lookup cannot reach the forge, THEN the tool SHALL not act, and SHALL fail with the outcome `unknown-outcome`. [UC1 2b]
 R12. The trace's cost summary SHALL count the spawns and sessions in its window that have no usage. [UC4 1]
