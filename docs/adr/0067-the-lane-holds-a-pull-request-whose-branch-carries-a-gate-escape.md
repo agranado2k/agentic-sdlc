@@ -1,10 +1,10 @@
 # ADR-0067: The lane holds a pull request whose branch carries a gate escape
 
-- **Status**: Accepted
+- **Status**: Proposed
 - **Date**: 2027-01-02
-- **Deciders**: the operator for the hold, its token and its place in the order (PRD-19 R9 and §8, factory ticket T-138 and its approved acceptance tests); the implementer session for T-138 for clauses 2 to 4; the merge of this record's pull request is the operator's yes
+- **Deciders**: the operator for the hold, its token and its place in the order (PRD-19 R9 and §8, factory ticket T-138 and its approved acceptance tests); the implementer session for T-138 for clauses 2 to 4, which the operator has not yet confirmed
 - **Supersedes / amends**: amends ADR-0047 clause 4, whose fixed order gains `gate-escape` after `escape`, and ADR-0019 clause 1, whose landing script gains the read of `gate.escape`; recorded as a new record because ADR-0019 is at its cap of five (ADR-0021 clause 5), as ADR-0049 did
-- **Superseded by**: —
+- **Superseded by**: — (amended 2027-01-02: pull request #1199 was landed by the session, so its merge was no yes of the operator's to clauses 2 to 4)
 
 ## Context and problem statement
 
