@@ -4,7 +4,7 @@ type: ticket
 title: The verifier is given a requirement's text when its id names no area
 parent: agentic-sdlc
 class: toil
-stage: review
+stage: done
 created: 2027-01-01
 updated: 2027-01-02
 deps: [T-124]
@@ -16,8 +16,19 @@ stages:
   - {stage: ready, at: 2027-01-01T13:42Z}
   - {stage: build, at: 2027-01-02T09:32Z}
   - {stage: review, at: 2027-01-02T09:41Z}
+  - {stage: qa, at: 2027-01-02T10:48Z}
+  - {stage: done, at: 2027-01-02T10:48Z}
 approved_by: "agranado"
 approved_at: 2027-01-01T13:42Z
+review:
+  outcome: approved
+  commit: "4f51bc860c81d9115349fdd47715aee848ecf10f"
+  by: "claude-agent (delegated by operator, 2026-12-30): review-pr did not block and the verifier, on the author's own provider, passed at the final head (#1221)"
+  at: 2027-01-02T10:48Z
+qa:
+  outcome: pass
+  by: "claude-agent (delegated by operator, 2026-12-30): #1221 landed, QA suites green on main"
+  at: 2027-01-02T10:48Z
 ---
 
 # T-248 · The verifier is given a requirement's text when its id names no area

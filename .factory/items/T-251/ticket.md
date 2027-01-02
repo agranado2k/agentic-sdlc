@@ -4,7 +4,7 @@ type: ticket
 title: The cost summary counts the runs that never recorded an ending
 parent: agentic-sdlc
 class: toil
-stage: review
+stage: done
 created: 2027-01-01
 updated: 2027-01-02
 deps: []
@@ -14,10 +14,21 @@ stages:
   - {stage: ready, at: 2027-01-01T13:42Z}
   - {stage: build, at: 2027-01-02T07:17Z}
   - {stage: review, at: 2027-01-02T07:38Z}
+  - {stage: qa, at: 2027-01-02T10:48Z}
+  - {stage: done, at: 2027-01-02T10:48Z}
 links:
   pr: "#1216"
 approved_by: "agranado"
 approved_at: 2027-01-01T13:42Z
+review:
+  outcome: approved
+  commit: "617f72943db9dfb399d8c7c6c7cad56aa5f0b481"
+  by: "claude-agent (delegated by operator, 2026-12-30): review-pr did not block and the verifier, on the author's own provider, passed at the final head (#1216)"
+  at: 2027-01-02T10:48Z
+qa:
+  outcome: pass
+  by: "claude-agent (delegated by operator, 2026-12-30): #1216 landed, QA suites green on main"
+  at: 2027-01-02T10:48Z
 ---
 
 # T-251 · The cost summary counts the runs that never recorded an ending
