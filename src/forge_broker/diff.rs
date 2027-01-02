@@ -8,13 +8,16 @@ use crate::risk::num;
 /// The right-hand side of every hunk, `<path>\t<first>\t<last>`: a finding's
 /// line must sit inside one of its file's. The path is the whole rest of the
 /// `+++` line, unquoted when git quoted it, so a name with spaces or bytes
-/// outside ASCII keeps its findings.
+/// outside ASCII keeps its findings. git ends the line with a tab when the
+/// name holds a space, after the closing quote of a quoted one; it quotes a
+/// name that holds a tab, so that last tab is never the name's.
 pub fn hunks(diff: &[u8]) -> Vec<Vec<u8>> {
     let mut out = Vec::new();
     let mut path = Vec::new();
     for l in lines(diff) {
         if let Some(p) = l.strip_prefix(b"+++ ") {
             let p = p.strip_suffix(b"\r").unwrap_or(p);
+            let p = p.strip_suffix(b"\t").unwrap_or(p);
             let p = if p.first() == Some(&b'"') { unquote(p) } else { p.to_vec() };
             path = if p == b"/dev/null" { Vec::new() } else { p.strip_prefix(b"b/").unwrap_or(&p).to_vec() };
         } else if l.starts_with(b"@@ ") && !path.is_empty() {
@@ -101,5 +104,12 @@ mod tests {
         assert_eq!(unquote(br#""b/w\303\251ird\t\"x\\.md""#), "b/w\u{e9}ird\t\"x\\.md".as_bytes());
         let h = hunks(b"+++ \"b/w\\303\\251.md\"\r\n@@ -1 +1,2 @@\n");
         assert!(in_diff(&h, &at("w\u{e9}.md", "2")));
+    }
+
+    #[test]
+    fn the_tab_git_ends_a_spaced_name_with_is_not_the_names() {
+        let h = hunks(b"+++ b/a b.md\t\n@@ -1 +1,2 @@\n+++ \"b/w\\303\\251 c.md\"\t\r\n@@ -1 +4,2 @@\n");
+        assert!(in_diff(&h, &at("a b.md", "2")));
+        assert!(in_diff(&h, &at("w\u{e9} c.md", "5")));
     }
 }
