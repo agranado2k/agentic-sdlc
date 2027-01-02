@@ -1368,6 +1368,11 @@ jobs:
       # tree and FAILS, never skips, when it cannot; the release feed is off and
       # every agent CLI is a stand-in: no network, no model.
       - name: Wave 4's tier resolver port suite
+        # CI emptied for one suite it runs, shell-parse: with CI set that one
+        # fails on a runner with no bash 3.2, which ubuntu is. The shell-parse
+        # job holds the tree to bash 3.2 on macOS; here it says it skipped.
+        env:
+          CI: ''
         run: sh tests/port-agents.test.sh
 
   port-agents-edges:
