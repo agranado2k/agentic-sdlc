@@ -159,7 +159,7 @@ pub(crate) fn branch_at(dir: &Path) -> String {
 /// The branch as the trace can hold it: each character outside printable
 /// ASCII a `_`, so a block on such a branch is still recorded and counted.
 /// `HEAD` where HEAD is detached.
-fn branch(name: Option<String>) -> String {
+pub(crate) fn branch(name: Option<String>) -> String {
     name.map_or_else(|| "HEAD".into(), |n| n.chars().map(|c| if c.is_ascii_graphic() { c } else { '_' }).collect())
 }
 
