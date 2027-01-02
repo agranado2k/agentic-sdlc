@@ -32,8 +32,8 @@
 #   1. The full form keeps running the Node harness; only the gate's own
 #      checks move.
 #   2. `scripts/requirement.lib.sh` stays, as a function forward with its
-#      patterns as sh data (docs/specs/port.md, rulings 1 to 3), though T-130
-#      says it is removed: tests/lib.sh and the harness's fixture tests read
+#      patterns as sh data (docs/specs/port.md, rulings 1 to 3), where T-130
+#      first had it removed: tests/lib.sh and the harness's fixture tests read
 #      it, and port/R1 changes no suite. A function may hand the program
 #      options before the caller's arguments: tests/requirement-grammar.test.sh
 #      moves the id bounds in the file and expects `req_prd_ids` to follow.
