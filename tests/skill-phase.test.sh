@@ -1049,6 +1049,9 @@ v_dispatch vstub --pr 86 --ticket T-07
 [ "$(v_said_none)" = 'R3 R4 runtime/R9 ' ] &&
 	pass "T-248: the prompt says for each row with no text that none was found, by its id alone" ||
 	fail "T-248: the prompt says no text was found for '$(v_said_none)', not for R3, R4 and runtime/R9"
+_t_has "$(staged_prompt)" 'It still takes its pin line:' &&
+	pass "T-248: …and that the row still takes its pin line, which an empty file alone would deny" ||
+	fail "T-248: the prompt does not say a row with no text still takes its pin line"
 case "$(staged_prompt)" in
 *'The ledger SHALL balance'* | *'Another PRD'*) fail "T-248: a requirement's text reached the prompt — it is data, staged in a file" ;;
 *) pass "T-248: …and no requirement's text is in the prompt itself" ;;
