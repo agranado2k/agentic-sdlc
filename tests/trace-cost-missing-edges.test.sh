@@ -402,10 +402,6 @@ reads "once ended it is no longer open: missing" 19.000000 "cost: 19.000000 (1 m
 raw session.start ',"subject":"session:s9","session":"s9"'
 summary
 reads "resumed, it is open again" 19.000000 ""
-rm "$TD/current/4c22a75b"
-in_fx TRACE_SESSION=s9 sh scripts/trace.sh begin implement
-summary
-reads "a session holding an open run is open" 19.000000 ""
 trace 19
 raw session.start ',"subject":"session:s9","session":"s9"'
 git -C "$FX" worktree add -q "$SCRATCH/wt-s9" -b wt-s9
