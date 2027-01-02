@@ -29,7 +29,7 @@ A CRAP evidence run finds each function's text by reading it, since crapper give
 
 - In the CRAP edges suite, with a stub `crapper`, a function at 50 in each of the three layouts above ends the run `over` when only its continued line changed. Each goes red on today's program.
 - So does a function at 50 in a layout not named above, over more than one continued line and with only the last of them changed: `const f = (n) => n`, then `% 2`, then `% 3;`, each at the margin.
-- An untouched function at 50, its end known, stays unjudged and the run ends `pass` when the change beside it adds a comment, a blank line, an import or a function scored low, or changes a statement of its own right after it.
+- An untouched function at 50, `const f = (n) => n;` with `const LIMIT = 4;` on the next line, is not judged and the run ends `pass` when the change beside it adds a comment, a blank line, an import or a function scored low, or changes `LIMIT`. So is one with a body in braces that ends on its own `}`.
 - T-157's approved suite passes unchanged, and so does every case T-260 added to the CRAP edges suite.
 
 Tier: implementer
