@@ -1072,6 +1072,18 @@ jobs:
       - name: The schema-2 readers' edges suite
         run: sh tests/trace-schema-edges.test.sh
 
+  lane-gate-escape:
+    name: The low-risk lane holds a pull request whose branch carries a gate escape
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # cargo and jq are on the runner. The suite builds the program from this tree and
+      # FAILS, never skips, when it cannot. NO NETWORK: the forge is a stateful stub
+      # gh first on PATH; the mode switch is the built program's.
+      - name: The low-risk lane holds a pull request whose branch carries  suite
+        run: sh tests/lane-gate-escape.test.sh
+
   gate-mode:
     name: A gate reads its mode from the gates policy at the base and records its verdict by mode
     runs-on: ubuntu-latest
