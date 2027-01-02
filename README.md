@@ -1155,6 +1155,7 @@ sh tests/forge-broker.test.sh                          # the broker lands a disp
 sh tests/broker-idempotency.test.sh                    # each review and comment the broker posts carries its run's idempotency key; a retry finds the key and posts nothing twice, a refused lookup posts nothing and is unknown-outcome
 sh tests/lookup-idempotency.test.sh                    # one program command looks a push or a pull request opening up by its idempotency key before a retry: found is not done again, not found is done once, unreachable is unknown-outcome; /implement and /pr-iterate ask it first
 sh tests/lookup-edges.test.sh                          # the lookup with no run open, from below the top, on an odd branch name, a marker not on the first line, and its one unknown-outcome note
+sh tests/retry-budget.test.sh                           # a run gets five retries in all, asked for through one program command and recorded in the trace; the sixth is refused, ends the run retry-budget and files one item, in the factory inbox or on the forge; /implement and /pr-iterate ask before each retry
 sh tests/land.test.sh                                  # one PR landed by hand records merge.land and feedback, through a stub forge CLI
 sh tests/task.test.sh                                  # task scope, baseline identity, proportional endpoint
 sh tests/vocab.test.sh                                 # the vocabulary checker refuses what no vocabulary declares

@@ -363,6 +363,18 @@ jobs:
       - name: Lookup edges suite
         run: sh tests/lookup-edges.test.sh
 
+  retry-budget:
+    name: A run gets at most five retries, then stops with retry-budget and files one item
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      # cargo and jq are on the runner. The suite builds the program from this
+      # tree and FAILS, never skips, when it cannot. NO NETWORK: the forge and
+      # the factory CLI are stubs that keep state, the release feed is off.
+      - name: The retry budget suite
+        run: sh tests/retry-budget.test.sh
+
   forge-broker:
     name: The broker lands a dispatched review
     runs-on: ubuntu-latest
