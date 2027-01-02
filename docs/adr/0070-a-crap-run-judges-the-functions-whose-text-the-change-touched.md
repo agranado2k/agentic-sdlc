@@ -69,8 +69,9 @@ Chosen: **option 1**.
    byte, in the file of the same path at the merge base. So a renamed function,
    one moved to another file, one crapper names by a word its source does not
    have, and one in a file of another language are judged, as every function
-   was before. One moved within its file, its text the same, is matched and
-   left out.
+   was before. So is one whose name a changed file of another language, prose
+   and data apart, also has, where the namespace names no one file. One moved
+   within its file, its text the same, is matched and left out.
 5. **Functions of one name are judged together** **[session]**, in one file
    where the namespace is that file's path, `src.board` for `src/board.js`, and
    no other changed file's, and over all changed files otherwise: no result

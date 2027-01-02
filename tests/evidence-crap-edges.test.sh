@@ -8,8 +8,9 @@
 # - The change is the one since the MERGE BASE: a base that moved on adds
 #   nothing of its own to it, while the policy is read at the base's tip.
 # - Of a changed file's functions, only those whose text the change added or
-#   changed are judged, in each language whose functions the run can find; one
-#   it cannot find or match is judged, and a run left with none says so (T-260).
+#   changed are judged (here in JavaScript; the other languages in the
+#   program's unit tests); one it cannot find or match is judged, and a run
+#   left with none says so (T-260).
 # - Every file the change added or modified is before crapper, a renamed one
 #   and one git ignores among them.
 # - A crapper that fails, writes no result, or writes one that cannot be read

@@ -19,21 +19,30 @@ pub struct Touched(Vec<File>);
 
 struct File {
     path: String,
-    language: Language,
+    /// None for a file whose functions cannot be read.
+    language: Option<Language>,
     head: String,
     base: String,
 }
 
 impl Touched {
     pub fn between(base: &str, head: &str) -> Touched {
-        let text = |commit: &str, path: &[u8]| {
+        let bytes = |commit: &str, path: &[u8]| {
             let shown = sibling::git(&[b"show", &[commit.as_bytes(), b":", path].concat()]);
-            shown.ok().then(|| String::from_utf8(shown.out).ok()).flatten()
+            shown.ok().then_some(shown.out)
         };
         let file = |path: &Vec<u8>| {
+            if holds_no_function(path) {
+                return None;
+            }
             // No text at the head has nothing to find, and none at the base
             // nothing to match.
-            Some(File { path: sibling::s(path), language: Language::of(path)?, head: text(head, path)?, base: text(base, path).unwrap_or_default() })
+            let (language, head) = match String::from_utf8(bytes(head, path)?) {
+                Ok(text) => (Language::of(path), text),
+                Err(other) => (None, String::from_utf8_lossy(other.as_bytes()).into_owned()),
+            };
+            let base = bytes(base, path).and_then(|b| String::from_utf8(b).ok()).unwrap_or_default();
+            Some(File { path: sibling::s(path), language, head, base })
         };
         Touched(sibling::changed_paths(base.as_bytes(), head.as_bytes()).iter().filter_map(file).collect())
     }
@@ -51,8 +60,15 @@ impl Touched {
     pub fn holds(&self, name: &str, scored: usize, within: Option<&str>) -> bool {
         let mut found = 0;
         for file in self.0.iter().filter(|f| within.is_none_or(|path| f.path == path)) {
-            let mut before = file.language.functions(&file.base, name);
-            for now in file.language.functions(&file.head, name) {
+            // A file not read may hold the function itself.
+            let Some(language) = file.language else {
+                if mentions(&file.head, name).next().is_some() {
+                    return true;
+                }
+                continue;
+            };
+            let mut before = language.functions(&file.base, name);
+            for now in language.functions(&file.head, name) {
                 found += 1;
                 match before.iter().position(|b| now.is_some() && *b == now) {
                     Some(same) => before.swap_remove(same),
@@ -62,6 +78,18 @@ impl Touched {
         }
         found != scored
     }
+}
+
+/// Prose and data: a name in one is a mention, never a function.
+fn holds_no_function(path: &[u8]) -> bool {
+    [&b".md"[..], b".txt", b".json", b".yaml", b".yml", b".toml", b".lock"].iter().any(|end| path.ends_with(end))
+}
+
+/// Where a source has this name as a whole word.
+fn mentions<'a>(source: &'a str, name: &'a str) -> impl Iterator<Item = usize> + 'a {
+    let part_of_name = |c: char| c.is_alphanumeric() || c == '_' || c == '$';
+    let whole = move |at: &usize| !source[..*at].ends_with(part_of_name) && !source[at + name.len()..].starts_with(part_of_name);
+    source.match_indices(name).map(|(at, _)| at).filter(whole)
 }
 
 /// A language whose functions are found by name.
@@ -89,14 +117,9 @@ impl Language {
     /// Each function of this name in a source: its text, or `None` where its
     /// end cannot be told.
     fn functions<'a>(self, source: &'a str, name: &str) -> Vec<Option<&'a str>> {
-        let part_of_name = |c: char| c.is_alphanumeric() || c == '_' || c == '$';
-        source
-            .match_indices(name)
-            .filter_map(|(at, _)| {
+        mentions(source, name)
+            .filter_map(|at| {
                 let (before, after) = (&source[..at], &source[at + name.len()..]);
-                if before.ends_with(part_of_name) || after.starts_with(part_of_name) {
-                    return None;
-                }
                 let line = before.rfind('\n').map_or(0, |n| n + 1);
                 let before = &before[line..];
                 if self.is_comment(before.trim_start()) || self.comment_marks().iter().any(|m| before.contains(m)) {
@@ -314,7 +337,7 @@ mod tests {
 
     fn touched(path: &str, base: &str, head: &str, name: &str) -> bool {
         let language = Language::of(path.as_bytes()).unwrap();
-        Touched(vec![File { path: String::new(), language, base: base.into(), head: head.into() }]).holds(name, 1, None)
+        Touched(vec![File { path: String::new(), language: Some(language), base: base.into(), head: head.into() }]).holds(name, 1, None)
     }
 
     /// A source with `f` in it, and edits of it that leave `f` alone or not.
@@ -403,10 +426,22 @@ mod tests {
 
     #[test]
     fn a_namespace_two_files_share_names_neither() {
-        let file = |path: &str, head: &str| File { path: path.into(), language: Language::JavaScript, base: "const f = () => 1;\n".into(), head: head.into() };
+        let file = |path: &str, head: &str| File { path: path.into(), language: Some(Language::JavaScript), base: "const f = () => 1;\n".into(), head: head.into() };
         let two = Touched(vec![file("src/board.js", "const f = () => 1;\n"), file("src/board.ts", "const f = () => 7;\n")]);
         assert_eq!((two.file_of("src.board"), two.holds("f", 2, None)), (None, true));
         assert_eq!(Touched(vec![file("src/board.js", "")]).file_of("src.board"), Some("src/board.js"));
+    }
+
+    #[test]
+    fn nothing_stands_in_for_a_function_in_a_file_not_read() {
+        let script = "const f = rows.reduce((a, b) => a + b, 0);\n";
+        let beside = |head: &str| {
+            let read = File { path: "a.js".into(), language: Some(Language::JavaScript), base: script.into(), head: script.into() };
+            Touched(vec![read, File { path: "b.go".into(), language: None, base: String::new(), head: head.into() }]).holds("f", 1, None)
+        };
+        assert!(beside("func f() int { return 1 }\n"));
+        assert!(!beside("func other() int { return 1 }\n"));
+        assert!(holds_no_function(b"docs/a.md") && !holds_no_function(b"b.go"));
     }
 
     #[test]
@@ -441,7 +476,7 @@ mod tests {
     fn a_second_copy_of_a_function_is_added() {
         let one = "class A {\n  f() { return 1; }\n}\n";
         let two = format!("{one}{}", one.replace('A', "B"));
-        let file = |base: &str, head: &str| Touched(vec![File { path: String::new(), language: Language::JavaScript, base: base.into(), head: head.into() }]);
+        let file = |base: &str, head: &str| Touched(vec![File { path: String::new(), language: Some(Language::JavaScript), base: base.into(), head: head.into() }]);
         assert!(file(one, &two).holds("f", 2, None));
         assert!(!file(&two, &format!("// note\n{two}")).holds("f", 2, None));
         assert!(file(&two, &two).holds("f", 1, None));
