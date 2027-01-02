@@ -229,6 +229,13 @@ policy "$SHIPPED" "TRACE_USAGE_MISSING_PCT='5'"
 
 banner "reliability/R12 — a dispatched worker recorded only as spawn and spawn.end"
 trace 19
+raw spawn ",\"subject\":\"pr:#1\",\"run\":\"$R1\",\"outcome\":\"dispatched\""
+summary
+reads "a skill's own record of a dispatch is not a second worker" 19.000000 ""
+raw session.start ",\"subject\":\"session:s1\",\"run\":\"$R1\""
+summary
+reads "nor does it make a session started in the skill's run its worker" 19.000000 "cost: 19.000000 (1 missing)"
+trace 19
 spawned "$R1" dispatched
 spawn_end "$R1"
 raw run.end ",\"run\":\"$R1\",\"outcome\":\"ok\""
@@ -403,6 +410,18 @@ note  0.000000"
 	fail "the CSV rows, exit $T_STATUS, stderr '$T_ERR': $_csv"
 trace 2
 rows "nothing missing: no mark" kind "agent.stop 2.000000"
+spawned "$R1" dispatched
+spawn_end "$R1"
+raw session.usage ",\"subject\":\"session:w1\",\"run\":\"$R1\"$TOK"
+raw spawn ",\"subject\":\"pr:#1\",\"run\":\"$R1\",\"outcome\":\"in-session\""
+raw spawn.end ",\"subject\":\"pr:#1\",\"run\":\"$R1\",\"outcome\":\"fail\""
+in_fx sh scripts/trace.sh export --csv
+_csv=$(printf '%s\n' "$T_OUT" | awk -F, '$4 ~ /^spawn/ { print $4, $6, $21 }')
+[ "$_csv" = "spawn run:$R1 0.000000
+spawn.end run:$R1 0.000000
+spawn pr:#1 missing
+spawn.end pr:#1 missing" ] && pass "a worker that reported keeps its cost beside a sub-agent that did not" ||
+	fail "the marks of a run short of a sub-agent alone: $_csv"
 
 [ ! -e "$SCRATCH/agent-calls" ] && pass "no agent CLI was called" || fail "an agent CLI was called: $(cat "$SCRATCH/agent-calls")"
 

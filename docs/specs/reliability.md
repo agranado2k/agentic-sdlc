@@ -134,19 +134,22 @@ earlier event counted.
   event's `cost_usd` cell. Those events are the `agent.stop` and
   `session.usage` with no tokens, or, where none was written, the `spawn`,
   `spawn.end` and `session.start`. When a run has fewer stops than spawns the
-  trace does not say which spawn is short, so each is marked: the `cost:`
-  line's count is the number missing, never the count of marks.
+  trace does not say which spawn is short, so each of that sort, in-session or
+  dispatched, is marked: the `cost:` line's count is the number missing, never
+  the count of marks.
 
 A spawn or session that wrote neither event counts as missing too, once it can
 write none (T-251):
 
-- **A spawn** is a `spawn` event, save a `refused` one and a cascade's verdict
-  on a rung. It names no sub-agent, so the count is per run: the in-session
-  spawns beyond the sub-agents that stopped in the run, and the dispatched ones
-  beyond the worker's own session there. Tokens on a `spawn` or its
-  `spawn.end` are its usage, and one with both those and a stop or a session
-  is counted once. A spawn that failed before it ran is counted, since nothing
-  says it spent nothing.
+- **A spawn** is a `spawn` event, save a `refused` one, a cascade's verdict on
+  a rung, and a skill's record of a dispatch, which the dispatcher records too,
+  in the worker's own run. It names no sub-agent, so the count is per run: the
+  in-session spawns beyond the sub-agents that stopped in the run, and the
+  dispatched ones beyond the worker's own session there. Tokens on a `spawn` or
+  its `spawn.end` are its usage, and one with both those and a stop or a
+  session is counted once: nothing pairs them, so of a run's stops and tokens
+  the more numerous answers. A spawn that failed before it ran is counted,
+  since nothing says it spent nothing.
 - **A session** is a `session.start`.
 - **Still open is not missing.** A run is open while it is in the open-run
   registry and not `stale` (ADR-0026). A session is open when its last word is
