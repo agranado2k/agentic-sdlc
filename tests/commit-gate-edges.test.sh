@@ -10,7 +10,8 @@
 #   the shipped one where that policy declares no `verified-by`;
 # - gates/R11: the `commit.stamp` names the tree the commit carries, whichever
 #   way the commit picks its paths; the kit's own clones record under the
-#   kit's trace policy;
+#   kit's trace policy; a message git aborts as empty records none, and one git
+#   keeps is judged, with `-s` and under each cleanup mode;
 # - gates/R12: a refusal says why and names the trailer;
 # - gates/R13: a `suite` claim is unbacked where the trace is unconfigured, and
 #   is read from the trace the base's policy names, never the branch's;
@@ -247,6 +248,91 @@ rm -rf "$TDIR"
 t_exec hermetic "$WITH" env GIT_EDITOR="$SCRATCH/editor" git -C "$REPO" commit -q -v
 expect_status 0 "gates/R10: a stamp typed above git's comments and the -v diff is read"
 expect_event commit.stamp '"words":"review"' "gates/R11: and is the one recorded"
+
+banner "gates/R11 a message is empty to the gate exactly when it is to git"
+# as_git <made|aborted> <stamped|missing|-> <label> <git argument>… — git's own
+# answer is the oracle: the commit it makes is judged, the one it aborts is not.
+# EDIT is what the editor leaves in the file; unset, the file as git wrote it.
+printf '#!/bin/sh\n[ -z "${EDIT+x}" ] || printf "%%b" "$EDIT" >"$1"\n' >"$SCRATCH/leaves"
+chmod +x "$SCRATCH/leaves"
+as_git() {
+	_ag_want=$1 _ag_stamp=$2 _ag_label=$3
+	shift 3
+	rm -rf "$TDIR"
+	_ag_head=$(git -C "$REPO" rev-parse HEAD)
+	t_exec hermetic "$WITH" env GIT_EDITOR="$SCRATCH/leaves" git -C "$REPO" "$@"
+	[ "$(git -C "$REPO" rev-parse HEAD)" = "$_ag_head" ] && _ag_got=aborted || _ag_got=made
+	[ "$_ag_got" = "$_ag_want" ] || fail "$_ag_label: git $_ag_got the commit, expected $_ag_want: $T_ERR"
+	if [ "$_ag_want" = made ]; then
+		expect_event commit.stamp "\"outcome\":\"$_ag_stamp\"" "$_ag_label: git makes it, and the gate judges it $_ag_stamp"
+	else
+		expect_err_has "mpty commit message" "$_ag_label: git aborts it for an empty message"
+		[ -z "$(events)" ] && pass "$_ag_label: git aborts it, and the gate records nothing" || fail "$_ag_label: recorded: $(events)"
+	fi
+}
+STAMPED='feat: x
+
+Verified-by: review'
+fixture observe
+git -C "$REPO" config alias.ci 'commit --cleanup=verbatim'
+as_git aborted - "-s, no trailer, no other text" commit --allow-empty -s -m ''
+as_git made stamped "-s, with a trailer" commit --allow-empty -s -m "$STAMPED"
+as_git aborted - "-s, the editor left alone" commit --allow-empty -s
+as_git made missing "-s, a subject and no trailer" commit --allow-empty -s -m 'feat: x'
+as_git made missing "text after a sign-off" commit --allow-empty -m 'Signed-off-by: T <t@example.invalid>
+more'
+as_git made missing "a sign-off in another case" commit --allow-empty -m 'signed-off-by: T <t@example.invalid>'
+as_git aborted - "verbatim, nothing at all" commit --allow-empty --cleanup=verbatim -m ''
+as_git made missing "verbatim, no trailer, a blank" commit --allow-empty --cleanup=verbatim -m ' '
+as_git made stamped "verbatim, with a trailer" commit --allow-empty --cleanup=verbatim -m "$STAMPED"
+as_git made missing "verbatim, the editor left alone" commit --allow-empty --cleanup=verbatim
+as_git made missing "verbatim and -s, no other text" commit --allow-empty --cleanup=verbatim -s -m ''
+as_git made stamped "verbatim and -s, with a trailer" commit --allow-empty --cleanup=verbatim -s -m "$STAMPED"
+as_git made missing "verbatim as an abbreviated option and its value" commit --allow-empty --clean verbatim -s -m ''
+as_git made missing "verbatim from an alias" ci --allow-empty -s -m ''
+as_git made missing "verbatim from git -c" -c commit.cleanup=verbatim commit --allow-empty -s -m ''
+as_git aborted - "verbatim, then strip: the last one counts" commit --allow-empty --cleanup=verbatim --cleanup=strip -s -m ''
+git -C "$REPO" config commit.cleanup verbatim
+as_git made missing "verbatim from the configuration" commit --allow-empty -s -m ''
+as_git aborted - "the option over the configuration" commit --allow-empty --cleanup=whitespace -s -m ''
+as_git made missing "whitespace, then --no-clean: back to the configuration" commit --allow-empty --cleanup=whitespace --no-clean -s -m ''
+as_git made missing "--no-cleanup falls back to the configuration" commit --allow-empty --no-cleanup -s -m ''
+git -C "$REPO" config --unset commit.cleanup
+as_git aborted - "strip, a comment with no editor" commit --allow-empty --cleanup=strip -m '# c'
+as_git made missing "whitespace, the editor left alone: its comments are text" commit --allow-empty --cleanup=whitespace
+EDIT='# c\n'
+export EDIT
+as_git aborted - "the editor leaves a comment" commit --allow-empty
+as_git made missing "verbatim, the editor leaves a comment" commit --allow-empty --cleanup=verbatim
+as_git made missing "scissors, the editor leaves a comment" commit --allow-empty --cleanup=scissors
+unset EDIT
+git -C "$REPO" checkout -q -b feat/side main
+git -C "$REPO" commit -q --no-verify --allow-empty -m 'feat: side'
+git -C "$REPO" checkout -q feat/x
+as_git made missing "a merge's sign-off is a message to git" merge --no-ff --signoff -m '' feat/side
+echo x >"$REPO/f"
+git -C "$REPO" add f
+git -C "$REPO" commit -q --no-verify -m 'feat: f here'
+git -C "$REPO" checkout -q feat/side
+echo y >"$REPO/f"
+git -C "$REPO" add f
+git -C "$REPO" commit -q --no-verify -m 'feat: f there'
+git -C "$REPO" checkout -q feat/x
+git -C "$REPO" merge -q --no-commit feat/side >/dev/null 2>&1
+echo z >"$REPO/f"
+git -C "$REPO" add f
+EDIT='Signed-off-by: T <t@example.invalid>\n'
+export EDIT
+as_git aborted - "merge --continue, a sign-off alone" merge --continue
+unset EDIT
+fixture observe
+if [ -r /proc/self/cmdline ]; then
+	as_git made missing "a comment-shaped message that names strip" commit --allow-empty -m '# say --cleanup=strip'
+fi
+fixture enforce
+t_exec hermetic "$WITH" git -C "$REPO" commit -q --allow-empty --cleanup=verbatim -m ' '
+expect_status 1 "gates/R12: verbatim, in enforce a blank message git would keep is refused"
+expect_count 1 gate.block "gates/R12: by the gate"
 
 banner "gates/R7 gates/R8 two blocks in a row escape, and a pass between them restarts the count"
 fixture enforce
