@@ -1354,6 +1354,18 @@ jobs:
       - name: The CRAP evidence run's edges suite
         run: sh tests/evidence-crap-edges.test.sh
 
+  evidence-mutation:
+    name: agentic-sdlc evidence mutation counts the surviving mutants, capped by count and time
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      # cargo is on the runner. The suite builds the program from this tree and
+      # FAILS, never skips, when it cannot. NO NETWORK: mutator is a stand-in on
+      # PATH, every fetching tool and agent CLI a failing one, the feed is off.
+      - name: The mutation evidence run's suite
+        run: sh tests/evidence-mutation.test.sh
+
   port-agent-dispatch:
     name: The agent dispatcher runs in the program, byte for byte
     runs-on: ubuntu-latest

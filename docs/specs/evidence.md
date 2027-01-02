@@ -54,6 +54,10 @@ R7. IF a tool is not installed, THEN the wrapper SHALL record the outcome `unava
 A caller error is exit 2: no `--base`, a ref that names no commit, or one that
 shares no commit with `HEAD`. Only exit 0 is a pass.
 
+A signal that ends the run ends crapper and what it started too. The exit is
+128 plus the signal's number, 143 for `TERM`; no result is printed and no
+event is recorded.
+
 **The event** is one `evidence.crap` on `commit:<head>`, with `data.head`,
 `data.base` (the merge base), `data.threshold`, `data.functions`, `data.over`
 and `data.scores`, a comma-joined `<namespace>#<function>=<score>` list. A
