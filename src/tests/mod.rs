@@ -1340,3 +1340,52 @@ fn the_guards_library_sees_only_what_its_caller_exports() {
     }
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// The program's sources without their unit tests, one text a file.
+fn sources_outside_tests(dir: &Path) -> Vec<String> {
+    let mut texts = Vec::new();
+    for entry in fs::read_dir(dir).unwrap() {
+        let at = entry.unwrap().path();
+        if at.is_dir() && at.file_name() != Some("tests".as_ref()) {
+            texts.extend(sources_outside_tests(&at));
+        } else if at.extension() == Some("rs".as_ref()) {
+            let text = fs::read_to_string(&at).unwrap();
+            texts.push(text.split("#[cfg(test)]\nmod tests").next().unwrap().to_string());
+        }
+    }
+    texts
+}
+
+/// The two dispatchers refuse a marker in the same words, and the cascade
+/// finds an oracle line by the words it reads the command after: each is
+/// declared once (T-261).
+#[test]
+fn what_the_dispatchers_share_is_declared_once() {
+    let sources = sources_outside_tests(Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/src")));
+    for words in ["a marker NAME must match", "is set twice", "the oracle: `"] {
+        let declared: usize = sources.iter().map(|text| text.matches(words).count()).sum();
+        assert_eq!(declared, 1, "{words}");
+    }
+}
+
+/// The skill dispatcher's interface is its forward's header, whose command
+/// lines name every option a match arm of its source reads, the cascade's and
+/// the verifier's among them. `--set`, `--set-file` and `--dry-run` are read
+/// by comparison, and not held here (T-261).
+#[test]
+fn the_skill_dispatchers_header_names_every_option_it_takes() {
+    let source = include_str!("../skill_dispatch.rs");
+    let taken: Vec<&str> = source
+        .lines()
+        .filter_map(|l| l.trim_start().strip_prefix("b\"--")?.split_once("\" =>"))
+        .map(|(name, _)| name)
+        .collect();
+    for known in ["worktree", "rung-done", "deliver", "restart", "pr", "pr-body", "spawn-failed"] {
+        assert!(taken.contains(&known), "--{known} is read from no match arm");
+    }
+    let header = include_str!("../../scripts/skill-dispatch.kit.sh");
+    let (commands, _) = header.split_once("# WHY THIS EXISTS").unwrap();
+    let named: Vec<&str> = commands.split(|c: char| c.is_whitespace() || "[]()|".contains(c)).filter_map(|w| w.strip_prefix("--")).collect();
+    let unnamed: Vec<&str> = taken.into_iter().filter(|t| !named.contains(t)).collect();
+    assert_eq!(unnamed, Vec::<&str>::new());
+}
