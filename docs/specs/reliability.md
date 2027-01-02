@@ -9,10 +9,12 @@ gets, `templates/docs/specs/README.md`.
 Seeded by T-142 from PRD-21's Requirements (factory item, D-05), keeping its
 numbers R1 to R21; each requirement joins this file with the ticket that
 delivers it. R1 to R4 name every outward action and join here with the first
-tool to hold them, the broker (T-142); the landing script follows with T-143,
-a push and a pull request opening joined with T-144. R21 holds for each
+tool to hold them, the broker (T-142); a push and a pull request opening
+joined with T-144, the landing script's merge, pull requests and issues with
+T-143. R21 holds for each
 port-first tool as its ticket lands, the broker's first (T-123, T-142), then the trace's
-(T-119, T-147), whose cost summary R12 to R14 hold. Outside this file
+(T-119, T-147), whose cost summary R12 to R14 hold, then the landing script's
+(T-121, T-143). Outside this file
 a requirement is cited as `reliability/R<n>`, and the docs gate fails one that
 no suite under `tests/` names. The kit's own: bootstrap strips it, so no
 consumer inherits a spec whose tests it does not have.
@@ -80,6 +82,38 @@ remote, `origin`; the run is the one the broker's steps take.
   under a run records one `note`, its subject the branch, with `data.key`.
 - **With no run** there is no key and no marker. The commit alone answers for a
   push and the branch alone for an opening, and the line says so.
+
+## What the landing script does at the forge
+
+Under a run, `scripts/land.kit.sh` gives each merge, pull request and issue it
+makes a key, and asks the forge for it first (ADR-0068). The run is the one the
+broker's steps take; with none, it asks and writes nothing of this.
+
+| Step | The action | Where the key sits | How it is looked up |
+| --- | --- | --- | --- |
+| `merge` | the pull request's merge | the first line of the merge commit's body, the title under it | the pull request's own merge commit |
+| `escape-revert-<N>` | the revert pull request of escape `<N>` | the body's first line | its branch, which any run's attempt uses |
+| `escape-fix-<N>` | the fix ticket when the revert does not apply | the body's first line | its title, then the key |
+| `escape-notice-<N>` | the notice to the operator | the body's first line | the latest 200 issues this login filed |
+| `base-red-notice-<N>` | the notice of a red base after landing `<N>` | the body's first line | the same |
+
+- **A merge found.** The landing goes on from there: the release tagged, the
+  workflows waited for, one `merge.land`. No refusal and no lane hold is asked
+  of it. A landing the trace already holds is not recorded or asked about
+  again, and its failed runs are not re-run; its workflows are read again for
+  the exit status.
+- **The lane's merges say so.** A merge the lane made ends its body with `via:
+  lane`. A retry that is not the lane's of a lane merge, or the reverse, is
+  refused, naming the flag to change: a landing is never recorded as the
+  lane's when the lane did not judge it.
+- **Any other merged pull request**, merged by hand or by another run, is
+  refused as it was.
+- **`unknown-outcome`.** The pull request or its merge commit unread is exit
+  69. An escape's lookup unread holds the lane with `escape`, exit 4; a red
+  base's notice unread is not filed. Each says `unknown-outcome` on standard
+  error and records one `note` with `data.key`.
+- **Not a retry of the merge:** the one re-run of a release's failed run, and
+  of a stuck job, stays the script's own.
 
 ## The cost summary's missing usage
 
