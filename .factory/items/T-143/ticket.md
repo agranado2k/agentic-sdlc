@@ -27,7 +27,7 @@ Part of PRD-21 (Run reliability and cost): Make the kit's agent runs safe to ret
 ## Behaviour
 
 - Each outward action the landing script takes (the merge, and each pull request or issue it opens: a lane escape's revert, a notice to the operator) carries an idempotency key, the run id and the step.
-- On a retry, before acting, the landing script looks the key up in the trace and at the forge. A merge already done, or a pull request or issue already open with the key, is reused: its result is recorded once and nothing is acted again.
+- On a retry, before acting, the landing script looks the action up where it would have landed, by its key at the forge or by its commit at the remote. A merge already done, or a pull request or issue already open with the key, is reused: its result is recorded once and nothing is acted again.
 - The key not found: the script acts once, as on a first attempt.
 - The forge cannot be reached for the lookup: the script acts on nothing and fails with `unknown-outcome`.
 - The script's own re-runs of a release's failed workflows and of a stuck job follow draft 1's answer: kept as they are, or handed to the outermost caller.
