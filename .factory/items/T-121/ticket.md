@@ -3,21 +3,32 @@ id: T-121
 type: ticket
 title: Port land.kit.sh to the program, with the lane's policy reading
 parent: PRD-18
-stage: review
+stage: done
 created: 2026-12-05
-updated: 2027-01-01
+updated: 2027-01-02
 deps: [T-115]
 priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
   - {stage: build, at: 2026-12-31T20:49Z}
   - {stage: review, at: 2026-12-31T21:27Z}
+  - {stage: qa, at: 2027-01-02T00:50Z}
+  - {stage: done, at: 2027-01-02T00:50Z}
 tests:
   commit: "d5abd961c83e25210da6eb8f10b59db97507ab00"
   by: "agranado"
   at: 2027-01-01T13:41Z
 links:
   pr: "#1167"
+review:
+  outcome: approved
+  commit: "9e9d909a1f49b42eeb2ca4f1287da8d5544ae277"
+  by: "claude-agent (delegated by operator, 2026-12-30): review-pr did not block and the verifier, on the author's own provider, passed at the final head (#1167)"
+  at: 2027-01-02T00:50Z
+qa:
+  outcome: pass
+  by: "claude-agent (delegated by operator, 2026-12-30): #1167 landed, QA suites green on main"
+  at: 2027-01-02T00:50Z
 ---
 
 # T-121 · Port land.kit.sh to the program, with the lane's policy reading
