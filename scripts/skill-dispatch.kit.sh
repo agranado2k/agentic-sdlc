@@ -8,6 +8,13 @@
 #   sh scripts/skill-dispatch.kit.sh <skill> --ticket <N|T-nn> ... (the Trace-Spawn line's ticket)
 #   sh scripts/skill-dispatch.kit.sh review-pr --set BRANCH=<b> --set BASE=<b> \
 #                                     (--prompt <spec> | --set-file SPEC=<path>) [--dry-run]
+#   sh scripts/skill-dispatch.kit.sh <skill> --ticket-file <path> ... (the stamp, when no --tier is given)
+#   sh scripts/skill-dispatch.kit.sh <skill> --tier mechanical --ticket-file <path> \
+#                                     --worktree <dir> --base <ref> --prompt <text> \
+#                                     [--rung-done | --deliver | --restart]       (the cascade)
+#   sh scripts/skill-dispatch.kit.sh review-pr --tier reviewer --domain cross-provider --pr <N> \
+#                                     [--pr-body <file>] [--spawn-failed <model>] \
+#                                     --set BRANCH=<commit> --set BASE=<b> ...    (the verifier)
 #   sh scripts/skill-dispatch.kit.sh --tier-of <skill>
 #   sh scripts/skill-dispatch.kit.sh --phase-tier <phase>
 #

@@ -1367,3 +1367,24 @@ fn what_the_dispatchers_share_is_declared_once() {
         assert_eq!(declared, 1, "{words}");
     }
 }
+
+/// The skill dispatcher's interface is its forward's header, whose command
+/// lines name every option the program takes: the match arms of its source
+/// (T-261).
+#[test]
+fn the_skill_dispatchers_header_names_every_option_it_takes() {
+    let source = include_str!("../skill_dispatch.rs");
+    let taken: Vec<&str> = source
+        .lines()
+        .filter_map(|l| l.trim_start().strip_prefix("b\"--")?.split_once("\" =>"))
+        .map(|(name, _)| name)
+        .collect();
+    for known in ["worktree", "rung-done", "deliver", "restart", "pr", "pr-body", "spawn-failed"] {
+        assert!(taken.contains(&known), "--{known} is read from no match arm");
+    }
+    let header = include_str!("../../scripts/skill-dispatch.kit.sh");
+    let (commands, _) = header.split_once("# WHY THIS EXISTS").unwrap();
+    let named: Vec<&str> = commands.split(|c: char| c.is_whitespace() || "[]()|".contains(c)).filter_map(|w| w.strip_prefix("--")).collect();
+    let unnamed: Vec<&str> = taken.into_iter().filter(|t| !named.contains(t)).collect();
+    assert_eq!(unnamed, Vec::<&str>::new());
+}
