@@ -32,8 +32,8 @@ The operator approved T-108's acceptance tests, and none of them runs the instal
 ## Acceptance
 
 - In `tests/install-edges.test.sh`, with a stubbed release: in a repository that holds the kit, the program is replaced, bootstrap is not run and the script ends 0. The text before the question does not say that it runs bootstrap, and the output says that bootstrap was not run. It goes red on today's script.
-- With an older program earlier on `PATH`, the output names both files and says which one will run. It goes red on today's script.
-- In a new repository the script still bootstraps, and ends with bootstrap's own status.
+- With an older program earlier on `PATH`, the output names both files and says which one will run, and the older file is left as it was. With no other program earlier on `PATH`, the output names no second one. The first case goes red on today's script.
+- In a new repository, and in one whose `VERSION` file names no shared-layer version, the script still runs bootstrap and ends with its status.
 
 Tier: implementer
 Confidence: high
