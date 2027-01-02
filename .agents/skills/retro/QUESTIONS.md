@@ -192,7 +192,10 @@ on a stop priced past a half-written last transcript line, and the
   the window's spawns and sessions carry no usage, and that is a finding. Its
   group costs, and every sum taken from the export, are then lower bounds —
   quote none as the window's cost. `cost: <total> (<n> missing)` is a total to
-  quote with its count.
+  quote with its count. A group row ending on `partial`, and an export row whose
+  `cost_usd` reads `missing`, is where the missing usage sits; the span above
+  and the wave measure's below both sum that cell as 0, so the priced tokens
+  they print are then a lower bound.
 - A priced read — `summary`, `export --csv` — that prints the stale-table
   advisory on stderr is a finding too: every cost in the window was priced
   from a table nobody re-checked inside its own window. Put the table's

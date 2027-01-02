@@ -129,3 +129,45 @@ earlier event counted.
 - **The lines.** `cost: <total> (<n> missing)` or `cost: unknown (<n>
   missing)`, after the table. With none missing there is no such line, and the
   table reads as it did before the count.
+- **The marks.** A group row holding an event of a missing spawn or session
+  ends on `partial` after its cost. `export --csv` prints `missing` in such an
+  event's `cost_usd` cell. Those events are the `agent.stop` and
+  `session.usage` with no tokens, or, where none was written, the `spawn`,
+  `spawn.end` and `session.start`. When a run has fewer stops than spawns the
+  trace does not say which spawn is short, so each of that sort, in-session or
+  dispatched, is marked: the `cost:` line's count is the number missing, never
+  the count of marks.
+
+A spawn or session that wrote neither event counts as missing too, unless its
+run is still open (T-251):
+
+- **A spawn** is a `spawn` event, save a `refused` one, a cascade's verdict on
+  a rung, and a skill's record of a dispatch, which the agent dispatcher
+  records too, its subject the run it opened for the worker. It names no
+  sub-agent, so the count is per run: the in-session spawns beyond the
+  sub-agents that stopped in the run, and a dispatched one with no
+  `session.usage` in the worker's run. Tokens on a `spawn` or its `spawn.end`
+  are its usage, and one with both those and a stop or a session is counted
+  once: nothing pairs them, so of a run's stops and tokens the more numerous
+  answers. A spawn that failed before it ran is counted, since nothing says it
+  spent nothing.
+- **A session** is a `session.start`. Any started in a worker's run that wrote
+  no usage is taken for the worker, counted as its spawn and never as a session,
+  a second one too; one that wrote a `session.usage` is counted by it.
+- **Still open is not missing.** A run is open while it is in the open-run
+  registry and not `stale` (ADR-0026). A session is open when its last word is
+  a start and it is the caller's own, the last one started in some checkout, or
+  one holding an open run. An open one is no unit of the window yet.
+- **Crashed, or closed as stale, is missing.** A run whose process or checkout
+  is gone reads `stale`; one closed by any form of `end` has left the registry.
+  Neither is expected to record more.
+- **Where it errs.** A session killed with a run on its stack reads open until
+  that run is ended, and so does a killed session that no later one followed in
+  its checkout. A session still working with no open run is counted once a
+  later one starts in its checkout. A stop filed under another run leaves its
+  spawn counted as missing, and a stop with no `spawn` event can stand in for
+  one that is. A detached run reads `stale` once the process that began it
+  exits, so a cascade's rung handed back to the session is counted while it
+  still runs. A spawn and a stop that carry no run are matched with each other
+  across the window, and such a spawn is never open. A `session.start` with no
+  subject names no session, and is not counted.

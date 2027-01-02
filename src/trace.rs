@@ -31,6 +31,7 @@
 //! THE TABLES nothing hands over are read from `scripts/trace.sh` as the
 //! program was built: one table, never a copy to drift.
 
+mod missing;
 mod outcomes;
 mod read;
 mod record;
