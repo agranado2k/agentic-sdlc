@@ -3,7 +3,7 @@
 # the sh tools' behaviour (PRD-18, T-126).
 #
 # tests/port-agents.test.sh, approved before the build, holds the program to
-# the sh resolver and its wrapper. Two things it does not reach:
+# the sh resolver and its wrapper. Three things it does not reach:
 #
 # - THE INVENTORY'S SHAPE FOR THE RESOLVER'S FILE (port/R8). The file is both
 #   sourced and run, and its functions do more than ruling 2's one call: they
@@ -12,7 +12,10 @@
 #   changed run line into the file is named, one edit at a time;
 # - THE PROGRAM RUN WITH NO FORWARD. `AGENTIC_SDLC_SCRIPT` unset names no kit,
 #   so both subcommands refuse, exit 2, and never read a policy under the
-#   current directory (port/R4's reason: an answer there would be a stranger's).
+#   current directory (port/R4's reason: an answer there would be a stranger's);
+# - THE FENCE OVER A REVIEWER WITH NO MODEL (ADR-0027). A tier may name an
+#   agent harness alone. The fence then still withholds the fallback from an
+#   author of another family, as the sh wrapper did (#1197's review, M-1).
 #
 # HERMETIC. The program is built from this tree and FAILS naming why where it
 # cannot be; the trees are scratch copies, the release feed off.
@@ -84,5 +87,25 @@ for tool in agents-lib agents-kit; do
 	*) fail "$tool with no forward gave exit $T_STATUS, stdout '$T_OUT', stderr '$T_ERR'" ;;
 	esac
 done
+
+banner "The fence withholds the fallback when the reviewer names a harness and no model"
+KITREPO="$SCRATCH/kit"
+mkdir -p "$KITREPO/scripts"
+cp "$ROOT/scripts/agents.kit.sh" "$KITREPO/scripts/"
+git init -q "$KITREPO"
+# fenced <serves> — the reviewer's answer to an author of another family.
+fenced() {
+	printf "AGENT_HARNESSES='far'\nAGENT_TIER_REVIEWER='far:'\nAGENT_TIER_REVIEWER_FALLBACK='v-strong-9'\nAGENT_KIT_REVIEWER_FALLBACK_SERVES='%s'\n" \
+		"$1" >"$KITREPO/scripts/agents.kit.config.sh"
+	t_exec env -u AGENT_HARNESS_SELF -u AGENT_UNREACHABLE_MODELS -u AGENTS_TIER_QUIET -C "$KITREPO" PATH="$(dirname "$BIN"):$PATH" \
+		AGENT_SESSION_MODEL=v-other-1 sh scripts/agents.kit.sh --model reviewer
+}
+fenced any
+[ "$T_STATUS:$T_OUT" = 0:v-strong-9 ] && pass "with no fence the walk reaches the fallback" ||
+	fail "with no fence: exit $T_STATUS, '$T_OUT', expected v-strong-9 ($T_ERR)"
+fenced own-family
+[ "$T_STATUS:$T_OUT" = 0: ] && case $T_ERR in *"every reviewer candidate was skipped"*) true ;; *) false ;; esac &&
+	pass "with the fence nothing is printed, and stderr says why" ||
+	fail "the fence let '$T_OUT' through, exit $T_STATUS: $T_ERR"
 
 t_done "port-agents-edges"

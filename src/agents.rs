@@ -69,7 +69,7 @@ fn on_one_line(v: &[u8]) -> Vec<u8> {
 
 /// `[a-z][a-z0-9-]*`, whole: what may name a policy variable.
 fn is_token(v: &[u8]) -> bool {
-    v.first().is_some_and(u8::is_ascii_lowercase) && v.iter().all(|&c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
+    std::str::from_utf8(v).is_ok_and(crate::trace::is_agent_type)
 }
 
 /// A token as the policy's variable names spell it.

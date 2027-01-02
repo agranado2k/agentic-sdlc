@@ -153,7 +153,8 @@ impl Kit {
 
     /// The reviewer walk's candidates, model halves, in the resolver's order:
     /// its answer for the domain, the plain reviewer, then the fallback when
-    /// `whole`. A malformed domain adds none: the resolver says why.
+    /// `whole`. A harness named with no model is no candidate the bridge or the
+    /// fence can name. A malformed domain adds none: the resolver says why.
     fn candidates(&mut self, domain: &[u8], whole: bool) -> Vec<Vec<u8>> {
         let mut listed = Vec::new();
         if !domain.is_empty() {
@@ -163,7 +164,7 @@ impl Kit {
         }
         let fallback = if whole { self.r.value("AGENT_TIER_REVIEWER_FALLBACK") } else { Vec::new() };
         let listed = cat(&[&listed, b" ", &self.r.value("AGENT_TIER_REVIEWER"), b" ", &fallback]);
-        words(&listed).iter().map(|v| self.r.split(v).model).collect()
+        words(&listed).iter().map(|v| self.r.split(v).model).filter(|m| !m.is_empty()).collect()
     }
 
     /// The family bridge, then the fence: false when the walk is spent here.
