@@ -282,6 +282,10 @@ spawned "$R1" dispatched
 spawn_end "$R1" "$TOK"
 summary
 reads "tokens on its spawn.end are its usage too" 20.000000 ""
+trace 19
+spawn_end "$R1" "$TOK"
+summary
+reads "a spawn.end whose spawn the window does not hold is no unit, and its cost counts" 20.000000 ""
 trace 18
 spawned "$R1" dispatched
 spawn_end "$R1" "$TOK"
