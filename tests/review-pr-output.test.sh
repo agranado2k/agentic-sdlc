@@ -2434,6 +2434,34 @@ for want in 'Exit 3 is its policy failing closed at the base' 'every lens runs o
 	*) fail "policy/R33: the slicer paragraph does not say \"$want\"" ;;
 	esac
 done
+# T-256: the slicer's other refusals write no slice a lens can read. Exit 2, 78
+# and 127 each hand every lens the whole diff and put the slicer's line in the
+# summary, in one sentence, so what it says holds for each exit it names.
+# slicer_refusal_missing <skill file> — the parts of that rule it lost.
+slicer_refusal_missing() {
+	_sr=$(grep -F 'sh scripts/lens-slice.sh <base>' "$1" | sed -n 's/.*\(On exit 2[^.]*\.\).*/\1/p')
+	has "$_sr" 'On exit 2,' || printf '%s\n' 'exit 2'
+	has "$_sr" '78 (a policy line that is no assignment)' || printf '%s\n' 'exit 78'
+	has "$_sr" '127 (no program on PATH)' || printf '%s\n' 'exit 127'
+	has "$_sr" 'hand every lens the whole diff' || printf '%s\n' 'whole diff'
+	has "$_sr" 'quote its stderr line in the summary' || printf '%s\n' 'summary line'
+	has "$_sr" 'an absent slice is not an empty one' || printf '%s\n' 'absent is not empty'
+}
+miss=$(slicer_refusal_missing "$SKILL_ABS" | tr '\n' ',' | sed 's/,$//')
+[ -z "$miss" ] && pass "T-256: on the slicer's exit 2, 78 or 127 every lens reads the whole diff and the summary quotes the slicer's line" ||
+	fail "T-256: the slicer paragraph's refusal rule is missing: $miss"
+for b in \
+	'exit 78|s/ 78 (a policy line that is no assignment) or//' \
+	'exit 127|s/ or 127 (no program on PATH)//' \
+	'whole diff|s/ and hand every lens the whole diff//' \
+	'summary line|s/quote its stderr line in the summary/say so/' \
+	'absent is not empty|s/: an absent slice is not an empty one//'; do
+	r=${b%%|*}
+	bait_copy "$SKILL_ABS" "$SCRATCH/slicer-bait.md" "${b#*|}" || { fail "bait: '$r' planted nothing"; continue; }
+	slicer_refusal_missing "$SCRATCH/slicer-bait.md" | grep -qxF -- "$r" &&
+		pass "bait: a slicer paragraph without '$r' goes red" || fail "bait: a slicer paragraph without '$r' was not caught"
+done
+rm -f "$SCRATCH/slicer-bait.md"
 
 # ---------------------------------------------------------------------------
 banner "29. The review reads the diff against the approved tests (acceptance/R32 acceptance/R33 acceptance/R34)"
