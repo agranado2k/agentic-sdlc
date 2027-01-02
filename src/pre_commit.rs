@@ -13,7 +13,7 @@ use crate::sibling::{git, lines};
 
 /// `agentic-sdlc pre-commit`, its exit status.
 pub fn run() -> u8 {
-    crate::spawn::keep_the_commits();
+    crate::spawn::keep_what_git_names();
     let marker = agent_marker();
     if marker.is_some() {
         let held = held_staged();

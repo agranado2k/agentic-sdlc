@@ -4,9 +4,8 @@
 //! file's header.
 //!
 //! The gates stay scripts of the repository being pushed, each run from there
-//! as the hook always ran it, in the caller's own environment and locale, less
-//! the repository git names to a hook (`spawn`): this only resolves the range
-//! and says what a refusal means.
+//! as the hook always ran it, in the caller's own environment and locale: this
+//! only resolves the range and says what a refusal means.
 
 use crate::guards::say;
 use crate::requirement::{chomp, env_nonempty, is_file, join, lines, os, path};
@@ -25,6 +24,7 @@ struct Ref {
 
 /// `agentic-sdlc pre-push`, its exit status.
 pub fn run() -> u8 {
+    crate::spawn::keep_what_git_names();
     let top = crate::spawn::command("git").args(["rev-parse", "--show-toplevel"]).stdin(Stdio::null()).stderr(Stdio::inherit()).output();
     let Some(root) = top.ok().filter(|o| o.status.success()).map(|o| chomp(o.stdout)) else { return 1 };
     let mut input = Vec::new();

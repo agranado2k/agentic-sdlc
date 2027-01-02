@@ -8,10 +8,10 @@
 //! place takes them out, and `every_process_is_started_here` below fails on a
 //! `Command::new` anywhere else in the sources.
 //!
-//! Two callers ask about the commit git is making, which those variables
-//! alone name: the pre-commit hook keeps them all (`keep_the_commits`), and
-//! the commit gate sets the commit's index again on the one call that reads
-//! its tree.
+//! Three callers ask about the commit or push git is making, which those
+//! variables alone name: the pre-commit and pre-push hooks keep them all
+//! (`keep_what_git_names`), and the commit gate sets the commit's index again
+//! on the one call that reads its tree.
 
 use std::ffi::OsStr;
 use std::process::Command;
@@ -29,11 +29,11 @@ static KEPT: AtomicBool = AtomicBool::new(false);
 
 /// From here on every process this one starts keeps the variables; an
 /// `agentic-sdlc` that one of them starts in turn takes them out again. For
-/// the pre-commit hook alone, whose caller is git, naming the repository the
-/// commit goes to. Git run in a feature worktree with `GIT_DIR` at the main
-/// checkout commits on main, and the hook has to judge that commit, not its
-/// own directory.
-pub fn keep_the_commits() {
+/// the pre-commit and pre-push hooks alone, whose caller is git, naming the
+/// repository it commits to or pushes from. Git run in a feature worktree with
+/// `GIT_DIR` at the main checkout commits on main, and the hook has to judge
+/// that commit, not its own directory.
+pub fn keep_what_git_names() {
     KEPT.store(true, Ordering::Relaxed);
 }
 

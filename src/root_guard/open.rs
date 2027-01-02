@@ -95,7 +95,6 @@ mod tests {
     use std::fs;
     use std::io::Write;
     use std::path::Path;
-    use std::process::Command;
 
     fn event(id: &str, kind: &str, gate: &str, branch: &str) -> String {
         format!(r#"{{"v":1,"id":"{id}","kind":"{kind}","data":{{"gate":"{gate}","branch":"{branch}"}}}}"#) + "\n"
@@ -108,12 +107,6 @@ mod tests {
         fs::OpenOptions::new().create(true).append(true).open(file).unwrap().write_all(text.as_bytes()).unwrap();
     }
 
-    /// A command run in a directory's own repository, whichever one a git
-    /// hook that runs the tests names in the environment.
-    fn at<'a>(command: &'a mut Command, dir: &Path) -> &'a mut Command {
-        command.current_dir(dir)
-    }
-
     /// A repository on feat/x whose main sets the root guard's gate to
     /// `mode`, its policy reader a stand-in that needs no program on PATH.
     fn repository(dir: &Path, mode: &str) {
@@ -123,7 +116,7 @@ mod tests {
         fs::write(dir.join("scripts/policy.sh"), reader).unwrap();
         let identity = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"];
         for args in [&["init", "-q", "-b", "main"][..], &["add", "-A"], &["commit", "-qm", "chore: base"], &["checkout", "-qb", "feat/x"]] {
-            let ran = at(&mut crate::spawn::command("git"), dir).args(identity).args(args).status().unwrap();
+            let ran = crate::spawn::command("git").current_dir(dir).args(identity).args(args).status().unwrap();
             assert!(ran.success(), "git {args:?}");
         }
     }
@@ -132,7 +125,7 @@ mod tests {
     /// it: in a process of its own, since the gate reads the environment and
     /// the directory it stands in.
     fn judged_call(repository: &Path, trace: &Path) -> usize {
-        let out = at(&mut crate::spawn::command(std::env::current_exe().unwrap()), repository)
+        let out = crate::spawn::command(std::env::current_exe().unwrap()).current_dir(repository)
             .args(["--exact", "root_guard::open::tests::the_judged_call_itself", "--ignored", "--nocapture"])
             .env("TRACE_DIR", trace)
             .env("JUDGED_CALL", "1")

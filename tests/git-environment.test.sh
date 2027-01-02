@@ -8,9 +8,9 @@
 # `git commit -a` and `git commit <path>`. A command run from that hook, or by
 # any caller that exports them, inherits them and asks another repository.
 # So every process the program starts is started through src/spawn.rs, which
-# takes them out, save where the commit itself is the question: the pre-commit
-# hook keeps them all, and the commit gate names the commit's index to the one
-# call that reads the tree.
+# takes them out, save where git's own commit or push is the question: the
+# pre-commit and pre-push hooks keep them all, and the commit gate names the
+# commit's index to the one call that reads the tree.
 #
 # THE SEAM: the BUILT program in fixture repositories, its commands run with
 # stray variables naming another repository, and its hooks run by real
@@ -223,6 +223,19 @@ t_exec git -C "$LINKED" push -q origin feat/x
 expect_status 0 "the push goes through"
 [ "$(cat "$PUSH_LOG")" = "check at $LINKED
 pairing $BASE $(git -C "$LINKED" rev-parse HEAD)" ] && pass "the docs gate and the pairing guard ran there, on the range pushed" ||
+	fail "the gates were asked: $(cat "$PUSH_LOG"); $T_ERR"
+
+# A work tree with no .git of its own, its repository named to git alone: git
+# hands the hook both, and nothing else says where the repository is.
+BARE_TREE="$SCRATCH/bare-tree"
+mkdir -p "$BARE_TREE"
+cp -R "$LINKED/.githooks" "$LINKED/scripts" "$BARE_TREE/"
+BARE_TREE=$(cd "$BARE_TREE" && pwd -P)
+: >"$PUSH_LOG"
+t_exec sh -c 'cd "$1" && git --git-dir="$2/.git" --work-tree="$1" push -q origin feat/x:refs/heads/feat/y' _ "$BARE_TREE" "$MAIN"
+expect_status 0 "a push from a work tree whose repository only git's options name goes through"
+[ "$(cat "$PUSH_LOG")" = "check at $BARE_TREE
+pairing $BASE $(git -C "$LINKED" rev-parse HEAD)" ] && pass "and its gates ran there, on the range pushed" ||
 	fail "the gates were asked: $(cat "$PUSH_LOG"); $T_ERR"
 
 t_done "git-environment"
