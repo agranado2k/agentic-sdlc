@@ -15,6 +15,7 @@
 use super::read::{data, envelope, lossy, match_class, tr_str};
 use super::record::{commits_in, fix_window, hex_value};
 use super::sh::{byte_records, die, git_at, outln, Sh};
+use crate::idempotency::is_marker;
 use std::fs;
 
 /// How long one `data.files` list may grow before the rest is left off.
@@ -98,10 +99,16 @@ fn ticket_value(d: &[u8]) -> Option<String> {
     match_class(d, b"\"ticket\":\"", |c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_' | b'-')).map(lossy)
 }
 
-/// The type a landing's message gives it: its first non-blank line not
-/// opening `Merge `, read as `^(fix|revert)(\([^)]*\))?!?:`.
+/// Whether a line of a landing's message may be its title: not blank, not the
+/// forge's `Merge ` headline, not an idempotency key's marker (ADR-0068).
+fn titles(line: &str) -> bool {
+    !line.trim_matches([' ', '\t']).is_empty() && !line.starts_with("Merge ") && !is_marker(line)
+}
+
+/// The type a landing's message gives it: its title, the first line that may
+/// be one, read as `^(fix|revert)(\([^)]*\))?!?:`.
 fn typed(message: &str) -> Option<&'static str> {
-    let line = message.split('\n').find(|l| !l.trim_matches([' ', '\t']).is_empty() && !l.starts_with("Merge "))?;
+    let line = message.split('\n').find(|l| titles(l))?;
     let (ty, rest) = if let Some(r) = line.strip_prefix("revert") {
         ("revert", r)
     } else if let Some(r) = line.strip_prefix("fix") {
@@ -188,7 +195,7 @@ pub fn outcomes(sh: &mut Sh, args: &[String]) -> u8 {
                 done = false;
                 continue;
             }
-            if c.is_empty() || done || l.trim_matches([' ', '\t']).is_empty() || l.starts_with("Merge ") {
+            if c.is_empty() || done || !titles(l) {
                 continue;
             }
             done = true;
