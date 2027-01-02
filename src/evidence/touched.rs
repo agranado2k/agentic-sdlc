@@ -198,7 +198,9 @@ impl Language {
                 if indent(l) <= margin && !t.starts_with('{') {
                     // At the function's own margin a closing bracket was
                     // miscounted, and a value may go on past its line.
-                    let goes_on = t.starts_with(CLOSING) || (opened == Opening::Bound && t.starts_with(CONTINUING));
+                    // In a class, `*f() {` and `[f]() {` open a new member.
+                    let member = opened == Opening::Braced && t.starts_with(['*', '[', '(']);
+                    let goes_on = t.starts_with(CLOSING) || (opened != Opening::Indented && !member && t.starts_with(CONTINUING));
                     if goes_on && indent(l) == margin {
                         return None;
                     }
@@ -226,8 +228,16 @@ impl Language {
             in_string ^= quotes % 2 == 1;
         }
         let text = source[start..end].trim_end();
-        let open = depth > 0 || in_string || (opened == Opening::Braced && !braced);
-        (!open && !text.ends_with("=>") && !text.ends_with(CONTINUED)).then_some(text)
+        let (first, last) = (text[line - start..].lines().next()?, source[line..end].trim_end().lines().last()?);
+        // A body in braces ends on a line that only closes it, at the margin,
+        // or on the line it opened on. Anything else may be a signature whose
+        // body was not reached.
+        let closed = match opened {
+            Opening::Braced if first == last => first.trim_end_matches(|c: char| c.is_whitespace() || ";,".contains(c)).ends_with('}'),
+            Opening::Braced => indent(last) == margin && last.trim().starts_with('}') && last.trim().chars().all(|c| "});,".contains(c)),
+            _ => !text.ends_with("=>") && !text.ends_with(CONTINUED),
+        };
+        (depth == 0 && !in_string && closed).then_some(text)
     }
 }
 
@@ -235,7 +245,7 @@ const CLOSING: [char; 3] = ['}', ')', ']'];
 /// What opens a line that goes on with the value of the line before it.
 const CONTINUING: [char; 14] = ['(', '[', '?', '.', ':', '+', '-', '*', '/', '&', '|', '=', '<', '>'];
 /// What ends a line whose value goes on in the next one.
-const CONTINUED: [char; 9] = ['=', '\\', '+', '-', '?', ':', '&', '|', '.'];
+const CONTINUED: [char; 10] = ['<', '=', '\\', '+', '-', '?', ':', '&', '|', '.'];
 
 /// How a function's end is known.
 #[derive(Clone, Copy, PartialEq)]
@@ -346,6 +356,22 @@ mod tests {
         judge("m.rs", rust, &[("f(2)", "f(3)"), ("#[test]\n", "")], &[("    n\n", "    n + 1\n"), ("#[inline]\n", ""), ("Copy", "Clone")]);
         let quoted = "fn f() -> usize {\n    let s = \"\n}\ntext\n{\";\n    s.len() + 1\n}\n\nfn b() {}\n";
         judge("m.rs", quoted, &[("b()", "b(n: u8)")], &[("+ 1", "+ 2")]);
+    }
+
+    #[test]
+    fn a_body_past_a_signature_over_several_lines_is_never_missed() {
+        for (path, source) in [
+            ("m.ts", "function f({\n  a,\n}: P): Promise<\n  R\n> {\n  return 1;\n}\n"),
+            ("m.ts", "function f<\n  T extends { a: P },\n>(x: T) {\n  return 1;\n}\n"),
+            ("m.ts", "function f(): {\n  a: P;\n}\n| null {\n  return 1;\n}\n"),
+            ("m.ts", "const f = ({\n  a,\n}: P): Promise<\n  R\n> => {\n  return 1;\n};\n"),
+            ("m.ts", "const f: Handler<\n  P\n> = (a) => {\n  return 1;\n};\n"),
+            ("m.rs", "fn f(S { a }: S)\n-> T\n{\n    1\n}\n"),
+            ("m.rs", "fn f(S { a }: S) -> T\nwhere\n    T: U,\n{\n    1\n}\n"),
+            ("m.rs", "fn f(\n    S { a }: S,\n) -> T\nwhere\n    T: U,\n{\n    1\n}\n"),
+        ] {
+            assert!(touched(path, source, &source.replace('1', "7"), "f"), "{source}");
+        }
     }
 
     #[test]
