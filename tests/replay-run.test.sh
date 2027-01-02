@@ -46,7 +46,8 @@
 #
 # The fixture: six old PRs, #11 to #16, each adding one page `docs/c<N>.md`
 # whose one line is `marker-pr-<N>`, merged in that order 600 to 550 days
-# back, each merge message carrying the PR's title and a body paragraph.
+# back, each merge message carrying the PR's title and a body paragraph, an
+# even one under the landing script's idempotency marker (ADR-0068).
 # None is ever repaired, so all six are control cases, and `cases` puts the
 # newest third, #15 and #16, in the test set and #11 to #14 in the tuning set.
 #
@@ -228,7 +229,9 @@ for _n in 11 12 13 14 15 16; do
 	printf 'marker-pr-%s\n' "$_n" >"$R/docs/c$_n.md"
 	git -C "$R" add -A && git -C "$R" commit -q -m "feat(c): page $_n"
 	git -C "$R" checkout -q main
-	git -C "$R" merge -q --no-ff "b$_n" -m "Merge pull request #$_n from fixture/b$_n" \
+	_key=
+	[ $((_n % 2)) = 1 ] || _key='<!-- idempotency: key=r1:merge -->'
+	git -C "$R" merge -q --no-ff "b$_n" -m "Merge pull request #$_n from fixture/b$_n" ${_key:+-m "$_key"} \
 		-m "feat(c): page $_n" -m "Body of PR $_n: the page for readers of chapter $_n."
 	_d=$((_d - 10))
 done
@@ -392,6 +395,7 @@ for _s in $(spawns_after "$R10_MARK" reviewer); do
 	grep -qx "+marker-pr-$_p" "$_seen" || _bad="$_bad $_s:no-diff"
 	grep -qF "feat(c): page $_p" "$_seen" || _bad="$_bad $_s:no-title"
 	grep -qF "Body of PR $_p: the page for readers of chapter $_p." "$_seen" || _bad="$_bad $_s:no-body"
+	! grep -qF 'idempotency: key=' "$_seen" || _bad="$_bad $_s:the-landing's-key"
 	grep -q "^+++ b/docs/c$_p.md" "$_seen" || _bad="$_bad $_s:no-diff-header"
 done
 [ "$_n" -gt 0 ] && [ -z "$_bad" ] &&

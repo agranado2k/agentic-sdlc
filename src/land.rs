@@ -470,7 +470,7 @@ impl Land {
             ev.push(format!("data.reruns={}", wait.reruns));
         }
         let verdict = if recorded {
-            "already recorded with this landing".into()
+            "not asked again — the trace already holds this landing".into()
         } else {
             self.emit("merge.land", &ev, false);
             self.verdict()

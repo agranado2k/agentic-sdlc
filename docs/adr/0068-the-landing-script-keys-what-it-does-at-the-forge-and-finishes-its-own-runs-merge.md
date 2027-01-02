@@ -51,7 +51,9 @@ escapes in one run are told apart, and what a retry does with a merge it finds.
    head. Any other merged pull request is refused as before.
 5. **A landing the trace already holds is not recorded or asked about again,
    and its failed runs are not re-run** **[session]**; its workflows are read
-   again, so the exit status is the one of now.
+   again, so the exit status is the one of now. A first attempt that died at
+   the verdict's prompt leaves no verdict, and the retry says it asked none:
+   the landing script reads no `feedback` (ADR-0019).
 6. **An issue is found in the forge's listing of what this login filed**, its
    latest 200, not by the forge's search alone **[session]**: the search index
    lags an issue just filed. The fix ticket is first looked up by its title

@@ -24,6 +24,10 @@ const SOURCES: &str = include_str!(concat!(env!("OUT_DIR"), "/sources.txt"));
 /// the escaped PR's number: one run may handle several escapes.
 const ESCAPE_REVERT: &str = "escape-revert";
 const ESCAPE_FIX: &str = "escape-fix";
+const ESCAPE_NOTICE: &str = "escape-notice";
+
+/// The step of a red base's notice, followed by the landed PR's number.
+const BASE_RED_NOTICE: &str = "base-red-notice";
 
 /// The base's lane policy: the operator it names and the paths it holds.
 struct Policy {
@@ -272,7 +276,7 @@ impl Land {
             Answer::Notified => ("notified", String::new(), Vec::new()),
         };
         let notice = self
-            .file_issue(&e.pr, "escape-notice", &format!("lane escape: PR #{}", e.pr), &escape_body(e, &e.how, &areas, &more), Some(op))
+            .file_issue(&e.pr, ESCAPE_NOTICE, &format!("lane escape: PR #{}", e.pr), &escape_body(e, &e.how, &areas, &more), Some(op))
             .ok_or_else(|| self.escape_failed(&format!("the forge did not file the notice for PR #{}", e.pr)))?;
         let mut ev = vec![format!("subject=pr:#{}", e.pr)];
         if !related.is_empty() {
@@ -552,7 +556,7 @@ impl Land {
         for id in failed.iter().filter(|id| number(id)) {
             body += &format!("\nrun: {id}");
         }
-        let filed = self.file_issue(pr, "base-red-notice", &format!("lane base red: PR #{pr}"), &body, Some(op).filter(|o| !o.is_empty()));
+        let filed = self.file_issue(pr, BASE_RED_NOTICE, &format!("lane base red: PR #{pr}"), &body, Some(op).filter(|o| !o.is_empty()));
         if filed.is_none() {
             note(&format!("the forge did not file the base-red notice for PR #{pr} — tell {op} by hand"));
         }
