@@ -10,6 +10,10 @@
 # - a policy commit the reader cannot read, a removal among them, is no mode
 #   change (gates/R18);
 # - right, wrong, right on one event records three rulings (gates/R19);
+# - a ruling names who made it, `session` under an agent-harness marker and
+#   `operator` otherwise, and only the operator's `right` readies a gate; a
+#   ruling that names no one is not the operator's (gates/R19, gates/R20;
+#   factory ticket T-247);
 # - a ruling the report would not read back is not claimed: exit 1 (gates/R19);
 # - a gate with no case is `not-ready: 0 unruled`, and a policy or a trace the
 #   report cannot read gives no verdict line, exit 1 (gates/R20).
@@ -47,12 +51,14 @@ for _cli in claude codex gemini opencode cursor-agent aider; do
 	chmod +x "$PROGDIR/$_cli"
 done
 
-# gate <report|rule> <argument…> — from $FIX, with the trace policy $TPOLICY.
+# gate <report|rule> <argument…> — from $FIX, with the trace policy $TPOLICY,
+# and with $MARKER, a NAME=value, in the environment when it is set.
+MARKER=
 gate() {
 	t_exec env -u TRACE_SESSION -u TRACE_RUN -u TRACE_PARENT -u TRACE_DIR -u TRACE_QUIET \
 		-u POLICY_BASE -u CLAUDECODE -u CLAUDE_CODE_SESSION_ID \
 		PATH="$PROGDIR:$PATH" HOME="$SCRATCH/home" XDG_STATE_HOME="$SCRATCH/home/state" \
-		AGENTIC_SDLC_FEED=off TRACE_CONFIG="$TPOLICY" \
+		AGENTIC_SDLC_FEED=off TRACE_CONFIG="$TPOLICY" ${MARKER:+"$MARKER"} \
 		sh -c 'cd "$1" && shift && exec agentic-sdlc gate "$@"' _ "$FIX" "$@"
 }
 
@@ -183,6 +189,68 @@ gate report fixture-gate
 expect_last "ready: enforce" "gates/R20: the latest, right, is the one counted"
 gate rule "$(id_of 04)" maybe
 expect_status 2 "gates/R19: a word that is neither right nor wrong is refused"
+
+# expect_rulings <month> <label> <"outcome by"…> — the case's rulings, in order.
+expect_rulings() {
+	_er_id=$(id_of "$1")
+	_er_label=$2
+	shift 2
+	_er_want=$(printf '%s\n' "$@")
+	_er_got=$(cat "$TDIR"/events/*.jsonl | grep '"kind":"gate.ruling"' | grep "\"event\":\"$_er_id\"" |
+		sed 's/.*"outcome":"\([^"]*\)".*"by":"\([^"]*\)".*/\1 \2/')
+	[ "$_er_got" = "$_er_want" ] && pass "$_er_label" || fail "$_er_label — the trace holds: $_er_got"
+}
+# expect_case <month> <ruling> <label> — the case's report line ends with it.
+expect_case() {
+	_xc=$(printf '%s\n' "$T_OUT" | grep "^$(id_of "$1") ")
+	case $_xc in *" 2026-$1-15 $2") pass "$3" ;; *) fail "$3 — the line is '$_xc'" ;; esac
+}
+
+banner "gates/R20: a session's right readies no gate, and the operator's after it does"
+fixture ruler
+mode 2026-02-01T00:00:00Z observe
+observed 04
+observed 06
+for MARKER in CLAUDECODE=1 CODEX_THREAD_ID=t-1; do gate rule "$(id_of 04)" right; done
+expect_status 0 "gates/R19: a session's ruling is taken"
+gate rule "$(id_of 06)" right
+expect_rulings 04 "gates/R19: under an agent-harness marker the ruling is by session, and its repeat unrecorded" "right session"
+gate report fixture-gate
+expect_case 04 "right session" "gates/R18: the case's line names the session as the ruler"
+expect_last "not-ready: 2 unruled" "gates/R20: cases only a session ruled right count as unruled"
+gate rule "$(id_of 04)" right operator
+expect_status 2 "gates/R19: who ruled is never an argument"
+MARKER=
+gate rule "$(id_of 04)" right
+expect_rulings 04 "gates/R19: the operator's same outcome after a session's is recorded" "right session" "right operator"
+gate report fixture-gate
+expect_case 04 "right operator" "gates/R18: the case's line names the operator"
+expect_last "not-ready: 1 unruled" "gates/R20: the case only the session ruled is still unruled"
+gate rule "$(id_of 06)" right
+gate report fixture-gate
+expect_last "ready: enforce" "gates/R20: every case ruled right by the operator is ready"
+MARKER=CLAUDECODE=1
+gate rule "$(id_of 04)" right
+expect_rulings 04 "gates/R19: a session repeating the operator records nothing" "right session" "right operator"
+gate rule "$(id_of 04)" wrong
+gate report fixture-gate
+expect_case 04 "wrong session" "gates/R18: a session's later wrong is the latest ruling"
+expect_last "not-ready: 1 wrong" "gates/R20: and holds the gate back"
+MARKER=
+
+banner "gates/R20: a ruling that names no one is not the operator's"
+fixture nobody
+mode 2026-02-01T00:00:00Z observe
+observed 04
+printf '{"v":1,"ts":"2026-04-16T12:00:00Z","id":"20260416T120000Z-1-00000016","kind":"gate.ruling","subject":"gate:fixture-gate","outcome":"right","data":{"event":"%s"}}\n' \
+	"$(id_of 04)" >>"$TDIR/events/2026-04-16.jsonl"
+gate report fixture-gate
+expect_case 04 "right unknown" "gates/R18: the case's line says the ruler is unknown"
+expect_last "not-ready: 1 unruled" "gates/R20: and the case counts as unruled"
+gate rule "$(id_of 04)" right
+gate report fixture-gate
+expect_case 04 "right operator" "gates/R19: the operator's same outcome after it is recorded"
+expect_last "ready: enforce" "gates/R20: and readies the gate"
 
 banner "gates/R19: a ruling that lands outside the trace the report reads is not claimed"
 fixture elsewhere

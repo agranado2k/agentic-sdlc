@@ -11,10 +11,10 @@ Seeded by T-133 from PRD-19's Requirements (factory item, D-05), keeping its
 numbers R1 to R24; each requirement joins this file with the ticket that
 delivers it — R7 and R8 with T-137, R9 with T-138, R10 to R12, R14, R15 and
 R24 with T-134, R13 with T-136, R16, R17 and R23 with T-139, R18 to R20 with
-T-140, R21 and R22 with T-135. Outside this file a requirement is cited as
-`gates/R<n>`, and the docs gate fails one that no suite under `tests/` names.
-The kit's own: bootstrap strips it, so no consumer inherits a spec whose
-tests it does not have.
+T-140 (who ruled, with T-247), R21 and R22 with T-135. Outside this file a
+requirement is cited as `gates/R<n>`, and the docs gate fails one that no
+suite under `tests/` names. The kit's own: bootstrap strips it, so no consumer
+inherits a spec whose tests it does not have.
 
 R1. The kit SHALL keep one gates policy naming each gate's mode, one of `off`, `observe` or `enforce`. [UC1 1]
 R2. A gate SHALL read its mode from the gates policy at the base branch, through the policy reader. [UC1 1]
@@ -33,9 +33,9 @@ R14. The commit gate SHALL accept the stamp `none` in every mode. [UC2 2b]
 R15. The commit gate SHALL start in `observe` in the shipped gates policy. [UC1 1]
 R16. The root guard's fail-open cases (a call it cannot parse, a root it cannot resolve, a library it cannot load) SHALL be one gate, `root-guard-open`, run in its mode. [UC3 2, 3; UC3 1a]
 R17. A refusal the root guard makes by its own rules today SHALL be made in every mode of `root-guard-open`. [UC3 2a]
-R18. `gate report <gate>` SHALL list each `gate.observe` of that gate since its mode last changed, with its subject, reason, date and ruling. [UC4 1]
-R19. `gate rule <event> right|wrong` SHALL record one ruling per event and outcome, and record nothing on a repeat. [UC4 2]
-R20. `gate report` SHALL end with `ready: enforce` only when every listed case is ruled `right`, and with `not-ready: <n> wrong` or `not-ready: <n> unruled` otherwise. [UC4 3, 3a, 3b]
+R18. `gate report <gate>` SHALL list each `gate.observe` of that gate since its mode last changed, with its subject, reason, date, ruling and who ruled. [UC4 1]
+R19. `gate rule <event> right|wrong` SHALL record one ruling per event and outcome, naming who ruled, `operator` or `session`, and record nothing on a repeat. The operator's ruling after a session's is no repeat. [UC4 2]
+R20. `gate report` SHALL end with `ready: enforce` only when the operator ruled every listed case `right`, and with `not-ready: <n> wrong` or `not-ready: <n> unruled` otherwise. [UC4 3, 3a, 3b]
 R21. WHEN `agentic-sdlc suite` runs, it SHALL run every script in `tests/` and record one `suite.run` event naming the tree it ran on and the outcome `pass` or `fail`. [UC2 2a]
 R22. IF the working tree differs from the index when `agentic-sdlc suite` runs, THEN the `suite.run` event SHALL name the working tree's content, so that a claim is backed only for the tree the suite saw. [UC2 2a]
 R23. WHEN this PRD changes the root guard or a git hook, that tool SHALL first be ported to the Rust program with its existing suites passing unchanged. [UC3 1]
@@ -194,9 +194,10 @@ each clone keeps its own.
 ## The gate report
 
 `agentic-sdlc gate report <gate>` prints one line per case, oldest first —
-`<event> <subject> <reason> <date> right|wrong|unruled` — then the verdict
-line, and exits 0. It changes no policy: promotion is a reviewed change to
-the gates policy.
+`<event> <subject> <reason> <date>`, then `right` or `wrong` with who ruled,
+`operator`, `session` or `unknown`, or `unruled` — then the verdict line, and
+exits 0. It changes no policy: promotion is a reviewed change to the gates
+policy.
 
 - **When the mode changed** is the committer date of the newest commit, on
   the base's first parents, that changed the gate's own mode: a change made
@@ -206,6 +207,12 @@ the gates policy.
 - **A shallow clone that does not reach that commit** lists every case the
   trace holds, and one stderr line says so.
 - **No case is `not-ready: 0 unruled`**: an empty list is no evidence.
+- **Only the operator's `right` counts toward `ready: enforce`.** A case whose
+  latest ruling is `right` by anyone else counts as unruled; a latest `wrong`
+  counts as wrong, whoever made it.
+- **A `gate.ruling` that names no one** was written before the event said who
+  ruled. It reads `unknown`, and its `right` counts as unruled: nothing shows
+  that the operator made it. The operator rules on the case again.
 - **No reading is no verdict**: exit 1 with one stderr line when the base,
   the gates policy there or the trace cannot be read, the trace is
   unconfigured, or it holds a gate event that is not JSON. Exit 2 is a caller
@@ -213,12 +220,21 @@ the gates policy.
 - The trace is the one the base's trace policy names, as the gate escape's is.
 
 `agentic-sdlc gate rule <event> right|wrong` records one `gate.ruling` on
-`gate:<gate>`. **A ruling equal to the event's latest records nothing**; any
-other is recorded and becomes the latest, so right, wrong, right records
-three. Exit 0 is ruled, 1 a ruling the report could not read back, 2 a caller
-error or an event the trace does not hold as a `gate.observe`. A gate ruling
-is the operator's act: an agent never runs `gate rule` unless the operator
-tells it to.
+`gate:<gate>`, its `data.by` the ruler: `session` when an agent-harness marker
+is set in the environment, `operator` otherwise, decided as the ruling
+recorder decides it (ADR-0048) and never by an argument. A process that clears
+the markers reads as the operator, so `by` is a record, not a lock.
+
+**A ruling whose outcome is the event's latest records nothing** when the same
+ruler or the operator made that latest one; any other is recorded and becomes
+the latest. So right, wrong, right records three; the operator's `right` after
+a session's is recorded; and a session's `right` after the operator's is not,
+and leaves the operator's standing.
+
+Exit 0 is ruled, 1 a ruling the report could not read back, 2 a caller error
+or an event the trace does not hold as a `gate.observe`. A gate ruling is the
+operator's act: an agent never runs `gate rule` unless the operator tells it
+to.
 
 ## The suite runner's rulings
 
