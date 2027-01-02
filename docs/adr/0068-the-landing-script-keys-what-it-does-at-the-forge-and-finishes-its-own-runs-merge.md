@@ -37,7 +37,10 @@ escapes in one run are told apart, and what a retry does with a merge it finds.
    one that does not answer is `unknown-outcome` **[operator]**.
 2. **The merge's key opens the merge commit's body**, then a blank line, then
    the title the forge would have written there **[session]**. A title is one
-   line, so no merge worded by the forge reads as this run's.
+   line, so no merge worded by the forge reads as this run's. A merge the lane
+   made ends with the line `via: lane`, and a retry whose `--lane` does not
+   match it is refused **[session]**: the lane's landings are the ones its
+   escapes may revert.
 3. **The steps** are `merge`, and `escape-revert-<N>`, `escape-fix-<N>`,
    `escape-notice-<N>` and `base-red-notice-<N>`, `<N>` the pull request the
    action is about **[session]**: one run may answer several escapes.

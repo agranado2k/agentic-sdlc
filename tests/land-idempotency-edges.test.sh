@@ -119,7 +119,7 @@ merged() {
 	jq -n --argjson n "$1" --arg h "$_head" --arg s "$SHA" '{number: $n, state: "MERGED", isDraft: false, mergeable: "UNKNOWN",
 		mergeStateStatus: "UNKNOWN", baseRefName: "main", headRefName: "x", title: "feat: a slice", url: "", body: "",
 		headRefOid: $h, commits: [{oid: $h, committedDate: "2000-01-01T00:00:00Z"}], mergeCommit: {oid: $s}}' >"$F/pr.json"
-	at_head "$1"
+	[ -n "${NO_HEAD:-}" ] || at_head "$1"
 }
 emit() { env TRACE_CONFIG="$KIT/scripts/trace.kit.config.sh" TRACE_QUIET=1 sh "$KIT/scripts/trace.sh" emit "$@" </dev/null >/dev/null 2>&1 || fail "could not seed: $*"; }
 at_head() {
@@ -178,6 +178,11 @@ banner "3. reliability/R2: a landing already recorded is recorded, asked and re-
 merged 15 VERSION 'shared-layer: 0.2.0' "$(marker merge)
 
 feat: a slice"
+land 15 --lane
+expect_status 2 "a merge that was not the lane's is not finished as the lane's"
+expect_said 'land it again without --lane' "naming the flag to drop"
+[ "$(events 'pr:#15' merge.land)" = 0 ]
+_t_expect $? "and nothing is recorded as the lane's" "$(events 'pr:#15' merge.land) merge.land"
 STUB_WATCH_RC=1
 export STUB_WATCH_RC
 land 15
@@ -191,12 +196,33 @@ _t_expect $? "re-runs and merges nothing" "$(calls 'run rerun') re-runs, $(calls
 [ "$(events 'pr:#15' merge.land)" = 1 ] && [ "$(events 'pr:#15' feedback)" = 1 ]
 _t_expect $? "and records nothing again" "$(events 'pr:#15' merge.land) merge.land, $(events 'pr:#15' feedback) feedback"
 
+NO_HEAD=1
+merged 19 VERSION 'shared-layer: 0.2.0 ' "$(marker merge)
+
+feat: a slice"
+unset NO_HEAD STUB_WATCH_RC
+land 19
+expect_status 0 "a merge already made is finished with no iteration or review at its head, and no flag"
+for w in iterated reviewed; do
+	[ "$(events 'pr:#19' merge.land "\"$w\":\"no\"")" = 1 ]
+	_t_expect $? "recorded $w=no" "$(events 'pr:#19' merge.land) merge.land"
+done
+[ "$(events 'pr:#19' merge.land 'the retry of a merge already made was not given the flag')" = 1 ]
+_t_expect $? "and why" "$(events 'pr:#19' merge.land) merge.land"
+STUB_WATCH_RC=1
+export STUB_WATCH_RC
+
 # ---------------------------------------------------------------------------
 banner "4. reliability/R2: a lane merge found on the retry lands, and its red base files one notice"
 # ---------------------------------------------------------------------------
 merged 16 e one "$(marker merge)
 
-feat: a slice"
+feat: a slice
+
+via: lane"
+land 16
+expect_status 2 "a merge the lane made is not finished as a hand landing"
+expect_said 'land it again with --lane' "naming the flag to add"
 STUB_LOST=1
 export STUB_LOST
 land 16 --lane
@@ -232,6 +258,18 @@ expect_status 0 "answered: both escapes are handled"
 [ "$(jq -r --arg a "$(marker escape-notice-31)" --arg b "$(marker escape-notice-32)" \
 	'[.[] | .body | split("\n")[0] | select(. == $a or . == $b)] | unique | length' "$F/issues.json")" = 2 ]
 _t_expect $? "two notices, each opening with its own key" "$(jq -c 'map(.body)' "$F/issues.json")"
+# A revert that does not apply: a later landing rewrote the same line.
+merged 20 h one 'feat: a slice'
+emit kind=merge.land 'subject=pr:#20' outcome=landed data.via=lane "data.merge_sha=$SHA" data.method=merge
+emit kind=merge.outcome 'subject=pr:#20' outcome=qa-failed data.ticket=T-90
+merged 21 h two 'feat: a slice'
+land_down issue-list --escapes
+[ "$(events 'pr:#20' note "\"key\":\"$RUN:escape-fix-20\"")" = 1 ] && [ "$(calls 'issue create')" = 0 ]
+_t_expect $? "an unanswered lookup of a fix ticket files none, one note carrying its key" "$(events 'pr:#20' note) notes, $(calls 'issue create') filed"
+land --escapes
+expect_out_has 'lane: escape pr:#20 fix ticket:#' "answered: the conflicting revert gets a fix ticket"
+[ "$(jq -r '[.[] | select(.title == "lane escape fix: PR #20") | .body | split("\n")[0]] | join(" ")' "$F/issues.json")" = "$(marker escape-fix-20)" ]
+_t_expect $? "one, opening with its own key" "$(jq -c 'map(.body)' "$F/issues.json")"
 emit kind=merge.land 'subject=pr:#33' outcome=landed data.via=lane "data.merge_sha=$SHA" data.method=merge
 emit kind=merge.outcome 'subject=pr:#33' outcome=qa-failed data.ticket=T-90
 land_down pr-list --escapes

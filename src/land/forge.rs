@@ -187,7 +187,13 @@ impl Land {
         // The head is what the trace's iteration and review are read at.
         self.read_head();
         match message.filter(|_| hex(&self.head)) {
-            Some(m) => Ok(merged_under(&m, &key)),
+            Some(m) => match merged_under(&m, &key) {
+                Some(lane) if lane != self.args.lane => {
+                    let (made, again) = if lane { ("the lane", "with") } else { ("a landing that was not the lane's", "without") };
+                    Err(self.refuse(&format!("{made} merged it in this run — land it again {again} --lane to finish and record it")))
+                }
+                found => Ok(found.is_some()),
+            },
             None => Err(self.unknown_merge()),
         }
     }

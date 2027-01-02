@@ -76,7 +76,7 @@ impl Land {
     /// and the state then read is the one judged (T-197).
     pub(super) fn green(&mut self) -> Step<()> {
         self.read_state()?;
-        let unknown = |l: &Land| l.field("mergeStateStatus") == "UNKNOWN" || l.field("mergeable") == "UNKNOWN";
+        let unknown = |l: &Land| l.field("state") != "MERGED" && (l.field("mergeStateStatus") == "UNKNOWN" || l.field("mergeable") == "UNKNOWN");
         let mut again = 0;
         while unknown(self) && again < self.tries {
             self.nap();

@@ -49,6 +49,9 @@ exit: 0 landed (or swept) · 1 merge rejected, a post-merge workflow failed, no 
 /// The merge's step in its idempotency key.
 const MERGE: &str = "merge";
 
+/// What ends the body of a merge the lane made.
+const BY_LANE: &str = "\n\nvia: lane";
+
 /// The run is over, with this exit status; what it had to say is said.
 struct Stop(u8);
 
@@ -410,7 +413,7 @@ impl Land {
 
         // --- 2. the merge. The lane merges the head the risk rule judged, and
         // no other: a head that moved since is the forge's refusal (R89).
-        let keyed = self.key(MERGE).map(|key| merge_body(&key, &self.title()));
+        let keyed = self.key(MERGE).map(|key| merge_body(&key, &self.title(), self.args.lane));
         let mut merge = vec!["pr", "merge", &self.args.pr, "--merge"];
         if self.args.lane {
             merge.extend(["--match-head-commit", &self.head]);
@@ -433,7 +436,8 @@ impl Land {
         let sha = self.merge_commit();
         let release = self.tag_release(&sha);
         // A landing the trace already holds is recorded once: its workflows are
-        // judged again, and nothing is re-run, recorded or asked again.
+        // judged again, but no failed run is re-run and nothing is recorded or
+        // asked again (a stuck job is still re-run once).
         let recorded = self.merged && self.events_on(&self.pr_subject(), Read::MergeLand).iter().any(|e| sibling::field(envelope(e).0, "outcome") == Some(b"landed"));
         let wait = self.wait_for_base(&sha, release.as_ref().filter(|_| !recorded));
         let notice = if self.args.lane && wait.workflows == "failure" { self.base_red_notice(&op, &sha, &wait.failed) } else { None };
@@ -585,15 +589,19 @@ impl Land {
 }
 
 /// The merge commit's body under a key: the key's marker on its first line,
-/// then the title the forge would have written. A title is one line, so no
-/// merge the forge words by itself opens like this.
-fn merge_body(key: &str, title: &str) -> String {
-    format!("{}\n\n{title}", s(&idempotency::marker(key.as_bytes())))
+/// then the title the forge would have written, then the lane's line when the
+/// lane merged it. A title is one line, so no merge the forge words by itself
+/// opens like this.
+fn merge_body(key: &str, title: &str, lane: bool) -> String {
+    format!("{}\n\n{title}{}", s(&idempotency::marker(key.as_bytes())), if lane { BY_LANE } else { "" })
 }
 
-/// Whether a merge commit's message has that body, under its headline.
-fn merged_under(message: &str, key: &str) -> bool {
-    message.replace('\r', "").split_once("\n\n").is_some_and(|(_, body)| body.starts_with(&merge_body(key, "")))
+/// Whether the lane made the merge, when a merge commit's message has that
+/// body under its headline; `None` when it has not.
+fn merged_under(message: &str, key: &str) -> Option<bool> {
+    let message = message.replace('\r', "");
+    let (_, body) = message.split_once("\n\n")?;
+    body.strip_prefix(&merge_body(key, "", false)).map(|title| title.trim_end().ends_with(BY_LANE))
 }
 
 /// One line from the terminal, its blanks trimmed as `read` trims them; `None`
@@ -644,14 +652,17 @@ mod tests {
     // reliability/R2: this run's own merge, and no other, whoever worded it.
     #[test]
     fn a_merge_is_found_by_the_marker_its_body_opens_with() {
-        let ours = format!("Merge pull request #7 from o/b\n\n{}", merge_body("r1:merge", "feat: x"));
-        assert!(merged_under(&ours, "r1:merge"));
-        assert!(merged_under(&ours.replace('\n', "\r\n"), "r1:merge"));
-        assert!(!merged_under(&ours, "r11:merge"));
-        assert!(!merged_under("Merge pull request #7 from o/b\n\nfeat: x", "r1:merge"));
+        let of = |lane| format!("Merge pull request #7 from o/b\n\n{}", merge_body("r1:merge", "feat: x", lane));
+        for lane in [true, false] {
+            assert_eq!(merged_under(&of(lane), "r1:merge"), Some(lane));
+            assert_eq!(merged_under(&of(lane).replace('\n', "\r\n"), "r1:merge"), Some(lane));
+            assert_eq!(merged_under(&of(lane), "r11:merge"), None);
+        }
+        assert_eq!(merged_under("Merge pull request #7 from o/b\n\nfeat: x", "r1:merge"), None);
         // A title spelling the marker, merged by hand: one line, nothing under.
-        assert!(!merged_under("Merge pull request #7 from o/b\n\n<!-- idempotency: key=r1:merge -->", "r1:merge"));
-        assert!(!merged_under(&merge_body("r1:merge", "feat: x"), "r1:merge"));
+        assert_eq!(merged_under("Merge pull request #7 from o/b\n\n<!-- idempotency: key=r1:merge -->", "r1:merge"), None);
+        // One spelling the lane's line is a title still.
+        assert_eq!(merged_under(&format!("Merge x\n\n{}", merge_body("r1:merge", "via: lane", false)), "r1:merge"), Some(false));
     }
 
     /// The lines of `code`, its comments and unit tests aside, naming a shared

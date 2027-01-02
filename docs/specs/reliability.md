@@ -99,8 +99,13 @@ broker's steps take; with none, it asks and writes nothing of this.
 
 - **A merge found.** The landing goes on from there: the release tagged, the
   workflows waited for, one `merge.land`. No refusal and no lane hold is asked
-  of it. A landing the trace already holds is not recorded, asked about or
-  re-run again; its workflows are read again for the exit status.
+  of it. A landing the trace already holds is not recorded or asked about
+  again, and its failed runs are not re-run; its workflows are read again for
+  the exit status.
+- **The lane's merges say so.** A merge the lane made ends its body with `via:
+  lane`. A retry that is not the lane's of a lane merge, or the reverse, is
+  refused, naming the flag to change: a landing is never recorded as the
+  lane's when the lane did not judge it.
 - **Any other merged pull request**, merged by hand or by another run, is
   refused as it was.
 - **`unknown-outcome`.** The pull request or its merge commit unread is exit
