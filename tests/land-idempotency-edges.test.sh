@@ -131,6 +131,12 @@ events() {
 	env TRACE_CONFIG="$KIT/scripts/trace.kit.config.sh" TRACE_QUIET=1 sh "$KIT/scripts/trace.sh" show "$1" --kind "$2" 2>/dev/null |
 		grep -F "\"subject\":\"$1\"" | grep -cF -- "${3:-}" | tr -d ' '
 }
+# policy <line> — the lane policy the base branch holds, pushed.
+policy() {
+	printf '%s\n' "$1" >"$K/scripts/lane.kit.config.sh"
+	g commit -q -a -m 'chore: the lane policy'
+	g push -q origin main
+}
 calls() { grep -c "^ARGV: $1" "$STUB_LOG" | tr -d ' '; }
 land() {
 	: >"$STUB_LOG"
@@ -236,6 +242,13 @@ land 16 --lane
 [ "$(calls 'issue create')" = 0 ]
 _t_expect $? "the retry files no second notice" "$(calls 'issue create') filed"
 expect_out_has 'lane: base-red notice issue:#9300' "and names the one the forge holds"
+# The policy named its operator when the lane merged; the base's names none now.
+policy "LANE_OPERATOR=''"
+land_down issue-list 16 --lane
+expect_said 'PR #16 — tell the operator by hand' "the notice unfiled and no operator named: the output says whom to tell"
+[ "$(calls 'issue create')" = 0 ]
+_t_expect $? "and nothing is filed" "$(calls 'issue create') filed"
+policy "LANE_OPERATOR='octocat'"
 unset STUB_WATCH_RC
 
 # ---------------------------------------------------------------------------
