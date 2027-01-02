@@ -42,7 +42,7 @@ Accept-test: R2 tests/evidence-mutation.test.sh::R2 the-callers-working-tree-ind
 Accept-test: R2 tests/evidence-mutation.test.sh::R2 a-run-ended-by-a-signal-leaves-no-worktree-and-no-tool-and-records-nothing-as-the-crap-run-does
 Accept-test: R2 tests/evidence-mutation.test.sh::R2 the-living-spec-holds-the-two-requirements-and-the-status-of-a-run-a-signal-ended
 Accept-test: R3 tests/evidence-mutation.test.sh::R3 each-run-records-one-evidence-mutation-naming-the-head-the-base-the-counts-and-each-survivors-line
-Accept-test: R3 tests/evidence-mutation.test.sh::R3 a-change-with-no-source-is-one-pass
+Accept-test: R3 tests/evidence-mutation.test.sh::R3 a-change-with-no-source-or-with-no-mutant-in-it-is-one-pass
 Accept-test: R7 tests/evidence-mutation.test.sh::R7 with-no-mutator-the-run-prints-the-install-command-and-records-unavailable
 Accept-test: R7 tests/evidence-mutation.test.sh::R7 a-mutator-that-gives-no-result-is-unavailable-and-never-a-pass
 Accept-test: R8 tests/evidence-mutation.test.sh::R8 of-fifty-one-mutants-fifty-are-run-and-never-the-fifty-first-and-the-run-is-capped
@@ -50,6 +50,7 @@ Accept-test: R8 tests/evidence-mutation.test.sh::R8 exactly-fifty-mutants-that-a
 Accept-test: R8 tests/evidence-mutation.test.sh::R8 the-mutant-limit-is-the-bases-holds-across-files-and-with-no-survivor-is-still-no-pass
 Accept-test: R8 tests/evidence-mutation.test.sh::R8 a-limit-or-pin-out-of-shape-at-the-base-fails-closed-and-runs-nothing
 Accept-test: R8 tests/evidence-mutation.test.sh::R8 a-run-past-the-time-limit-is-stopped-and-capped-with-the-counts-so-far
+Accept-test: R8 tests/evidence-mutation.test.sh::R8 a-time-limit-reached-in-the-baseline-is-capped-with-no-mutant-counted-and-never-unavailable
 Tier: implementer
 Confidence: high
 Label: ready-for-agent
