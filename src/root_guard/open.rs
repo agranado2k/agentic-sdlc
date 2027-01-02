@@ -108,6 +108,12 @@ mod tests {
         fs::OpenOptions::new().create(true).append(true).open(file).unwrap().write_all(text.as_bytes()).unwrap();
     }
 
+    /// A command run in a directory's own repository, whichever one a git
+    /// hook that runs the tests names in the environment.
+    fn at<'a>(command: &'a mut Command, dir: &Path) -> &'a mut Command {
+        command.env_remove("GIT_DIR").env_remove("GIT_WORK_TREE").env_remove("GIT_INDEX_FILE").current_dir(dir)
+    }
+
     /// A repository on feat/x whose main sets the root guard's gate to
     /// `mode`, its policy reader a stand-in that needs no program on PATH.
     fn repository(dir: &Path, mode: &str) {
@@ -117,7 +123,7 @@ mod tests {
         fs::write(dir.join("scripts/policy.sh"), reader).unwrap();
         let identity = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"];
         for args in [&["init", "-q", "-b", "main"][..], &["add", "-A"], &["commit", "-qm", "chore: base"], &["checkout", "-qb", "feat/x"]] {
-            let ran = Command::new("git").arg("-C").arg(dir).args(identity).args(args).status().unwrap();
+            let ran = at(&mut Command::new("git"), dir).args(identity).args(args).status().unwrap();
             assert!(ran.success(), "git {args:?}");
         }
     }
@@ -126,9 +132,8 @@ mod tests {
     /// it: in a process of its own, since the gate reads the environment and
     /// the directory it stands in.
     fn judged_call(repository: &Path, trace: &Path) -> usize {
-        let out = Command::new(std::env::current_exe().unwrap())
+        let out = at(&mut Command::new(std::env::current_exe().unwrap()), repository)
             .args(["--exact", "root_guard::open::tests::the_judged_call_itself", "--ignored", "--nocapture"])
-            .current_dir(repository)
             .env("TRACE_DIR", trace)
             .env_remove("POLICY_BASE")
             .output()

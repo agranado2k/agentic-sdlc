@@ -92,8 +92,9 @@ Chosen: **a reading mark**.
 - **Honest limitation**: while a run stands and its `gate.pass` cannot be
   recorded, each pass reads the whole trace, as every pass did before.
 - **Honest limitation**: an edit of an event file before the newest that keeps
-  its inode, size and modification time is not seen. Nothing rewrites an event
-  file (ADR-0024 clause 5).
+  its inode, size and modification time is not seen. Nor is an edit of the
+  newest file, before the last 512 bytes read of it, that leaves it longer.
+  Nothing rewrites an event file (ADR-0024 clause 5).
 - A change to how events are folded into runs, or to the mark's lines, takes a
   new format word in `src/gate_standing.rs`.
 - **Beside it**: an event file cut off in its last line no longer takes the
