@@ -93,25 +93,37 @@ fn under_header(text: &[u8], put: &[u8]) -> Vec<u8> {
     cat(&[&text[..at], put, &text[at..]])
 }
 
-/// What to stage: under which name, the contract to fill, and how its
-/// preamble opens.
+/// What to stage: under which name, and how the prompt's preamble opens.
 pub(super) struct Plan<'a> {
     pub state: &'a str,
-    pub contract: &'a [u8],
     pub lead: &'a str,
     /// Also stage the spec's text as a file of its own (runtime/R206).
     pub spec: bool,
 }
 
-/// A review staged as files: where, and the commit it pins.
+/// A review staged as files: where, and the commit it pins. Its prompt is
+/// rendered last, since a contract may say what was staged.
 pub(super) struct Staged {
     pub state: Vec<u8>,
     pub sha: Vec<u8>,
+    markers: Vec<Marker>,
+    preamble: String,
 }
 
 impl Staged {
     pub fn prompt(&self) -> Vec<u8> {
         join(&self.state, "prompt")
+    }
+
+    /// Render the contract, its markers filled, as the prompt.
+    pub fn render(&self, d: &Dispatch, contract: &[u8]) -> Step<()> {
+        let written = filled(contract, &self.markers)
+            .is_some_and(|text| write(&self.prompt(), &cat(&[&d.lines, self.preamble.as_bytes(), &text])).is_ok());
+        if written {
+            return Ok(());
+        }
+        remove(&self.state);
+        Err(die(&format!("cannot render the worker contract into '{}/prompt'", s(&self.state))))
     }
 }
 
@@ -149,8 +161,7 @@ fn reference<'a>(markers: &'a [Marker], name: &[u8]) -> &'a [u8] {
     }
 }
 
-/// Pin the branch's commit and stage its diff and the filled contract under
-/// `<git dir>/<state>`.
+/// Pin the branch's commit and stage its diff under `<git dir>/<state>`.
 pub(super) fn stage(d: &Dispatch, plan: &Plan, args: &[Vec<u8>]) -> Step<Staged> {
     let markers = markers(args)?;
     let (branch, base) = (reference(&markers, b"BRANCH"), reference(&markers, b"BASE"));
@@ -207,11 +218,7 @@ pub(super) fn stage(d: &Dispatch, plan: &Plan, args: &[Vec<u8>]) -> Step<Staged>
         s(&range),
         sha = s(&sha),
     );
-    let staged = Staged { state: state.clone(), sha };
-    let filled = filled(plan.contract, &markers).ok_or(());
-    let written = filled.and_then(|text| write(&staged.prompt(), &cat(&[&d.lines, preamble.as_bytes(), &text])).map_err(|_| ()));
-    written.map_err(|()| refused(format!("cannot render the worker contract into '{at}/prompt'")))?;
-    Ok(staged)
+    Ok(Staged { state, sha, markers, preamble })
 }
 
 /// The contract past its editor header, its markers filled; `None` when the
@@ -255,11 +262,11 @@ pub(super) fn without_markers(args: &[Vec<u8>]) -> Vec<Vec<u8>> {
 fn hand_back(d: &Dispatch, contract: &[u8], args: &[Vec<u8>]) -> Step<u8> {
     let plan = Plan {
         state: "skill-review",
-        contract,
         lead: "You run in this session, on an agent type that reads files and runs no command, so the dispatcher ran git for you.",
         spec: false,
     };
     let review = stage(d, &plan, args)?;
+    review.render(d, contract)?;
     let mut args = without_markers(args);
     args.extend([b"--prompt-file".to_vec(), review.prompt()]);
     let asked = d.worker(&args).stderr(Stdio::inherit()).output();
