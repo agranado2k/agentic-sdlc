@@ -313,13 +313,26 @@ live here rather than in the shared script (the kit's ADR-0008 clause 8).
 | `hooks/spawn-guard.sh` | a guard, not a recorder: with tracing on, refuses a spawn (the `Agent` or `Task` tool) whose prompt carries no well-formed `Trace-Spawn: tier=<tier> domain=<domain|none> skill=<skill> ticket=<#N|T-<digits>|none>` line where `hooks/subagent-stop.sh` reads it, naming the line it wants, and leaves one `note` (#627); and, where the project wires a `reviewer` agent type, a `tier=reviewer` spawn on any other type (#834) — see "The spawn guard" below |
 | `hooks/transcript-usage.mjs` | not a hook: the extractor the two usage hooks call |
 | `hooks/tool-payload.mjs` | not a hook either: the reader `tool-post.sh` and `tool-pre.sh` split a payload with |
-| `hooks/hook.lib.sh` | not a hook either: what the seven share |
+| `hooks/hook.lib.sh` | not a hook either: the sh library the seven shared before their bodies moved into the `agentic-sdlc` program. The root guard still asks it for the root checkout, so keep it beside the hooks |
 
 **They are dormant until a settings file names them.** Three properties make
-that safe to leave in your tree: every hook exits 0 whatever happens, none of
+that safe to leave in your tree: with the program installed, a hook that records
+exits 0 whatever happens and a guard exits 2 only to refuse, none of
 them writes to stdout but the behind note's one object, and each sets the trace's quiet variable so a project
 that never turned tracing on hears nothing. Observability that can fail a
 session is worse than none.
+
+**They need the `agentic-sdlc` program.** Each of the seven is a one-line
+forward, and the program runs the two Node readers beside them. With no program
+on PATH a hook prints the install line and exits 127, which the agent harness
+shows and lets through: nothing is recorded and the two guards refuse nothing.
+With a program older than the hooks, the five that record say so, naming the
+installer, and exit 1, never the 2 that blocks a session; the two guards exit 2,
+so every spawn and every Bash call is refused until you update the program from
+your own shell. Install the program before you take these files. The three
+settings the hooks read for themselves, `TRACE_TOOLS`, `TRACE_AGENT_WAIT_MS` and
+`TRACE_BEHIND_WARN`, are read from the policy file and never run: in a file that
+holds anything but assignments, none of them is set.
 
 To turn them on, wire the three events in your own `.claude/settings.json`:
 
@@ -439,10 +452,10 @@ Two things the post-tool hook deliberately does not do:
   its marker is only the evidence that a call began. (The root guard below is
   one more `PreToolUse` hook, and records only its gate
   `root-guard-open`'s events.)
-- **It never reads an event's fields with `hook_field` on a tool payload.**
+- **It never reads an event's fields with a key-name search on a tool payload.**
   One best-effort use is not a field of the event: when the reader refuses a
   post payload, the call still returned, so its pending marker is dropped by
-  the ids `hook_field` finds — held to the marker's identifier class, so a
+  the ids a key-name search finds — held to the marker's identifier class, so a
   wrong answer leaves a marker behind and is never a path. Every live payload arrives
   compact, as one line of JSON, so a key-name search finds the LAST occurrence
   — harmless for the session payloads, whose keys occur once, but a tool

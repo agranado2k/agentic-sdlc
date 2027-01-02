@@ -19,7 +19,7 @@ use crate::checkout::{default_base, git_path, Checkout};
 use crate::guards::say;
 use crate::held::Guard;
 use crate::json;
-use crate::requirement::{cat, chomp, env_nonempty, forward_dir_of, is_space, join, lines, os, path, physical, toplevel, trim_start};
+use crate::requirement::{cat, chomp, env_nonempty, forward_dir_of, join, keyed_string, os, path, physical, toplevel};
 use crate::ruling::agent_marker;
 use crate::sibling::{git, s};
 use command::Step;
@@ -108,23 +108,10 @@ fn unparsed(payload: &[u8]) -> bool {
     !read && json::parse(&s(payload)).is_none()
 }
 
-/// The payload's string value for `key`, its JSON escapes undone: the last
-/// `"key": "…"` on the first line that holds one. The key is matched with its
-/// quotes and after `{`, `,` or a blank, so a key quoted inside a string value
-/// (escaped, so after a backslash) never answers.
+/// The payload's string value for `key`, its JSON escapes undone.
 fn field(payload: &[u8], key: &str) -> Vec<u8> {
-    let quoted = format!("\"{key}\"");
     let text: Vec<u8> = payload.iter().copied().filter(|&c| c != 0).collect();
-    let raw = lines(&text).into_iter().find_map(|l| {
-        (1..l.len()).rev().find_map(|i| {
-            if !(matches!(l[i - 1], b'{' | b',') || is_space(l[i - 1])) {
-                return None;
-            }
-            let rest = trim_start(l[i..].strip_prefix(quoted.as_bytes())?, is_space).strip_prefix(b":")?;
-            string_body(trim_start(rest, is_space).strip_prefix(b"\"")?)
-        })
-    });
-    chomp(unescaped(raw.unwrap_or_default()))
+    chomp(unescaped(keyed_string(&text, key, string_body).unwrap_or_default()))
 }
 
 /// A JSON string's body up to its closing quote, its escapes kept.

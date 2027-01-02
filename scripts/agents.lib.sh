@@ -18,7 +18,7 @@
 #      set AGENTS_CONFIG=<file> or _agents_here=<dir> on its own line first
 #      (bash and zsh drop a prefix assignment on `.`)
 #
-# THE FORWARD (PRD-18, T-126; docs/specs/port.md, rulings 2 and 14). The
+# THE FORWARD (PRD-18, T-126; docs/specs/port.md, rulings 2 and 15). The
 # resolver runs in the agentic-sdlc program as `agentic-sdlc agents-lib`. This
 # file is both run and sourced: run, its last line hands over; sourced, it
 # defines three functions, each one line asking the program, and runs nothing.

@@ -53,6 +53,13 @@
 # list other suites read from the hook's file: `agent_markers='<names>'`, a
 # literal that runs nothing. Any other assignment is an sh body.
 #
+# A TRACE HOOK'S FORWARD (T-128): the five hooks of an adapter that only
+# record — session-start, session-end, subagent-stop, tool-pre, tool-post —
+# run in the agent harness's hands, where exit 2 blocks the session and is also
+# a program's answer to a command it does not know. So their one line ends on
+# the program's status, save that a 2 is said, naming the reinstall, and turned
+# into 1. Held byte for byte; the guards beside them keep the tool's forward.
+#
 # A LIBRARY'S FORWARD (Q2, Q3): a `*.lib.sh` is sourced, so it stays a
 # sourceable file. Each code line is either one function forward —
 #   <fn>() { command -v agentic-sdlc >/dev/null 2>&1 || { echo "x <stem>: …
@@ -158,8 +165,16 @@ is_forward() {
 	*) _lib=0 ;;
 	esac
 	_tool="$_pre$_guard exit 127; }; AGENTIC_SDLC_SCRIPT=\$0 exec agentic-sdlc $_sub \"\$@\""
-	[ "$1" = .githooks/commit-msg ] && _tool=$PI_COMMIT
-	[ "$_lib" != 4 ] || _tool="case \${ZSH_EVAL_CONTEXT-} in *:file | *:file:*) ;; *) case \$0 in */$_stem.sh | $_stem.sh) $_tool ;; esac ;; esac"
+	case $1 in
+	.githooks/commit-msg) _tool=$PI_COMMIT ;;
+	scripts/agents.lib.sh)
+		_tool="case \${ZSH_EVAL_CONTEXT-} in *:file | *:file:*) ;; *) case \$0 in */$_stem.sh | $_stem.sh) $_tool ;; esac ;; esac"
+		;;
+	adapters/*/hooks/session-start.sh | adapters/*/hooks/session-end.sh | adapters/*/hooks/subagent-stop.sh | adapters/*/hooks/tool-pre.sh | adapters/*/hooks/tool-post.sh)
+		_lib=0
+		_tool="$_guard exit 127; }; AGENTIC_SDLC_SCRIPT=\$0 agentic-sdlc $_sub \"\$@\"; rc=\$?; [ \"\$rc\" != 2 ] || { echo \"x $_stem: the agentic-sdlc program on PATH is older than this hook, so nothing was recorded — reinstall it with the kit's install.sh (UPDATING.md)\" >&2; exit 1; }; exit \"\$rc\""
+		;;
+	esac
 	PI_TOOL="$_tool" \
 		PI_FN_HEAD="$_guard return 127; }; agentic-sdlc $_sub " \
 		PI_FN_GUARD="$_guard return 127; }; " PI_ASK="AGENTIC_SDLC_SCRIPT= agentic-sdlc $_sub " \

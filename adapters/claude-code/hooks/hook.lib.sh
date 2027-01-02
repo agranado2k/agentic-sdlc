@@ -2,6 +2,11 @@
 # hook.lib.sh — what the hooks beside this file share: the trace hooks, the
 # kill guard and the spawn guard, and hook_root for the root guard.
 #
+# ONLY hook_root, AND THE hook_common_dir IT ASKS, STILL RUN. The seven hooks'
+# bodies are in the agentic-sdlc program (src/trace_hooks.rs in the kit), so a
+# change below to anything else changes no hook. The rest stays for the suites
+# that read it, until the root guard finds the root checkout by itself.
+#
 # WHAT THESE HOOKS ARE. One agent harness can tell the decision trace three
 # things nothing else knows: that a session began, what it spent, and that a
 # subagent finished. Those are the agent harness's own events, so they live

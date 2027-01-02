@@ -183,6 +183,21 @@ pub fn hash_bytes(bytes: &[u8]) -> String {
     git_at(None, &["hash-object", "--stdin"], Some(bytes)).unwrap_or_default()
 }
 
+/// A working tree's key, git's hash of its toplevel, and the pointer file the
+/// session of an emit from it is read back from: `Sh::key` reads it, and the
+/// adapter's session-start hook writes it.
+pub fn pointer_of(root: &str, top: &str) -> Option<(String, String)> {
+    let key = hash_bytes(top.as_bytes());
+    (!key.is_empty()).then(|| (key.clone(), format!("{root}/current/{key}")))
+}
+
+/// `id --check <value>` as the `trace.sh` of the repository at `repo` answers
+/// it: whether `value` has the run-id shape that file's table holds.
+pub fn run_id_in(repo: &[u8], value: &[u8]) -> bool {
+    let text = fs::read(crate::requirement::path(&crate::requirement::join(repo, "scripts/trace.sh"))).unwrap_or_default();
+    std::str::from_utf8(value).is_ok_and(|v| !v.contains('\n') && matches(v, &Tables::from_text(&String::from_utf8_lossy(&text)).run_id_ere))
+}
+
 /// `printf '%s\n' "$value" | grep -Eq "^($ere)$"`: some line of the value
 /// matches whole.
 pub fn matches(value: &str, ere: &str) -> bool {
@@ -463,11 +478,7 @@ impl Sh {
             Some(t) => t.to_string(),
             None => self.git(&["rev-parse", "--show-toplevel"]).filter(|t| !t.is_empty()).unwrap_or_else(|| parent_physical(&self.here)),
         };
-        let key = hash_bytes(top.as_bytes());
-        if key.is_empty() {
-            return false;
-        }
-        let pointer = format!("{}/current/{key}", self.root);
+        let Some((key, pointer)) = pointer_of(&self.root, &top) else { return false };
         let mut k = Key { toplevel: top, key, pointer, session: String::new(), stack: String::new() };
         k.session = if !self.arg_session.is_empty() {
             self.arg_session.clone()
@@ -1400,7 +1411,7 @@ pub fn session_ok(s: &str) -> bool {
 }
 
 /// `trace_context_ok`.
-fn context_ok(v: &str) -> bool {
+pub fn context_ok(v: &str) -> bool {
     let b = v.as_bytes();
     !b.is_empty() && !v.contains('\n') && b[0].is_ascii_alphanumeric() && b.len() <= 128 && b[1..].iter().all(|c| CONTEXT_CLASS.contains(c))
 }
