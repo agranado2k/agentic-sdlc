@@ -158,6 +158,18 @@ run: a block stays a block. So does a trace holding an event file that cannot be
 read. Only a `TRACE_CONFIG` outside the checkout, which
 the caller's environment names and no branch commits, is read as it stands.
 
+**A pass does not read the whole trace** (T-259, ADR-0069). The trace
+directory holds a **reading mark**, `gate-mark`: how far into the event files
+the last reader got and which gates' runs stood there, on which branch.
+`gate pass`, and each call the root guard reads, reads only what was appended
+since, whichever program appended it, and moves the mark. The mark is derived:
+one that is missing, damaged, of another format or not made from the trace's
+beginning is set aside and the trace read whole once, and it can be deleted at
+any time. It moves no count. Where it says a run stands, the whole trace is
+read before `gate.pass` is recorded, and `gate check` counts the blocks of an
+escape in the whole trace, never in the mark. An unconfigured trace is given
+none.
+
 **The lane holds what escaped** (R9, ADR-0067). In lane mode the landing
 script reads the trace's `gate.escape` events right after its own `escape`
 check and before `path`, and holds a pull request whose head branch one of
