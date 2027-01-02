@@ -56,6 +56,13 @@
 # other suites read there: `agent_markers='…'`, a literal that runs nothing. A
 # hook may keep that line and no other (T-127's acceptance test, approved
 # by the operator on 2026-12-31, requires it).
+#
+# The adapter's seven trace hooks are `rust` from T-128. The two guards among
+# them take Q5's forward; the five that only record take one of their own,
+# which turns an older program's usage status, 2, into 1, since 2 blocks the
+# session (docs/specs/port.md). hook.lib.sh stays `sh`: the root guard, already
+# in the program, still asks it for the root checkout, so these hooks were not
+# its last caller (Q1); T-253 removes it.
 
 # Wave 1 — guards and gates
 scripts/tdd-pairing-guard.sh 1 rust
@@ -93,13 +100,13 @@ scripts/agents.lib.sh 4 sh
 .githooks/commit-msg 5 rust
 adapters/claude-code/hooks/hook.lib.sh 5 sh
 adapters/claude-code/hooks/root-guard.sh 5 rust
-adapters/claude-code/hooks/session-end.sh 5 sh
-adapters/claude-code/hooks/session-start.sh 5 sh
-adapters/claude-code/hooks/spawn-guard.sh 5 sh
-adapters/claude-code/hooks/subagent-stop.sh 5 sh
-adapters/claude-code/hooks/tool-post.sh 5 sh
-adapters/claude-code/hooks/tool-pre-guard.sh 5 sh
-adapters/claude-code/hooks/tool-pre.sh 5 sh
+adapters/claude-code/hooks/session-end.sh 5 rust
+adapters/claude-code/hooks/session-start.sh 5 rust
+adapters/claude-code/hooks/spawn-guard.sh 5 rust
+adapters/claude-code/hooks/subagent-stop.sh 5 rust
+adapters/claude-code/hooks/tool-post.sh 5 rust
+adapters/claude-code/hooks/tool-pre-guard.sh 5 rust
+adapters/claude-code/hooks/tool-pre.sh 5 rust
 adapters/node-ts/mutation/mutation-delta.sh 5 rust
 adapters/node-ts/mutation/mutation-delta-ci.sh 5 rust
 scripts/worktree-cleanup.sh 5 rust

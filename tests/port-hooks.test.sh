@@ -42,8 +42,8 @@
 #   blanks and the one guarded exec line of docs/specs/port.md's ruling 5 —
 #   save the ONE allowance this suite reads into the ticket (see THE MARKER
 #   LIST below) — still executable; the inventory lists the three `5 rust` and
-#   holds the tree; hook.lib.sh stays `5 sh` for the trace hooks that still
-#   source it; the agent harness settings call the root guard with the same
+#   holds the tree; hook.lib.sh stays `5 sh` for the root guard, which still
+#   asks it; the agent harness settings call the root guard with the same
 #   command; the ticket's fragment names each moved hook on a `Non-manifest:`
 #   line (none of the three is VERSION-listed), and the self-host suite stays
 #   green.
@@ -803,13 +803,8 @@ for h in $HOOKS; do
 		fail "the inventory does not list $p as '5 rust': $(grep "^$p " "$INV")"
 done
 grep -qx "$HOOKS_REL/hook\.lib\.sh 5 sh" "$INV" &&
-	pass "the adapter's hook library stays sh, wave 5, for the hooks that still source it" ||
+	pass "the adapter's hook library stays sh, wave 5, for the root guard, which still asks it" ||
 	fail "hook.lib.sh is not listed '5 sh': $(grep "^$HOOKS_REL/hook\.lib\.sh " "$INV")"
-for other in session-start session-end subagent-stop tool-post tool-pre; do
-	grep -q 'hook\.lib\.sh' "$ROOT/$HOOKS_REL/$other.sh" &&
-		pass "$other.sh still sources the hook library" ||
-		fail "$HOOKS_REL/$other.sh no longer names hook.lib.sh — its port is a later ticket's"
-done
 grep -qx '\.githooks/post-merge 5 sh' "$INV" && pass "the post-merge hook is untouched: still '5 sh'" ||
 	fail "the post-merge hook is not listed '5 sh' — it is not this ticket's"
 if out=$(sh "$ROOT/scripts/port-inventory.kit.sh" "$ROOT" 2>&1); then

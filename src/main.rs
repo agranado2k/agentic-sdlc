@@ -13,8 +13,8 @@
 //! `ruling`, `forge-broker-kit`, `agent-dispatch`, `skill-dispatch-kit`, `lens-slice`,
 //! `guards-lib`, `worktree-cleanup`, `task`, `catalogue`, `mutation-delta`,
 //! `mutation-delta-ci`, `land-kit` save after a landing off the lane, and the hooks
-//! `root-guard`, `pre-commit` and `pre-push`) may print one release line on
-//! stderr (`nudge`),
+//! `root-guard`, `pre-commit`, `pre-push` and the adapter's trace hooks) may
+//! print one release line on stderr (`nudge`),
 //! never touching its stdout or exit status; an emit runs from hooks many
 //! times a minute, so it asks no feed, and nor does `gate check`, the mode
 //! switch a kit gate hands a would-block case to (PRD-19, the kit's
@@ -72,6 +72,7 @@ mod stamp;
 mod suite;
 mod task;
 mod trace;
+mod trace_hooks;
 mod update;
 mod version;
 mod vocab;
@@ -121,6 +122,7 @@ const USAGE: &str = "usage: agentic-sdlc version
        agentic-sdlc root-guard
        agentic-sdlc pre-commit
        agentic-sdlc pre-push [<remote> <url>]
+       agentic-sdlc session-start | session-end | subagent-stop | spawn-guard | tool-pre | tool-pre-guard | tool-post
        agentic-sdlc worktree-cleanup [--dry-run]
        agentic-sdlc task start <repository> <contract> | status <repository>
        agentic-sdlc catalogue check <repository> [<declaration>]
@@ -183,6 +185,8 @@ fn run_bytes(name: &str, args: &[OsString]) -> Option<u8> {
         "root-guard" => root_guard::run(),
         "pre-commit" => pre_commit::run(),
         "pre-push" => pre_push::run(),
+        // The adapter's trace hooks and its two trace-side guards (T-128).
+        "session-start" | "session-end" | "subagent-stop" | "spawn-guard" | "tool-pre" | "tool-pre-guard" | "tool-post" => trace_hooks::run(name),
         // The worktree cleanup, the task contract, the catalogue check and
         // the node-ts adapter's mutation delta (T-129), wave 5.
         "worktree-cleanup" => worktree_cleanup::run(args),
