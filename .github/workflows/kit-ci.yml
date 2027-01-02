@@ -1072,6 +1072,17 @@ jobs:
       - name: The schema-2 readers' edges suite
         run: sh tests/trace-schema-edges.test.sh
 
+  trace-identity:
+    name: Every emitted event says what wrote it, under trace schema 2
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      # cargo is on the runner. The suite builds the program from this tree and
+      # FAILS, never skips, when it cannot; fixture projects only, the release feed off.
+      - name: The trace identity suite
+        run: sh tests/trace-identity.test.sh
+
   gate-mode:
     name: A gate reads its mode from the gates policy at the base and records its verdict by mode
     runs-on: ubuntu-latest
