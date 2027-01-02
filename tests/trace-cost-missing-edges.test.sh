@@ -519,6 +519,20 @@ csv_costs '^spawn'
 spawn.end pr:#1 1.000000
 spawn pr:#2 missing" ] && pass "in a short run, an event holding tokens keeps its cost" ||
 	fail "a short run's rows: $_csv"
+# Two days, each event the first line of its file.
+for _d in "2026-12-05 2026-12-06" "2026-12-06 2026-12-05"; do
+	trace 0
+	raw agent.stop ",\"subject\":\"agent:l1\"$TOK"
+	mv "$TD/events/2026-12-05.jsonl" "$TD/events/day"
+	raw session.start ',"subject":"session:s1","session":"s1"'
+	mv "$TD/events/2026-12-05.jsonl" "$TD/events/${_d#* }.jsonl"
+	mv "$TD/events/day" "$TD/events/${_d% *}.jsonl"
+	rows "a mark stays in its own day's file, the cost on ${_d% *}" kind "agent.stop 1.000000
+session.start 0.000000 partial"
+	csv_costs
+	[ "$(printf '%s\n' "$_csv" | sort)" = "agent.stop agent:l1 1.000000
+session.start session:s1 missing" ] && pass "and so in the CSV" || fail "the CSV over two days: $_csv"
+done
 trace 2
 rows "nothing missing: no mark" kind "agent.stop 2.000000"
 spawned "$R1" dispatched
