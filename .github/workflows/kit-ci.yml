@@ -1120,6 +1120,8 @@ jobs:
         run: sh tests/gate-escape.test.sh
       - name: Gate escape edges suite
         run: sh tests/gate-escape-edges.test.sh
+      - name: Gate standing-run suite
+        run: sh tests/gate-standing.test.sh
       - name: Commit gate suite
         run: sh tests/commit-gate.test.sh
       - name: Commit gate edges suite

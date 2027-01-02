@@ -167,6 +167,11 @@ Grouped by the seam each term belongs to. Entry shape:
   (ADR-0058, ADR-0067, PRD-19 R7 to R9).
   - _Avoid_: "escape" alone — that is the **low-risk lane**'s **Escape**, a
     post-merge outcome; and "bypass", which leaves no record.
+- **Reading mark** — how far into the trace's event files a gate last read, and
+  which gates' runs of blocks stood there: `gate-mark` in the trace directory,
+  so a pass reads only what was appended since (the kit's ADR-0069). Derived
+  from the events and no record: it is rebuilt when it is missing or wrong.
+  - _Avoid_: "cache", "index", "state file".
 - **Gate report** — `agentic-sdlc gate report <gate>`: each `gate.observe` of
   a gate since its mode last changed at the base, with its latest **gate
   ruling**, and a last line saying whether the gate is ready for `enforce`.

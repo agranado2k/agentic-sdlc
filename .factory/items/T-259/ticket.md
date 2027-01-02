@@ -4,14 +4,18 @@ type: ticket
 title: The root guard's gate no longer reads the whole trace on every call
 parent: agentic-sdlc
 class: toil
-stage: ready
+stage: review
 created: 2027-01-01
-updated: 2027-01-01
+updated: 2027-01-02
 deps: []
+links:
+  pr: "#1203"
 priority: 3
 stages:
   - {stage: proposed, at: 2027-01-01T19:21Z}
   - {stage: ready, at: 2027-01-01T20:51Z}
+  - {stage: build, at: 2027-01-02T02:19Z}
+  - {stage: review, at: 2027-01-02T02:41Z}
 approved_by: "agranado"
 approved_at: 2027-01-01T20:51Z
 ---
