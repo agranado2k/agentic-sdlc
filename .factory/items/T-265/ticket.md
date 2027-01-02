@@ -19,8 +19,7 @@ stages:
 
 The kit's wrappers for the trace, the risk rule and the ruling recorder ask the resolver's wrapper for the tier policy and throw its stderr away. With the program missing, or too old to know the resolver, they say only that no policy was named and to run from the kit's root. With the program missing, the line naming the install command is lost; with an older one, the program's answer is its usage text, which names no install command, and that is lost too. Either way the advice is wrong. Found in T-126's build.
 
-- When the resolver's wrapper fails at the kit's root, each of the three prints what that wrapper said on stderr beside its own line, which no longer says to run from the root.
-- With a program too old to know the resolver, each also says so and names the kit's `install.sh`, as the trace's forward does for its own version gap.
+- When the resolver's wrapper fails at the kit's root, each of the three prints what that wrapper said on stderr, then its own line. That line no longer says to run from the root; it names the kit's `install.sh` as the remedy for a program that is missing or too old.
 - Away from the kit's root, where there is no resolver's wrapper to run, each says what it says today. The exit stays 2 in every case.
 
 ## Acceptance
