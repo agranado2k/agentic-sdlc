@@ -126,6 +126,8 @@ fn read_from(path: &Path, at: u64, len: u64) -> io::Result<Vec<u8>> {
     file.seek(SeekFrom::Start(at))?;
     let mut bytes = Vec::new();
     file.take(len).read_to_end(&mut bytes)?;
+    #[cfg(test)]
+    tests::BYTES.with(|n| n.set(n.get() + bytes.len()));
     Ok(bytes)
 }
 
@@ -209,6 +211,8 @@ mod tests {
     use super::*;
     use crate::stamp::Scratch;
 
+    thread_local!(pub(super) static BYTES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
+
     fn event(id: &str, kind: &str, gate: &str, branch: &str) -> String {
         format!(r#"{{"v":1,"id":"{id}","kind":"{kind}","data":{{"gate":"{gate}","branch":"{branch}"}}}}"#) + "\n"
     }
@@ -272,6 +276,18 @@ mod tests {
         t.append("03", &event("f", "gate.escape", "g", "feat/x"));
         assert_eq!(t.ask(), (false, 1));
         assert!(stands(&t.0 .0, "h", "feat/x").unwrap() && stands(&t.0 .0, "g", "feat/y").unwrap());
+    }
+
+    #[test]
+    fn the_newest_file_is_read_from_the_mark_and_not_from_its_start() {
+        let t = Trace::new();
+        t.append("01", &event("a", "tool.use", "", "").repeat(100));
+        assert_eq!(t.ask(), (false, 1));
+        let added = block("b");
+        t.append("01", &added);
+        let before = BYTES.with(std::cell::Cell::get);
+        assert_eq!(t.ask(), (true, 1));
+        assert_eq!(BYTES.with(std::cell::Cell::get) - before, TAIL as usize + added.len());
     }
 
     #[test]
