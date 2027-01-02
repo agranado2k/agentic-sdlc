@@ -17,19 +17,19 @@ stages:
 
 ## Behaviour
 
-A CRAP evidence run finds each function's text by reading it, since crapper gives no line, and leaves out a function whose text is the same at the head and the merge base (ADR-0070). Where the reading ends a function too early, a change after that end is in no function's text, and the function is left out though it changed. T-260's verifier found one such layout: a function bound to a name whose body continues on a line that opens with a closed block comment, `const f = (n) => base(n)` and then `/* scale */ * 2;`. Other unusual layouts may do the same.
+A CRAP evidence run finds each function's text by reading it, since crapper gives no line, and leaves out a function whose text is the same at the head and the merge base (ADR-0070). Where the reading ends a function too early, a change after that end is in no text the run compares, and the function is left out though it changed. T-260's verifier found one such layout: a function bound to a name whose body continues on a line that opens with a closed block comment, `const f = (n) => base(n)` and then `/* scale */ * 2;`. Today's reader cuts two more short: a body whose line ends in `*` and goes on in the next, `const f = (n) => n *` and then `2;`, and one that goes on with a word, `const f = (n) => n` and then `instanceof A;`. There may be others.
 
-- In that layout the function is judged when the change touches the continued line.
-- A changed line that lies in no function's read text, and that the run cannot show to stand outside every function, makes the function above it judged. This closes the other layouts without naming each: a doubt is judged, as ADR-0070 clause 1 says.
-- A function whose text did not change is still left out when the change beside it is plainly outside it: an import, a comment, a blank line, or a whole new function.
-- This lands before T-159's gate can be set to `enforce`.
+- In these layouts the function is judged when the change touches the continued line.
+- Where the run cannot show that the first code after a function's read end, past blank lines and comments, starts something of its own, the function's end is not known. The function is then judged when that code changed, and may be judged when it did not. This closes the layouts nobody named: a doubt is judged, as ADR-0070's clause 1 says.
+- T-260's rule stays for a function whose end is known. With the same text at the merge base it is left out, whatever the change did after it: an import, a comment, a blank line, another function, or a statement of its own such as `const LIMIT = 4;`.
+- The known limit in `docs/specs/evidence.md` is brought up to date, and a decision record of its own amends ADR-0070 where the build changes what that one says.
+- This lands before T-159's gate can be set to `enforce`. T-159 is approved, so its edges stay as they are, and the operator holds the order.
 
 ## Acceptance
 
-- In the CRAP edges suite, with a stub `crapper`, the layout above ends `over` when only the continued line changed and the function scores 50. It goes red on today's program.
-- So does a second layout that the reader cuts short, one the build finds and names.
-- An untouched function at 50 stays unjudged beside an added import, comment, blank line or function.
-- T-157's approved suite passes unchanged.
+- In the CRAP edges suite, with a stub `crapper`, a function at 50 in each of the three layouts above ends the run `over` when only its continued line changed. Each goes red on today's program.
+- An untouched function at 50, its end known, stays unjudged and the run ends `pass` when the change beside it adds a comment, a blank line, an import or a function scored low, or changes a statement of its own right after it.
+- T-157's approved suite passes unchanged, and so does every case T-260 added to the CRAP edges suite.
 
 Tier: implementer
 Confidence: medium
