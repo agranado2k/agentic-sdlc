@@ -1353,6 +1353,23 @@ jobs:
       - name: Wave 5's trace hooks port suite
         run: sh tests/port-trace-hooks.test.sh
 
+  port-docs-gate:
+    name: The docs gate and the requirement library run in the program, finding for finding
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      # Full history: the suite compares against the sh gate as a commit
+      # before the port had it, and fails naming why on a shallow clone.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # cargo and node are on the runner. The suite builds the program from this
+      # tree and FAILS, never skips, when it cannot; the gate judges a throwaway
+      # repository whose harness is a stand-in, every agent CLI is a stand-in
+      # too, and the release feed is off.
+      - name: Wave 5's docs gate port suite
+        run: sh tests/port-docs-gate.test.sh
+
   evidence-crap:
     name: agentic-sdlc evidence crap scores each changed function and records one event
     runs-on: ubuntu-latest

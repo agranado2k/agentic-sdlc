@@ -35,6 +35,19 @@ Covers: R1, R2, R3
 Test-tier: R1 suite
 Test-tier: R2 suite
 Test-tier: R3 suite
+Accept-test: R1 tests/port-docs-gate.test.sh::R1 each-other-suite-that-drives-the-gate-or-reads-the-library-passes
+Accept-test: R1 tests/port-docs-gate.test.sh::R1 the-docs-gates-own-suites-and-the-docs-demo-pass-with-node
+Accept-test: R1 tests/port-docs-gate.test.sh::R1 the-docs-gates-own-suites-pass-with-no-node-on-path
+Accept-test: R2 tests/port-docs-gate.test.sh::R2 the-fragment-names-both-moved-files-and-self-host-is-green
+Accept-test: R2 tests/port-docs-gate.test.sh::R2 the-gates-file-is-the-forward-and-with-no-program-names-the-install
+Accept-test: R2 tests/port-docs-gate.test.sh::R2 the-inventory-lists-both-rust-and-holds-the-tree
+Accept-test: R2 tests/port-docs-gate.test.sh::R2 the-requirement-library-is-a-function-forward-that-keeps-its-patterns
+Accept-test: R3 tests/port-docs-gate.test.sh::R3 the-gates-forward-gives-what-the-program-gives
+Accept-test: R3 tests/port-docs-gate.test.sh::R3 the-programs-full-gate-runs-the-node-harness-and-relays-it
+Accept-test: R3 tests/port-docs-gate.test.sh::R3 the-programs-reduced-gate-finds-what-the-sh-gate-found-without-node
+Accept-test: R3 tests/port-docs-gate.test.sh::R3 the-programs-reduced-gate-reads-its-config-at-the-base-and-fails-closed
+Accept-test: R3 tests/port-docs-gate.test.sh::R3 the-requirement-librarys-covers-reader-takes-and-refuses-what-it-did
+Accept-test: R3 tests/port-docs-gate.test.sh::R3 the-requirement-librarys-readers-read-what-the-sh-library-read
 Tier: implementer
 Confidence: medium
 Label: none
