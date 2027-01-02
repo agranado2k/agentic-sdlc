@@ -361,6 +361,11 @@ printf '%s\n' "run=$R1" opened=detached "pid=$$" "host=not-$(uname -n)" >"$TD/ru
 ev agent.stop agent:gone -
 summary
 reads "a worker whose run is open is no unit: 1 of 19, above 5%" unknown "cost: unknown (1 missing)"
+trace 19
+mkdir -p "$TD/runs"
+spawned ../SCHEMA dispatched
+summary
+reads "a subject that is no run id names no open run" 19.000000 "cost: 19.000000 (1 missing)"
 
 # A skill's run on a checkout's stack, open until the checkout is gone.
 trace 19
@@ -422,6 +427,11 @@ mkdir -p "$TD/current"
 echo s9 >"$TD/current/4c22a75b.runs"
 summary
 reads "a session started, never ended, and not its checkout's last: missing" 19.000000 "cost: 19.000000 (1 missing)"
+mkdir -p "$TD/runs"
+printf '%s\n' "run=$R1" session=s10 opened=detached "pid=$$" "host=not-$(uname -n)" >"$TD/runs/$R1"
+echo s10 >"$TD/current/4c22a75b"
+summary
+reads "another session's open run and its checkout's pointer do not open it" 19.000000 "cost: 19.000000 (1 missing)"
 summary TRACE_SESSION=s9
 reads "the session asking is open" 19.000000 ""
 mkdir -p "$TD/current"
