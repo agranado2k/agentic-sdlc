@@ -1,0 +1,313 @@
+//! Which of a changed file's functions the change touched: added, or given
+//! another text (T-260; the kit's ADR-0070).
+//!
+//! The tools score whole files, and crapper's result names a function but no
+//! line, so a function's text is found here by its name, in the file as the
+//! head and as the base have it. This is no parser. It knows how a function
+//! is opened in each language of `Language` and follows brackets and
+//! indentation to its end, and it always leans one way: a function is called
+//! untouched only when every function of its name was found at the head, as
+//! many as the tool scored, and each has its exact text in the same file at
+//! the base. Anything else, a language not listed or a layout it cannot
+//! follow included, is touched.
+
+use crate::sibling;
+
+/// The changed files the functions of a change are looked for in, each as the
+/// head and as the base have it.
+pub struct Touched(Vec<File>);
+
+struct File {
+    language: Language,
+    head: String,
+    base: String,
+}
+
+impl Touched {
+    pub fn between(base: &str, head: &str) -> Touched {
+        let text = |commit: &str, path: &[u8]| {
+            let shown = sibling::git(&[b"show", &[commit.as_bytes(), b":", path].concat()]);
+            shown.ok().then(|| String::from_utf8(shown.out).ok()).flatten()
+        };
+        let file = |path: &Vec<u8>| {
+            // No text at the head has nothing to find, and none at the base
+            // nothing to match.
+            Some(File { language: Language::of(path)?, head: text(head, path)?, base: text(base, path).unwrap_or_default() })
+        };
+        Touched(sibling::changed_paths(base.as_bytes(), head.as_bytes()).iter().filter_map(file).collect())
+    }
+
+    /// Whether the change touched a function of this name, of which the tool
+    /// scored `scored`. Namesakes are answered together: no result says which
+    /// of them a score is of.
+    pub fn holds(&self, name: &str, scored: usize) -> bool {
+        let mut found = 0;
+        for file in &self.0 {
+            let mut before = file.language.functions(&file.base, name);
+            for now in file.language.functions(&file.head, name) {
+                found += 1;
+                match before.iter().position(|b| now.is_some() && *b == now) {
+                    Some(same) => before.swap_remove(same),
+                    None => return true,
+                };
+            }
+        }
+        found != scored
+    }
+}
+
+/// A language whose functions are found by name.
+#[derive(Clone, Copy, PartialEq)]
+enum Language {
+    /// JavaScript and TypeScript.
+    Script,
+    Python,
+    Rust,
+}
+
+impl Language {
+    fn of(path: &[u8]) -> Option<Language> {
+        let file = path.rsplit(|&c| c == b'/').next()?;
+        let dot = file.iter().rposition(|&c| c == b'.')?;
+        match &file[dot + 1..] {
+            b"js" | b"mjs" | b"cjs" | b"jsx" | b"ts" | b"mts" | b"cts" | b"tsx" => Some(Language::Script),
+            b"py" => Some(Language::Python),
+            b"rs" => Some(Language::Rust),
+            _ => None,
+        }
+    }
+
+    /// Each function of this name in a source: its text, or `None` where its
+    /// end cannot be told.
+    fn functions<'a>(self, source: &'a str, name: &str) -> Vec<Option<&'a str>> {
+        let part_of_name = |c: char| c.is_alphanumeric() || c == '_' || c == '$';
+        source
+            .match_indices(name)
+            .filter_map(|(at, _)| {
+                let (before, after) = (&source[..at], &source[at + name.len()..]);
+                if before.ends_with(part_of_name) || after.starts_with(part_of_name) {
+                    return None;
+                }
+                let line = before.rfind('\n').map_or(0, |n| n + 1);
+                let opened = self.opening(&before[line..], after)?;
+                Some(self.text(source, line, opened))
+            })
+            .collect()
+    }
+
+    /// How a name opens a function, by what stands before it on its line and
+    /// what follows it; `None` where it opens none.
+    fn opening(self, before: &str, after: &str) -> Option<Opening> {
+        let keyword = match self {
+            Language::Script => "function",
+            Language::Python => "def",
+            Language::Rust => "fn",
+        };
+        if before.trim_end_matches(|c: char| c.is_whitespace() || c == '*').rsplit(|c: char| !c.is_alphanumeric()).next() == Some(keyword) {
+            return Some(if self == Language::Python { Opening::Indented } else { Opening::Braced });
+        }
+        if self != Language::Script {
+            return None;
+        }
+        // `const f = (n) =>`, `f: function`, `exports.f = async (n) =>`, or
+        // a value that starts on the next line.
+        let value = after.trim_start().strip_prefix(['=', ':']).filter(|v| !v.starts_with(['=', '>', ':']));
+        let bound = value.map(|v| v.lines().next().unwrap_or("").trim());
+        if before.chars().all(|c| c.is_alphanumeric() || " \t_$.#".contains(c))
+            && bound.is_some_and(|v| v.is_empty() || v.ends_with('(') || v.contains("=>") || v.contains("function"))
+        {
+            return Some(Opening::Bound);
+        }
+        // A method, `async f(n) {`: a call has other words before it, or no
+        // body after it.
+        const MODIFIERS: [&str; 11] =
+            ["async", "static", "get", "set", "public", "private", "protected", "readonly", "override", "abstract", "declare"];
+        let modified = before.split(|c: char| c.is_whitespace() || c == '*' || c == '#').all(|w| w.is_empty() || MODIFIERS.contains(&w));
+        (modified && after_parameters(after).is_some_and(|rest| rest.starts_with(['{', ':']))).then_some(Opening::Braced)
+    }
+
+    /// The function opened on the line at `line`, from the decorators above it
+    /// to its end.
+    fn text(self, source: &str, line: usize, opened: Opening) -> Option<&str> {
+        let indent = |l: &str| l.len() - l.trim_start().len();
+        let margin = indent(source[line..].lines().next()?);
+        let mut start = line;
+        let mut above = line;
+        for l in source[..line].split_inclusive('\n').rev() {
+            above -= l.len();
+            let t = l.trim();
+            if t.starts_with('@') || t.starts_with("#[") {
+                start = above;
+            } else if t.is_empty() || (indent(l) <= margin && !t.starts_with([')', ']'])) {
+                break;
+            }
+        }
+
+        let (mut end, mut at) = (line, line);
+        let (mut depth, mut in_string, mut in_comment, mut braced) = (0i32, false, false, false);
+        for l in source[line..].split_inclusive('\n') {
+            let t = l.trim();
+            at += l.len();
+            let inside = end == line || depth > 0 || in_string || (opened == Opening::Braced && !braced);
+            if !inside {
+                // Blank lines and comments are the function's only when more
+                // of it follows them.
+                let comment = match self {
+                    Language::Python => t.starts_with('#'),
+                    _ => t.starts_with("//") || t.starts_with("/*") || in_comment,
+                };
+                if t.is_empty() || comment {
+                    in_comment = self != Language::Python && (in_comment || t.starts_with("/*")) && !t.contains("*/");
+                    continue;
+                }
+                if indent(l) <= margin && !t.starts_with('{') {
+                    // At the function's own margin a closing bracket was
+                    // miscounted, and a value may go on past its line.
+                    let goes_on = t.starts_with(CLOSING) || (opened == Opening::Bound && t.starts_with(CONTINUING));
+                    if goes_on && indent(l) == margin {
+                        return None;
+                    }
+                    break;
+                }
+            }
+            end = at;
+            for c in t.chars() {
+                match c {
+                    '(' | '[' | '{' => depth += 1,
+                    ')' | ']' | '}' => depth -= 1,
+                    _ => {}
+                }
+                braced |= c == '{';
+            }
+            if depth < 0 {
+                return None;
+            }
+            let quotes = match self {
+                Language::Script => t.matches('`').count(),
+                Language::Python => t.matches("\"\"\"").count() + t.matches("'''").count(),
+                Language::Rust => 0,
+            };
+            in_string ^= quotes % 2 == 1;
+        }
+        let text = source[start..end].trim_end();
+        let open = depth > 0 || in_string || (opened == Opening::Braced && !braced);
+        (!open && !text.ends_with("=>") && !text.ends_with(CONTINUED)).then_some(text)
+    }
+}
+
+const CLOSING: [char; 3] = ['}', ')', ']'];
+/// What opens a line that goes on with the value of the line before it.
+const CONTINUING: [char; 14] = ['(', '[', '?', '.', ':', '+', '-', '*', '/', '&', '|', '=', '<', '>'];
+/// What ends a line whose value goes on in the next one.
+const CONTINUED: [char; 9] = ['=', '\\', '+', '-', '?', ':', '&', '|', '.'];
+
+/// How a function's end is known.
+#[derive(Clone, Copy, PartialEq)]
+enum Opening {
+    /// It has a body in braces.
+    Braced,
+    /// Its body is what is indented under it.
+    Indented,
+    /// It is a value, which may have neither.
+    Bound,
+}
+
+/// What follows a parameter list, type parameters before it allowed.
+fn after_parameters(after: &str) -> Option<&str> {
+    let list = if after.starts_with('<') { &after[after.find(">(")? + 1..] } else { after.trim_start() };
+    let mut depth = 0i32;
+    for (i, c) in list.char_indices() {
+        match c {
+            '(' => depth += 1,
+            ')' => depth -= 1,
+            _ => {}
+        }
+        if depth == 0 {
+            return (i > 0).then(|| list[i + 1..].trim_start());
+        }
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn touched(path: &str, base: &str, head: &str, name: &str) -> bool {
+        let language = Language::of(path.as_bytes()).unwrap();
+        Touched(vec![File { language, base: base.into(), head: head.into() }]).holds(name, 1)
+    }
+
+    /// A source with `f` in it, and edits of it that leave `f` alone or not.
+    fn judge(path: &str, source: &str, outside: &[(&str, &str)], inside: &[(&str, &str)]) {
+        assert!(!touched(path, source, source, "f"), "{path}: not found in\n{source}");
+        for (edits, want) in [(outside, false), (inside, true)] {
+            for (old, new) in edits {
+                let head = source.replacen(old, new, 1);
+                assert_ne!(head, source, "{old} is not in\n{source}");
+                assert_eq!(touched(path, source, &head, "f"), want, "{path}: {old} -> {new} in\n{source}");
+            }
+        }
+    }
+
+    #[test]
+    fn script_functions_are_found_however_they_are_opened() {
+        for f in [
+            "export function f(n) {\n  return 1;\n}",
+            "async function* f(\n  n,\n) {\n  return 1;\n}",
+            "function f({ n })\n{\n  return 1;\n}",
+            "const f = (n) => {\n  return 1;\n};",
+            "const f = (n) => 1;",
+            "const f = (n) =>\n  n ? 1 : 2;",
+            "const f =\n  (n) => 1;",
+            "exports.f = function (n) {\n  return 1;\n};",
+            "const f = memo(\n  (n) => 1,\n);",
+            "const f = (n) => {\nreturn 1;\n};",
+            "const f = () => {\n  const s = `\ntext\n  `;\n  return 1;\n};",
+            "export const f: Handler<T> = async (n) => 1;",
+        ] {
+            let source = format!("const a = () => 0;\n/**\n * about f\n */\n{f}\n/**\n * about b\n */\nconst b = () => f(3);\n");
+            judge("m.ts", &source, &[("a = () => 0", "a = () => 9"), ("about f", "said of f"), ("about b", "said\n * of b"), ("f(3)", "f(4)")], &[("1", "7")]);
+        }
+        for f in ["f(n) {\n    return 1;\n  }", "static async #f<T>(n: T): number {\n    return 1;\n  }", "f: (n) => 1,", "get f() { return 1; }"] {
+            judge("m.ts", &format!("class C {{\n  a() {{ return this.f(0); }}\n  {f}\n  b() {{\n    return this.f(2);\n  }}\n}}\n"), &[("f(0)", "f(9)"), ("f(2)", "f(9)")], &[("1", "7")]);
+        }
+    }
+
+    #[test]
+    fn python_and_rust_functions_end_where_their_language_ends_them() {
+        let python = "@keep\n@cache(\n    size=3,\n)\ndef f(\n    n,\n):\n    \"\"\"\nnote\n\"\"\"\n    a = 1\n# aside\n\n    return f(n)\n\n\n# about b\ndef b():\n    return f(2)\n";
+        judge("m.py", python, &[("about b", "of b"), ("f(2)", "f(3)")], &[("a = 1", "a = 7"), ("return f(n)", "return n"), ("size=3", "size=4"), ("@keep\n", ""), ("note", "other")]);
+        let rust = "#[inline]\npub fn f<T>(n: T) -> T\nwhere\n    T: Copy,\n{\n    n\n}\n\n#[test]\nfn b() {\n    f(2);\n}\n";
+        judge("m.rs", rust, &[("f(2)", "f(3)"), ("#[test]\n", "")], &[("    n\n", "    n + 1\n"), ("#[inline]\n", ""), ("Copy", "Clone")]);
+    }
+
+    #[test]
+    fn what_cannot_be_told_is_touched() {
+        for (path, source) in [
+            ("m.js", "const f = curried;\n"),
+            ("m.js", "const handlers = { ['f']: () => 1 };\n"),
+            ("m.js", "function f() {\n  return ')';\n}\n"),
+            ("m.js", "const f = (n) => n\n? 1 : 2;\n"),
+            ("m.js", "const f = (n) =>\nn;\n"),
+            ("m.js", "function f() {\n"),
+            ("m.js", "const f = () => 1;\nconst g = { f: () => 2 };\n  f: () => 3\n"),
+            ("m.py", "f = lambda n: n\n"),
+            ("m.rs", "macro!(f);\n"),
+        ] {
+            assert!(touched(path, source, source, "f"), "{source}");
+        }
+        assert!(Language::of(b"src/m.clj").is_none() && Language::of(b"src/js").is_none());
+        assert!(Touched(Vec::new()).holds("f", 1));
+    }
+
+    #[test]
+    fn a_second_copy_of_a_function_is_added() {
+        let one = "class A {\n  f() { return 1; }\n}\n";
+        let two = format!("{one}{}", one.replace('A', "B"));
+        let file = |base: &str, head: &str| Touched(vec![File { language: Language::Script, base: base.into(), head: head.into() }]);
+        assert!(file(one, &two).holds("f", 2));
+        assert!(!file(&two, &format!("// note\n{two}")).holds("f", 2));
+        assert!(file(&two, &two).holds("f", 1));
+    }
+}

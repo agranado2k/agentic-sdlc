@@ -7,6 +7,9 @@
 #
 # - The change is the one since the MERGE BASE: a base that moved on adds
 #   nothing of its own to it, while the policy is read at the base's tip.
+# - Of a changed file's functions, only those whose text the change added or
+#   changed are judged, in each language whose functions the run can find; one
+#   it cannot find or match is judged, and a run left with none says so (T-260).
 # - Every file the change added or modified is before crapper, a renamed one
 #   and one git ignores among them.
 # - A crapper that fails, writes no result, or writes one that cannot be read
@@ -66,7 +69,7 @@ mkdir -p .metrics
 {
 	echo '{:entries ['
 	[ "\${CRAPPER_IS-}" = garbled ] && echo '{:name "cut'
-	sed 's|^\([^ ]*\) \(.*\)|{:name "\1" :namespace "m" :complexity 1 :coverage 0.0 :crap \2}|' "$SCRATCH/found"
+	sed 's|^\(.*\) \([^ ]*\)$|{:name "\1" :namespace "m" :complexity 1 :coverage 0.0 :crap \2}|' "$SCRATCH/found"
 	echo ']}'
 } >.metrics/crap.edn
 END
@@ -144,6 +147,116 @@ for w in 'old 99' 'ignored 5'; do
 done
 [ ! -e "$SCRATCH/hooked" ] && pass "no hook of the project's is run for the throwaway worktree" || fail "the project's post-checkout hook ran"
 nothing_left "and nothing is left behind"
+
+# judges <label> <status> <function>… — the last run judged those alone.
+judges() {
+	_j_l=$1 _j_s=$2
+	shift 2
+	_j_got=$(printf '%s\n' "$T_OUT" | sed -n 's/^m#\([^ ]*\) .*/\1/p' | LC_ALL=C sort | tr '\n' ' ')
+	if [ "$T_STATUS" = "$_j_s" ] && [ "$_j_got" = "${*:+$* }" ]; then
+		pass "$_j_l"
+	else
+		fail "$_j_l — want exit $_j_s judging '$*', got exit $T_STATUS judging '$_j_got' ($T_ERR)"
+	fi
+}
+# based <file> <text> — a fresh fixture whose base holds that file too.
+based() {
+	fixture
+	git -C "$FIX" checkout -q main
+	t_write "$FIX" "$1" "$2"
+	t_commit "$FIX" "feat: $1" >/dev/null
+	git -C "$FIX" checkout -q -B feat/x
+}
+BODY_OLD='// crap old 50
+export function old(n) {
+  if (n) return 1;
+
+  return 0;
+}
+'
+BODY_OTHER='
+// crap other 10
+export const other = (n) => {
+  return n;
+};
+'
+
+banner "evidence/R1: a function whose text the change left alone is not judged"
+based lib.js "$BODY_OLD$BODY_OTHER"
+t_write "$FIX" lib.js "$BODY_OLD$(printf '%s' "$BODY_OTHER" | sed 's/return n;/return n + 1;/')
+"
+t_commit "$FIX" "feat: change other" >/dev/null
+crap
+judges "an untouched function at 50 beside a changed one at 10: a pass, the changed one alone" 0 other
+_t_has "$(event)" '"functions":"1"' && _t_has "$(event)" '"scores":"m#other=10"' && ! _t_has "$(event)" '"reason"' &&
+	pass "evidence/R3: and the event holds that one alone" || fail "the event: $(event)"
+[ "$(printf '%s\n' "$T_OUT" | tail -1)" = 'crap: pass' ] && pass "its last line is crap: pass" || fail "its last line: $T_OUT"
+t_write "$FIX" lib.js "$(printf '%s' "$BODY_OLD" | sed 's/crap old 50/crap old 80/')
+$BODY_OTHER"
+t_commit "$FIX" "feat: only its score moved" >/dev/null
+crap
+judges "an untouched function whose score moved is not judged" 0
+
+banner "evidence/R1: a new function, one named with two words and one rewritten are judged"
+based lib.js "$BODY_OLD"
+t_write "$FIX" lib.js "$BODY_OLD
+// crap fresh 50
+export const fresh = (n) => n;
+"
+t_commit "$FIX" "feat: a new function" >/dev/null
+crap
+judges "a new function at 50 is over" 1 fresh
+t_write "$FIX" lib.js "$BODY_OLD
+// crap two words 50
+"
+t_commit "$FIX" "feat: a name of two words" >/dev/null
+crap
+judges "a function crapper names with two words is over, shown as ?" 1 '?'
+t_write "$FIX" lib.js "$(printf '%s' "$BODY_OLD" | sed 's/if (n)/if (n > 1)/')
+"
+t_commit "$FIX" "feat: rewrite old" >/dev/null
+crap
+judges "a function rewritten and still at 50 is over" 1 old
+t_write "$FIX" lib.js "$(printf '%s' "$BODY_OLD" | sed 's/old/young/')
+"
+t_commit "$FIX" "feat: rename old" >/dev/null
+crap
+judges "a renamed function is judged as added" 1 young
+t_write "$FIX" lib.js '// nothing here now
+'
+t_write "$FIX" elsewhere.js "$BODY_OLD"
+t_commit "$FIX" "feat: move old to another file" >/dev/null
+crap
+judges "a function moved to another file is judged as added" 1 old
+
+banner "evidence/R1: two functions of one name are judged together"
+based lib.js "$BODY_OLD"
+t_write "$FIX" lib.js "// touched
+$BODY_OLD"
+t_write "$FIX" second.js "$BODY_OLD"
+t_commit "$FIX" "feat: a namesake" >/dev/null
+crap
+judges "crapper does not say which one is new, so both are judged" 1 old old
+
+banner "evidence/R1, evidence/R3: a run with no function to judge says so, and is a pass"
+none_judged() { # <label> <reason>
+	judges "$1: a pass, and no function judged" 0
+	[ "$(printf '%s\n' "$T_OUT" | tail -1)" = 'crap: pass, no function to judge' ] && pass "$1: the last line says so" || fail "$1: the last line: $T_OUT"
+	_t_has "$(event)" '"outcome":"pass"' && _t_has "$(event)" '"functions":"0"' && _t_has "$(event)" "\"reason\":\"$2\"" &&
+		pass "$1: and so does the event" || fail "$1: the event: $(event)"
+}
+fixture
+t_write "$FIX" NOTES.md 'notes
+'
+t_commit "$FIX" "docs: notes" >/dev/null
+crap
+none_judged "crapper scored nothing" 'crapper scored no function'
+based lib.js "$BODY_OLD"
+t_write "$FIX" lib.js "// a comment at the top
+$BODY_OLD"
+t_commit "$FIX" "docs: a comment" >/dev/null
+crap
+none_judged "no scored function changed" 'no function crapper scored was added or changed'
 
 banner "evidence/R7: a crapper that gives no result is unavailable, never a pass"
 fixture

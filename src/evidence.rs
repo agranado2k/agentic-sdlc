@@ -3,7 +3,7 @@
 //! ADR-0065).
 //!
 //! It scores the change from the merge base of `<ref>` and HEAD to HEAD with
-//! crapper, prints one line per function, `<namespace>#<function> <score>`
+//! crapper, prints one line per function touched, `<namespace>#<function> <score>`
 //! with ` over` after a score above the threshold, then `crap: <outcome>`, and
 //! records one `evidence.crap` on `commit:<head>`. The caller's own
 //! uncommitted edits are no part of it: the event names a commit.
@@ -31,15 +31,19 @@
 //! built-in coverage, written as LCOV (T-156). npm, pip, uv and cargo are
 //! told to stay offline; nothing else is kept off the network.
 //!
-//! It scores WHOLE FILES, so a function the change did not touch is listed
-//! when its file changed: crapper's result names no line to narrow it by.
+//! It scores WHOLE FILES and names no line, so the functions it scored are
+//! narrowed here to those the change added or gave another text (`touched`;
+//! ADR-0070); one that cannot be told is judged. With none left the run is a
+//! `pass` whose last line and whose event's reason say so.
 //!
 //! Exit 0 `pass`, 1 `over`, 69 `unavailable` (crapper is not on PATH, or its
 //! run gave no result that can be read), 2 a caller error, 3 a fail-closed
 //! policy. Only 0 is a pass.
 
 mod edn;
+mod touched;
 
+use std::collections::HashMap;
 use std::fs;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -51,6 +55,7 @@ use crate::sibling::{self, s, Ran};
 use crate::stamp::{on_path, Scratch};
 use crate::{gate, policy, trace};
 use edn::Value;
+use touched::Touched;
 
 const USAGE: &str = "usage: agentic-sdlc evidence crap --base <ref>";
 const POLICY: &str = "scripts/evidence.config.sh";
@@ -69,6 +74,8 @@ const OFFLINE: [(&str, &str); 4] =
     [("npm_config_offline", "true"), ("PIP_NO_INDEX", "1"), ("UV_OFFLINE", "1"), ("CARGO_NET_OFFLINE", "true")];
 /// The longest name shown or recorded as the tool gave it.
 const NAME_MAX: usize = 120;
+/// What a name that cannot be shown is shown as.
+const UNREAD: &str = "?";
 /// The longest list of scores kept on the event's line; a longer one is its
 /// blob, so the line stays one write (ADR-0024 clause 5).
 const INLINE_MAX: usize = 2800;
@@ -188,20 +195,40 @@ fn crap(change: &Change) -> u8 {
     }
 }
 
-/// The run that gave scores: its lines, its event and its exit status.
-fn judged(change: &Change, limits: &Limits, functions: &[Function]) -> u8 {
+/// The run that gave scores: its lines, its event and its exit status. Only
+/// the functions the change touched are its.
+fn judged(change: &Change, limits: &Limits, scored: &[Function]) -> u8 {
+    let functions = touched_in(scored, &Touched::between(&change.base, &change.head));
     let over = functions.iter().filter(|f| f.is_over(&limits.threshold)).count();
     let (outcome, status) = if over == 0 { ("pass", 0) } else { ("over", OVER) };
     let scores: Vec<String> = functions.iter().map(|f| format!("{}={}", f.label(), f.score)).collect();
     let mut fields = event(change, limits, outcome);
     fields.push(format!("data.functions={}", functions.len()));
     fields.push(format!("data.over={over}"));
+    let none = match (scored.is_empty(), functions.is_empty()) {
+        (true, _) => Some("crapper scored no function"),
+        (_, true) => Some("no function crapper scored was added or changed"),
+        _ => None,
+    };
+    fields.extend(none.map(|why| format!("reason={why}")));
     record(change, fields, &scores.join(","));
     let line = |f: &Function| format!("{} {}{}\n", f.label(), f.score, if f.is_over(&limits.threshold) { " over" } else { "" });
     // After the event: a reader that closed the pipe early loses lines, never
     // the record or the exit status.
-    sibling::say_out(format!("{}crap: {outcome}", functions.iter().map(line).collect::<String>()).as_bytes());
+    let last = if none.is_some() { ", no function to judge" } else { "" };
+    sibling::say_out(format!("{}crap: {outcome}{last}", functions.iter().map(|f| line(f)).collect::<String>()).as_bytes());
     status
+}
+
+/// The scored functions the change touched, in their order. One whose name
+/// could not be read can be matched with nothing, so it is one of them.
+fn touched_in<'a>(scored: &'a [Function], touched: &Touched) -> Vec<&'a Function> {
+    let mut named: HashMap<&str, usize> = HashMap::new();
+    for f in scored {
+        *named.entry(&f.name).or_default() += 1;
+    }
+    let held: HashMap<&str, bool> = named.iter().map(|(&name, &n)| (name, name == UNREAD || touched.holds(name, n))).collect();
+    scored.iter().filter(|f| held[f.name.as_str()]).collect()
 }
 
 /// No score was had, so the run is never a pass.
@@ -284,7 +311,7 @@ fn functions_in(text: &str) -> Option<Vec<Function>> {
             let Value::Number(score) = e.get("crap")? else { return None };
             let word = |key: &str, not: &[u8]| match e.get(key) {
                 Some(Value::Text(t)) if is_word(t, not) => t.clone(),
-                _ => "?".into(),
+                _ => UNREAD.into(),
             };
             is_score(score).then(|| Function { namespace: word("namespace", b",#"), name: word("name", b","), score: score.clone() })
         })
