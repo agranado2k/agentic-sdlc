@@ -32,7 +32,7 @@ This lands before any gate is set to `enforce`; the operator holds the order.
 ## Acceptance
 
 - In the root guard's suite: each of the two commands, with a marker unset, with one overridden, and under an emptied environment, is refused in each form above, and the refusal names it. `agentic-sdlc ruling` is refused both with `AGENTIC_SDLC_SCRIPT` set in the call and without. These go red on today's guard.
-- The same commands with the markers left alone, and the three `gate` commands that rule nothing, are let through.
+- The same commands with the markers left alone are let through. So are the three `gate` commands that rule nothing, with the markers left alone, cleared or overridden.
 - The existing cases of the guard's suites pass unchanged.
 
 Tier: implementer
