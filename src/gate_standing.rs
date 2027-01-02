@@ -92,7 +92,7 @@ fn read_on(events: &Path, mut mark: Mark, files: &[Seen]) -> io::Result<Option<(
     for (n, file) in files.iter().enumerate().skip(last) {
         let at = match mark.files.get(n) {
             Some(held) if held == file => continue,
-            Some(held) if (&held.name, held.inode) == (&file.name, file.inode) && held.size < file.size => held.size,
+            Some(held) if held.inode == file.inode && held.size < file.size => held.size,
             Some(_) => return Ok(None),
             None => 0,
         };
@@ -364,6 +364,26 @@ mod tests {
         let later = std::time::SystemTime::now() + std::time::Duration::from_secs(5);
         fs::File::options().write(true).open(t.day("01")).unwrap().set_modified(later).unwrap();
         assert!(!t.ask().0);
+    }
+
+    #[test]
+    fn a_file_put_in_the_newest_ones_place_is_read_whole() {
+        let t = Trace::new();
+        let filler = event("f", "tool.use", "", "").repeat(20);
+        t.append("01", &(block("a") + &filler));
+        assert_eq!(t.ask(), (true, 1));
+        // Longer, and the same before the mark's place: only its inode tells.
+        fs::write(t.day("other"), pass("aa") + &filler + "{}\n").unwrap();
+        fs::rename(t.day("other"), t.day("01")).unwrap();
+        assert!(!t.ask().0);
+    }
+
+    #[test]
+    fn a_run_no_gate_can_name_is_left_out_of_the_mark() {
+        let t = Trace::new();
+        t.append("01", &event("a", "gate.block", "g", "x\\ny"));
+        assert_eq!(t.ask(), (false, 1));
+        assert_eq!(t.ask(), (false, 0));
     }
 
     #[test]
