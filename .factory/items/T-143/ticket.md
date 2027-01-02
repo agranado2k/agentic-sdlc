@@ -3,7 +3,7 @@ id: T-143
 type: ticket
 title: The landing script checks a merge's idempotency key before it retries
 parent: PRD-21
-stage: build
+stage: review
 created: 2026-12-05
 updated: 2027-01-02
 deps: [T-141, T-142, T-121]
@@ -11,6 +11,9 @@ priority: 3
 stages:
   - {stage: ready, at: 2026-12-05T20:59Z}
   - {stage: build, at: 2027-01-02T01:46Z}
+  - {stage: review, at: 2027-01-02T02:17Z}
+links:
+  pr: "#1201"
 tests:
   commit: "fcea72b0903bdf3d137735ee72b98c2ee8802b4c"
   by: "agranado"
