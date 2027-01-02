@@ -340,6 +340,13 @@ mkdir -p "$TD/runs"
 printf '%s\n' "run=$R1" opened=detached "pid=$$" "host=not-$(uname -n)" >"$TD/runs/$R1"
 summary
 reads "a run another host registered, which nobody here can tell, reads open" 19.000000 ""
+trace 18
+spawned "$R1" dispatched
+mkdir -p "$TD/runs"
+printf '%s\n' "run=$R1" opened=detached "pid=$$" "host=not-$(uname -n)" >"$TD/runs/$R1"
+ev agent.stop agent:gone -
+summary
+reads "a worker whose run is open is no unit: 1 of 19, above 5%" unknown "cost: unknown (1 missing)"
 
 # A skill's run on a checkout's stack, open until the checkout is gone.
 trace 19
@@ -402,6 +409,11 @@ reads "once ended it is no longer open: missing" 19.000000 "cost: 19.000000 (1 m
 raw session.start ',"subject":"session:s9","session":"s9"'
 summary
 reads "resumed, it is open again" 19.000000 ""
+trace 18
+raw session.start ',"subject":"session:s9","session":"s9"'
+ev agent.stop agent:gone -
+summary TRACE_SESSION=s9
+reads "nor is an open session: 1 of 19, above 5%" unknown "cost: unknown (1 missing)"
 trace 19
 raw session.start ',"subject":"session:s9","session":"s9"'
 git -C "$FX" worktree add -q "$SCRATCH/wt-s9" -b wt-s9
