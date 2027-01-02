@@ -86,7 +86,7 @@ fn update() -> Result<ExitCode, String> {
 /// Run the program just put in place as `update --migrate`, in this
 /// project, on this process's streams; its exit status is update's.
 fn hand_over(program: &Path) -> Result<ExitCode, String> {
-    let status = Command::new(program)
+    let status = crate::spawn::command(program)
         .args(["update", "--migrate"])
         .stdin(Stdio::null())
         .status()
@@ -295,7 +295,7 @@ pub fn download_args(url: &str, cap: u64) -> Vec<String> {
 
 /// Run curl with `args`, its body into `sink` under `cap` (`copy_capped`).
 fn download(args: &[String], cap: u64, sink: &mut dyn Write) -> bool {
-    let mut curl = Command::new("curl");
+    let mut curl = crate::spawn::command("curl");
     curl.args(args);
     copy_capped(curl, cap, sink)
 }

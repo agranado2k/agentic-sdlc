@@ -70,6 +70,7 @@ mod ruling;
 mod sha256;
 mod sibling;
 mod skill_dispatch;
+mod spawn;
 mod stamp;
 mod suite;
 mod task;
@@ -88,7 +89,7 @@ use std::ffi::OsString;
 use std::fs;
 use std::os::unix::fs::{symlink, PermissionsExt};
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitCode};
+use std::process::ExitCode;
 
 const VERSION: &str = env!("AGENTIC_SDLC_VERSION");
 static KIT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/kit.bin"));
@@ -286,7 +287,7 @@ fn bootstrap(args: &[String]) -> Result<ExitCode, String> {
     for entry in &entries {
         unpack(&root, entry).map_err(|e| format!("cannot write {}: {e}", entry.path()))?;
     }
-    let status = Command::new("sh")
+    let status = crate::spawn::command("sh")
         .arg("bootstrap.sh")
         .args(args)
         .current_dir(&root)
@@ -308,7 +309,7 @@ fn refuse_adopt(args: &[String]) -> Result<(), String> {
 }
 
 fn project_root() -> Result<PathBuf, String> {
-    let out = Command::new("git")
+    let out = crate::spawn::command("git")
         .args(["rev-parse", "--show-toplevel"])
         .output()
         .map_err(|e| format!("cannot run git: {e}"))?;

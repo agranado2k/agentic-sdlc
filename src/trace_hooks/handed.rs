@@ -10,7 +10,7 @@
 
 use super::{clip, id_ok, Hook};
 use crate::requirement::{cat, chomp, path};
-use crate::sibling::{digits, find, git_here};
+use crate::sibling::{digits, find, git};
 use crate::trace::{factory_digits, is_agent_type, sh::run_id_in};
 use std::io::{BufRead, BufReader};
 use std::process::Stdio;
@@ -168,7 +168,7 @@ pub fn agent_transcript(session: &[u8], agent: &[u8]) -> Option<Vec<u8>> {
 /// Git's common directory for the checkout `dir` is in, whatever repository
 /// the caller's environment selects.
 pub fn common_dir(dir: &[u8]) -> Option<Vec<u8>> {
-    let asked = git_here(&[b"-C", dir, b"rev-parse", b"--path-format=absolute", b"--git-common-dir"]);
+    let asked = git(&[b"-C", dir, b"rev-parse", b"--path-format=absolute", b"--git-common-dir"]);
     Some(asked.text()).filter(|d| asked.ok() && !d.is_empty())
 }
 

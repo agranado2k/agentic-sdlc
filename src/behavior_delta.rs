@@ -14,11 +14,11 @@ use crate::guards::{load_policy, print, say, Load, Policy};
 use crate::requirement::{self as req, cat, chomp, grep, os, sort_u};
 use std::ffi::OsString;
 use std::os::unix::ffi::OsStringExt;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 /// A git command, its stderr the caller's: `(status, stdout as $(…) keeps it)`.
 pub fn git(args: &[&[u8]]) -> (Option<i32>, Vec<u8>) {
-    match Command::new("git").args(args.iter().map(|a| os(a))).stdin(Stdio::null()).stderr(Stdio::inherit()).output() {
+    match crate::spawn::command("git").args(args.iter().map(|a| os(a))).stdin(Stdio::null()).stderr(Stdio::inherit()).output() {
         Ok(o) => (o.status.code(), chomp(o.stdout)),
         Err(_) => (None, Vec::new()),
     }

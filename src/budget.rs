@@ -188,7 +188,7 @@ fn answers(program: &str, args: &[&str]) -> bool {
 }
 
 fn quiet(program: &str, args: &[&str]) -> Command {
-    let mut c = Command::new(program);
+    let mut c = crate::spawn::command(program);
     c.args(args).stdin(Stdio::null()).stderr(Stdio::null()).env_remove("AGENTIC_SDLC_SCRIPT");
     c
 }
@@ -457,7 +457,7 @@ impl Cell {
         if !self.rung.is_scope() {
             return;
         }
-        let mut c = Command::new("systemd-run");
+        let mut c = crate::spawn::command("systemd-run");
         c.args(["--user", "--scope"]).args(scope_properties(self.rung, &b.tasks, &b.memory_mib)).args(["--quiet", "true"]);
         let said = match c.env_remove("AGENTIC_SDLC_SCRIPT").stdin(Stdio::null()).output() {
             Ok(o) if o.status.success() => return,
@@ -479,7 +479,7 @@ impl Cell {
         match self.rung {
             Rung::Scope | Rung::ScopeTasks => {
                 let words = cat(&[&quoted(b"sh"), b" ", &quoted(b"-c"), b" ", &quoted(worker)]);
-                let mut c = Command::new("systemd-run");
+                let mut c = crate::spawn::command("systemd-run");
                 c.args(["--user", "--scope"]).arg(format!("--unit={}", self.unit));
                 c.args(scope_properties(self.rung, &b.tasks, &b.memory_mib));
                 c.args(["--quiet", "sh", "-c", WRAPPER, "budget-run"]);
@@ -488,13 +488,13 @@ impl Cell {
             }
             Rung::Rlimit => {
                 let kib = number(b.memory_mib.as_bytes()).unwrap_or(i64::MAX).saturating_mul(1024).to_string();
-                let mut c = Command::new("sh");
+                let mut c = crate::spawn::command("sh");
                 c.arg("-c").arg("\n".repeat(RLIMITS_LINE - 1) + RLIMITS).arg(refusal_name());
                 c.args([&b.nproc_flag, &b.tasks, &kib, &b.memory_mib, "sh", "-c"]).arg(os(worker));
                 c
             }
             Rung::None => {
-                let mut c = Command::new("sh");
+                let mut c = crate::spawn::command("sh");
                 c.arg("-c").arg(os(worker));
                 c
             }

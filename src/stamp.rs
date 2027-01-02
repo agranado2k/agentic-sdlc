@@ -54,7 +54,7 @@ fn usage() -> u8 {
 
 /// A child in the reader's environment: the C locale, as the sh tool exported it.
 fn child(program: impl AsRef<OsStr>) -> Command {
-    let mut c = Command::new(program);
+    let mut c = crate::spawn::command(program);
     c.env("LC_ALL", "C").env_remove("AGENTIC_SDLC_SCRIPT");
     c
 }
@@ -302,8 +302,6 @@ pub fn run(args: &[OsString]) -> u8 {
     let here_given = req::script_dir();
     let here = std::fs::canonicalize(path(&here_given)).map(|p| p.into_os_string().into_vec()).unwrap_or(here_given);
     let top = child("git")
-        .env_remove("GIT_DIR")
-        .env_remove("GIT_WORK_TREE")
         .arg("-C")
         .arg(os(&here))
         .args(["rev-parse", "--show-toplevel"])
@@ -339,8 +337,6 @@ pub fn run(args: &[OsString]) -> u8 {
     let body = match &target {
         Target::Ticket(t) => {
             let o = child("factory")
-                .env_remove("GIT_DIR")
-                .env_remove("GIT_WORK_TREE")
                 .current_dir(path(&root))
                 .arg("stamp")
                 .arg(os(t))

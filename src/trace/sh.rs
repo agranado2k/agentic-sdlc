@@ -147,15 +147,14 @@ pub fn quiet() -> bool {
     env::var("TRACE_QUIET").as_deref() == Ok("1")
 }
 
-/// git asked from `dir` (or the caller's directory), the inherited
-/// repository-selection variables scrubbed, stderr closed: stdout with its
-/// trailing newlines dropped, or None on a non-zero exit.
+/// git asked from `dir` (or the caller's directory), stderr closed: stdout
+/// with its trailing newlines dropped, or None on a non-zero exit.
 pub fn git_at(dir: Option<&Path>, args: &[&str], input: Option<&[u8]>) -> Option<String> {
-    let mut c = Command::new("git");
+    let mut c = crate::spawn::command("git");
     if let Some(d) = dir {
         c.arg("-C").arg(d);
     }
-    c.args(args).env_remove("GIT_DIR").env_remove("GIT_WORK_TREE").stderr(Stdio::null());
+    c.args(args).stderr(Stdio::null());
     let o = run_with(c, input)?;
     o.0.then(|| String::from_utf8_lossy(&o.1).trim_end_matches('\n').to_string())
 }
@@ -254,7 +253,7 @@ pub fn now_iso() -> String {
 /// UTC today, asked of `date -u +%Y-%m-%d` as the sh reader asked it: the
 /// command is the seam a suite pins the day at.
 pub fn today() -> String {
-    Command::new("date")
+    crate::spawn::command("date")
         .args(["-u", "+%Y-%m-%d"])
         .stderr(Stdio::null())
         .output()
@@ -265,7 +264,7 @@ pub fn today() -> String {
 }
 
 pub fn hostname() -> String {
-    Command::new("uname")
+    crate::spawn::command("uname")
         .arg("-n")
         .stderr(Stdio::null())
         .output()
@@ -738,7 +737,7 @@ impl Sh {
         if reg_field(entry, "host") != hostname() {
             return "unknown";
         }
-        let alive = Command::new("sh")
+        let alive = crate::spawn::command("sh")
             .args(["-c", "kill -0 \"$1\" 2>/dev/null", "sh", &pid])
             .stdout(Stdio::null())
             .stderr(Stdio::null())

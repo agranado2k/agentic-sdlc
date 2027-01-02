@@ -37,7 +37,6 @@
 use std::env;
 use std::io::Read;
 use std::path::{Component, Path, PathBuf};
-use std::process::Command;
 
 use crate::{ere, gate_standing, json, trace};
 
@@ -456,7 +455,7 @@ pub(crate) fn policy_copy(top: &Path, base: &str, path: &str) -> Result<PathBuf,
     if !reader.is_file() {
         return Err("no policy reader at scripts/policy.sh".into());
     }
-    let out = scrubbed("sh")
+    let out = crate::spawn::command("sh")
         .arg(&reader)
         .args(["read", path, "--base", base])
         .current_dir(top)
@@ -473,7 +472,7 @@ pub(crate) fn policy_copy(top: &Path, base: &str, path: &str) -> Result<PathBuf,
 /// The policy copy's value for one variable, evaluated in a child sh as the
 /// policy reader evaluates a shell judging file: `None` when it is unset.
 fn value(copy: &Path, var: &str, what: &str) -> Result<Option<String>, String> {
-    let out = scrubbed("sh")
+    let out = crate::spawn::command("sh")
         .arg("-c")
         .arg(r#". "$1" >/dev/null 2>&1 || exit 3; eval "set -- \${$2+set} \"\${$2-}\""; printf '%s\n%s' "$1" "$2""#)
         .arg("sh")
@@ -502,15 +501,6 @@ pub(crate) fn default_base(top: &Path) -> Option<String> {
         .map(str::to_string)
 }
 
-/// A child command with the repository-selection variables a hook inherits
-/// scrubbed, as the trace's own git calls are: the gate judges the checkout
-/// it stands in, never a repository an inherited GIT_DIR names.
-fn scrubbed(program: &str) -> Command {
-    let mut cmd = Command::new(program);
-    cmd.env_remove("GIT_DIR").env_remove("GIT_WORK_TREE");
-    cmd
-}
-
 /// One event through the checkout's `scripts/trace.sh`: whether the writer
 /// ran and succeeded. Its status is never this command's (an emit is not
 /// load-bearing) — save for the escape, which is let through only when its
@@ -521,7 +511,7 @@ pub(crate) fn emit(top: Option<&Path>, fields: &[String]) -> bool {
     if !writer.is_file() {
         return false;
     }
-    scrubbed("sh")
+    crate::spawn::command("sh")
         .arg(&writer)
         .arg("emit")
         .args(fields)

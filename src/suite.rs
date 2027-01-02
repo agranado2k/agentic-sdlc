@@ -20,7 +20,7 @@
 use std::fs;
 use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitStatus, Stdio};
+use std::process::{ExitStatus, Stdio};
 
 use crate::{gate, json, trace};
 
@@ -110,12 +110,10 @@ fn copy_index(index: &Path, copy: &Path) -> Result<(), String> {
 
 /// One git command at the top against the index copy; its trimmed stdout.
 fn git_on(top: &Path, index: &Path, args: &[&str]) -> Result<String, String> {
-    let out = Command::new("git")
+    let out = crate::spawn::command("git")
         .args(args)
         .current_dir(top)
-        .env_remove("GIT_DIR")
-        .env_remove("GIT_WORK_TREE")
-        .env("GIT_INDEX_FILE", index)
+        .env(crate::spawn::INDEX, index)
         .stdin(Stdio::null())
         .output()
         .map_err(|e| format!("suite: cannot run git: {e}"))?;
@@ -129,7 +127,7 @@ fn git_on(top: &Path, index: &Path, args: &[&str]) -> Result<String, String> {
 /// Run one script and print its line; whether it passed.
 fn run_one(top: &Path, name: &str) -> bool {
     let path = format!("tests/{name}");
-    match Command::new("sh").arg(&path).current_dir(top).status() {
+    match crate::spawn::command("sh").arg(&path).current_dir(top).status() {
         Ok(s) if s.success() => {
             println!("pass {path}");
             true

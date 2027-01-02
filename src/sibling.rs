@@ -74,7 +74,7 @@ pub fn paths_listing(paths: &[Vec<u8>]) -> Vec<u8> {
 /// A command as a ported tool runs it: in the C locale, the forward's own
 /// `AGENTIC_SDLC_SCRIPT` taken out.
 pub fn command(program: &str) -> Command {
-    let mut c = Command::new(program);
+    let mut c = crate::spawn::command(program);
     c.env("LC_ALL", "C").env_remove("AGENTIC_SDLC_SCRIPT");
     c
 }
@@ -83,14 +83,6 @@ pub fn command(program: &str) -> Command {
 pub fn git(args: &[&[u8]]) -> Ran {
     let mut c = command("git");
     c.args(args.iter().map(|a| OsStr::from_bytes(a)));
-    run(c, None)
-}
-
-/// A git command in the checkout the caller stands in, the
-/// repository-selection variables a hook inherits scrubbed.
-pub fn git_here(args: &[&[u8]]) -> Ran {
-    let mut c = command("git");
-    c.args(args.iter().map(|a| OsStr::from_bytes(a))).env_remove("GIT_DIR").env_remove("GIT_WORK_TREE");
     run(c, None)
 }
 
@@ -296,7 +288,7 @@ pub fn git_loud(args: &[&[u8]]) -> Ran {
 /// A command on the caller's own streams and in the caller's locale, the
 /// forward's name taken out of its environment.
 pub fn through(program: &[u8], args: &[&[u8]]) -> Command {
-    let mut c = Command::new(OsStr::from_bytes(program));
+    let mut c = crate::spawn::command(OsStr::from_bytes(program));
     c.args(args.iter().map(|a| OsStr::from_bytes(a))).env_remove("AGENTIC_SDLC_SCRIPT");
     c
 }

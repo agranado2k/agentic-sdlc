@@ -24,7 +24,7 @@ use crate::ruling::agent_marker;
 use crate::sibling::{git, s};
 use command::Step;
 use std::io::Read;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 /// The links a path is followed through before it is taken as written.
 const MAX_LINKS: usize = 8;
@@ -38,10 +38,6 @@ pub fn run() -> u8 {
         Ok(h) => h,
         Err(code) => return code,
     };
-    // Git is asked of the directory named, whatever repository the caller's
-    // environment selects.
-    std::env::remove_var("GIT_DIR");
-    std::env::remove_var("GIT_WORK_TREE");
     let gate = open::Gate::from(&here);
     let root = match hook_root(&here) {
         Ok(r) => r,
@@ -72,7 +68,7 @@ pub fn run() -> u8 {
 /// parse or defines no `hook_root`; `unresolved`, a root it cannot name.
 fn hook_root(here: &[u8]) -> Result<Vec<u8>, &'static str> {
     let script = b". \"$1\" >/dev/null 2>&1 && command -v hook_root >/dev/null 2>&1 || exit 1; hook_root || exit 3";
-    let out = Command::new("sh")
+    let out = crate::spawn::command("sh")
         // $0 is the hook's own file, which the library finds its repository from.
         .args([os(b"-c"), os(script), os(&join(here, "root-guard.sh")), os(&join(here, "hook.lib.sh"))])
         .env_remove("AGENTIC_SDLC_SCRIPT")

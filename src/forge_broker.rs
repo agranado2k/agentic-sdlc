@@ -359,7 +359,7 @@ fn judgments(v: &Verifier, text: &[u8], reviewed: &[u8]) -> Step<Judgments> {
     let (got, off) = contract::judge(text, &pins, &findings, &words);
     bad.extend(off);
     if !got.findings.is_empty() {
-        if sibling::git_here(&[b"cat-file", b"-e", &cat(&[reviewed, b"^{commit}"])]).ok() {
+        if sibling::git(&[b"cat-file", b"-e", &cat(&[reviewed, b"^{commit}"])]).ok() {
             for j in got.findings.iter().filter(|j| !quotes(j, reviewed)) {
                 bad.push(cat(&[b"the finding verdict for ", &j.id, b" quotes a span not found on ", &j.path, b":", &j.line, b" at ", reviewed]));
             }
@@ -376,7 +376,7 @@ fn judgments(v: &Verifier, text: &[u8], reviewed: &[u8]) -> Step<Judgments> {
 /// Whether the cited line at the commit holds the span, its tabs read as the
 /// span's were, as spaces.
 fn quotes(j: &contract::Judged, commit: &[u8]) -> bool {
-    let shown = sibling::git_here(&[b"show", &cat(&[commit, b":", &j.path])]).out;
+    let shown = sibling::git(&[b"show", &cat(&[commit, b":", &j.path])]).out;
     let n = s(&j.line).parse::<usize>().unwrap_or(0);
     let Some(line) = n.checked_sub(1).and_then(|i| lines(&shown).get(i).map(|l| l.to_vec())) else { return false };
     let line: Vec<u8> = line.into_iter().map(|c| if c == b'\t' { b' ' } else { c }).collect();
