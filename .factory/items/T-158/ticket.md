@@ -46,7 +46,8 @@ Accept-test: R3 tests/evidence-mutation.test.sh::R3 a-change-with-no-source-is-o
 Accept-test: R7 tests/evidence-mutation.test.sh::R7 with-no-mutator-the-run-prints-the-install-command-and-records-unavailable
 Accept-test: R7 tests/evidence-mutation.test.sh::R7 a-mutator-that-gives-no-result-is-unavailable-and-never-a-pass
 Accept-test: R8 tests/evidence-mutation.test.sh::R8 of-fifty-one-mutants-fifty-are-run-and-never-the-fifty-first-and-the-run-is-capped
-Accept-test: R8 tests/evidence-mutation.test.sh::R8 the-mutant-limit-is-the-bases-and-a-capped-run-with-no-survivor-is-no-pass
+Accept-test: R8 tests/evidence-mutation.test.sh::R8 exactly-fifty-mutants-that-all-finish-are-a-whole-run-and-not-capped
+Accept-test: R8 tests/evidence-mutation.test.sh::R8 the-mutant-limit-is-the-bases-holds-across-files-and-with-no-survivor-is-still-no-pass
 Accept-test: R8 tests/evidence-mutation.test.sh::R8 a-limit-or-pin-out-of-shape-at-the-base-fails-closed-and-runs-nothing
 Accept-test: R8 tests/evidence-mutation.test.sh::R8 a-run-past-the-time-limit-is-stopped-and-capped-with-the-counts-so-far
 Tier: implementer
