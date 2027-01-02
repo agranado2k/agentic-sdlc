@@ -1084,6 +1084,18 @@ jobs:
       - name: The low-risk lane holds a pull request whose branch carries a gate escape suite
         run: sh tests/lane-gate-escape.test.sh
 
+  land-idempotency:
+    name: The landing script checks an outward action's idempotency key before it retries
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      # cargo and jq are on the runner. The suite builds the program from this tree and
+      # FAILS, never skips, when it cannot. NO NETWORK: the forge is a stateful stub
+      # gh first on PATH; the R21 case runs tests/land.test.sh against the tree.
+      - name: The landing script checks an outward action's idempotency key suite
+        run: sh tests/land-idempotency.test.sh
+
   gate-mode:
     name: A gate reads its mode from the gates policy at the base and records its verdict by mode
     runs-on: ubuntu-latest
