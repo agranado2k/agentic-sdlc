@@ -13,8 +13,9 @@
 //! (`keep_what_git_names`), and the commit gate sets the commit's index again
 //! on the one call that reads its tree.
 
-use std::ffi::OsStr;
-use std::process::Command;
+use std::ffi::{OsStr, OsString};
+use std::os::unix::ffi::OsStringExt;
+use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// The commit's index, as git names it to a hook.
@@ -25,22 +26,52 @@ pub const INDEX: &str = "GIT_INDEX_FILE";
 /// (`GIT_CEILING_DIRECTORIES`, `GIT_CONFIG_*`) names none, and stays.
 const REPOSITORY: [&str; 6] = ["GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", INDEX, "GIT_PREFIX"];
 
+/// The repository a hook vouches for to the programs it starts: the `GIT_DIR`
+/// beside it is git's, no stray of a caller's, while the two are equal.
+const VOUCHED: &str = "AGENTIC_SDLC_HOOK_GIT_DIR";
+
 static KEPT: AtomicBool = AtomicBool::new(false);
 
-/// From here on every process this one starts keeps the variables; an
-/// `agentic-sdlc` that one of them starts in turn takes them out again. For
-/// the pre-commit and pre-push hooks alone, whose caller is git, naming the
+/// From here on every process this one starts keeps the variables. For the
+/// pre-commit and pre-push hooks alone, whose caller is git, naming the
 /// repository it commits to or pushes from. Git run in a feature worktree with
 /// `GIT_DIR` at the main checkout commits on main, and the hook has to judge
 /// that commit, not its own directory.
+///
+/// An `agentic-sdlc` a hook starts, as each guard is, takes them out again and
+/// finds the same repository from its directory. Where it would not, a work
+/// tree with no `.git` of its own, the hook vouches for the repository git
+/// named, and that process keeps it too.
 pub fn keep_what_git_names() {
+    let Some(named) = std::env::var_os("GIT_DIR") else { return KEPT.store(true, Ordering::Relaxed) };
+    let found = said(&["--git-common-dir"]);
     KEPT.store(true, Ordering::Relaxed);
+    if found.is_some() && found == said(&["--git-common-dir"]) {
+        return;
+    }
+    let Some(top) = said(&["--show-toplevel"]) else { return };
+    let dir = said(&["--git-dir"]).unwrap_or(named);
+    std::env::set_var(VOUCHED, &dir);
+    std::env::set_var("GIT_DIR", dir);
+    std::env::set_var("GIT_WORK_TREE", top);
+}
+
+/// What `git rev-parse` says of the repository, its paths absolute.
+fn said(args: &[&str]) -> Option<OsString> {
+    let out = command("git").args(["rev-parse", "--path-format=absolute"]).args(args).stdin(Stdio::null()).stderr(Stdio::null()).output().ok()?;
+    let line = out.stdout.strip_suffix(b"\n").unwrap_or(&out.stdout);
+    (out.status.success() && !line.is_empty()).then(|| OsString::from_vec(line.to_vec()))
+}
+
+/// Whether a hook above vouches for the `GIT_DIR` this process was given.
+fn vouched() -> bool {
+    std::env::var_os(VOUCHED).is_some_and(|v| !v.is_empty() && std::env::var_os("GIT_DIR") == Some(v))
 }
 
 /// A process to start, the caller's repository variables taken out.
 pub fn command(program: impl AsRef<OsStr>) -> Command {
     let mut c = Command::new(program);
-    if !KEPT.load(Ordering::Relaxed) {
+    if !KEPT.load(Ordering::Relaxed) && !vouched() {
         for name in REPOSITORY {
             c.env_remove(name);
         }

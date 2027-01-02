@@ -238,4 +238,80 @@ expect_status 0 "a push from a work tree whose repository only git's options nam
 pairing $BASE $(git -C "$LINKED" rev-parse HEAD)" ] && pass "and its gates ran there, on the range pushed" ||
 	fail "the gates were asked: $(cat "$PUSH_LOG"); $T_ERR"
 
+banner "the real guards refuse from a hook, wherever git names the repository"
+# The guards are forwards, so each is a program of its own below the hook. In
+# a linked worktree it finds the repository from its directory; in the work
+# tree with no .git it has only what the hook hands it.
+t_repo
+REAL=$REPO
+mkdir -p "$REAL/scripts" "$REAL/.githooks"
+for _f in "$ROOT"/scripts/*.sh; do
+	case $_f in *.kit.*) ;; *) cp "$_f" "$REAL/scripts/" ;; esac
+done
+cp "$ROOT/.githooks/pre-commit" "$ROOT/.githooks/pre-push" "$REAL/.githooks/"
+t_write "$REAL" scripts/check.sh '#!/bin/sh
+'
+t_write "$REAL" scripts/guards.config.sh "GUARD_SOURCE_RE='^src/'
+GUARD_TEST_RE='^tests/'
+"
+t_write "$REAL" .factory/project.yaml "acceptance_tests_since: 2026-11-01
+"
+t_write "$REAL" tests/held.test.sh "approved
+"
+_approval=$(t_commit "$REAL" "test: the acceptance test")
+t_write "$REAL" .factory/items/T-60/ticket.md "---
+id: T-60
+type: ticket
+stage: build
+created: 2026-11-02
+tests:
+  commit: \"$_approval\"
+  by: \"fixture\"
+  at: 2026-11-02
+---
+
+Covers: R1
+Test-tier: R1 suite
+Accept-test: R1 tests/held.test.sh::held case
+"
+t_commit "$REAL" "chore: approve it" >/dev/null
+git init -q --bare "$SCRATCH/real-origin.git"
+git -C "$REAL" remote add origin "$SCRATCH/real-origin.git"
+git -C "$REAL" push -q origin main
+git -C "$REAL" config core.hooksPath .githooks
+git -C "$REAL" worktree add -q "$SCRATCH/real-linked" -b feat/linked
+git -C "$REAL" worktree add -q "$SCRATCH/real-bare" -b feat/bare
+_bare_dir=$(git -C "$SCRATCH/real-bare" rev-parse --absolute-git-dir)
+rm "$SCRATCH/real-bare/.git"
+
+for _where in "a linked worktree:linked" "a work tree with no .git:bare"; do
+	W="$SCRATCH/real-${_where##*:}"
+	_branch="feat/${_where##*:}"
+	_where=${_where%%:*}
+	# git in that tree, from that tree, as its layout needs.
+	in_tree() {
+		case $W in
+		*-bare) (cd "$W" && git --git-dir="$_bare_dir" --work-tree="$W" "$@") ;;
+		*) (cd "$W" && git "$@") ;;
+		esac
+	}
+	printf 'weakened\n' >"$W/tests/held.test.sh"
+	CLAUDECODE=1 in_tree commit -q -a -m "feat: weaken" >"$SCRATCH/said" 2>&1
+	[ "$(in_tree rev-parse HEAD)" = "$(git -C "$REAL" rev-parse main)" ] && grep -q "held: T-60 tests/held.test.sh" "$SCRATCH/said" &&
+		pass "$_where: a held test changed is refused" || fail "$_where: a held test changed was let through: $(cat "$SCRATCH/said")"
+	printf 'approved\n' >"$W/tests/held.test.sh"
+	mkdir -p "$W/src"
+	printf 'x\n' >"$W/src/a.txt"
+	in_tree add src
+	in_tree commit -q -m "feat: a source with no test"
+	in_tree push -q origin "$_branch" >"$SCRATCH/said" 2>&1
+	[ $? -ne 0 ] && grep -q "PUSH_WITHOUT_TESTS=1" "$SCRATCH/said" &&
+		pass "$_where: a push of a source with no test is refused" || fail "$_where: a push of a source with no test went through: $(cat "$SCRATCH/said")"
+	printf 'x\n' >"$W/tests/a.test.sh"
+	in_tree add tests/a.test.sh
+	in_tree commit -q -m "test: its test"
+	in_tree push -q origin "$_branch" >"$SCRATCH/said" 2>&1 &&
+		pass "$_where: and with its test it goes through" || fail "$_where: the paired push was refused: $(cat "$SCRATCH/said")"
+done
+
 t_done "git-environment"
