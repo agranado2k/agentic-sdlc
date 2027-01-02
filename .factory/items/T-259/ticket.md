@@ -4,7 +4,7 @@ type: ticket
 title: The root guard's gate no longer reads the whole trace on every call
 parent: agentic-sdlc
 class: toil
-stage: review
+stage: done
 created: 2027-01-01
 updated: 2027-01-02
 deps: []
@@ -16,8 +16,19 @@ stages:
   - {stage: ready, at: 2027-01-01T20:51Z}
   - {stage: build, at: 2027-01-02T02:19Z}
   - {stage: review, at: 2027-01-02T02:41Z}
+  - {stage: qa, at: 2027-01-02T04:00Z}
+  - {stage: done, at: 2027-01-02T04:00Z}
 approved_by: "agranado"
 approved_at: 2027-01-01T20:51Z
+review:
+  outcome: approved
+  commit: "659fceaf318accc687fe04486e69d3d9fdcc164b"
+  by: "claude-agent (delegated by operator, 2026-12-30): review-pr did not block and the verifier, on the author's own provider, passed at the final head (#1203)"
+  at: 2027-01-02T04:00Z
+qa:
+  outcome: pass
+  by: "claude-agent (delegated by operator, 2026-12-30): #1203 landed, QA suites green on main"
+  at: 2027-01-02T04:00Z
 ---
 
 # T-259 · The root guard's gate no longer reads the whole trace on every call

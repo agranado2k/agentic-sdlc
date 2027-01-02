@@ -4,7 +4,7 @@ type: ticket
 title: The review skill says what to do when the lens slicer refuses
 parent: agentic-sdlc
 class: toil
-stage: review
+stage: done
 created: 2027-01-01
 updated: 2027-01-02
 deps: []
@@ -14,10 +14,21 @@ stages:
   - {stage: ready, at: 2027-01-01T20:51Z}
   - {stage: build, at: 2027-01-02T03:04Z}
   - {stage: review, at: 2027-01-02T03:13Z}
+  - {stage: qa, at: 2027-01-02T04:00Z}
+  - {stage: done, at: 2027-01-02T04:00Z}
 approved_by: "agranado"
 approved_at: 2027-01-01T20:51Z
 links:
   pr: "#1204"
+review:
+  outcome: approved
+  commit: "0e3926e2e118f14c78090ae41b9bd02f1468ff50"
+  by: "claude-agent (delegated by operator, 2026-12-30): review-pr did not block and the verifier, on the author's own provider, passed at the final head (#1204)"
+  at: 2027-01-02T04:00Z
+qa:
+  outcome: pass
+  by: "claude-agent (delegated by operator, 2026-12-30): #1204 landed, QA suites green on main"
+  at: 2027-01-02T04:00Z
 ---
 
 # T-256 · The review skill says what to do when the lens slicer refuses
